@@ -19,7 +19,11 @@ passes all eleven tests on ARM64 and AMD64 at `c5c1cb2c`, with no compiler
 diagnostics. Transient/worker/fork/exec charges survive release; untouched and
 pre-entry storage fail the charged-32-MiB validator. Deadline and error cleanup
 remove their cgroups. The collector and raw qualification reader are now ready
-for their first fixed collection; no service measurements have run yet.
+for their first fixed collection. Queued collection `46188485196` was replaced
+before either job started, to include task-limit events and retain failure
+counters. No service measurements were discarded or repeated. Native controls
+also exercise actual OOM and handled task-limit rejection, and a descendant
+that changes its process session; these additions await runner verification.
 
 ## Completed #280 preparation and delivery
 

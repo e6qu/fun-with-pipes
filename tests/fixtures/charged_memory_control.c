@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <errno.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -34,6 +35,19 @@ int main(int argc, char **argv) {
         bytes = 64 * 1024 * 1024;
         for (int i = 0; i < 5; i++) (void)allocate(1);
         return 93;
+    }
+    if (!strcmp(argv[1], "tasklimit")) {
+        pid_t children[40];
+        int count = 0, limited = 0;
+        for (; count < 40; count++) {
+            pid_t pid = fork();
+            if (!pid) { sleep(60); _exit(0); }
+            if (pid < 0) { limited = errno == EAGAIN; break; }
+            children[count] = pid;
+        }
+        for (int i = 0; i < count; i++) if (kill(children[i], SIGKILL)) return 95;
+        for (int i = 0; i < count; i++) if (waitpid(children[i], NULL, 0) != children[i]) return 96;
+        return limited ? 0 : 97;
     }
     if (!strcmp(argv[1], "fork-sleep")) {
         pid_t pid = fork();

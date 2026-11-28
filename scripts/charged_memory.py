@@ -11,7 +11,7 @@ import uuid
 
 FILES = ('memory.current', 'memory.peak', 'memory.stat', 'memory.events',
          'memory.swap.current', 'memory.swap.peak', 'memory.max', 'memory.high',
-         'memory.swap.max', 'pids.max', 'cgroup.events', 'cgroup.procs', 'cgroup.threads')
+         'memory.swap.max', 'pids.max', 'pids.events', 'cgroup.events', 'cgroup.procs', 'cgroup.threads')
 LIMIT = 256 * 1024 * 1024
 LIBC = ctypes.CDLL(None, use_errno=True)
 LIBC.prctl.argtypes = (ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong)

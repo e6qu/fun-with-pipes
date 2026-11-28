@@ -6,7 +6,7 @@ import re
 
 FILES = {'memory.current', 'memory.peak', 'memory.stat', 'memory.events',
          'memory.swap.current', 'memory.swap.peak', 'memory.max', 'memory.high',
-         'memory.swap.max', 'pids.max', 'cgroup.events', 'cgroup.procs', 'cgroup.threads'}
+         'memory.swap.max', 'pids.max', 'pids.events', 'cgroup.events', 'cgroup.procs', 'cgroup.threads'}
 LIMIT = 256 * 1024 * 1024
 
 
@@ -44,6 +44,7 @@ def review(folder):
         assert int(raw['memory.swap.max']) == 0 and int(raw['pids.max']) == 32, 'resource limits changed'
         assert int(raw['memory.swap.current']) == int(raw['memory.swap.peak']) == 0, 'swap used'
         assert all(value == 0 for value in pairs(raw['memory.events']).values()), 'memory limit event'
+        assert all(value == 0 for value in pairs(raw['pids.events']).values()), 'task limit event'
         peak, current = int(raw['memory.peak']), int(raw['memory.current'])
         assert 0 <= current <= peak < LIMIT, 'charged peak inconsistent'
         events = pairs(raw['cgroup.events'])

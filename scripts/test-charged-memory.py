@@ -78,6 +78,11 @@ class ChargedMemory(unittest.TestCase):
         events = pairs((self.folder / 'cleanup-memory.events.txt').read_text())
         self.assertGreater(events['oom_kill'], 0)
 
+    def test_handled_task_limit_is_not_a_valid_measurement(self):
+        with self.assertRaisesRegex(AssertionError, 'task limit event'):
+            self.run_case('tasklimit')
+        self.assert_cleaned()
+
     def test_failed_command(self):
         with self.assertRaisesRegex(AssertionError, 'charged command failed'):
             self.run_case('fail')
