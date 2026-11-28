@@ -1,12 +1,66 @@
 # Current work
 
-Updated 2026-11-28. **Current work: same-process executable memory accounting**
-on `rss-exec-accounting`, starting from verified #279. The
-[fixed diagnostic](measurements/executable-rss-accounting.md) observes GNU time's
-own child at fork, exec and exit and preserves ordinary untraced controls.
+Updated 2026-11-28. **Current work: qualify prospective charged-memory peaks**
+on `qualified-memory-protocol`, starting from verified #280. The
+[fixed protocol](measurements/charged-memory-protocol.md) separates whole-group
+charges, resident snapshots, managed storage and ordinary time.
 
-**Next: complete one substantial PR with all final-head production,
-documentation and complete-log gates.** Native control run
+**Next: deliver the completed protocol and retained evidence in #281 after all
+final-head production, documentation and complete-log gates pass.**
+No new runtime optimization is selected. Fine/coarse qualification and per-case
+copy controls are fixed before collection; failures remain results, not reruns.
+The four historical RSS misses stay open. Local
+`python3 scripts/local-guard.py git diff --check` refused below 64 GiB free disk;
+no local tests/builds ran and no limits changed.
+
+Protocol source `0c08d777` is retained by
+`roadmap/charged-memory-contract-2026-11-28`. Native preparation `46188237610`
+passes all eleven tests on ARM64 and AMD64 at `c5c1cb2c`, with no compiler
+diagnostics. Transient/worker/fork/exec charges survive release; untouched and
+pre-entry storage fail the charged-32-MiB validator. Deadline and error cleanup
+remove their cgroups. Queued collection `46188485196` was replaced
+before either job started, to include task-limit events and retain failure
+counters. No service measurements were discarded or repeated. Subsequent native
+controls verify actual OOM and handled task-limit rejection, and a descendant
+that changes its process session.
+Review found an entry-deadline gap before the launcher joined its group. The
+repair kills its own process group too; a new native control exercises that path.
+No successful measurement path changed. The two root diagnostic output folders
+are now ignored; retained evidence under `docs/measurements` stays visible.
+Run `46188825714` passes all fourteen native controls on both hosts; preparation
+documentation `46188781233` also passes. First collection `46188672686` completes
+80 calibration executions per host but fails within the first service case:
+the empty group still has an immediate anonymous-statistic balance. Preserve all
+initial records. The corrected protocol adds one fixed three-second post-exit
+snapshot, verifies unchanged peak and zero settled anonymous bytes, and leaves
+qualification thresholds unchanged. The corrected collection repeats calibration
+on its own hosts; no completed service batch is repeated.
+Initial-evidence export `46189743664` exposed a reader assumption: ARM's first
+service rejection happens before any case entry is saved. The reader now requires
+that exact first-case/empty-report shape and reconstructs its raw failed execution.
+Corrected export `46192037598` passes, including reconstruction after filtering.
+[Both initial failures](measurements/charged-memory-first-2026-11-28/README.md)
+retain all 175 executions: 160 calibration, 13 accepted service executions and
+two rejected release observations. Both original calibrations fail fine and pass
+coarse resolution; these results will not be replaced by the corrected batch.
+Corrected collection `46189740149` passes at
+`3ce6819e38f8c7d20aedcf90e21f2c5646fbaba4`, retained by
+`roadmap/charged-memory-settlement-2026-11-28`. All 416 executions reconstruct;
+fifteen lifecycle tests and five altered-record controls pass on each host.
+Both hosts pass coarse and fail fine calibration. Copy pairs exceed 5% in
+28/64 ARM64 and 25/64 AMD64 pairs; no service host/case qualifies overall.
+All settled anonymous counters are zero and every immediate/settled peak agrees.
+[Results](measurements/charged-memory-2026-11-28/README.md) retain all observations.
+Export `46192770122` verifies original artifacts and filtered reconstruction.
+Initial-record documentation `46192390445` passes, including the repaired reader.
+
+After delivery, refresh current executed-cost attribution after #276/#279 before
+selecting another optimization. Coarse calibration does not authorize fine-memory
+claims or clear historical RSS misses; stop changing this observer to seek a pass.
+
+## Completed #280 preparation and delivery
+
+Native control run
 `46159844843` passes all seven actual lifecycle/failure tests on both hosts;
 raw-reconstruction run `46160161430` passes all nine tests on both hosts.
 First service collection `46160536010` fails on both hosts at the first traced
@@ -30,12 +84,18 @@ Preparation documentation `46160163804` passes.
 The original four 5% RSS misses remain open; this work
 does not repeat timing acceptance or recover the original processes.
 
-After this delivery, use these demonstrated accounting/observation limits to
-freeze a prospective memory protocol before another runtime optimization.
-Do not retroactively relax or declare the original limits satisfied.
-
-Local `python3 scripts/local-guard.py git diff --check` again refused below the
-64 GiB free-disk floor. No local builds/tests ran and no limits changed.
+[PR #280](https://github.com/e6qu/fun-with-pipes/pull/280) squash-merged as
+`8795ecc4202f342eca7c8c64eb864d0bc9f97e4f`, with the same tree
+`e4a1ff816661fccf13dfea377932c1b8f3c8843d` as tested head
+`85452901c6edaa12d610dcadd19fc3de00318ae2`. Its message is one line with no body.
+Production `46162741773` passes all nine jobs; documentation `46162741692`, job
+`141033500264`, passes. Complete-log audit `46172483879`, job `141063785922`,
+passes all ten reports, including 257 Linux logs per host, 131 regular and 126
+ownership macOS logs, and 57 logs covering 155 successful Windows targets per host.
+Audit artifact `15274089369` is 1,203,004 bytes, GitHub SHA-256
+`c737f50c24ea313a34692c7023ced20565599b61ebbfa2a2aabc085ed2109b6a`.
+Runner source/artifact checks pass. Duplicate postmerge `46174860107` and
+`46174860080` were cancelled after tree equality; cancellations are not gates.
 
 ## Completed #279 preparation
 
@@ -102,10 +162,10 @@ Local `python3 scripts/local-guard.py git diff --check` again refused below the
   timing; the corrected service run collects that previously unmeasured work.
   Export jobs initially needed pagination for the many skipped numerical jobs.
 
-Local disk is about 24 GiB free. `python3 scripts/local-guard.py git diff --check`
-refused below the unchanged 64 GiB floor. No local compiler or tests ran and no
-limits were raised. #278 already delivered reviewed ignore rules. Local `main`
-is `30fe4c7806f5ef54eda09d02f02047c9e3ed5a2d`; worktrees/stashes are preserved.
+During #279, local disk was about 24 GiB free.
+`python3 scripts/local-guard.py git diff --check` refused below the unchanged
+64 GiB floor. No local compiler or tests ran and no limits were raised.
+#278 already delivered reviewed ignore rules; worktrees/stashes were preserved.
 
 ## Verified delivery
 

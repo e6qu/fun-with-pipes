@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from compiler_build_comparison import comparison
+from charged_memory_analysis import altered_controls as charged_controls, audit as charged_audit
 from compiler_scaling import resources
 from exec_memory_analysis import audit as executable_audit
 from http_load import audit
@@ -13,6 +14,17 @@ from nested_resource_timing import order, summarize
 from parser_process_memory import mappings, summary, validate_mapping_control
 from resource_value_contract import VALUE_REFERENCE
 from weak_callback_timing import CASES, decode_output, summarize as peer_summary
+
+
+def charged(root, source):
+    result = charged_audit(root, source)
+    assert result == json.loads((root / 'analysis.json').read_text())
+    assert charged_controls(root) == json.loads((root / 'audit-controls.json').read_text())
+    return result
+
+
+def charged_preparation(root, source):
+    return charged_audit(root, source, preparation=True)
 
 
 def executables(root, source):

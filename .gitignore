@@ -1,6 +1,8 @@
 /target
 *.fwp.c
 /out
+/charged-memory/
+/exec-memory/
 /web/fwp.wasm
 /web/examples/
 /.worktrees/

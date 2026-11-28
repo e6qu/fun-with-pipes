@@ -9,7 +9,15 @@ identities. Do not edit observations to make an old experiment describe new code
 
 ## Current diagnosis
 
-Current diagnosis: [same-process executable memory accounting](executable-rss-accounting.md).
+Current qualification: [charged-memory peaks](charged-memory-2026-11-28/README.md).
+All 416 corrected executions reconstruct. Both hosts pass coarse calibration and
+fail fine calibration; none of sixteen service host/cases qualifies for a fine
+gate. [The 175 initial executions](charged-memory-first-2026-11-28/README.md)
+retain both original release-counter failures and their calibration outcomes.
+The [prospective protocol](charged-memory-protocol.md) separates charged peaks,
+resident snapshots, managed storage and time; historical RSS limits stay open.
+
+The preceding diagnosis is [same-process executable memory accounting](executable-rss-accounting.md).
 [All 512 executions reconstruct](executable-rss-2026-11-28/README.md): GNU time
 reports less than actual terminal residency in 254/256 traced processes, while
 42/128 ordinary identical-copy pairs differ by over 5%. Preserve the original
