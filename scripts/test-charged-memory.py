@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from charged_memory import observe
+from charged_memory import observe, snapshot
 from charged_memory_records import require_touched, review
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -80,7 +80,11 @@ class ChargedMemory(unittest.TestCase):
         self.assert_cleaned()
 
     def test_snapshot_failure_cleanup(self):
-        with patch('charged_memory.snapshot', side_effect=OSError('injected read failure')):
+        def fail_at_entry(group, folder, label):
+            if label == 'entry':
+                raise OSError('injected read failure')
+            return snapshot(group, folder, label)
+        with patch('charged_memory.snapshot', side_effect=fail_at_entry):
             with self.assertRaisesRegex(OSError, 'injected read failure'):
                 self.run_case()
         self.assert_cleaned()

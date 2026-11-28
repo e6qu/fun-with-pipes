@@ -13,6 +13,14 @@ The four historical RSS misses stay open. Local
 `python3 scripts/local-guard.py git diff --check` refused below 64 GiB free disk;
 no local tests/builds ran and no limits changed.
 
+Protocol source `0c08d777` is retained by
+`roadmap/charged-memory-contract-2026-11-28`. Native preparation `46188237610`
+passes all eleven tests on ARM64 and AMD64 at `c5c1cb2c`, with no compiler
+diagnostics. Transient/worker/fork/exec charges survive release; untouched and
+pre-entry storage fail the charged-32-MiB validator. Deadline and error cleanup
+remove their cgroups. The collector and raw qualification reader are now ready
+for their first fixed collection; no service measurements have run yet.
+
 ## Completed #280 preparation and delivery
 
 Native control run

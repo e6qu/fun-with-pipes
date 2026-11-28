@@ -28,3 +28,18 @@ jobs:
           gcc --version
           cat /sys/fs/cgroup/cgroup.controllers /sys/fs/cgroup/cgroup.subtree_control
           sudo env GITHUB_ACTIONS=true python3 -W error::ResourceWarning scripts/test-charged-memory.py -v
+      - name: Collect fixed calibration and unchanged service cases
+        if: inputs.phase == 'qualification'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo --preserve-env=GH_TOKEN,GITHUB_SHA,GITHUB_REPOSITORY,GITHUB_ACTIONS python3 -W error::ResourceWarning scripts/measure-charged-memory.py --output charged-memory --arch '${{ matrix.arch }}'
+      - uses: actions/upload-artifact@v7
+        if: always() && inputs.phase == 'qualification'
+        with:
+          name: charged-memory-${{ matrix.arch }}
+          path: |
+            charged-memory/*.json
+            charged-memory/controls/
+            charged-memory/service/
+          if-no-files-found: error
