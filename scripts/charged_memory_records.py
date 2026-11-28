@@ -18,7 +18,7 @@ def pairs(text):
     return result
 
 
-def review(folder, *, require_release=True):
+def review(folder, *, require_release=True, require_settled=True):
     record = json.loads((folder / 'observation.json').read_text())
     assert record['failure'] is None and record['status'] == 0 and not record['cleanup'], 'execution failed'
     assert record['emptyAfterCleanup'], 'incomplete cleanup'
@@ -32,6 +32,7 @@ def review(folder, *, require_release=True):
     assert re.search(r'^State:\s+T\b', status, re.M), 'entry process not stopped'
     names = set(record['snapshots'])
     assert names in ({'empty', 'entry', 'final'}, {'empty', 'entry', 'final', 'settled'})
+    assert not require_settled or 'settled' in names, 'missing settled observation'
     terminal = 'settled' if 'settled' in names else 'final'
     if terminal == 'settled':
         assert record['settledAtNs'] - record['finalAtNs'] >= 3_000_000_000, 'missing settlement interval'

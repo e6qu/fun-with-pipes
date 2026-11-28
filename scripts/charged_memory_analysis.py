@@ -51,7 +51,7 @@ def audit(folder, source, *, preparation=False):
         assert key == row['key'] and (mode, size, precharge) in CONTROLS
         assert row['folder'] == f"controls/{key}/{row['round']}-{row['label']}"
         part = folder / row['folder']
-        result = review(part)
+        result = review(part, require_settled=not preparation)
         assert result == row['result'], 'control summary mismatch'
         record = json.loads((part / 'observation.json').read_text())
         assert record['prechargeBytes'] == precharge
@@ -91,7 +91,7 @@ def audit(folder, source, *, preparation=False):
             assert row['folder'] == f"service/{key}/{row['round']}-{row['label']}"
             part = folder / row['folder']
             recorded.add(part)
-            actual = review(part)
+            actual = review(part, require_settled=not preparation)
             assert actual == row['result'], 'service summary mismatch'
             record = json.loads((part / 'observation.json').read_text())
             assert record['prechargeBytes'] == 0
@@ -116,10 +116,10 @@ def audit(folder, source, *, preparation=False):
         assert source == '75dd4688c6cb7c79f85d9013fc472e7d701c1bff'
         assert recorded <= actual and len(actual - recorded) == 1
         part, = actual - recorded
-        rejected = review(part, require_release=False)
+        rejected = review(part, require_release=False, require_settled=False)
         assert rejected['finalStat']['anon'] > 0, 'expected unsettled anonymous counter'
         try:
-            review(part)
+            review(part, require_settled=False)
         except AssertionError as error:
             assert str(error) == 'anonymous storage did not release'
         else:

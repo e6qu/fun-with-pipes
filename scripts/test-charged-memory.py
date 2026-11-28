@@ -54,6 +54,10 @@ class ChargedMemory(unittest.TestCase):
         self.assertGreaterEqual(record['settledAtNs'] - record['finalAtNs'], 3_000_000_000)
         self.assertEqual((self.folder / 'final-memory.peak.txt').read_text(),
                          (self.folder / 'settled-memory.peak.txt').read_text())
+        del record['snapshots']['settled']
+        (self.folder / 'observation.json').write_text(json.dumps(record))
+        with self.assertRaisesRegex(AssertionError, 'missing settled observation'):
+            review(self.folder)
 
     def test_thread(self):
         require_touched(self.run_case('thread'), 32 * 1024 * 1024)
