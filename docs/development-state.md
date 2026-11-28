@@ -44,7 +44,20 @@ Corrected export `46192037598` passes, including reconstruction after filtering.
 retain all 175 executions: 160 calibration, 13 accepted service executions and
 two rejected release observations. Both original calibrations fail fine and pass
 coarse resolution; these results will not be replaced by the corrected batch.
-Corrected collection `46189740149` uses source `3ce6819e` and is in progress.
+Corrected collection `46189740149` passes at
+`3ce6819e38f8c7d20aedcf90e21f2c5646fbaba4`, retained by
+`roadmap/charged-memory-settlement-2026-11-28`. All 416 executions reconstruct;
+fifteen lifecycle tests and five altered-record controls pass on each host.
+Both hosts pass coarse and fail fine calibration. Copy pairs exceed 5% in
+28/64 ARM64 and 25/64 AMD64 pairs; no service host/case qualifies overall.
+All settled anonymous counters are zero and every immediate/settled peak agrees.
+[Results](measurements/charged-memory-2026-11-28/README.md) retain all observations.
+Export `46192770122` verifies original artifacts and filtered reconstruction.
+Initial-record documentation `46192390445` passes, including the repaired reader.
+
+After delivery, refresh current executed-cost attribution after #276/#279 before
+selecting another optimization. Coarse calibration does not authorize fine-memory
+claims or clear historical RSS misses; stop changing this observer to seek a pass.
 
 ## Completed #280 preparation and delivery
 

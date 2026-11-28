@@ -111,6 +111,14 @@ on both native Linux architectures. Keep charged peaks distinct from RSS and
 managed storage. The fixed fine/coarse resolution and service-copy controls
 determine which future budgets this metric supports; do not change historical
 acceptance or repeat completed runs to obtain qualification.
+The [completed experiment](docs/measurements/charged-memory-2026-11-28/README.md)
+reconstructs all 416 corrected executions: both hosts pass coarse and fail fine
+calibration, and none of the sixteen service host/cases qualifies for a fine gate.
+The 175 initial executions retain their release-counter failures and fine misses.
+Deliver the protocol and raw evidence with all final gates. Then refresh current
+executed-cost attribution after #276/#279 before selecting another optimization;
+the earlier CPU shares describe the program before those changes. Do not continue
+changing the memory observer to force a fine-memory qualification.
 
 The contemporary 4,096-message full-delivery service takes 13.26–15.73 times C's
 time and 4.00–4.78 times Swift's. Different representations and synchronization matter;
