@@ -1,12 +1,21 @@
 # Current work
 
-Updated 2026-11-28. **Current work: same-process executable memory accounting**
-on `rss-exec-accounting`, starting from verified #279. The
-[fixed diagnostic](measurements/executable-rss-accounting.md) observes GNU time's
-own child at fork, exec and exit and preserves ordinary untraced controls.
+Updated 2026-11-28. **Current work: qualify prospective charged-memory peaks**
+on `qualified-memory-protocol`, starting from verified #280. The
+[fixed protocol](measurements/charged-memory-protocol.md) separates whole-group
+charges, resident snapshots, managed storage and ordinary time.
 
-**Next: complete one substantial PR with all final-head production,
-documentation and complete-log gates.** Native control run
+**Next: implement and verify native cgroup lifecycle controls, then collect the
+fixed calibration and unchanged-service diagnostic on both Linux architectures.**
+No new runtime optimization is selected. Fine/coarse qualification and per-case
+copy controls are fixed before collection; failures remain results, not reruns.
+The four historical RSS misses stay open. Local
+`python3 scripts/local-guard.py git diff --check` refused below 64 GiB free disk;
+no local tests/builds ran and no limits changed.
+
+## Completed #280 preparation and delivery
+
+Native control run
 `46159844843` passes all seven actual lifecycle/failure tests on both hosts;
 raw-reconstruction run `46160161430` passes all nine tests on both hosts.
 First service collection `46160536010` fails on both hosts at the first traced
@@ -30,12 +39,18 @@ Preparation documentation `46160163804` passes.
 The original four 5% RSS misses remain open; this work
 does not repeat timing acceptance or recover the original processes.
 
-After this delivery, use these demonstrated accounting/observation limits to
-freeze a prospective memory protocol before another runtime optimization.
-Do not retroactively relax or declare the original limits satisfied.
-
-Local `python3 scripts/local-guard.py git diff --check` again refused below the
-64 GiB free-disk floor. No local builds/tests ran and no limits changed.
+[PR #280](https://github.com/e6qu/fun-with-pipes/pull/280) squash-merged as
+`8795ecc4202f342eca7c8c64eb864d0bc9f97e4f`, with the same tree
+`e4a1ff816661fccf13dfea377932c1b8f3c8843d` as tested head
+`85452901c6edaa12d610dcadd19fc3de00318ae2`. Its message is one line with no body.
+Production `46162741773` passes all nine jobs; documentation `46162741692`, job
+`141033500264`, passes. Complete-log audit `46172483879`, job `141063785922`,
+passes all ten reports, including 257 Linux logs per host, 131 regular and 126
+ownership macOS logs, and 57 logs covering 155 successful Windows targets per host.
+Audit artifact `15274089369` is 1,203,004 bytes, GitHub SHA-256
+`c737f50c24ea313a34692c7023ced20565599b61ebbfa2a2aabc085ed2109b6a`.
+Runner source/artifact checks pass. Duplicate postmerge `46174860107` and
+`46174860080` were cancelled after tree equality; cancellations are not gates.
 
 ## Completed #279 preparation
 
