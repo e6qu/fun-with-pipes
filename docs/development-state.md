@@ -24,6 +24,10 @@ before either job started, to include task-limit events and retain failure
 counters. No service measurements were discarded or repeated. Native controls
 also exercise actual OOM and handled task-limit rejection, and a descendant
 that changes its process session; these additions await runner verification.
+Review found an entry-deadline gap before the launcher joined its group. The
+repair kills its own process group too; a new native control exercises that path.
+No successful measurement path changed. The two root diagnostic output folders
+are now ignored; retained evidence under `docs/measurements` stays visible.
 
 ## Completed #280 preparation and delivery
 

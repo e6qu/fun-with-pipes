@@ -5,6 +5,7 @@ future compiler change's working memory. A cgroup is a kernel-managed group of
 processes. Its `memory.peak` records the greatest memory charged to that group
 and its descendants. This includes anonymous pages, charged file pages and
 kernel storage; it is **not process RSS** or the sum of all resident mappings.
+The measured group includes GNU time itself as well as its child and workers.
 
 [The same-process diagnostic](executable-rss-2026-11-28/README.md) found GNU time
 below terminal residency in 254/256 executions and over 5% variation between
