@@ -5,8 +5,8 @@ on `qualified-memory-protocol`, starting from verified #280. The
 [fixed protocol](measurements/charged-memory-protocol.md) separates whole-group
 charges, resident snapshots, managed storage and ordinary time.
 
-**Next: finish the corrected native collection, retain its raw results and
-deliver the qualified protocol with all final-head gates.**
+**Next: deliver the completed protocol and retained evidence in #281 after all
+final-head production, documentation and complete-log gates pass.**
 No new runtime optimization is selected. Fine/coarse qualification and per-case
 copy controls are fixed before collection; failures remain results, not reruns.
 The four historical RSS misses stay open. Local
@@ -18,12 +18,11 @@ Protocol source `0c08d777` is retained by
 passes all eleven tests on ARM64 and AMD64 at `c5c1cb2c`, with no compiler
 diagnostics. Transient/worker/fork/exec charges survive release; untouched and
 pre-entry storage fail the charged-32-MiB validator. Deadline and error cleanup
-remove their cgroups. The collector and raw qualification reader are now ready
-for their first fixed collection. Queued collection `46188485196` was replaced
+remove their cgroups. Queued collection `46188485196` was replaced
 before either job started, to include task-limit events and retain failure
-counters. No service measurements were discarded or repeated. Native controls
-also exercise actual OOM and handled task-limit rejection, and a descendant
-that changes its process session; these additions await runner verification.
+counters. No service measurements were discarded or repeated. Subsequent native
+controls verify actual OOM and handled task-limit rejection, and a descendant
+that changes its process session.
 Review found an entry-deadline gap before the launcher joined its group. The
 repair kills its own process group too; a new native control exercises that path.
 No successful measurement path changed. The two root diagnostic output folders
@@ -34,8 +33,8 @@ documentation `46188781233` also passes. First collection `46188672686` complete
 the empty group still has an immediate anonymous-statistic balance. Preserve all
 initial records. The corrected protocol adds one fixed three-second post-exit
 snapshot, verifies unchanged peak and zero settled anonymous bytes, and leaves
-qualification thresholds unchanged. Corrected-host calibration must be recollected;
-no completed service batch is repeated.
+qualification thresholds unchanged. The corrected collection repeats calibration
+on its own hosts; no completed service batch is repeated.
 Initial-evidence export `46189743664` exposed a reader assumption: ARM's first
 service rejection happens before any case entry is saved. The reader now requires
 that exact first-case/empty-report shape and reconstructs its raw failed execution.
@@ -163,10 +162,10 @@ Runner source/artifact checks pass. Duplicate postmerge `46174860107` and
   timing; the corrected service run collects that previously unmeasured work.
   Export jobs initially needed pagination for the many skipped numerical jobs.
 
-Local disk is about 24 GiB free. `python3 scripts/local-guard.py git diff --check`
-refused below the unchanged 64 GiB floor. No local compiler or tests ran and no
-limits were raised. #278 already delivered reviewed ignore rules. Local `main`
-is `30fe4c7806f5ef54eda09d02f02047c9e3ed5a2d`; worktrees/stashes are preserved.
+During #279, local disk was about 24 GiB free.
+`python3 scripts/local-guard.py git diff --check` refused below the unchanged
+64 GiB floor. No local compiler or tests ran and no limits were raised.
+#278 already delivered reviewed ignore rules; worktrees/stashes were preserved.
 
 ## Verified delivery
 
