@@ -126,7 +126,13 @@ def audit(folder, source, *, preparation=False):
             raise AssertionError('preparation failure disappeared')
         population, mode = map(int, part.parent.name.split('-'))
         round_number, label = part.name.split('-', 1)
-        rows = report['cases'][part.parent.name]
+        if part.parent.name in report['cases']:
+            rows = report['cases'][part.parent.name]
+        else:
+            # The collector saves after each accepted row; the first rejected
+            # service execution precedes any saved service-case entry.
+            assert not report['cases'] and (population, mode) == CASES[0]
+            rows = []
         assert (int(round_number), label) == [(i, name) for i in range(4) for name in order(i)][len(rows)]
         batches = peers['pilots'][part.parent.name]['batches']
         record = json.loads((part / 'observation.json').read_text())

@@ -36,6 +36,10 @@ initial records. The corrected protocol adds one fixed three-second post-exit
 snapshot, verifies unchanged peak and zero settled anonymous bytes, and leaves
 qualification thresholds unchanged. Corrected-host calibration must be recollected;
 no completed service batch is repeated.
+Initial-evidence export `46189743664` exposed a reader assumption: ARM's first
+service rejection happens before any case entry is saved. The reader now requires
+that exact first-case/empty-report shape and reconstructs its raw failed execution.
+The export will be repeated; native observations are unchanged.
 
 ## Completed #280 preparation and delivery
 
