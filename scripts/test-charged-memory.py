@@ -71,6 +71,11 @@ class ChargedMemory(unittest.TestCase):
         record = json.loads((self.folder / 'observation.json').read_text())
         self.assertTrue(record['cleanup'])
 
+    def test_deadline_before_entry_reaps_launcher(self):
+        with self.assertRaisesRegex(AssertionError, 'charged memory deadline before entry'):
+            self.run_case(timeout=.000001)
+        self.assert_cleaned()
+
     def test_memory_limit_kills_and_reaps_group(self):
         with self.assertRaisesRegex(AssertionError, 'charged command failed'):
             self.run_case('oom')

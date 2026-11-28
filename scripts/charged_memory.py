@@ -86,6 +86,13 @@ def observe(launcher, command, environment, folder, parent, timeout=30, precharg
         if populated(group):
             (group / 'cgroup.kill').write_text('1')
         if child is not None:
+            # An entry deadline can fire before the launcher joins the cgroup.
+            # Its new process group is ours even in that failure path.
+            if child.returncode is None:
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
             child.wait(timeout=5)
         cleanup_deadline = time.monotonic() + 5
         while True:
