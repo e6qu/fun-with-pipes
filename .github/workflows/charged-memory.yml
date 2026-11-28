@@ -1,0 +1,30 @@
+name: Charged memory qualification
+on:
+  workflow_call:
+    inputs:
+      phase:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+          - runner: ubuntu-24.04
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify explicit host and native lifecycle controls
+        run: |
+          test "$(uname -m)" = '${{ matrix.arch }}'
+          gcc --version
+          cat /sys/fs/cgroup/cgroup.controllers /sys/fs/cgroup/cgroup.subtree_control
+          sudo env GITHUB_ACTIONS=true python3 -W error::ResourceWarning scripts/test-charged-memory.py -v
