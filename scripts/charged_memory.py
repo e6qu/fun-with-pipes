@@ -79,6 +79,13 @@ def observe(launcher, command, environment, folder, parent, timeout=30, precharg
             assert child.returncode == 0, 'charged command failed'
             assert not populated(group), 'command left live descendants'
             record['snapshots']['final'] = snapshot(group, folder, 'final')
+            record['finalAtNs'] = time.monotonic_ns()
+            # memory.stat aggregates per-CPU counters periodically. Preserve
+            # the immediate read, then take one fixed post-exit observation.
+            assert time.monotonic() + 3 < deadline, 'no time for settled counters'
+            time.sleep(3)
+            record['snapshots']['settled'] = snapshot(group, folder, 'settled')
+            record['settledAtNs'] = time.monotonic_ns()
     except BaseException as error:
         record['failure'] = str(error) or type(error).__name__
         raise

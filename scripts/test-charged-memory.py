@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import tempfile
 import unittest
@@ -25,6 +26,7 @@ class ChargedMemory(unittest.TestCase):
         cls.parent = Path('/sys/fs/cgroup')
         for name in ('launch', 'control'):
             subprocess.run(['gcc', '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror', '-fno-lto',
+                            '-march=' + {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[platform.machine()],
                             '-pthread', str(ROOT / 'tests/fixtures' / f'charged_memory_{name}.c'),
                             '-o', str(cls.root / name)], check=True)
 
@@ -44,6 +46,14 @@ class ChargedMemory(unittest.TestCase):
     def test_transient(self):
         require_touched(self.run_case(), 32 * 1024 * 1024)
         self.assert_cleaned()
+
+    def test_settled_read_preserves_immediate_counters_and_peak(self):
+        self.run_case(size=256 * 1024)
+        record = json.loads((self.folder / 'observation.json').read_text())
+        self.assertEqual(set(record['snapshots']), {'empty', 'entry', 'final', 'settled'})
+        self.assertGreaterEqual(record['settledAtNs'] - record['finalAtNs'], 3_000_000_000)
+        self.assertEqual((self.folder / 'final-memory.peak.txt').read_text(),
+                         (self.folder / 'settled-memory.peak.txt').read_text())
 
     def test_thread(self):
         require_touched(self.run_case('thread'), 32 * 1024 * 1024)

@@ -28,6 +28,14 @@ Review found an entry-deadline gap before the launcher joined its group. The
 repair kills its own process group too; a new native control exercises that path.
 No successful measurement path changed. The two root diagnostic output folders
 are now ignored; retained evidence under `docs/measurements` stays visible.
+Run `46188825714` passes all fourteen native controls on both hosts; preparation
+documentation `46188781233` also passes. First collection `46188672686` completes
+80 calibration executions per host but fails within the first service case:
+the empty group still has an immediate anonymous-statistic balance. Preserve all
+initial records. The corrected protocol adds one fixed three-second post-exit
+snapshot, verifies unchanged peak and zero settled anonymous bytes, and leaves
+qualification thresholds unchanged. Corrected-host calibration must be recollected;
+no completed service batch is repeated.
 
 ## Completed #280 preparation and delivery
 

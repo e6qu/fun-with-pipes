@@ -89,3 +89,27 @@ historical acceptance separately from delivery correctness.
 
 Accounting and migration rules are specified by the
 [Linux cgroup v2 documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html).
+
+## Release-counter correction before a completed service batch
+
+Initial run `46188672686` completes all 80 calibration executions on each host,
+then fails during the first service case. The groups are empty after successful
+process exit, but immediate `memory.stat` still reports anonymous bytes; ARM64's
+first service observation reports 303,104 bytes. All raw records remain retained.
+This is an observer failure, not a measured release leak or a qualification pass.
+
+Upstream Linux v7.0's
+[memory controller](https://github.com/torvalds/linux/blob/v7.0/mm/memcontrol.c)
+flushes per-CPU statistics periodically at two-second intervals, while reads
+flush only above an update threshold. This mechanism is consistent with the
+immediate stale readings; the exact vendor kernel was not rebuilt.
+
+The corrected observer keeps the immediate snapshot and takes one additional
+snapshot after a fixed three seconds with no live group members. Require zero
+anonymous bytes in that settled snapshot and an unchanged peak between both
+reads. Do not poll until a desirable peak appears, reset it or alter thresholds.
+The additional interval stays inside the 30-second observation deadline.
+Repeat calibration on the corrected observer's new hosts because earlier-host
+calibration cannot qualify their service results; retain the original calibration
+and partial service observations separately. This repairs the release observer,
+not a numerical qualification miss. No completed service batch is repeated.

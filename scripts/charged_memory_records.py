@@ -18,7 +18,7 @@ def pairs(text):
     return result
 
 
-def review(folder):
+def review(folder, *, require_release=True):
     record = json.loads((folder / 'observation.json').read_text())
     assert record['failure'] is None and record['status'] == 0 and not record['cleanup'], 'execution failed'
     assert record['emptyAfterCleanup'], 'incomplete cleanup'
@@ -30,7 +30,11 @@ def review(folder):
     status = (folder / 'entry-status.txt').read_text()
     assert re.search(r'^Pid:\s+' + str(record['pid']) + '$', status, re.M), 'process identity mismatch'
     assert re.search(r'^State:\s+T\b', status, re.M), 'entry process not stopped'
-    assert set(record['snapshots']) == {'empty', 'entry', 'final'}
+    names = set(record['snapshots'])
+    assert names in ({'empty', 'entry', 'final'}, {'empty', 'entry', 'final', 'settled'})
+    terminal = 'settled' if 'settled' in names else 'final'
+    if terminal == 'settled':
+        assert record['settledAtNs'] - record['finalAtNs'] >= 3_000_000_000, 'missing settlement interval'
     snapshots = {}
     for label, files in record['snapshots'].items():
         assert set(files) == FILES
@@ -55,17 +59,18 @@ def review(folder):
             assert not procs and not threads and events['populated'] == 0, 'group not empty'
         stat = pairs(raw['memory.stat'])
         assert {'anon', 'file', 'kernel'} <= set(stat)
-        if label == 'final':
+        if label == terminal and require_release:
             assert stat['anon'] == 0, 'anonymous storage did not release'
         snapshots[label] = dict(peakBytes=peak, currentBytes=current, stat=stat)
     assert snapshots['empty']['peakBytes'] == snapshots['empty']['currentBytes'] == 0, 'group was reused'
     assert snapshots['entry']['peakBytes'] <= snapshots['final']['peakBytes'], 'peak went backwards'
+    assert snapshots['final']['peakBytes'] == snapshots[terminal]['peakBytes'], 'peak changed after exit'
     rss = int((folder / 'rss.txt').read_text())
     assert rss > 0
     assert not (folder / 'stderr.txt').read_text(), 'unexpected command diagnostics'
     return dict(chargedPeakBytes=snapshots['final']['peakBytes'], gnuTimePeakKiB=rss,
                 entryChargedBytes=snapshots['entry']['currentBytes'],
-                finalChargedBytes=snapshots['final']['currentBytes'], finalStat=snapshots['final']['stat'])
+                finalChargedBytes=snapshots[terminal]['currentBytes'], finalStat=snapshots[terminal]['stat'])
 
 
 def require_touched(result, size):

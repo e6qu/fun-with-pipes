@@ -25,7 +25,7 @@ def labels(round_number):
     return ('original', 'copy') if round_number % 2 == 0 else ('copy', 'original')
 
 
-def audit(folder, source):
+def audit(folder, source, *, preparation=False):
     report = json.loads((folder / 'report.json').read_text())
     assert report['source'] == source and report['architecture'] in ('aarch64', 'x86_64')
     assert report['binarySource'] == SOURCE and report['originalRun'] == RUN
@@ -77,14 +77,20 @@ def audit(folder, source):
     fine = max(map(abs, errors[str(256 * 1024)])) <= 128 * 1024 and max(copy_differences) <= 128 * 1024
     coarse = max(abs(value) for size in (32 * MIB, 64 * MIB) for value in errors[str(size)]) <= MIB and max(copy_differences) <= MIB
     cases = {}
-    assert set(report['cases']) == {f'{n}-{mode}' for n, mode in CASES}
+    expected_cases = {f'{n}-{mode}' for n, mode in CASES}
+    assert set(report['cases']) <= expected_cases if preparation else set(report['cases']) == expected_cases
+    recorded = set()
     for population, mode in CASES:
         key = f'{population}-{mode}'
+        if preparation and key not in report['cases']:
+            continue
         rows = report['cases'][key]
-        assert [(row['round'], row['label']) for row in rows] == [(i, label) for i in range(4) for label in order(i)], 'service schedule mismatch'
+        schedule = [(i, label) for i in range(4) for label in order(i)]
+        assert [(row['round'], row['label']) for row in rows] == (schedule[:len(rows)] if preparation else schedule), 'service schedule mismatch'
         for row in rows:
             assert row['folder'] == f"service/{key}/{row['round']}-{row['label']}"
             part = folder / row['folder']
+            recorded.add(part)
             actual = review(part)
             assert actual == row['result'], 'service summary mismatch'
             record = json.loads((part / 'observation.json').read_text())
@@ -92,6 +98,9 @@ def audit(folder, source):
             batches = peers['pilots'][key]['batches']
             check_command(record, row['folder'], report['binaries'][row['label']]['path'], list(map(str, (population, mode, batches))))
             decode_output((part / 'stdout.txt').read_text(), population, mode, batches)
+        if preparation:
+            cases[key] = dict(completed=len(rows), chargedPeaksBytes=[row['result']['chargedPeakBytes'] for row in rows])
+            continue
         values = {label: [row['result']['chargedPeakBytes'] for row in rows if row['label'] == label] for label in order(0)}
         differences = [abs(values[role][i] - values[role + '-copy'][i]) for role in ('reference', 'candidate') for i in range(4)]
         ratios = [max(values[role][i], values[role + '-copy'][i]) / min(values[role][i], values[role + '-copy'][i])
@@ -100,8 +109,33 @@ def audit(folder, source):
                           copyQualified=max(ratios) <= 1.05 and max(differences) <= 128 * 1024,
                           fineQualified=fine and max(ratios) <= 1.05 and max(differences) <= 128 * 1024,
                           candidateOverReference=[values['candidate'][i] / values['reference'][i] for i in range(4)])
-    return dict(fineResolution=fine, coarseResolution=coarse, incrementErrorsBytes=errors,
-                controlCopyDifferencesBytes=copy_differences, cases=cases)
+    result = dict(fineResolution=fine, coarseResolution=coarse, incrementErrorsBytes=errors,
+                  controlCopyDifferencesBytes=copy_differences, cases=cases)
+    actual = {path.parent for path in (folder / 'service').glob('*/*/observation.json')}
+    if preparation:
+        assert source == '75dd4688c6cb7c79f85d9013fc472e7d701c1bff'
+        assert recorded <= actual and len(actual - recorded) == 1
+        part, = actual - recorded
+        rejected = review(part, require_release=False)
+        assert rejected['finalStat']['anon'] > 0, 'expected unsettled anonymous counter'
+        try:
+            review(part)
+        except AssertionError as error:
+            assert str(error) == 'anonymous storage did not release'
+        else:
+            raise AssertionError('preparation failure disappeared')
+        population, mode = map(int, part.parent.name.split('-'))
+        round_number, label = part.name.split('-', 1)
+        rows = report['cases'][part.parent.name]
+        assert (int(round_number), label) == [(i, name) for i in range(4) for name in order(i)][len(rows)]
+        batches = peers['pilots'][part.parent.name]['batches']
+        record = json.loads((part / 'observation.json').read_text())
+        check_command(record, str(part.relative_to(folder)), report['binaries'][label]['path'], list(map(str, (population, mode, batches))))
+        decode_output((part / 'stdout.txt').read_text(), population, mode, batches)
+        result['incompleteService'] = dict(folder=str(part.relative_to(folder)), result=rejected)
+    else:
+        assert actual == recorded, 'unreported service execution'
+    return result
 
 
 def check_command(record, folder, binary, arguments):
@@ -123,7 +157,8 @@ def altered_controls(folder):
             record = json.loads(path.read_text())
             if mutation in ('peak', 'limit-event', 'release'):
                 name = {'peak': 'memory.peak', 'limit-event': 'memory.events', 'release': 'memory.stat'}[mutation]
-                meta = record['snapshots']['final'][name]
+                terminal = 'settled' if mutation == 'release' and 'settled' in record['snapshots'] else 'final'
+                meta = record['snapshots'][terminal][name]
                 data_path = part / meta['file']
                 data = data_path.read_text()
                 if mutation == 'peak':

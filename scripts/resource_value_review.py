@@ -23,6 +23,10 @@ def charged(root, source):
     return result
 
 
+def charged_preparation(root, source):
+    return charged_audit(root, source, preparation=True)
+
+
 def executables(root, source):
     report = json.loads((root / 'report.json').read_text())
     actual = executable_audit(root, source, report['architecture'])
