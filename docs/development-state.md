@@ -5,8 +5,8 @@ on `qualified-memory-protocol`, starting from verified #280. The
 [fixed protocol](measurements/charged-memory-protocol.md) separates whole-group
 charges, resident snapshots, managed storage and ordinary time.
 
-**Next: implement and verify native cgroup lifecycle controls, then collect the
-fixed calibration and unchanged-service diagnostic on both Linux architectures.**
+**Next: finish the corrected native collection, retain its raw results and
+deliver the qualified protocol with all final-head gates.**
 No new runtime optimization is selected. Fine/coarse qualification and per-case
 copy controls are fixed before collection; failures remain results, not reruns.
 The four historical RSS misses stay open. Local
@@ -39,7 +39,12 @@ no completed service batch is repeated.
 Initial-evidence export `46189743664` exposed a reader assumption: ARM's first
 service rejection happens before any case entry is saved. The reader now requires
 that exact first-case/empty-report shape and reconstructs its raw failed execution.
-The export will be repeated; native observations are unchanged.
+Corrected export `46192037598` passes, including reconstruction after filtering.
+[Both initial failures](measurements/charged-memory-first-2026-11-28/README.md)
+retain all 175 executions: 160 calibration, 13 accepted service executions and
+two rejected release observations. Both original calibrations fail fine and pass
+coarse resolution; these results will not be replaced by the corrected batch.
+Corrected collection `46189740149` uses source `3ce6819e` and is in progress.
 
 ## Completed #280 preparation and delivery
 

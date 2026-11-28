@@ -48,8 +48,12 @@ def review(folder, *, require_release=True, require_settled=True):
         assert int(raw['memory.max']) == LIMIT and raw['memory.high'].strip() == 'max'
         assert int(raw['memory.swap.max']) == 0 and int(raw['pids.max']) == 32, 'resource limits changed'
         assert int(raw['memory.swap.current']) == int(raw['memory.swap.peak']) == 0, 'swap used'
-        assert all(value == 0 for value in pairs(raw['memory.events']).values()), 'memory limit event'
-        assert all(value == 0 for value in pairs(raw['pids.events']).values()), 'task limit event'
+        memory_events = pairs(raw['memory.events'])
+        assert {'low', 'high', 'max', 'oom', 'oom_kill', 'oom_group_kill'} <= set(memory_events), 'missing memory events'
+        assert all(value == 0 for value in memory_events.values()), 'memory limit event'
+        task_events = pairs(raw['pids.events'])
+        assert 'max' in task_events, 'missing task events'
+        assert all(value == 0 for value in task_events.values()), 'task limit event'
         peak, current = int(raw['memory.peak']), int(raw['memory.current'])
         assert 0 <= current <= peak < LIMIT, 'charged peak inconsistent'
         events = pairs(raw['cgroup.events'])
