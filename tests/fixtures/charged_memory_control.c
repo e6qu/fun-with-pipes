@@ -30,10 +30,15 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "sleep")) { sleep(60); return 0; }
     if (!strcmp(argv[1], "fail")) return 7;
     if (!strcmp(argv[1], "signal")) { raise(SIGTERM); return 85; }
+    if (!strcmp(argv[1], "oom")) {
+        bytes = 64 * 1024 * 1024;
+        for (int i = 0; i < 5; i++) (void)allocate(1);
+        return 93;
+    }
     if (!strcmp(argv[1], "fork-sleep")) {
         pid_t pid = fork();
         if (pid < 0) return 86;
-        if (!pid) { sleep(60); _exit(0); }
+        if (!pid) { if (setsid() < 0) _exit(94); sleep(60); _exit(0); }
         sleep(60);
         return 0;
     }

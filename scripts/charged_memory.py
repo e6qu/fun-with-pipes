@@ -99,6 +99,11 @@ def observe(launcher, command, environment, folder, parent, timeout=30, precharg
             else:
                 time.sleep(.001)
         record['emptyAfterCleanup'] = not populated(group)
+        if record['failure']:
+            try:
+                record['snapshots']['cleanup'] = snapshot(group, folder, 'cleanup')
+            except OSError as error:
+                record['cleanupReadFailure'] = str(error)
         (folder / 'observation.json').write_text(json.dumps(record, indent=2) + '\n')
         assert record['emptyAfterCleanup'], 'cgroup cleanup left a process'
         group.rmdir()

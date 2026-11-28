@@ -17,6 +17,7 @@ from weak_callback_timing import CASES, decode_output
 
 ROOT = Path(__file__).resolve().parent.parent
 
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)

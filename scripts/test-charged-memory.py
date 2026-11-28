@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from charged_memory import observe, snapshot
-from charged_memory_records import require_touched, review
+from charged_memory_records import pairs, require_touched, review
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -68,6 +68,15 @@ class ChargedMemory(unittest.TestCase):
         with self.assertRaises(subprocess.TimeoutExpired):
             self.run_case('fork-sleep', timeout=.5)
         self.assert_cleaned()
+        record = json.loads((self.folder / 'observation.json').read_text())
+        self.assertTrue(record['cleanup'])
+
+    def test_memory_limit_kills_and_reaps_group(self):
+        with self.assertRaisesRegex(AssertionError, 'charged command failed'):
+            self.run_case('oom')
+        self.assert_cleaned()
+        events = pairs((self.folder / 'cleanup-memory.events.txt').read_text())
+        self.assertGreater(events['oom_kill'], 0)
 
     def test_failed_command(self):
         with self.assertRaisesRegex(AssertionError, 'charged command failed'):
