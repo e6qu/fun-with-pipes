@@ -154,6 +154,13 @@ Original artifacts and their full manifests remain intact. Six guarded census
 tests pass (0.10 s CPU, 0.24 s elapsed), including preservation of all files on
 native-audit failure and successful hash-checked filtering. This export has not
 yet run on a completed native census.
+The new root output directories `/count-lookup-build/` and
+`/reference-count-lookups/` are now ignored. A guarded
+`python3 scripts/local-guard.py python3 -c ...` probe of
+`git check-ignore --no-index` confirms both generated paths are ignored while
+source and retained measurement evidence stay trackable (0.00 s CPU, 0.13 s
+elapsed). These additions leave the existing #282 ignore check valid for its
+own outputs.
 
 ## Verified #281 delivery
 
