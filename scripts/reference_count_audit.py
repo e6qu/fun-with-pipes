@@ -9,6 +9,36 @@ from reference_count_lookups import decode, select, summarize, verify_control
 from weak_callback_service import CASES
 from weak_callback_timing import decode_output
 
+TEXT_SUFFIXES = {'.json', '.jsonl', '.c', '.h', '.txt', '.su', '.bin'}
+
+
+def text_names(manifest):
+    return {name for name in manifest if Path(name).suffix in TEXT_SUFFIXES
+            or Path(name).name in ('stdout', 'stderr')}
+
+
+def audit_text(folder, source, arch):
+    manifest = json.loads((folder / 'manifest.json').read_text())
+    expected = text_names(manifest)
+    actual = {str(path.relative_to(folder)) for path in folder.rglob('*') if path.is_file()}
+    assert actual == expected | {'manifest.json'}, 'missing or extra census text'
+    for name in expected:
+        path = folder / name
+        assert path.resolve().is_relative_to(folder.resolve())
+        with path.open('rb') as stream:
+            assert hashlib.file_digest(stream, 'sha256').hexdigest() == manifest[name], name
+    return audit_records(folder, source, arch)
+
+
+def review(root, source):
+    folder = root / 'reference-count-lookups'
+    report = json.loads((folder / 'report.json').read_text())
+    actual = audit_text(folder, source, report['arch'])
+    receipt = json.loads((root / 'native-audit.json').read_text())
+    assert receipt['source'] == source and receipt['architecture'] == report['arch']
+    assert receipt['result'] == actual
+    return dict(source=source, arch=report['arch'], verification=actual, nativeAuditReceipt=receipt)
+
 
 def audit(folder, source, arch):
     manifest = json.loads((folder / 'manifest.json').read_text())
@@ -20,6 +50,17 @@ def audit(folder, source, arch):
         assert path.resolve().is_relative_to(folder.resolve())
         with path.open('rb') as stream:
             assert hashlib.file_digest(stream, 'sha256').hexdigest() == digest, name
+    report = json.loads((folder / 'report.json').read_text())
+    for row in report['builds']:
+        with (folder / row['path']).open('rb') as stream:
+            header = stream.read(20)
+        assert header[:6] == b'\x7fELF\x02\x01'
+        assert int.from_bytes(header[18:20], 'little') == {'aarch64': 183, 'x86_64': 62}[arch]
+    return audit_records(folder, source, arch)
+
+
+def audit_records(folder, source, arch):
+    manifest = json.loads((folder / 'manifest.json').read_text())
     report = json.loads((folder / 'report.json').read_text())
     assert report['source'] == source and report['arch'] == arch and not report['failures']
     assert report['profileSource'] == 'ee34aa55306e6a095538375a5c70ca1842223e9d'
@@ -38,10 +79,6 @@ def audit(folder, source, arch):
     builds = {}
     for row in report['builds']:
         assert manifest[row['path']] == row['sha256']
-        with (folder / row['path']).open('rb') as stream:
-            header = stream.read(20)
-        assert header[:6] == b'\x7fELF\x02\x01'
-        assert int.from_bytes(header[18:20], 'little') == {'aarch64': 183, 'x86_64': 62}[arch]
         linked = commands[row['command']]
         assert linked['status'] == 0 and linked['stdout'] == linked['stderr'] == ''
         assert Path(linked['command'][-1]).name == Path(row['path']).name

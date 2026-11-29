@@ -103,7 +103,25 @@ now removes the boundary and verifies rejection. Guarded
 `python3 scripts/test-resource-frames.py` passes four tests (0.00 s CPU, 0.13 s
 elapsed). Guarded actionlint passes all three changed workflows (3.34 s CPU,
 6.63 s elapsed). Native exact-count controls, actual collection and independent
-reconstruction remain unrun until the frozen runner dispatch.
+reconstruction are pending in the frozen runner dispatch
+`46214080123` at `a3ee3be0c56f80f8fc308b7e26259a46f851c90a`, jobs
+`141194059870` (ARM64) and `141194060374` (AMD64). Both are queued.
+The source tag remains unchanged while a text export path is prepared.
+That export verifies every original byte/native image first, then reconstructs
+retained text and identifies native verification as a runner receipt. It has
+not yet run against a completed census.
+
+Seven census/shared-helper Python files parse under the guard (0.00 s CPU,
+0.14 s elapsed). Roadmap checks pass 484 link sets (0.37 s CPU, 2.89 s elapsed).
+The first staged whitespace check found an extra blank line in the moved helper;
+it was removed and the guarded check passes (0.00 s CPU, 0.01 s elapsed).
+Explicit source-tag routing passes actionlint (3.30 s CPU, 6.66 s elapsed).
+The new text export parses (0.00 s CPU, 0.14 s elapsed), and its workflow choice
+passes actionlint (3.27 s CPU, 6.52 s elapsed).
+
+PR #282's benchmark job `141191332656` passes; its complete log has no compiler
+diagnostics. Documentation has passed both historical and current CPU retained
+reconstruction and is still running. No full final-head acceptance is claimed.
 
 ## Verified #281 delivery
 
