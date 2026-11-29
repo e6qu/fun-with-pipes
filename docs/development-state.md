@@ -62,6 +62,12 @@ The exporter repair will run from an immutable tag before batching retained
 evidence into the PR head; no native measurement is repeated. The complete new
 production matrix remains in progress; ARM macOS ownership/regular, benchmark
 and documentation gates pass.
+Exporter `240fde10` is tagged `roadmap/proved-free-export-repair-2026-11-29`.
+Its retry `46309249163`, job `141491644003`, remains queued without steps after
+more than fifteen minutes. Move this architecture-neutral byte audit to the
+standard ARM documentation-audit host; original native collection and all
+production-platform requirements remain unchanged. Cancel only the unstarted
+superseded export after publishing the replacement, preserving both attempts.
 The production run `46265018623` at `1de3912c` failed eight native jobs. Benchmarks
 and documentation `46265018628` passed. The failures have three causes:
 
