@@ -1,0 +1,21 @@
+{
+  "recordingSource": "ee34aa55306e6a095538375a5c70ca1842223e9d",
+  "recordingRun": 46210847850,
+  "failedExport": {
+    "run": 46211622687,
+    "job": 141186413031,
+    "source": "0066401a1acb405c500289a2ede171bab2ad901f",
+    "artifact": 15290038851,
+    "bytes": 1491448,
+    "sha256": "773a2ab26369b69cdfd6c39fdd3e5275816290626976eba3d31cf49a82c40e99",
+    "reason": "ARM expanded original archive exceeds aggregate 1 GiB extraction limit; partial export is not complete evidence"
+  },
+  "export": {
+    "run": 46212434200,
+    "job": 141188907925,
+    "artifact": 15290740440,
+    "bytes": 3720430,
+    "sha256": "9cd2fdb5c01fe55d3a4384eb564ba9f3e678d120e1bba7c89f91a45db1580368",
+    "verification": "All original members streamed through SHA-256 and ZIP CRC; native ELF identities checked; text independently reconstructed on runner"
+  }
+}

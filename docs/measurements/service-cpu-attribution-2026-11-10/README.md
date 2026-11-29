@@ -1,5 +1,9 @@
 # Queued service: ownership and cleanup dominate identified CPU work
 
+These are historical profiles from before #276 and #279. Their selected
+resource-lifetime improvements have shipped. Use the [current profiles](../service-cpu-current-2026-11-29/README.md)
+to choose new work; the proposal below records the original decision.
+
 Both native replays pass all sixteen profiles and independently reconstruct all
 32 peer/case outputs, calibration choices, sample periods and attribution rows.
 No program was rerun. The reader repair changes only profiler symbol parsing;

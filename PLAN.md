@@ -58,7 +58,7 @@ Each milestone preserves earlier behavior and coverage. A smaller executable or
 fewer requested operations is evidence, but does not by itself finish a runtime
 performance milestone. Working-memory gains and runtime tradeoffs must be explicit.
 
-## Current work: locate costs after the ownership improvements
+## Current work: investigate repeated reference-count lookup
 
 #270–272 deliver fresh-array stores, captured-map ownership and known callbacks;
 original noisy or unmet milestone 1–3 timing acceptance remains open. #273 and
@@ -118,13 +118,18 @@ The 175 initial executions retain their release-counter failures and fine misses
 All final production, documentation and complete-log gates pass. Do not continue
 changing the memory observer to force a fine-memory qualification.
 
-**Current work: [refresh current executed-cost attribution](docs/measurements/current-service-cpu-costs.md).**
-The earlier CPU shares describe the program before #276/#279. Freeze the current
-source, collect the unchanged four-peer workloads on both native Linux hosts,
-and reconstruct raw samples before selecting another optimization. Preserve
-unknown work and erased phase boundaries. Investigate the same selected mechanism
-in HTTP, then freeze candidate correctness, count, time, memory and compiler-cost
-limits before implementation. These profiles do not repeat timing acceptance.
+**Current evidence: [executed-cost attribution after #276/#279](docs/measurements/service-cpu-current-2026-11-29/README.md).**
+All 64 correctness cases and 32 profiles reconstruct on native Linux ARM64/AMD64.
+Count lookup accounts for 16.5–18.6% and 23.7–25.4% of leaf samples respectively.
+Unknown work and erased phase boundaries remain explicit. The failed aggregate
+export is repaired by streaming original-byte verification; no measurement was
+repeated. Final delivery gates remain pending.
+
+**Next: [investigate repeated last-owner lookup](docs/measurements/reference-count-lookups.md).**
+Count executed typed-destruction paths in the service and HTTP, and inspect
+optimized native code before selecting a production change. Freeze candidate
+correctness, count, time, memory and compiler-cost limits before implementation.
+These profiles do not repeat timing acceptance or establish removable-time shares.
 
 The contemporary 4,096-message full-delivery service takes 13.26–15.73 times C's
 time and 4.00–4.78 times Swift's. Different representations and synchronization matter;

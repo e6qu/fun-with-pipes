@@ -68,6 +68,8 @@ jobs:
         run: python3 docs/measurements/resource-frame-attribution-2026-11-27/read.py
       - name: Retained original service CPU attribution
         run: python3 docs/measurements/service-cpu-attribution-2026-11-10/read.py
+      - name: Reconstruct current service CPU attribution without running workloads
+        run: python3 docs/measurements/service-cpu-current-2026-11-29/read.py
       - name: Retained resource value compiler and application evidence
         run: python3 docs/measurements/resource-value-costs-2026-11-27/read.py
       - name: Retained same-process executable memory evidence

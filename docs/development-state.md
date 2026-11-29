@@ -1,10 +1,11 @@
 # Current work
 
-Updated 2026-11-29. **Current work: refresh service CPU attribution after #276
-and #279**, on `current-service-cpu-costs`, based on merged #281.
+Updated 2026-11-29. **Current work: deliver current service CPU attribution and
+investigate repeated count lookup**, on `current-service-cpu-costs`, based on #281.
 
-**Next: repair the bounded export of completed native collection `46210847850`,
-and reconstruct all observations before selecting another optimization.**
+**Next: complete this batch's final delivery gates, then freeze and execute the
+[repeated count-lookup census](measurements/reference-count-lookups.md) in the
+service and HTTP before selecting a production optimization.**
 [The protocol](measurements/current-service-cpu-costs.md) reuses the existing
 four-peer workloads, sampler and independent audit. No compiler/runtime change
 or new timing acceptance is selected yet. Old CPU shares predate both ownership
@@ -34,8 +35,9 @@ collection-control check after sharing validation with replay passes too
 Guarded historical reconstruction stopped before extraction: the ARM archive
 expands to 108,646,803 bytes, above its 64 MiB local bound. No local bound was
 bypassed. That full check now runs only on GitHub with a fixed 128 MiB per-archive
-budget. Prospective CPU exports use the runner's existing 256 MiB text budget,
-1 GiB original unpacked limit and 20 MiB compressed export limit. No native
+budget. CPU exports retain the runner's existing 256 MiB text budget
+and 20 MiB compressed export limit. The original aggregate extraction limit
+failed and is replaced by the streaming verification below. No native
 images or large recordings are downloaded locally.
 Guarded actionlint passes both changed workflows (3.52 s CPU, 6.99 s elapsed),
 and the updated documentation audit passes all 482 link sets and eight statuses.
@@ -51,8 +53,29 @@ Guarded `python3 scripts/test-service-cpu-collect.py` now passes eight tests,
 including streamed data larger than the text budget, altered native hashes,
 wrong native architecture, unsafe paths and text-budget rejection
 (2.45 s CPU, 4.87 s elapsed). No service measurement is repeated.
-Documentation `46211575868` has passed historical CPU reconstruction and is
-still completing the remaining audit; its final result is pending.
+Documentation `46211575868`, job `141186266712`, passes at `0066401a`, including
+historical CPU reconstruction. Its complete log has no compiler diagnostics;
+reported test failures are intentional runner controls. Corrected export
+`46212434200`, job `141188907925`, passes at `f15a5c3f`: all original bytes are
+verified and all 64 cases / 32 profiles reconstruct from the text view.
+The [retained evidence](measurements/service-cpu-current-2026-11-29/README.md)
+includes both original job logs and the failed/successful export logs.
+Artifact `15290740440` is 3,720,430 bytes, SHA-256
+`9cd2fdb5c01fe55d3a4384eb564ba9f3e678d120e1bba7c89f91a45db1580368`.
+A guarded local check verifies its size/hash/ZIP CRC and retains compact
+summaries (0.00 s sampled CPU, 0.13 s elapsed); no raw native archive is downloaded.
+Count lookup accounts for 16.5–18.6% ARM64 / 23.7–25.4% AMD64 leaf samples.
+Typed destructors contain a second last-owner check, but its executed share,
+native survival and safe removal are unproved. No performance or memory
+acceptance is added. Final-head runner validation remains required.
+
+Final local checks remain serial and guarded: `python3 scripts/check-roadmap.py`
+passes 484 link sets, 106 immutable pairs/tags and eight statuses (0.62 s CPU,
+4.34 s elapsed); actionlint passes the changed numerics/documentation workflows
+(4.01 s CPU, 8.07 s elapsed); `git diff --cached --check` passes (0.01 s CPU,
+0.15 s elapsed). A guarded `git check-ignore` probe confirms nine generated
+paths are ignored and the retained CPU archive, reader and metadata stay
+trackable (0.00 s CPU, 0.14 s elapsed). No ignore-rule change is needed.
 
 ## Verified #281 delivery
 
@@ -86,7 +109,7 @@ historical RSS misses stay open. Stop changing the observer to seek qualificatio
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof and all gates; #280 accounting and #281 resolution diagnostics | Four original RSS limits; refresh current executed costs before choosing the next change |
+| 8 | In progress | #279 constructed-value proof and all gates; #280 accounting and #281 resolution diagnostics; current CPU profiles reconstruct | Four original RSS limits; count repeated last-owner lookups before choosing the next change |
 
 ## Historical receipts and preservation
 
