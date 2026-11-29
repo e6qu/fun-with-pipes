@@ -12,9 +12,12 @@ identities. Do not edit observations to make an old experiment describe new code
 Completed observation: [current service CPU costs](service-cpu-current-2026-11-29/README.md),
 after the two delivered lifetime-ownership improvements. All 64 correctness cases
 and 32 profiles reconstruct. Count lookup is 16.5–18.6% of ARM64 and 23.7–25.4%
-of AMD64 leaf samples. Next, [count repeated last-owner lookups](reference-count-lookups.md)
-in the service and HTTP before selecting a production change. The earlier CPU
-percentages below describe their original implementation.
+of AMD64 leaf samples. The [native lookup census](reference-count-lookups-2026-11-29/README.md)
+reconstructs 60 service/HTTP cases and eight controls. Typed rechecks are
+6.67–8.33% of large-service logical lookup entries and 5.54% in HTTP;
+representative ordinary assembly preserves repeated work. No speedup is inferred.
+Next, prove a narrowly scoped last-owner free and freeze its comparison before
+implementation. The earlier CPU percentages below describe their original implementation.
 
 Completed qualification: [charged-memory peaks](charged-memory-2026-11-28/README.md).
 All 416 corrected executions reconstruct. Both hosts pass coarse calibration and

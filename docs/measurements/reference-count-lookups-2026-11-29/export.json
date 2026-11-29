@@ -1,0 +1,22 @@
+{
+  "recordingSource": "edafeef4d1f9b02105cc3b1f4fc87e16a9f1ac6a",
+  "recordingRun": 46215883560,
+  "failedExport": {
+    "run": 46219836343,
+    "job": 141211856451,
+    "source": "ef9e5e4accd12743a80212981d2f3ca44f7b7ecd",
+    "artifact": 15293412760,
+    "bytes": 9695234,
+    "sha256": "f3611a2a7f9539e8462ee6f58f1f1565e44e9cbd4057928fcb1ad350f661944e",
+    "reason": "AMD64 text contains duplicated disassembly and exceeds the unchanged 64 MiB per-host export budget; partial export is not complete evidence"
+  },
+  "export": {
+    "run": 46220974205,
+    "job": 141215368092,
+    "source": "51b8f82211c360c3e1a6bdf7426abf8348ee6e6a",
+    "artifact": 15293712803,
+    "bytes": 12875520,
+    "sha256": "013d050266e92a49e9ab9b9e7c28804416076ad150cda4ee10e4c36097f705b1",
+    "verification": "All original hashes and native ELF identities checked on runner; exact generated sources and outputs reconstructed; one assembly copy retained with original command-log hash reconstruction; filtered text independently reconstructs"
+  }
+}

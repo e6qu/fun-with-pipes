@@ -125,9 +125,15 @@ Unknown work and erased phase boundaries remain explicit. The failed aggregate
 export is repaired by streaming original-byte verification; no measurement was
 repeated. Final delivery gates remain pending.
 
-**Next: [investigate repeated last-owner lookup](docs/measurements/reference-count-lookups.md).**
-Count executed typed-destruction paths in the service and HTTP, and inspect
-optimized native code before selecting a production change. Freeze candidate
+**Current diagnosis: [native last-owner lookup census](docs/measurements/reference-count-lookups-2026-11-29/README.md).**
+All 60 service/HTTP cases and eight controls reconstruct. Repeated typed checks
+are 6.67–8.33% of large-service logical lookups and 5.54% of HTTP lookups;
+representative ordinary assembly retains the repeated work on both hosts.
+Counts do not predict a speedup. No production optimization is selected yet.
+
+**Next: prove eligibility for a compiler-internal last-owner free.**
+Start with generated bodies without child calls, preserve generic checked
+callers, and review recursive/view and foreign-lifetime boundaries. Freeze candidate
 correctness, count, time, memory and compiler-cost limits before implementation.
 These profiles do not repeat timing acceptance or establish removable-time shares.
 

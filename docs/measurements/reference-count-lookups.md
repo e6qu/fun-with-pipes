@@ -1,5 +1,9 @@
 # Investigate repeated count lookup during typed destruction
 
+The [completed census](reference-count-lookups-2026-11-29/README.md) retains
+60 native cases, eight controls and ordinary assembly on both architectures.
+This document preserves the preparation contract; its collection work is done.
+
 The [current service profiles](service-cpu-current-2026-11-29/README.md) put
 16.5–18.6% of ARM64 and 23.7–25.4% of AMD64 sampled work in `fwp_rc_slot`, which
 locates an allocation's reference count. Investigate redundant lookups before
