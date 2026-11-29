@@ -2,9 +2,11 @@
 
 Updated 2026-11-29. **Current work: deliver the native lookup census.**
 PR [#282](https://github.com/e6qu/fun-with-pipes/pull/282) is verified and merged;
-the continuation is `count-lookup-census`, now incorporating main.
+the continuation is [PR #283](https://github.com/e6qu/fun-with-pipes/pull/283),
+`count-lookup-census`, now incorporating main.
 
-**Next: publish the retained census PR and complete its exact-head gates.**
+**Next: complete #283's exact-head production, documentation and all-host log
+audit gates, then squash-merge with an explicit one-line subject and empty body.**
 The following compiler task is to prove eligibility for
 a narrowly scoped last-owner free and freeze its correctness/count/time/memory/
 compiler-cost comparison before implementation. No production optimization is
@@ -72,6 +74,9 @@ workflow/head has not yet passed its runner gate. Manual documentation run
 `46221698333`, job `141217621078`, is queued at `3a51f60f`. Full reconstruction stays
 on GitHub with a fixed 128 MiB aggregate text bound. Native identity is
 explicitly a runner receipt. New census-branch production gates remain required.
+The initial PR gates `46222114726` / `46222114727` were queued at `465d0973`;
+the final handoff update supersedes that head. Keep the replacement exact-head
+gates and cancel only those stale runs, not the separate retained-reader check.
 
 ## Local checks and repository hygiene
 
