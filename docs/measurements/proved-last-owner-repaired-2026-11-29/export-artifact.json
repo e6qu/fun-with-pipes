@@ -1,0 +1,20 @@
+{
+  "archive_download_url": "https://api.github.com/repos/e6qu/fun-with-pipes/actions/artifacts/15330312980/zip",
+  "created_at": "2026-11-29T21:36:26Z",
+  "digest": "sha256:7861e43938d161ce4a528f90ef33d4824cf2f8ee2ba6c847f9b824635c186ecb",
+  "expired": false,
+  "expires_at": "2027-02-27T21:26:17Z",
+  "id": 15330312980,
+  "name": "proved-free-text",
+  "node_id": "MDg6QXJ0aWZhY3QxNTMzMDMxMjk4MA==",
+  "size_in_bytes": 21098628,
+  "updated_at": "2026-11-29T21:36:26Z",
+  "url": "https://api.github.com/repos/e6qu/fun-with-pipes/actions/artifacts/15330312980",
+  "workflow_run": {
+    "head_branch": "roadmap/proved-free-export-macos-2026-11-29",
+    "head_repository_id": 1400763332,
+    "head_sha": "c24620b79ea3beab05c3028b60b3d73c045d7270",
+    "id": 46312140114,
+    "repository_id": 1400763332
+  }
+}

@@ -132,16 +132,18 @@ are 6.67–8.33% of large-service logical lookups and 5.54% of HTTP lookups;
 representative ordinary assembly retains the repeated work on both hosts.
 Counts do not predict a speedup. The user merged this census in #283.
 
-**Next: resolve the qualified regression in the [last-owner-free candidate](docs/measurements/proved-last-owner-free.md).**
-The proof selects generated bodies without child calls, preserves generic
-checked callers and excludes wrapped recursion. Keep its explicit correctness,
-count, time, memory and compiler-cost limits before accepting the candidate.
-The [retained first comparison](docs/measurements/proved-last-owner-free-2026-11-29/README.md)
-reconstructs exact count/storage savings but finds one qualified AMD64 runtime
-regression (3.16%, above the 2% limit) and fourteen unqualified comparisons.
-The optimization remains unmerged; explain and repair the qualified regression
-before acceptance. Do not rerun unchanged timings or claim a cross-host speedup.
-These profiles do not repeat timing acceptance or establish removable-time shares.
+**Next: finish delivery of the [repaired last-owner release](docs/measurements/proved-last-owner-repaired-2026-11-29/README.md).**
+The generated destructor omits a repeated count lookup only after proving last
+ownership without intervening child calls. Physical small-object release now
+uses the allocator's exact stored reciprocal instead of integer division.
+All 32 service comparisons and six HTTP comparisons qualify and pass the frozen
+limits on both native hosts; two HTTP comparisons remain unresolved. The isolated
+repair takes 1.08–1.33% less time than the unrepaired candidate on AMD64 and
+0.36–0.37% less on ARM64. Exact count/storage and compiler/text/frame limits pass.
+The [first failed comparison](docs/measurements/proved-last-owner-free-2026-11-29/README.md)
+remains retained, including its qualified 3.16% regression and fourteen noisy
+comparisons. Complete the final-head production, documentation and log audits
+before merge. These measurements do not complete earlier memory or peer goals.
 
 The contemporary 4,096-message full-delivery service takes 13.26–15.73 times C's
 time and 4.00–4.78 times Swift's. Different representations and synchronization matter;

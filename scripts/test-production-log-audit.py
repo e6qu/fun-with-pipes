@@ -28,6 +28,26 @@ DOC_LOG = (
 
 
 class ProductionLogs(unittest.TestCase):
+    def test_upload_retry_requires_timed_dns_failure_and_success(self):
+        first = dict(name='first', conclusion='failure', started_at='2026-11-29T20:00:00Z',
+                     completed_at='2026-11-29T20:00:02Z')
+        retry = dict(name='retry', conclusion='success', started_at='2026-11-29T20:00:03Z')
+        job = dict(conclusion='success', steps=[first, retry])
+        dns = b'2026-11-29T20:00:01Z ##[error]Failed to CreateArtifact: Unable to make request: ENOTFOUND'
+        other = b'2026-11-29T20:00:04Z ##[error]unrelated failure'
+        self.assertEqual(AUDIT.recovered_upload_diagnostics([dns, other], job, 'first', 'retry'), [dns])
+        for lines in ([], [other], [dns, dns], [dns.replace(b'20:00:01', b'20:00:04')]):
+            with self.subTest(lines=lines), self.assertRaises(AssertionError):
+                AUDIT.recovered_upload_diagnostics(lines, job, 'first', 'retry')
+        for conclusion in ('failure', 'skipped', None):
+            with self.subTest(retry=conclusion), self.assertRaises(AssertionError):
+                AUDIT.recovered_upload_diagnostics([dns], dict(job, steps=[first, dict(retry, conclusion=conclusion)]), 'first', 'retry')
+        with self.assertRaises(AssertionError):
+            AUDIT.recovered_upload_diagnostics([dns], dict(job, conclusion='failure'), 'first', 'retry')
+        self.assertEqual(AUDIT.recovered_upload_diagnostics([other],
+            dict(job, steps=[dict(first, conclusion='success'), dict(retry, conclusion='skipped')]),
+            'first', 'retry'), [])
+
     def run_audit(self, output, host, *, conclusion, status, source, log):
         jobs = []
         for index, (label, (name, _, _)) in enumerate(AUDIT.CONFIG.items()):

@@ -1,5 +1,9 @@
 # Last-owner final-free comparison: acceptance blocked
 
+The subsequent [source repair and new comparison](../proved-last-owner-repaired-2026-11-29/README.md)
+meet the frozen measurement limits. This report preserves the original failed
+candidate, samples and acceptance outcome.
+
 Use this record to assess the candidate that skips a second count lookup after
 a generated destructor has already proved last ownership. The
 [frozen contract](../proved-last-owner-free.md) limits this proof to whole bodies

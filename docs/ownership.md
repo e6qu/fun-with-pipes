@@ -320,15 +320,23 @@ paths, resource wrappers and generic callers retain the checked free operation.
 WASI removes the count-table entry before physical release, including metadata
 removal in its disabled-free control.
 
-This is an implemented candidate, not verified platform or performance support.
 The [frozen proof and acceptance contract](measurements/proved-last-owner-free.md)
 requires native/WASI fault controls, exact-work comparisons and ordinary timing,
 managed memory, compiler and code-size evidence before delivery.
 The [first comparison](measurements/proved-last-owner-free-2026-11-29/README.md)
-reconstructs exact savings with unchanged managed storage and destructor frames,
-but a qualified AMD64 service case is 3.16% slower against a 2% limit. Native/WASI
-focused fault checks pass at `f8cc8d10`; complete platform gates remain separate.
-The optimization is not accepted for merge while this regression remains.
+retains a qualified 3.16% AMD64 regression. A separately frozen
+[reciprocal repair](measurements/reciprocal-final-free.md) replaces small-object
+physical-release division with the existing exact multiply-and-shift index.
+Exhaustive byte-offset probes cover all forty size classes; native release/reuse
+checks cover all allocation kinds, wide/big cleanup and corrupted metadata.
+Focused native and actual WASI checks pass at `0f021149`.
+
+The [repaired comparison](measurements/proved-last-owner-repaired-2026-11-29/README.md)
+passes all 32 qualified service timings, six qualified HTTP timings and the exact
+count/storage, compiler and text/frame limits. Two HTTP comparisons remain noisy.
+The isolated repair demonstrates benefit on both hosts without changing storage
+or ownership boundaries. Final-head platform and complete-log gates remain a
+separate requirement; the original failed experiment is not reclassified.
 
 ## Checked ARC delivery
 

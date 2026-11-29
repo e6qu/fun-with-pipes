@@ -79,6 +79,11 @@ jobs:
           python3 scripts/read-proved-last-owner-free.py
           --input docs/measurements/proved-last-owner-free-2026-11-29
           --source 5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca
+      - name: Reconstruct repaired last-owner comparison and counterfactual
+        run: >-
+          python3 scripts/read-proved-last-owner-free.py
+          --input docs/measurements/proved-last-owner-repaired-2026-11-29
+          --source 0f021149c821e3294c2ffac65a511656c1897920
       - name: Retained resource value compiler and application evidence
         run: python3 docs/measurements/resource-value-costs-2026-11-27/read.py
       - name: Retained same-process executable memory evidence

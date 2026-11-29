@@ -5,15 +5,23 @@ The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
 `b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
 new branch is `proved-last-owner-free`, published as [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284).
 
-**Next: retain both passing repaired comparisons, then complete the exact-head
-production/docs/log gates and merge. Preserve the original failed comparison.**
+**Next: complete the final-head production/docs/log gates and squash-merge #284.
+The repaired report and CI-upload fix are published together; preserve the original failure.**
 The [reciprocal small-free repair](measurements/reciprocal-final-free.md) freezes
 the next source change and counterfactual before implementation: reuse the
 existing exact slot reciprocal to remove the physical allocator's integer
 division. Keep all original limits and observations. Eight jobs plus docs pass
 on `0bbbf5bf`; Intel macOS ownership job `141430239307` was cancelled mid-shard
-without a test failure or timeout. An isolated retry of that job is requested
-in run `46289693617`. The preceding `f8cc8d10` matrix and docs now both pass.
+without a test failure or timeout. Its isolated retry `141476959641` in run
+`46289693617` passes all native tests and ownership evidence, but the early
+native-corpus upload fails with `ENOTFOUND`. Add the same one-retry policy used
+for individual test logs: keep both attempts visible and fail on a second failure.
+The log auditor accepts only that exact timed DNS diagnostic after a successful
+retry and successful job; all unrelated diagnostics remain failures. Eleven
+focused audit controls pass under `python3 scripts/local-guard.py python3
+scripts/test-production-log-audit.py` (0.09 s CPU, 0.25 s elapsed). Guarded
+`actionlint .github/workflows/ci.yml` passes (0.21 s CPU, 0.39 s elapsed).
+The preceding `f8cc8d10` matrix and docs both pass.
 Preparation is frozen at `da337cdf`, tag
 `roadmap/proved-free-repair-plan-2026-11-29`. The implementation changes only
 the small-free slot index from division to the already stored reciprocal product.
@@ -58,16 +66,43 @@ retained source and stores only the differing bytes when that saves space.
 Every original path still resolves to its original SHA-256; both old whole-source
 and new explicitly versioned packing remain readable. Twelve focused controls
 pass, including changed-middle rejection (0.09 s CPU, 0.54 s elapsed).
-The exporter repair will run from an immutable tag before batching retained
-evidence into the PR head; no native measurement is repeated. The complete new
-production matrix remains in progress; ARM macOS ownership/regular, benchmark
-and documentation gates pass.
 Exporter `240fde10` is tagged `roadmap/proved-free-export-repair-2026-11-29`.
-Its retry `46309249163`, job `141491644003`, remains queued without steps after
-more than fifteen minutes. Move this architecture-neutral byte audit to the
-standard ARM documentation-audit host; original native collection and all
-production-platform requirements remain unchanged. Cancel only the unstarted
-superseded export after publishing the replacement, preserving both attempts.
+Its retry `46309249163`, job `141491644003`, never started after more than fifteen
+minutes and was cancelled after publishing its replacement. Architecture-neutral
+saved-byte export now uses the standard ARM documentation-audit runner at
+`0c9dced6`, tag `roadmap/proved-free-export-arm-2026-11-29`; workflow lint passes
+under the guard (0.00 s CPU, 0.14 s elapsed). Replacement `46310874636`, job
+`141496738367`, likewise remained unstarted and was cancelled after publishing
+macOS export `c24620b7`, tag `roadmap/proved-free-export-macos-2026-11-29`.
+Its lint check passes under the guard (0.00 s CPU, 0.13 s elapsed).
+Run `46312140114`, job `141500709235`, passes and retains the same saved Linux
+bytes on macOS; it does not execute those binaries or establish platform coverage.
+The [repaired report](measurements/proved-last-owner-repaired-2026-11-29/README.md)
+retains 90,408,516 ARM64 / 98,515,586 AMD64 text bytes and a 22,564,443-byte ZIP,
+within all original limits. Artifact `15330312980` is 21,098,628 bytes, SHA-256
+`7861e43938d161ce4a528f90ef33d4824cf2f8ee2ba6c847f9b824635c186ecb`.
+`python3 scripts/local-guard.py python3 /private/tmp/fwp-284-retain-export.py`
+passes download, exact size/hash, outer ZIP CRC and exact native-audit-summary
+comparison (0.18 s CPU, 6.60 s elapsed). Only bounded text was downloaded;
+full reconstruction remains on GitHub. Hardware records identify four Neoverse-N2
+CPUs and four Intel Xeon 6975P-C CPUs. The first AMD64 run used EPYC 9V74;
+only within-experiment ratios and the same-host counterfactual establish benefit.
+The original failed experiment remains retained. Documentation now reconstructs
+both reports. Its workflow lint passes under the guard (0.16 s CPU, 0.25 s elapsed).
+The complete repaired-source production matrix remains in progress; ARM macOS
+ownership/regular, Intel macOS ownership, Linux AMD64, both Windows jobs, benchmark
+and documentation gates pass. Final staged local checks pass:
+`python3 scripts/local-guard.py python3 scripts/check-roadmap.py` verifies
+490 document link sets, 106 immutable preparation records and eight roadmap steps
+(0.35 s CPU, 2.75 s elapsed); guarded staged whitespace passes (0.00 s CPU,
+0.14 s elapsed). A guarded `git diff --quiet 0f021149 -- src runtime tests lib bench`
+passes (0.00 s CPU, 0.01 s elapsed): final compiler/runtime, tests and measured
+programs match the accepted measured source. Final delivery still
+requires all nine production gates, documentation and the complete-log audit at
+the exact final head.
+
+## Original candidate and CI repair history
+
 The production run `46265018623` at `1de3912c` failed eight native jobs. Benchmarks
 and documentation `46265018628` passed. The failures have three causes:
 
@@ -142,13 +177,14 @@ Artifact `15321590441` is 21,024,381 bytes, SHA-256
 Guarded download (0.16 s CPU, 7.30 s elapsed) and size/hash/outer CRC verification
 (0.00 s CPU, 0.13 s elapsed) pass. The bounded text archive is retained; no native
 archive was downloaded locally. Documentation CI now reconstructs the retained
-comparison, including its failed acceptance. After a real repair, require all
-nine exact-head production jobs, documentation and complete-log audit before merge.
+comparison, including its failed acceptance. The separate repaired-source
+comparison and final delivery requirements are recorded in the current section.
 The retained-report update passes guarded `actionlint .github/workflows/roadmap.yml`
 (0.15 s CPU, 0.25 s elapsed) and `python3 scripts/check-roadmap.py`
 (488 link sets, 106 immutable records, eight steps; 0.38 s CPU, 2.90 s elapsed).
-Staged whitespace passes (0.00 s CPU, 0.13 s elapsed). Compiler/runtime and both measured applications
-still match frozen collector source `5e6b78c7` exactly.
+Staged whitespace passed (0.00 s CPU, 0.13 s elapsed). At that report update,
+compiler/runtime and both applications still matched frozen collector `5e6b78c7`;
+the subsequently measured reciprocal repair changes that source explicitly.
 
 Serial local guard checks pass: ten collector/export controls, including inlined-helper and lossless C-source
 packing regressions (0.09 s CPU, 0.63 s elapsed); workflow lint
