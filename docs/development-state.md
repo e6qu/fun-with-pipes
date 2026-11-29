@@ -1,102 +1,107 @@
 # Current work
 
-Updated 2026-11-29. **Current work: deliver current service CPU attribution and
-investigate repeated count lookup**, on `current-service-cpu-costs`, based on #281.
+Updated 2026-11-29. **Current work: deliver the native lookup census.**
+PR [#282](https://github.com/e6qu/fun-with-pipes/pull/282) is verified and merged;
+the continuation is [PR #283](https://github.com/e6qu/fun-with-pipes/pull/283),
+`count-lookup-census`, now incorporating main.
 
-**Next: complete this batch's final delivery gates, then freeze and execute the
-[repeated count-lookup census](measurements/reference-count-lookups.md) in the
-service and HTTP before selecting a production optimization.**
-[The protocol](measurements/current-service-cpu-costs.md) reuses the existing
-four-peer workloads, sampler and independent audit. No compiler/runtime change
-or new timing acceptance is selected yet. Old CPU shares predate both ownership
-improvements and cannot describe current costs.
+**Next: complete #283's exact-head production, documentation and all-host log
+audit gates, then squash-merge with an explicit one-line subject and empty body.**
+The following compiler task is to prove eligibility for
+a narrowly scoped last-owner free and freeze its correctness/count/time/memory/
+compiler-cost comparison before implementation. No production optimization is
+selected or implemented yet.
 
-Local `python3 scripts/local-guard.py git diff --check` initially stopped because
-the sandbox denied process sampling. With sampling permitted, the same bounded
-command passed (0.00 s sampled CPU, 0.14 s elapsed). No limits changed. Focused
-checks remain serial and guarded; full builds, measurements and full gates run
-on GitHub. Existing worktrees and stashes remain intact.
-Guarded `python3 scripts/check-roadmap.py` passes 482 link sets, 106 immutable
-preparation pairs/tags and all eight roadmap statuses (0.64 s sampled CPU,
-4.27 s elapsed).
+## #282 final validation
 
-The frozen source is `ee34aa55`, retained by
-`roadmap/service-cpu-current-2026-11-29`. Both hosts pass sampler capability
-checks and complete all 32 cases and 16 profiles per host. Jobs `141183993640`
-and `141183993749` pass without compiler/profiler diagnostics; package notices
-concern optional manual pages. New audit work explicitly checks the
-recorded sampler settings and supplies a text-only view after full native-byte
-verification on a runner. Guarded `python3 scripts/test-service-cpu-collect.py`
-passes six tests, including six rehashed mutations;
-`python3 scripts/test-service-cpu-samples.py` passes five tests. The repeated
-collection-control check after sharing validation with replay passes too
-(1.38 s sampled CPU, 2.69 s elapsed).
+Production [`46213212981`](https://github.com/e6qu/fun-with-pipes/actions/runs/46213212981),
+attempt 1, passes all nine jobs on the exact head. Documentation `46213213009`,
+job `141191331801`, passes. All complete job logs have been inspected: no
+unexpected compiler diagnostic. macOS has only the recognized Homebrew OpenSSL
+notice; Windows ARM64's unknown-CA diagnostic belongs to the passing deliberate
+untrusted-client test. Documentation's failure text belongs to deliberate controls.
 
-Guarded historical reconstruction stopped before extraction: the ARM archive
-expands to 108,646,803 bytes, above its 64 MiB local bound. No local bound was
-bypassed. That full check now runs only on GitHub with a fixed 128 MiB per-archive
-budget. CPU exports retain the runner's existing 256 MiB text budget
-and 20 MiB compressed export limit. The original aggregate extraction limit
-failed and is replaced by the streaming verification below. No native
-images or large recordings are downloaded locally.
-Guarded actionlint passes both changed workflows (3.52 s CPU, 6.99 s elapsed),
-and the updated documentation audit passes all 482 link sets and eight statuses.
+Partial audit `46217120716`, job `141203644435`, passes regular ARM macOS's
+131 target logs and complete job log. The required all-host audit
+[`46221194081`](https://github.com/e6qu/fun-with-pipes/actions/runs/46221194081),
+job `141216057913`, passes all ten reports: Linux 257 target logs per host,
+regular macOS 131 each, ownership macOS 126 each, Windows 57 logs covering
+155 targets each, plus benchmark/documentation full logs. Audit artifact
+`15293399962` is 1,207,427 bytes, GitHub SHA-256
+`e6b312c1eb152e5a9b9758fb6d88ee10a5b24efdcedb9f4434b2bb6cdc0dac4a`.
+Artifact/source/coverage verification ran on GitHub; no local archive check is claimed.
 
-Export `46211622687`, job `141186413031`, verifies and exports AMD64's 64,028,641
-text bytes, then stops before extracting ARM64 because its original archive
-expands beyond 1 GiB. The partial export is not complete evidence. Preserve this
-failure and both original native artifacts. The repair hashes every archive
-member in 1 MiB blocks and checks native ELF headers without materializing
-recordings/images. Retained text stays below 256 MiB per host; compressed input
-stays below 256 MiB, each streamed member below 1 GiB, and the export below 20 MiB.
-Guarded `python3 scripts/test-service-cpu-collect.py` now passes eight tests,
-including streamed data larger than the text budget, altered native hashes,
-wrong native architecture, unsafe paths and text-budget rejection
-(2.45 s CPU, 4.87 s elapsed). No service measurement is repeated.
-Documentation `46211575868`, job `141186266712`, passes at `0066401a`, including
-historical CPU reconstruction. Its complete log has no compiler diagnostics;
-reported test failures are intentional runner controls. Corrected export
-`46212434200`, job `141188907925`, passes at `f15a5c3f`: all original bytes are
-verified and all 64 cases / 32 profiles reconstruct from the text view.
-The [retained evidence](measurements/service-cpu-current-2026-11-29/README.md)
-includes both original job logs and the failed/successful export logs.
-Artifact `15290740440` is 3,720,430 bytes, SHA-256
-`9cd2fdb5c01fe55d3a4384eb564ba9f3e678d120e1bba7c89f91a45db1580368`.
-A guarded local check verifies its size/hash/ZIP CRC and retains compact
-summaries (0.00 s sampled CPU, 0.13 s elapsed); no raw native archive is downloaded.
-Count lookup accounts for 16.5–18.6% ARM64 / 23.7–25.4% AMD64 leaf samples.
-Typed destructors contain a second last-owner check, but its executed share,
-native survival and safe removal are unproved. No performance or memory
-acceptance is added. Final-head runner validation remains required.
+#282 squash-merged as `1fc63529e5c60b9d5939d8a76fbf8adc1760bb33`. Its actual
+message is exactly one line, with no body/trailers. Its tree equals the tested
+head: `741dcaefecb170d3b535e49464800fd3d3e04b35`. Local main fast-forwarded;
+duplicate postmerge `46221868009` and `46221868052` were cancelled only after
+tree equality. Those cancellations are not gate evidence.
+Merging that squash history into the census branch produced seven overlapping
+conflicts. The incoming tree equals the existing `6ba20fe3` ancestor, so the
+census versions were preserved. Merge `4e7558c6` has the unchanged census tree
+`a73edc8a4c3da2445c416d37214c63cace558077`; frozen tags remain intact.
 
-Final local checks remain serial and guarded: `python3 scripts/check-roadmap.py`
-passes 484 link sets, 106 immutable pairs/tags and eight statuses (0.62 s CPU,
-4.34 s elapsed); actionlint passes the changed numerics/documentation workflows
-(4.01 s CPU, 8.07 s elapsed); `git diff --cached --check` passes (0.01 s CPU,
-0.15 s elapsed). A guarded `git check-ignore` probe confirms nine generated
-paths are ignored and the retained CPU archive, reader and metadata stay
-trackable (0.00 s CPU, 0.14 s elapsed). No ignore-rule change is needed.
+## Completed census and remaining validation
 
-## Verified #281 delivery
+The [retained report](measurements/reference-count-lookups-2026-11-29/README.md)
+records frozen source `edafeef4d1f9b02105cc3b1f4fc87e16a9f1ac6a`, tag
+`roadmap/count-lookups-plain-2026-11-29`, collection `46215883560`, and passing
+native jobs `141199794860` / `141199795122`. All 60 cases and eight controls
+reconstruct, with identical observed counts on both hosts and at O1/O2.
+Large-service typed rechecks are 6.67–8.33% of logical lookups; HTTP is 5.54%.
+Representative ordinary service and HTTP assembly retains the repeated lookup.
+These counts are not speedup estimates or new RSS acceptance.
 
-[PR #281](https://github.com/e6qu/fun-with-pipes/pull/281) squash-merged as
-`f848db300871ed3951cdbd59f1dc0e2a1f99a1c4`. It and tested head
-`2db33b0fef9c337b6ffe946094b0885bf521c78a` have identical tree
-`2edf8cb770976802a9c55de80dfee9fce0a7fc1b`. The actual message is one line,
-with no body or trailers. Local main was fast-forwarded cleanly before this branch.
+Corrected export `46220974205`, job `141215368092`, passes at
+`51b8f82211c360c3e1a6bdf7426abf8348ee6e6a`. Original bytes, native ELF identity,
+exact generated sources, flags and outputs are checked on GitHub before text
+export. The filtered views reconstruct independently. Artifact `15293712803`
+is 12,875,520 bytes, SHA-256
+`013d050266e92a49e9ab9b9e7c28804416076ad150cda4ee10e4c36097f705b1`.
+A guarded local check verifies its size/hash/outer ZIP CRC and retains compact
+evidence (0.36 s CPU, 0.74 s elapsed). No original native archive is downloaded.
 
-- [Production `46193545159`](https://github.com/e6qu/fun-with-pipes/actions/runs/46193545159), attempt 1: all nine jobs pass.
-- [Documentation `46193545214`](https://github.com/e6qu/fun-with-pipes/actions/runs/46193545214), job `141129539799`: pass.
-- [Complete-log audit `46201627461`](https://github.com/e6qu/fun-with-pipes/actions/runs/46201627461), job `141154919701`: all ten reports pass. Linux has 257 logs per host; regular macOS 131 and ownership macOS 126; Windows has 57 logs covering 155 successful started targets per host.
-- Audit artifact `15285738440`: 1,203,047 bytes, GitHub SHA-256 `b70a667f2077b3c36fc82e9c63f7cdd80a9ffabef18bcf70852a5f69a8b2558c`. Source/artifact/coverage checks ran on GitHub; no local archive verification is claimed.
-- Duplicate postmerge `46201879541` and `46201879543` were cancelled after tree equality; cancellations are not gate evidence.
+The initial collection was cancelled while queued because ordinary service
+disassembly incorrectly selected diagnostic mode. The first export verified
+native bytes but exceeded its 64 MiB text budget because disassembly was
+duplicated in the command log. The corrected export retains one copy and
+reconstructs the original command bytes against their original hash. No native
+measurement was repeated and no limit raised. All receipts and original tags
+remain preserved; the partial export is not complete evidence.
 
-The [416 corrected executions](measurements/charged-memory-2026-11-28/README.md)
-qualify coarse calibration on both hosts but fail fine calibration. Copy pairs
-exceed 5% in 28/64 ARM64 and 25/64 AMD64 pairs; no service host/case qualifies
-overall. The [175 initial executions](measurements/charged-memory-first-2026-11-28/README.md)
-retain their two release-counter failures and original fine misses. The four
-historical RSS misses stay open. Stop changing the observer to seek qualification.
+The retained reader is added to the documentation workflow, but that new
+workflow/head has not yet passed its runner gate. Manual documentation run
+`46221698333`, job `141217621078`, is queued at `3a51f60f`. Full reconstruction stays
+on GitHub with a fixed 128 MiB aggregate text bound. Native identity is
+explicitly a runner receipt. New census-branch production gates remain required.
+The initial PR gates `46222114726` / `46222114727` were queued at `465d0973`;
+the final handoff update supersedes that head. Keep the replacement exact-head
+gates and cancel only those stale runs, not the separate retained-reader check.
+
+## Local checks and repository hygiene
+
+All checks are serial, low priority and bounded by
+`python3 scripts/local-guard.py COMMAND...`. Latest meaningful checks:
+
+- `python3 scripts/test-reference-count-lookups.py`: six pass, including source
+  mutations, actual builder flags, export filtering and rehashed assembly
+  rejection (0.10 s CPU, 0.25 s elapsed).
+- `python3 scripts/check-roadmap.py`: 484 link sets, 106 immutable pairs/tags,
+  eight statuses and commit messages pass (0.36 s CPU, 2.74 s elapsed).
+- `actionlint .github/workflows/roadmap.yml`: pass (0.09 s CPU, 0.26 s elapsed).
+- AST parsing of the retained reader: pass (0.00 s CPU, 0.13 s elapsed).
+- Final roadmap recheck after handoff consolidation: pass (0.34 s CPU,
+  2.72 s elapsed); staged whitespace: pass (0.00 s CPU, 0.13 s elapsed).
+- Targeted streaming inspection of ordinary HTTP free-helper assembly: pass
+  (0.36 s CPU, 0.73 s elapsed); full disassembly stays in the retained archive.
+
+The new root directories `/count-lookup-build/` and `/reference-count-lookups/`
+are ignored. A guarded `git check-ignore --no-index` probe checks
+`count-lookup-build/build.log` and
+`reference-count-lookups/fwp-observed-2-diagnostic/program`, with source,
+protocol and retained evidence as negative controls: pass (0.00 s CPU,
+0.13 s elapsed). Existing generated-output rules still pass; retained reports
+remain trackable.
 
 ## Roadmap status
 
@@ -109,13 +114,21 @@ historical RSS misses stay open. Stop changing the observer to seek qualificatio
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof and all gates; #280 accounting and #281 resolution diagnostics; current CPU profiles reconstruct | Four original RSS limits; count repeated last-owner lookups before choosing the next change |
+| 8 | In progress | #279 constructed-value proof; #280 accounting; #281 resolution diagnostics; current CPU profiles and lookup census reconstruct | Four original RSS limits; prove and freeze a bounded last-owner-free candidate |
+
+The [416 corrected memory executions](measurements/charged-memory-2026-11-28/README.md)
+qualify coarse calibration but fail fine calibration. No service host/case
+qualifies for the fine gate. The four historical RSS misses remain open.
+Do not keep changing that observer to seek qualification.
 
 ## Historical receipts and preservation
 
-[The previous handoff](development-receipts-2026-11-28.md) preserves #277–280
-preparation, failures and final receipts. Its old next actions are historical.
+[Today's preparation receipts](development-receipts-2026-11-29.md) preserve
+#282 preparation, intermediate checks, failures, repairs and the verified #281
+delivery. [The earlier receipts](development-receipts-2026-11-28.md) preserve
+#277–280. Their old next actions are historical; this file is the live handoff.
 [Delivery history](roadmap-history.md) and [measurement records](measurements/README.md)
-retain older contracts and observations; they are not a queue to repeat.
+retain older contracts and observations.
+
 Preserve existing worktrees, stash `451bbf713d451f2d62d80fd7676839404875846a`
 and backup `540b0682408d751afb6e439d58a3b887bdcba373`.

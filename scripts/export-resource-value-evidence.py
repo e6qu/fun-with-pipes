@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 
 from resource_value_review import charged, charged_preparation, compiler, counts, executables, http, memory, runtime
+from reference_count_audit import export_text as export_lookups, review as count_lookups
 from service_cpu_archive import extract_text as service_cpu_extract
 from service_cpu_text import review as service_cpu
 
@@ -20,7 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('run', 'source'):
         parser.add_argument('--' + name, required=True)
-    parser.add_argument('--kind', choices=('compiler', 'runtime', 'counts', 'http', 'memory', 'exec-memory', 'charged-memory', 'charged-preparation', 'service-cpu'), required=True)
+    parser.add_argument('--kind', choices=('compiler', 'runtime', 'counts', 'http', 'memory', 'exec-memory', 'charged-memory', 'charged-preparation', 'service-cpu', 'count-lookups'), required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
@@ -48,7 +49,7 @@ def main():
               'counts': 'nested-resource-owners-', 'http': 'http-load-',
               'memory': 'nested-resource-memory-', 'exec-memory': 'exec-memory-',
               'charged-memory': 'charged-memory-', 'charged-preparation': 'charged-memory-',
-              'service-cpu': 'service-cpu-'}[args.kind]
+              'service-cpu': 'service-cpu-', 'count-lookups': 'reference-count-lookups-'}[args.kind]
     artifacts = [row for row in listing['artifacts'] if row['name'].startswith(prefix)]
     assert len(artifacts) in (2, 4), [row['name'] for row in listing['artifacts']]
     index = {}
@@ -78,6 +79,11 @@ def main():
                     assert all((root / name).resolve().is_relative_to(root) for name in contents.namelist())
                     assert contents.testzip() is None
                     contents.extractall(root)
+            if args.kind == 'count-lookups':
+                native = export_lookups(root / 'reference-count-lookups', args.source, arch)
+                (root / 'native-audit.json').write_text(json.dumps(dict(
+                    source=args.source, architecture=arch, result=native,
+                    originalArtifactDigest=artifact['digest']), indent=2) + '\n')
             if args.kind == 'runtime':
                 command = ['python3', 'scripts/audit-nested-resource-time.py', '--input',
                            str(root / 'nested-time-comparison'), '--peers', str(root / 'nested-time-peers')]
@@ -91,14 +97,17 @@ def main():
             review = {'compiler': compiler, 'http': http, 'counts': counts,
                       'runtime': runtime, 'memory': memory, 'exec-memory': executables,
                       'charged-memory': charged, 'charged-preparation': charged_preparation,
-                      'service-cpu': service_cpu}[args.kind](root, args.source)
+                      'service-cpu': service_cpu, 'count-lookups': count_lookups}[args.kind](root, args.source)
             (root / 'reconstructed.json').write_text(json.dumps(review, indent=2) + '\n')
             kept = 0
             for path in sorted(root.rglob('*')):
                 suffixes = (
                     '.json', '.jsonl', '.txt', '.resources', '.stdout', '.stderr', '.log', '.fwp', '.su', '.smaps'
                 ) + (('.c', '.h', '.rs', '.swift', '.config', '.patch', '.sha256') if args.kind == 'service-cpu' else ())
-                if not path.is_file() or path.suffix not in suffixes:
+                if args.kind == 'count-lookups':
+                    suffixes += ('.c', '.h', '.bin')
+                selected_name = args.kind == 'count-lookups' and path.name in ('stdout', 'stderr')
+                if not path.is_file() or (path.suffix not in suffixes and not selected_name):
                     continue
                 data = path.read_bytes()
                 data.decode('utf-8')
@@ -126,7 +135,7 @@ def main():
                 actual = {'compiler': compiler, 'counts': counts, 'runtime': runtime,
                           'memory': memory, 'exec-memory': executables,
                           'charged-memory': charged, 'charged-preparation': charged_preparation,
-                          'service-cpu': service_cpu}[args.kind](root, args.source)
+                          'service-cpu': service_cpu, 'count-lookups': count_lookups}[args.kind](root, args.source)
             assert actual == reconstructed
         print('Every exported text archive reconstructs without native images', flush=True)
     for job in jobs['jobs']:

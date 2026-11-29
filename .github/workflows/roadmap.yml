@@ -56,6 +56,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 -W error::ResourceWarning scripts/test-charged-memory.py
           python3 scripts/test-resource-field-census.py
           python3 scripts/test-resource-frames.py
+          python3 scripts/test-reference-count-lookups.py
           python3 scripts/test-nested-resource-counts.py
           python3 scripts/test-nested-resource-analysis.py
           python3 scripts/test-nested-resource-timing.py
@@ -70,6 +71,8 @@ jobs:
         run: python3 docs/measurements/service-cpu-attribution-2026-11-10/read.py
       - name: Reconstruct current service CPU attribution without running workloads
         run: python3 docs/measurements/service-cpu-current-2026-11-29/read.py
+      - name: Reconstruct native count-lookup census without running workloads
+        run: python3 docs/measurements/reference-count-lookups-2026-11-29/read.py
       - name: Retained resource value compiler and application evidence
         run: python3 docs/measurements/resource-value-costs-2026-11-27/read.py
       - name: Retained same-process executable memory evidence

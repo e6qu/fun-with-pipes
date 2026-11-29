@@ -3,6 +3,8 @@
 /out
 /charged-memory/
 /exec-memory/
+/count-lookup-build/
+/reference-count-lookups/
 /web/fwp.wasm
 /web/examples/
 /.worktrees/
