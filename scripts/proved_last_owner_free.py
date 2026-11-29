@@ -9,6 +9,10 @@ from weak_callback_service import replace_once, unique_fields
 from weak_callback_timing import MINIMUM_NS, ROUNDS
 
 REFERENCE = 'b564657c2e1491dc7816099fd8b4e3f2203f09b8'
+FREE_DIVISION = '        size_t i = (size_t)((uintptr_t)p & (HEAP_CHUNK - 1)) / m->slot;'
+FREE_RECIPROCAL = '''        /* Within a 64 KiB chunk the stored reciprocal gives the exact quotient,
+         * as in fwp_rc_slot; avoid a hardware division on every small free. */
+        size_t i = (size_t)(((uint64_t)((uintptr_t)p & (HEAP_CHUNK - 1)) * m->recip) >> 32);'''
 PREFIX = 'FWP_PROVED_FREE '
 NATIVE_HELPER = '''/* The generated caller's last-owner guard remains valid: no child destruction,
  * allocation, callback or suspension intervenes before this physical release. */
@@ -55,7 +59,7 @@ def selected(source):
     return rows
 
 
-def transform(reference):
+def transform(reference, *, reciprocal_free=False):
     """Independent text expectation; do not infer eligibility from candidate calls."""
     rows = selected(reference)
     ids = {row['function'] for row in rows}
@@ -64,6 +68,8 @@ def transform(reference):
     expected = replace_once(expected, WASM_OLD, WASM_NEW)
     marker = '/* the bytes usable from `v`, the start of a small object of kind 2 or of'
     expected = replace_once(expected, marker, NATIVE_HELPER + marker)
+    if reciprocal_free:
+        expected = replace_once(expected, FREE_DIVISION, FREE_RECIPROCAL)
     return expected, rows
 
 

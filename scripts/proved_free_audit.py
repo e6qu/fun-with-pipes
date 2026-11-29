@@ -34,6 +34,14 @@ def assembly_functions(text, arch):
     return functions
 
 
+def free_without_division(text, arch):
+    """Check the ordinary physical-free implementation, not observer assembly."""
+    assembly_functions(text, arch)
+    body = re.search(r'^[0-9a-f]+ <fwp_mem_free(?:\.[^>]*)?>:\n(.*?)(?=^[0-9a-f]+ <|\Z)', text, re.M | re.S)
+    assert body, 'missing ordinary physical-free disassembly'
+    assert not re.search(r'\t(?:i?div[bwlq]?|[us]div)\s', body[1]), 'small free still divides'
+
+
 def pack_responses(root, manifest):
     """Lossless response deduplication; the original manifest supplies every path."""
     bodies = {}
@@ -85,6 +93,8 @@ def audit(root, source, arch, *, native=True):
     report = json.loads((root / 'report.json').read_text())
     assert (report['source'], report['reference'], report['arch']) == (source, REFERENCE, arch)
     assert not report['failures'], report['failures']
+    repair = report.get('repair')
+    assert repair in (None, 'reciprocal-small-free'), repair
     manifest = json.loads((root / 'manifest.json').read_text())
     packed = response_bodies(root, manifest) if not native else {}
     sources = source_bodies(root, manifest) if not native else {}
@@ -129,7 +139,7 @@ def audit(root, source, arch, *, native=True):
         assert compiler['sha256'] == report['compilers'][label.removesuffix('-copy')]['sha256']
     summary = dict(source=source, arch=arch, counts={}, http={}, text={}, stack={}, timings={}, compiler={}, regressions=[], unresolved=[])
     assert len(report['cases']) == 40 and len(report['timings']) == 20 and len(report['compilerCosts']) == 4
-    assert len(report['builds']) == 14 and len(report['controls']) == 2
+    assert len(report['builds']) == (15 if repair else 14) and len(report['controls']) == 2
     binaries = {row['path']: row for row in report['builds']}
     for row in binaries.values():
         binary = root / row['path']
@@ -147,11 +157,15 @@ def audit(root, source, arch, *, native=True):
             size = commands[row['sizeCommand']]
             assert size['command'][:1] == ['size']
             assert int(size['stdout'].splitlines()[1].split()[0]) == row['textBytes']
-            assembly = commands[row['assemblyCommand']]
-            assert assembly['command'][:3] == ['objdump', '-d', '-l'] and assembly['status'] == 0
-            # GCC may inline the generic free or fold it into an equivalent
-            # helper. Its symbol's presence is not a correctness requirement.
-            assembly_functions(assembly['stdout'], arch)
+            if row['role'] != 'unrepaired':
+                assembly = commands[row['assemblyCommand']]
+                assert assembly['command'][:3] == ['objdump', '-d', '-l'] and assembly['status'] == 0
+                # GCC may inline or fold the checked helper.
+                assembly_functions(assembly['stdout'], arch)
+                if repair and row['application'] == 'service' and row['role'] == 'candidate':
+                    free_without_division(assembly['stdout'], arch)
+            else:
+                assert repair and 'assemblyCommand' not in row
 
     def http(directory, requests, timed=False):
         folder = root / directory
@@ -177,13 +191,16 @@ def audit(root, source, arch, *, native=True):
     for application in ('service', 'http'):
         reference = artifact_bytes(f'{application}-reference.c').decode()
         candidate = artifact_bytes(f'{application}-candidate.c').decode()
-        expected, rows = transform(reference)
+        expected, rows = transform(reference, reciprocal_free=bool(repair))
         assert candidate == expected and rows == report['selected'][application]
         for build in report['builds']:
             if build['application'] != application:
                 continue
             role = build['role']
             original = reference if role == 'reference' else candidate
+            if role == 'unrepaired':
+                assert repair and application == 'service' and not build['observed']
+                original, _ = transform(reference)
             expected_source = boundary(original) if application == 'service' else original
             if build['observed']:
                 expected_source = ownership(expected_source) if application == 'service' else http_observer(expected_source)
@@ -246,7 +263,7 @@ def audit(root, source, arch, *, native=True):
                     ownershipDifferences={key: after['ownership'][key] - before['ownership'][key] for key in before['ownership']})
                 if difference:
                     summary['unresolved'].append(f'HTTP O{level}: scheduling-dependent lookup delta {difference}')
-        plain = {row['role']: row for row in report['builds'] if row['application'] == application and not row['observed']}
+        plain = {row['role']: row for row in report['builds'] if row['application'] == application and not row['observed'] and row['role'] != 'unrepaired'}
         before, after = [plain[role]['textBytes'] for role in ('reference', 'candidate')]
         summary['text'][application] = dict(reference=before, candidate=after, limit=before + max(256, before * .01))
         assert after <= before + max(256, before * .01)
@@ -333,6 +350,34 @@ def audit(root, source, arch, *, native=True):
                 summary['regressions'].append(f'compiler/{key}/{name}')
             if not finding['qualified']:
                 summary['unresolved'].append(f'compiler/{key}/{name}')
+    if repair:
+        assert set(report['repairTimings']) == {'session-1', 'session-2'}
+        summary['repairTimings'] = {}
+        for key, timing in report['repairTimings'].items():
+            assert (timing['population'], timing['mode'], timing['batches']) == (64, 2, 4096)
+            warmups(timing['warmups'])
+            for sample in timing['warmups'] + timing['samples']:
+                role = 'unrepaired' if sample['label'].startswith('reference') else 'candidate'
+                build, = [row for row in report['builds'] if row['application'] == 'service' and row['role'] == role and not row['observed']]
+                expected_path = build['path'] + ('-copy' if sample['label'].endswith('-copy') else '')
+                command = commands[sample['command']]
+                assert command['command'][:3] == ['taskset', '-c', str(report['serviceCpu'])]
+                assert command['command'][3].endswith('/' + expected_path)
+                assert command['command'][-3:] == ['64', '2', '4096']
+                assert command['status'] == 0 and not command['stderr']
+                decoded = decode_output(command['stdout'], 64, 2, 4096)
+                assert sample['durationNs'] == decoded['serviceNs']
+                assert sample['processNs'] == command['elapsedNs'] and sample['maxRssKiB'] == command['maxRssKiB']
+            result = summarize(timing['samples'], 'durationNs')
+            assert result == timing['summary']
+            summary['repairTimings'][key] = result
+            limit = .99 if arch == 'x86_64' else 1.02
+            if not result['qualified']:
+                summary['unresolved'].append('repair/' + key)
+            elif result['candidateOverReference'] > limit:
+                summary['regressions'].append('repair/' + key)
+    else:
+        assert 'repairTimings' not in report
     return summary
 
 
@@ -346,6 +391,7 @@ def main():
     (args.input / 'audit.json').write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2))
     assert not result['regressions'], result['regressions']
+    assert not any(key.startswith('repair/') for key in result['unresolved']), result['unresolved']
 
 
 if __name__ == '__main__':

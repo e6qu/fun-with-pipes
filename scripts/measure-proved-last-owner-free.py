@@ -38,6 +38,7 @@ def main():
         parser.add_argument('--' + name, required=True, type=Path)
     for name in ('source', 'arch', 'cc', 'c-arch'):
         parser.add_argument('--' + name, required=True)
+    parser.add_argument('--repair', choices=['reciprocal-small-free'], required=True)
     args = parser.parse_args()
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
     assert platform.system() == 'Linux' and platform.machine() == args.arch
@@ -51,6 +52,7 @@ def main():
     cpu = min(os.sched_getaffinity(0))
     report = dict(source=args.source, reference=REFERENCE, arch=args.arch, host=platform.uname()._asdict(),
                   affinity=sorted(os.sched_getaffinity(0)), serviceCpu=cpu, settings=vars(args) | {},
+                  repair=args.repair, repairTimings={},
                   compilers={}, builds=[], selected={}, cases={}, controls=[], timings={}, compilerCosts={}, failures=[])
     report['settings'] = {key: str(value) for key, value in vars(args).items()}
     commands = []
@@ -115,8 +117,9 @@ def main():
             size = run(['size', binary], (0, None, ''))
             row['sizeCommand'] = size['index']
             row['textBytes'] = int(size['stdout'].splitlines()[1].split()[0])
-            disassembly = run(['objdump', '-d', '-l', binary], (0, None, ''))
-            row['assemblyCommand'] = disassembly['index']
+            if role != 'unrepaired':
+                disassembly = run(['objdump', '-d', '-l', binary], (0, None, ''))
+                row['assemblyCommand'] = disassembly['index']
             # Keep just one copy of disassembly in the raw command log.
             copy = binary.with_name('program-copy')
             shutil.copy2(binary, copy)
@@ -159,7 +162,7 @@ def main():
             with zipfile.ZipFile(ROOT / 'docs/measurements/reference-count-lookups-2026-11-29/reports.zip') as archive:
                 retained = archive.read(f'reference-count-lookups-{args.arch}/reference-count-lookups/{application}-original.c').decode()
             assert generated['reference'] == retained, 'reference changed from the retained census'
-            expected, rows = transform(generated['reference'])
+            expected, rows = transform(generated['reference'], reciprocal_free=True)
             assert generated['candidate'] == expected, 'candidate changed outside the frozen transformation'
             report['selected'][application] = rows
             ordinary = {}
@@ -192,6 +195,9 @@ def main():
                             assert changed == baseline | {'slots': baseline['slots'] + baseline['fast']}
                         report['controls'].append(dict(variant=variant, command=row['index']))
                         save()
+            if application == 'service':
+                unrepaired, _ = transform(generated['reference'])
+                counterfactual = build(application, boundary(unrepaired), 'unrepaired', False, 2)
             for session in (1, 2):
                 for population, mode in (CASES if application == 'service' else ((64, 0), (256, 0))):
                     key = f'{application}/session-{session}/{population}-{mode}'
@@ -242,6 +248,25 @@ def main():
                 costs['rss'] = summarize(costs['samples'], 'maxRssKiB', compiler=True)
                 print('COMPILER', key, costs['time'], costs['rss'], flush=True)
                 save()
+            if application == 'service':
+                comparison = dict(reference=counterfactual,
+                                  candidate=ordinary['candidate'])
+                comparison.update({role + '-copy': path.with_name('program-copy')
+                                   for role, path in list(comparison.items())})
+                for session in (1, 2):
+                    entry = dict(population=64, mode=2, batches=4096, warmups=[], samples=[])
+                    report['repairTimings'][f'session-{session}'] = entry
+                    for round_number in range(-2, ROUNDS):
+                        for position, label in enumerate(order(round_number + 2 if round_number < 0 else round_number)):
+                            row, decoded = service(comparison[label], 64, 2, 4096)
+                            assert not row['stderr']
+                            sample = dict(command=row['index'], durationNs=decoded['serviceNs'],
+                                          processNs=row['elapsedNs'], maxRssKiB=row['maxRssKiB'],
+                                          round=round_number, position=position, label=label)
+                            entry['warmups' if round_number < 0 else 'samples'].append(sample)
+                    entry['summary'] = summarize(entry['samples'], 'durationNs')
+                    print('REPAIR', session, entry['summary'], flush=True)
+                    save()
         except Exception:
             report['failures'].append(dict(application=application, error=traceback.format_exc()))
             save()

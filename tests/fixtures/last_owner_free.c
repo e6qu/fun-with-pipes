@@ -1,4 +1,50 @@
 /* The harness substitutes the actual generated destructor names. */
+static int probe_small_free(void) {
+    V values[HEAP_CHUNK / 16 + 1];
+    size_t initial = fwp_heap.live;
+    for (unsigned cls = 0; cls < HEAP_NCLS; cls++) {
+        uint32_t size = fwp_heap.slot[cls];
+        uint32_t reciprocal = (uint32_t)((((uint64_t)1 << 32) + size - 1) / size);
+        for (uint64_t offset = 0; offset < HEAP_CHUNK; offset++)
+            if ((offset * reciprocal >> 32) != offset / size) return 244;
+        for (unsigned kind = 0; kind < HEAP_KINDS; kind++) {
+            size_t count = HEAP_CHUNK / size + 1;
+            for (size_t i = 0; i < count; i++) {
+                values[i] = fwp_rc_fresh(PTR(fwp_heap_alloc(size, kind)));
+                *(uint64_t *)(uintptr_t)values[i] = i;
+            }
+            for (size_t i = count; i-- > 0;) {
+                size_t ci;
+                heap_chunk *chunk = fwp_heap_chunk_of((uintptr_t)values[i], &ci);
+                size_t slot = ((uintptr_t)values[i] & (HEAP_CHUNK - 1)) / chunk->slot;
+                uint8_t *counter = chunk->rc ? &chunk->rc[slot] : NULL;
+                if (counter && *counter != 1) return 245;
+                if (*(uint64_t *)(uintptr_t)values[i] != i) return 246;
+                /* Exercise both exact-one and wide-count metadata cleanup. */
+                if (counter && i == 0)
+                    for (unsigned j = 0; j < 300; j++) fwp_rc_dup(values[i]);
+#ifdef PROBE_BAD_RECIPROCAL
+                if (counter && slot != 0) chunk->recip = 0;
+#endif
+                if (counter && i != 0) fwp_rc_free_last(values[i]);
+                else fwp_mem_free((void *)(uintptr_t)values[i]);
+                if (counter && *counter != 0) return 247;
+                V reused = PTR(fwp_heap_alloc(size, kind));
+                if (reused != values[i] || (counter && *counter != 0)) return 248;
+                fwp_mem_free((void *)(uintptr_t)reused);
+            }
+            if (fwp_heap.live != initial || fwp_heap.rc_wide_len != 0) return 249;
+        }
+    }
+    /* Big allocations keep their original count clearing/chunk-release path. */
+    V big = fwp_rc_fresh(PTR(fwp_heap_alloc(HEAP_MAX_SMALL + 1, 0)));
+    uint8_t *counter = fwp_rc_slot(big);
+    if (!counter || *counter != 1) return 250;
+    fwp_rc_free_last(big);
+    if (*counter || fwp_heap.live != initial) return 251;
+    return 0;
+}
+
 int main(void) {
     fwp_heap_start();
     size_t initial = fwp_heap.live;
@@ -53,5 +99,5 @@ int main(void) {
     if (ARR(owner)->d[8] != 8) return 242;
     PROBE_ARRAY(owner);
     if (fwp_heap.live != initial) return 243;
-    return 0;
+    return probe_small_free();
 }

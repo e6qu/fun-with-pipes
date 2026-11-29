@@ -9,16 +9,28 @@ import unittest
 import zipfile
 
 from nested_resource_timing import order
-from proved_last_owner_free import GUARD, compare_counts, instrument, selected, summarize, transform
+from proved_last_owner_free import FREE_DIVISION, FREE_RECIPROCAL, GUARD, compare_counts, instrument, selected, summarize, transform
 from weak_callback_source import boundary
 from nested_resource_counts import instrument as ownership
 from http_ownership_observer import http_run
-from proved_free_audit import assembly_functions, pack_responses, pack_sources, response_bodies, source_bodies
+from proved_free_audit import assembly_functions, free_without_division, pack_responses, pack_sources, response_bodies, source_bodies
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 class FinalFreeControls(unittest.TestCase):
+    def test_repaired_free_disassembly_rejects_retained_division(self):
+        for arch, target, instruction, division in (
+            ('x86_64', 'elf64-x86-64', '48 0f af c1\timul %rcx,%rax', '48 f7 f1\tdiv %rcx'),
+            ('aarch64', 'elf64-littleaarch64', '9b017c00\tmul x0, x0, x1', '9ac10800\tudiv x0, x0, x1'),
+        ):
+            text = f'program: file format {target}\nDisassembly of section .text:\n0000000000001000 <fwp_mem_free>:\n    1000:\t{instruction}\n0000000000001100 <fwp_drop1>:\n'
+            free_without_division(text, arch)
+            with self.assertRaises(AssertionError):
+                free_without_division(text.replace(instruction, division), arch)
+            with self.assertRaises(AssertionError):
+                free_without_division(text.replace('<fwp_mem_free>', '<unrelated>'), arch)
+
     def test_source_pack_preserves_duplicates_and_rejects_modified_bodies(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -64,6 +76,10 @@ class FinalFreeControls(unittest.TestCase):
         with zipfile.ZipFile(ROOT / 'docs/measurements/reference-count-lookups-2026-11-29/reports.zip') as archive:
             source = archive.read('reference-count-lookups-x86_64/reference-count-lookups/service-original.c').decode()
         candidate, rows = transform(source)
+        repaired, repaired_rows = transform(source, reciprocal_free=True)
+        self.assertEqual(repaired_rows, rows)
+        self.assertEqual(repaired, candidate.replace(FREE_DIVISION, FREE_RECIPROCAL))
+        self.assertNotEqual(repaired, candidate)
         self.assertGreater(len(rows), 1)
         self.assertNotEqual(source, candidate)
         self.assertEqual(candidate.count('static void fwp_rc_free_last(V v) {'), 1)

@@ -82,6 +82,7 @@ jobs:
           --reference proved-free-build/reference-compiler --candidate proved-free-build/candidate
           --output proved-free-evidence --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
           --cc gcc --c-arch "${{ matrix.c_arch }}"
+          --repair reciprocal-small-free
       - name: Independently reconstruct and enforce qualified limits
         run: >-
           python3 scripts/audit-proved-last-owner-free.py

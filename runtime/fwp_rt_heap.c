@@ -535,7 +535,9 @@ static void fwp_mem_free(void *p) {
     if (!m) return;
     if (m->type == HEAP_SMALL) {
         heap_list *l = &fwp_heap.lists[m->leaf][m->cls];
-        size_t i = (size_t)((uintptr_t)p & (HEAP_CHUNK - 1)) / m->slot;
+        /* Within a 64 KiB chunk the stored reciprocal gives the exact quotient,
+         * as in fwp_rc_slot; avoid a hardware division on every small free. */
+        size_t i = (size_t)(((uint64_t)((uintptr_t)p & (HEAP_CHUNK - 1)) * m->recip) >> 32);
         if (m->rc) fwp_rc_clear_slot(&m->rc[i]);
         *(uintptr_t *)p = ~(uintptr_t)l->free;
         l->free = (char *)p;

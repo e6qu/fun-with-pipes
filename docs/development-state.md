@@ -5,8 +5,8 @@ The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
 `b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
 new branch is `proved-last-owner-free`, published as [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284).
 
-**Next: diagnose and repair the qualified AMD64 expiration regression before
-accepting the optimization. Preserve the saved measurements and passing CI fixes.**
+**Next: verify and measure the reciprocal release repair on GitHub, then complete
+the exact-head production/docs/log gates. Preserve the original failed comparison.**
 The [reciprocal small-free repair](measurements/reciprocal-final-free.md) freezes
 the next source change and counterfactual before implementation: reuse the
 existing exact slot reciprocal to remove the physical allocator's integer
@@ -14,6 +14,21 @@ division. Keep all original limits and observations. Eight jobs plus docs pass
 on `0bbbf5bf`; Intel macOS ownership job `141430239307` was cancelled mid-shard
 without a test failure or timeout. An isolated retry of that job is requested
 in run `46289693617`. The preceding `f8cc8d10` matrix and docs now both pass.
+Preparation is frozen at `da337cdf`, tag
+`roadmap/proved-free-repair-plan-2026-11-29`. The implementation changes only
+the small-free slot index from division to the already stored reciprocal product.
+Native probes now exhaust all offsets for all forty classes, free/reuse every
+class and allocation kind, cover wide/big cleanup and reject a corrupted actual
+reciprocal. Local source/assembly/acceptance controls pass (eleven tests,
+0.12 s CPU, 0.62 s elapsed); guarded Rust formatting passes (0.00 s CPU,
+0.14 s elapsed). Native checks and repair timing are not yet claimed.
+The collector keeps the original reference, limits and workloads and adds an
+explicit unrepaired-candidate counterfactual for the originally failing input.
+Its reader retains the original transformation for the first saved report.
+Guarded repair workflow lint and four Python AST checks pass (each 0.00 s CPU,
+0.13 s elapsed), as do the roadmap audit (489 link sets, 106 immutable records,
+eight steps; 0.36 s CPU, 2.87 s elapsed) and staged whitespace (0.00 s CPU,
+0.01 s elapsed). No local compiler build or performance measurement ran.
 The production run `46265018623` at `1de3912c` failed eight native jobs. Benchmarks
 and documentation `46265018628` passed. The failures have three causes:
 
@@ -40,8 +55,8 @@ change is part of this CI repair.
 Focused run `46288109968`, job `141425281443`, passes at `f8cc8d10`: native
 ownership, actual WASI storage/count metadata and all twelve `arc_execution` /
 `ad_tape_scopes` tests pass. Complete focused logs contain no compiler warnings
-or failing tests. Production `46288115191` and docs `46288115016` are still
-delivery checks in progress; they do not override failed performance acceptance.
+or failing tests. Production `46288115191` and docs `46288115016` both pass;
+they do not override the original failed performance acceptance.
 
 The proof/limits remain frozen at `a81d969c`, tag
 `roadmap/proved-last-owner-free-2026-11-29`. Collector source is `5e6b78c7`, tag

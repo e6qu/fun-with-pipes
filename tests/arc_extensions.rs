@@ -93,8 +93,14 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
     );
     assert_ne!(missing_guard, measured);
     assert_ne!(missing_free, measured);
+    let wrong_reciprocal = format!("#define PROBE_BAD_RECIPROCAL\n{measured}");
     for opt in ["-O1", "-O2"] {
-        for (source, status) in [(&measured, 0), (&missing_guard, 231), (&missing_free, 233)] {
+        for (source, status) in [
+            (&measured, 0),
+            (&missing_guard, 231),
+            (&missing_free, 233),
+            (&wrong_reciprocal, 247),
+        ] {
             let binary = dir.join("probe.exe");
             fwp::cgen::compile_c(source, &binary, opt).unwrap();
             let actual = Command::new(binary).output().unwrap();
