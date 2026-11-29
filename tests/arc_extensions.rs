@@ -34,21 +34,10 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
         assert_eq!(actual.stdout, reference.stdout, "{opt}");
         assert!(actual.stderr.is_empty(), "{actual:?}");
     }
-    // Exported boundaries force these descriptors even when main specializes.
+    // One exported boundary forces these descriptors even when main specializes.
     checked(
         Command::new(env!("CARGO_BIN_EXE_fwp"))
-            .args([
-                "build",
-                "--emit-c",
-                "--fn",
-                "keep-pair",
-                "--fn",
-                "keep-mixed",
-                "--fn",
-                "keep-list",
-                "--fn",
-                "keep-array",
-            ])
+            .args(["build", "--emit-c", "--fn", "probe-entry"])
             .arg(&input)
             .arg("-o")
             .arg(&cfile),
