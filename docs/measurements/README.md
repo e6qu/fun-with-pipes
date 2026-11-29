@@ -9,7 +9,12 @@ identities. Do not edit observations to make an old experiment describe new code
 
 ## Current diagnosis
 
-Current qualification: [charged-memory peaks](charged-memory-2026-11-28/README.md).
+Next observation: [current service CPU costs](current-service-cpu-costs.md),
+after the two delivered lifetime-ownership improvements. Freeze the current
+source and reconstruct both native collections before selecting another change.
+The earlier CPU percentages below describe their original implementation.
+
+Completed qualification: [charged-memory peaks](charged-memory-2026-11-28/README.md).
 All 416 corrected executions reconstruct. Both hosts pass coarse calibration and
 fail fine calibration; none of sixteen service host/cases qualifies for a fine
 gate. [The 175 initial executions](charged-memory-first-2026-11-28/README.md)

@@ -11,6 +11,38 @@ records. This index explains what changed and which claims remain unproved.
 Historical milestone codes refer to their original contracts, not current tasks.
 [The current milestones](../PLAN.md#milestones) supersede those old queues.
 
+## Charged-memory resolution (PR #281)
+
+[PR #281](https://github.com/e6qu/fun-with-pipes/pull/281) adds bounded cgroup
+observations and native failure controls. [All 416 corrected executions](measurements/charged-memory-2026-11-28/README.md)
+reconstruct: both hosts qualify coarse calibration but fail fine calibration,
+and none of the sixteen service host/cases qualifies for a fine-memory gate.
+The initial 175 executions preserve both release-counter failures. All final
+production, documentation and complete-log gates pass. The four original RSS
+misses remain open; this is measurement qualification, not a runtime improvement.
+
+## Executable RSS accounting (PR #280)
+
+[PR #280](https://github.com/e6qu/fun-with-pipes/pull/280) follows the same
+process through fork/exec/exit and compares its recorded high-water mark with
+actual terminal page residency. [The 512-execution diagnostic](measurements/executable-rss-2026-11-28/README.md)
+finds GNU time below terminal residency in 254/256 traced executions; ordinary
+identical copies differ by over 5% in 42/128 pairs. All final gates pass. These
+later observations do not explain or replace the original memory misses.
+
+## Constructed-value lifetime protection and toolchain repairs (PR #278–279)
+
+[PR #278](https://github.com/e6qu/fun-with-pipes/pull/278) completes checkout
+recovery and ignore rules, fixes a Rust lint and selects the matching native
+Windows AMD64 compiler/header pair. [PR #279](https://github.com/e6qu/fun-with-pipes/pull/279)
+preserves enclosing resource protection through constructed values and known
+partial captures. [Measurements](measurements/resource-value-costs-2026-11-27/README.md)
+pass all 32 service timing comparisons, taking 5–16% less large-case time, and
+all 64 repaired compiler-cost comparisons. Four process-RSS limits remain open.
+Both PRs pass all final production, documentation and complete-log gates.
+[Historical receipts](development-receipts-2026-11-28.md) preserve exact IDs,
+initial failures and repairs, including the cached type-classification repair.
+
 ## Remaining resource-lifetime costs (PR #277)
 
 [PR #277](https://github.com/e6qu/fun-with-pipes/pull/277) delivers diagnostic
