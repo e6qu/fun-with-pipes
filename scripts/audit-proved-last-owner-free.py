@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Reconstruct native final-free evidence from commands, bytes and complete samples."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+
+from http_load import REQUEST, response_ok
+from http_ownership_observer import http_observer
+from nested_resource_counts import decode as ownership_counts, instrument as ownership
+from proved_last_owner_free import REFERENCE, compare_counts, decode, instrument, summarize, transform
+from weak_callback_service import CASES
+from weak_callback_source import boundary
+from weak_callback_timing import decode_output, select_pilot
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def audit(root, source, arch):
+    report = json.loads((root / 'report.json').read_text())
+    assert (report['source'], report['reference'], report['arch']) == (source, REFERENCE, arch)
+    assert not report['failures'], report['failures']
+    manifest = json.loads((root / 'manifest.json').read_text())
+    for path, checksum in manifest.items():
+        assert not Path(path).is_absolute() and '..' not in Path(path).parts
+        assert digest(root / path) == checksum, path
+    assert {'report.json', 'commands.jsonl'} <= manifest.keys()
+    commands = [json.loads(line) for line in (root / 'commands.jsonl').read_text().splitlines()]
+    for index, command in enumerate(commands):
+        assert command['index'] == index
+        assert command['status'] in (0, 79)
+    for label, compiler in report['compilers'].items():
+        assert digest(root / compiler['path']) == compiler['sha256']
+        assert compiler['sha256'] == report['compilers'][label.removesuffix('-copy')]['sha256']
+    summary = dict(source=source, arch=arch, counts={}, http={}, text={}, stack={}, timings={}, compiler={}, regressions=[], unresolved=[])
+    assert len(report['cases']) == 40 and len(report['timings']) == 20 and len(report['compilerCosts']) == 4
+    assert len(report['builds']) == 14 and len(report['controls']) == 2
+    binaries = {row['path']: row for row in report['builds']}
+    for row in binaries.values():
+        binary = root / row['path']
+        assert digest(binary) == row['sha256']
+        with binary.open('rb') as stream:
+            header = stream.read(20)
+        assert header[:6] == b'\x7fELF\x02\x01' and int.from_bytes(header[18:20], 'little') == {'aarch64': 183, 'x86_64': 62}[arch]
+        for index in row['commands']:
+            command = commands[index]
+            assert command['status'] == 0 and not command['stdout'] and not command['stderr']
+            assert '-fno-lto' in command['command']
+        if not row['observed']:
+            assert digest(binary.with_name('program-copy')) == row['sha256']
+            size = commands[row['sizeCommand']]
+            assert size['command'][:1] == ['size']
+            assert int(size['stdout'].splitlines()[1].split()[0]) == row['textBytes']
+            assembly = commands[row['assemblyCommand']]
+            assert assembly['command'][:3] == ['objdump', '-d', '-l'] and assembly['status'] == 0
+            assert '<fwp_rc_free_obj' in assembly['stdout'] and 'fwp_drop' in assembly['stdout']
+
+    def http(directory, requests, timed=False):
+        folder = root / directory
+        command = json.loads((folder / 'command.json').read_text())
+        assert command['status'] == 0 and command['requests'] == command['responses'] == requests
+        assert (folder / 'request.bin').read_bytes() == REQUEST
+        assert not (folder / 'stdout').read_bytes()
+        for index in range(requests):
+            assert response_ok((folder / f'response-{index}.bin').read_bytes())
+        text = (folder / 'stderr').read_text()
+        assert 'stopped\n' in text
+        if timed:
+            assert 'FWP_HTTP_TOTAL ' not in text and 'FWP_PROVED_FREE ' not in text
+            assert all(type(command[key]) is int and command[key] > 0 for key in ('startupNs', 'loopNs', 'shutdownNs', 'maxRssKiB'))
+        return command, text
+
+    for application in ('service', 'http'):
+        reference = (root / f'{application}-reference.c').read_text()
+        candidate = (root / f'{application}-candidate.c').read_text()
+        expected, rows = transform(reference)
+        assert candidate == expected and rows == report['selected'][application]
+        for build in report['builds']:
+            if build['application'] != application:
+                continue
+            role = build['role']
+            original = reference if role == 'reference' else candidate
+            expected_source = boundary(original) if application == 'service' else original
+            if build['observed']:
+                expected_source = ownership(expected_source) if application == 'service' else http_observer(expected_source)
+                expected_source = instrument(expected_source, application, rows, role != 'reference')
+                if role in ('missing-free', 'extra-lookup'):
+                    marker = 'static void fwp_rc_free_last(V v) {'
+                    expected_source = expected_source.replace(marker, marker + (' return;' if role == 'missing-free' else ' (void)fwp_rc_slot(v);'))
+            folder = (root / build['path']).parent
+            assert (folder / ('factory.c' if application == 'service' else 'main.c')).read_text() == expected_source
+            compile_command = commands[build['commands'][0]]['command']
+            for flag in ('-O' + str(build['level']), '-march=' + report['settings']['c_arch'], '-fno-lto', '-ffp-contract=off', '-fstack-usage'):
+                assert flag in compile_command, (flag, compile_command)
+            if application == 'service':
+                assert '-DSERVICE_DIAGNOSTIC=' + str(int(build['observed'])) in compile_command
+        for role in ('reference', 'candidate'):
+            for level in (1, 2):
+                for population, mode in (CASES if application == 'service' else ((64, 0), (256, 0))):
+                    key = f'{application}/{role}/O{level}/{population}-{mode}'
+                    entry = report['cases'][key]
+                    if application == 'service':
+                        command = commands[entry['command']]
+                        assert command['status'] == 0
+                        assert command['command'][-3:] == [str(population), str(mode), '1']
+                        decode_output(command['stdout'], population, mode, 1)
+                        text = command['stderr']
+                        owner = ownership_counts(text.splitlines()[0])
+                    else:
+                        _, text = http(entry['directory'], population)
+                        line, = [line.removeprefix('FWP_HTTP_TOTAL ') for line in text.splitlines() if line.startswith('FWP_HTTP_TOTAL ')]
+                        owner = ownership_counts(line)
+                    assert entry['ownership'] == owner
+                    assert entry['counts'] == decode(text, rows, role == 'candidate')
+        if application == 'service':
+            for population, mode in CASES:
+                comparisons = []
+                for level in (1, 2):
+                    entries = [report['cases'][f'service/{role}/O{level}/{population}-{mode}'] for role in ('reference', 'candidate')]
+                    comparisons.append(compare_counts(*entries))
+                assert comparisons[0] == comparisons[1]
+                summary['counts'][f'{population}-{mode}'] = comparisons[0]
+        else:
+            for level in (1, 2):
+                slopes = {}
+                for role in ('reference', 'candidate'):
+                    low, high = [report['cases'][f'http/{role}/O{level}/{population}-0'] for population in (64, 256)]
+                    slopes[role] = dict(ownership={key: high['ownership'][key] - low['ownership'][key] for key in low['ownership']},
+                                        counts={key: high['counts'][key] - low['counts'][key] for key in ('slots', 'last', 'fast')},
+                                        typed=[b - a for a, b in zip(low['counts']['typed'], high['counts']['typed'])])
+                before, after = slopes['reference'], slopes['candidate']
+                for key in ('requests', 'requestedBytes'):
+                    assert before['ownership'][key] == after['ownership'][key], (key, slopes)
+                assert before['typed'] == after['typed'], slopes
+                saved = sum(before['typed'])
+                difference = before['counts']['slots'] - after['counts']['slots'] - saved
+                assert before['counts']['last'] - after['counts']['last'] == saved
+                assert after['counts']['fast'] == saved
+                summary['http'][f'O{level}'] = dict(requestDelta=192, slopes=slopes,
+                    lookupDeltaBeyondRemovedRechecks=difference,
+                    ownershipDifferences={key: after['ownership'][key] - before['ownership'][key] for key in before['ownership']})
+                if difference:
+                    summary['unresolved'].append(f'HTTP O{level}: scheduling-dependent lookup delta {difference}')
+        plain = {row['role']: row for row in report['builds'] if row['application'] == application and not row['observed']}
+        before, after = [plain[role]['textBytes'] for role in ('reference', 'candidate')]
+        summary['text'][application] = dict(reference=before, candidate=after, limit=before + max(256, before * .01))
+        assert after <= before + max(256, before * .01)
+        stacks = {}
+        for role, build in plain.items():
+            frames = {}
+            for path in (root / build['path']).parent.glob('*.su'):
+                for line in path.read_text().splitlines():
+                    fields = line.split('\t')
+                    name = fields[0].rsplit(':', 1)[-1]
+                    if re.fullmatch(r'fwp_drop\d+(?:\..*)?', name):
+                        name = name.split('.')[0]
+                        frames[name] = max(frames.get(name, 0), int(fields[1]))
+            assert frames, (application, role)
+            stacks[role] = frames
+        summary['stack'][application] = stacks
+        for name, frame in stacks['candidate'].items():
+            if name not in stacks['reference']:
+                summary['unresolved'].append(f'{application}: new emitted destructor frame {name}={frame} requires alias inspection')
+            else:
+                assert frame <= stacks['reference'][name], (application, name, stacks)
+    for control in report['controls']:
+        command = commands[control['command']]
+        if control['variant'] == 'missing-free':
+            assert command['status'] == 79 and command['stderr'] == 'service storage not released\n' and not command['stdout']
+        else:
+            assert control['variant'] == 'extra-lookup' and command['status'] == 0
+            row = decode(command['stderr'], report['selected']['service'], True)
+            baseline = report['cases']['service/candidate/O2/64-0']['counts']
+            assert row == baseline | {'slots': baseline['slots'] + baseline['fast']}
+    for key, timing in report['timings'].items():
+        application, _, case = key.split('/')
+        population, mode = map(int, case.split('-'))
+        if application == 'service':
+            assert timing['batches'] == select_pilot(timing['pilot'], population, mode)
+            for pilot in timing['pilot']:
+                assert pilot['stdout'] == commands[pilot['command']]['stdout']
+        else:
+            assert timing['batches'] == 1 and not timing['pilot']
+        assert len(timing['warmups']) == 8
+        for sample in timing['warmups'] + timing['samples']:
+            role = sample['label'].removesuffix('-copy')
+            build, = [row for row in report['builds'] if row['application'] == application and row['role'] == role and not row['observed']]
+            expected_path = build['path'] + ('-copy' if sample['label'].endswith('-copy') else '')
+            if application == 'service':
+                command = commands[sample['command']]
+                assert command['command'][3].endswith('/' + expected_path)
+                assert command['status'] == 0 and not command['stderr']
+                decoded = decode_output(command['stdout'], population, mode, timing['batches'])
+                assert sample['durationNs'] == decoded['serviceNs']
+                assert sample['processNs'] == command['elapsedNs'] and sample['maxRssKiB'] == command['maxRssKiB']
+                assert command['command'][:3] == ['taskset', '-c', str(report['serviceCpu'])]
+            else:
+                command, _ = http(sample['directory'], population, timed=True)
+                assert command['command'][0].endswith('/' + expected_path)
+                assert sample['durationNs'] == command['loopNs'] and sample['maxRssKiB'] == command['maxRssKiB']
+                assert sample['startupNs'] == command['startupNs'] and sample['shutdownNs'] == command['shutdownNs']
+        result = summarize(timing['samples'], 'durationNs')
+        assert result == timing['summary']
+        summary['timings'][key] = result
+        if result['regression']:
+            summary['regressions'].append(key)
+        if not result['qualified']:
+            summary['unresolved'].append(key)
+    for key, costs in report['compilerCosts'].items():
+        assert len(costs['warmups']) == 8
+        for sample in costs['warmups'] + costs['samples']:
+            command = commands[sample['command']]
+            assert command['status'] == 0 and not command['stdout'] and not command['stderr']
+            assert sample['durationNs'] == command['elapsedNs'] and sample['maxRssKiB'] == command['maxRssKiB']
+            assert '--emit-c' in command['command']
+            assert command['command'][0].endswith('/' + report['compilers'][sample['label']]['path'])
+        result = {name: summarize(costs['samples'], metric, compiler=True)
+                  for name, metric in (('time', 'durationNs'), ('rss', 'maxRssKiB'))}
+        assert all(result[name] == costs[name] for name in result)
+        summary['compiler'][key] = result
+        for name, finding in result.items():
+            if finding['regression']:
+                summary['regressions'].append(f'compiler/{key}/{name}')
+            if not finding['qualified']:
+                summary['unresolved'].append(f'compiler/{key}/{name}')
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--input', type=Path, required=True)
+    parser.add_argument('--source', required=True)
+    parser.add_argument('--arch', required=True)
+    args = parser.parse_args()
+    result = audit(args.input, args.source, args.arch)
+    (args.input / 'audit.json').write_text(json.dumps(result, indent=2) + '\n')
+    print(json.dumps(result, indent=2))
+    assert not result['regressions'], result['regressions']
+
+
+if __name__ == '__main__':
+    main()

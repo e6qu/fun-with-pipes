@@ -284,10 +284,15 @@ main = [
                 assert!(actual.stderr.is_empty(), "{actual:?}");
             }
             // Omitting physical freeing must fail the same live-storage ledger.
-            let omitted = measured.replace(
-                "static void fwp_rc_free_obj(V v) {",
-                "static void fwp_rc_free_obj(V v) { return;",
-            );
+            let omitted = measured
+                .replace(
+                    "static void fwp_rc_free_obj(V v) {",
+                    "static void fwp_rc_free_obj(V v) { return;",
+                )
+                .replace(
+                    "static void fwp_rc_free_last(V v) {",
+                    "static void fwp_rc_free_last(V v) { return;",
+                );
             assert_ne!(omitted, measured);
             let binary = dir.join(format!("{name}-{stack}-omitted"));
             fwp::cgen::compile_c(&omitted, &binary, "-O1").unwrap();

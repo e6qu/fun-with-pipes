@@ -308,6 +308,23 @@ Long-chain destruction uses iterative release where supported so that dropping
 large lists or wrapped chains need not recurse through one C frame per node.
 This is separate from optimizing a program's recursive function calls.
 
+## Proved final frees under evaluation
+
+The current candidate avoids a second count lookup when a generated destructor's
+entry guard already proves exactly one owner and no child destruction, allocation,
+callback or suspension intervenes. It uses the existing physical allocator and
+slot clearing. Shared, wide-count, uncounted and unmanaged values still pass
+through the same entry guard. Direct-tail loops guard every new node; array views
+guard their backing owner separately. Bodies with child calls, wrapped recursive
+paths, resource wrappers and generic callers retain the checked free operation.
+WASI removes the count-table entry before physical release, including metadata
+removal in its disabled-free control.
+
+This is an implemented candidate, not verified platform or performance support.
+The [frozen proof and acceptance contract](measurements/proved-last-owner-free.md)
+requires native/WASI fault controls, exact-work comparisons and ordinary timing,
+managed memory, compiler and code-size evidence before delivery.
+
 ## Checked ARC delivery
 
 ### Native executables and services

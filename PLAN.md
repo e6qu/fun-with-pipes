@@ -58,7 +58,7 @@ Each milestone preserves earlier behavior and coverage. A smaller executable or
 fewer requested operations is evidence, but does not by itself finish a runtime
 performance milestone. Working-memory gains and runtime tradeoffs must be explicit.
 
-## Current work: investigate repeated reference-count lookup
+## Current work: prove and measure last-owner final frees
 
 #270–272 deliver fresh-array stores, captured-map ownership and known callbacks;
 original noisy or unmet milestone 1–3 timing acceptance remains open. #273 and
@@ -132,7 +132,7 @@ are 6.67–8.33% of large-service logical lookups and 5.54% of HTTP lookups;
 representative ordinary assembly retains the repeated work on both hosts.
 Counts do not predict a speedup. The user merged this census in #283.
 
-**Next: implement and measure the [frozen last-owner-free proof](docs/measurements/proved-last-owner-free.md).**
+**Next: verify and measure the [frozen last-owner-free proof](docs/measurements/proved-last-owner-free.md).**
 Select generated bodies without child calls, preserve generic checked callers,
 and keep wrapped recursion outside the proof. Follow the explicit correctness,
 count, time, memory and compiler-cost limits before accepting the candidate.

@@ -5,16 +5,31 @@ The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
 `b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
 new branch is `proved-last-owner-free`.
 
-**Next: run the focused last-owner-free probes on GitHub and finish the frozen
-[comparison collector](measurements/proved-last-owner-free.md) before measuring.**
+**Next: collect the frozen native comparison, fix any probe or acceptance failures,
+and retain the evidence before final delivery gates.**
 Only entire generated bodies without child calls are eligible; direct tail loops
-repeat the entry guard, and wrapped recursion remains checked. The narrow compiler/runtime selection and native/WASI probes are implemented,
-but no correctness or performance acceptance is claimed yet. The contract is committed/tagged before
-production edits, and the collector must be frozen before native observations.
+repeat the entry guard, and wrapped recursion remains checked. The compiler/runtime
+selection, native/WASI probes and comparison collector are implemented. No runtime
+correctness or performance acceptance is claimed yet.
 
-Focused local checks: guarded Rust formatting passes (0.03 s CPU, 0.25 s elapsed).
-The new runner suite requires actual WASI and exercises missing-guard/free controls.
-Full builds and measurements remain on GitHub.
+The proof/limits were frozen at `a81d969c`, tag
+`roadmap/proved-last-owner-free-2026-11-29`, before production edits. The collector
+is frozen with `roadmap/proved-free-measure-2026-11-29` before observations.
+It checks the exact generated-C transformation, observed O1/O2 counts, ordinary
+four-way timing, compiler time/RSS, native text and destructor frames. HTTP timing
+includes response validation/file writes and keeps startup/shutdown separate.
+Existing negative leak controls now cover both physical-free paths.
+
+Focused probe run `46262668912` at `d8dd1bc7` is queued; no skipped/emulated result
+is counted as WASI support. Earlier `46262570101` was cancelled while queued
+because repeated `--fn` selects only the last function; the corrected probe uses
+one exported record containing all tested types. No workload ran in that attempt.
+
+Serial local guard checks pass: seven collector controls, including real child
+reaping and HTTP response validation (0.10 s CPU, 0.65 s elapsed); workflow lint
+(3.27 s CPU, 6.50 s elapsed); four Python ASTs (0.00 s CPU, 0.14 s elapsed);
+compiler/test formatting (0.12 s CPU, 0.25 s elapsed). No local build or native
+performance measurement ran. Full validation and reconstruction stay on GitHub.
 
 Postmerge main CI `46247441997` passes after an isolated benchmark setup retry.
 Original job `141297664397` failed downloading Ubuntu package indexes before any
