@@ -132,6 +132,7 @@ def audit_records(folder, source, arch):
             decode_output(command['stdout'], population, mode, 1)
             text = command['stderr']
             if variant == 'observed':
+                assert len(text.splitlines()) == 2, 'unexpected service diagnostic'
                 assert ownership_counts(text.splitlines()[0]) == row['ownership']
             else:
                 assert text == ''
@@ -167,10 +168,15 @@ def audit_records(folder, source, arch):
         if variant in ('extra-lookup', 'known-count'):
             decode_output(command['stdout'], 64, 0, 1)
             if variant == 'extra-lookup':
+                assert len(command['stderr'].splitlines()) == 2, 'unexpected extra-lookup diagnostic'
+                ownership_counts(command['stderr'].splitlines()[0])
                 verify_control(report['cases']['service/observed/O2/64-0']['counts'],
                                decode(command['stderr'], report['selected']['service']), variant)
             else:
                 assert command['stderr'].startswith('lookup exact-count control: six lookups, one last-owner check, storage released\n')
+                assert len(command['stderr'].splitlines()) == 3, 'unexpected exact-count diagnostic'
+                ownership_counts(command['stderr'].splitlines()[1])
+                decode(command['stderr'], report['selected']['service'])
         else:
             assert command['stdout'] == ''
             assert command['stderr'] == ('lookup exact-count control failed\n' if variant == 'missing-event'

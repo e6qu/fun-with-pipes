@@ -84,7 +84,7 @@ trackable (0.00 s CPU, 0.14 s elapsed). No ignore-rule change is needed.
 [PR #282](https://github.com/e6qu/fun-with-pipes/pull/282) is a normal PR at
 `6ba20fe3478e4c5ca94b0017a83ed512dfcf866d`. Production `46213212981` has begun
 its nine jobs after queueing; documentation `46213213009`, job `141191331801`,
-is queued. No final-head gate is yet claimed passed. Its head is preserved while
+passes. The complete final-head gate remains pending. Its head is preserved while
 the next branch prepares an untimed census.
 
 The new observer selects only generated typed destructors with their explicit
@@ -112,8 +112,10 @@ ordinary binary and retains diagnostic mode for observers and controls. The
 original source/tag remain immutable; no program observation was repeated.
 The reader now verifies actual compile/link flags, including mode, level,
 architecture and no LTO. Four guarded controls pass (0.10 s CPU, 0.26 s elapsed),
-including rejection of a diagnostic image labelled ordinary. A corrected
-pre-collection tag is frozen before redispatch.
+including rejection of a diagnostic image labelled ordinary. The corrected
+pre-collection tag freezes `edafeef4d1f9b02105cc3b1f4fc87e16a9f1ac6a`.
+Corrected census `46215883560`, jobs `141199794860` (ARM64) and `141199795122`
+(AMD64), is queued. No native result is claimed yet.
 That export verifies every original byte/native image first, then reconstructs
 retained text and identifies native verification as a runner receipt. It has
 not yet run against a completed census.
@@ -126,11 +128,19 @@ Explicit source-tag routing passes actionlint (3.30 s CPU, 6.66 s elapsed).
 The new text export parses (0.00 s CPU, 0.14 s elapsed), and its workflow choice
 passes actionlint (3.27 s CPU, 6.52 s elapsed).
 
-PR #282's benchmark job `141191332656` and documentation job `141191331801`
+PR #282's benchmark job `141191332656`, documentation job `141191331801`,
+regular ARM macOS job `141191332586` and ownership ARM macOS job `141191332640`
 pass. Complete logs contain no unexpected compiler diagnostics; documentation's
-failure text belongs to deliberate runner controls. All eight remaining native
-jobs are running. No full final-head acceptance is claimed. Guarded `cmp` confirms
+failure text belongs to deliberate runner controls, and macOS reports only the
+recognized Homebrew notice that OpenSSL is already current. Six production
+jobs are running. Partial regular ARM macOS artifact audit `46217120716`, job
+`141203644435`, is queued; the full all-host audit remains required.
+No full final-head acceptance is claimed. Guarded `cmp` confirms
 identical current generated C on both hosts (0.00 s CPU, 0.01 s elapsed).
+The census reader also rejects extra service diagnostics; its four focused
+controls pass under the guard (0.10 s CPU, 0.25 s elapsed). The protocol now
+explicitly distinguishes logical observed entries from ordinary native calls
+or metadata loads: counters can constrain optimization.
 
 ## Verified #281 delivery
 

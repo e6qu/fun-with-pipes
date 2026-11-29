@@ -87,6 +87,10 @@ Counts are per destructor. Child-call, recursion and view flags describe its
 whole emitted body, not which internal branch executed. A body with no child
 calls can establish a conservative simpler subset; do not assign a mixed body's
 executions to a particular variant or view branch without further evidence.
+They count logical helper entries in observed builds, including unmanaged-value
+checks. Counter insertion can constrain optimization; these totals are not the
+number of machine calls or metadata loads in the plain binary. Ordinary native
+inspection must establish which rechecks survive before a saving is proposed.
 
 Four dedicated service controls at O2 check one actual extra lookup, a known
 sequence of six lookups with one successful last-owner check and released
