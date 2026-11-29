@@ -7,6 +7,13 @@ new branch is `proved-last-owner-free`, published as [PR #284](https://github.co
 
 **Next: diagnose and repair the qualified AMD64 expiration regression before
 accepting the optimization. Preserve the saved measurements and passing CI fixes.**
+The [reciprocal small-free repair](measurements/reciprocal-final-free.md) freezes
+the next source change and counterfactual before implementation: reuse the
+existing exact slot reciprocal to remove the physical allocator's integer
+division. Keep all original limits and observations. Eight jobs plus docs pass
+on `0bbbf5bf`; Intel macOS ownership job `141430239307` was cancelled mid-shard
+without a test failure or timeout. An isolated retry of that job is requested
+in run `46289693617`. The preceding `f8cc8d10` matrix and docs now both pass.
 The production run `46265018623` at `1de3912c` failed eight native jobs. Benchmarks
 and documentation `46265018628` passed. The failures have three causes:
 
