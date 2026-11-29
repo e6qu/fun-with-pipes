@@ -59,7 +59,7 @@ of these profiles alone.
 
 The observer is prepared on `count-lookup-census`, based on PR #282's exact head
 `6ba20fe3478e4c5ca94b0017a83ed512dfcf866d`. Tag
-`roadmap/count-lookups-2026-11-29` retains the source before collection.
+`roadmap/count-lookups-plain-2026-11-29` retains the corrected source before collection.
 This is a count investigation, not an optimization or timing experiment.
 
 Run native Ubuntu 24.04 ARM64/AMD64 with GCC 13.3, Rust 1.99.1, explicit
@@ -83,6 +83,11 @@ to succeed exactly once, without adding another lookup to test that condition.
 Service counts must agree between O1 and O2. Do not infer dynamic HTTP equality
 across separately scheduled server processes.
 
+Counts are per destructor. Child-call, recursion and view flags describe its
+whole emitted body, not which internal branch executed. A body with no child
+calls can establish a conservative simpler subset; do not assign a mixed body's
+executions to a particular variant or view branch without further evidence.
+
 Four dedicated service controls at O2 check one actual extra lookup, a known
 sequence of six lookups with one successful last-owner check and released
 storage, a missing observer event rejected by that sequence, and an omitted
@@ -91,3 +96,11 @@ stdout/stderr, commands and all failures. Full reconstruction verifies every
 manifest member, native architecture/identity, exact outputs, all counters and
 control deltas. Child processes have 180-second deadlines; each workflow job has
 a 30-minute limit. Failures require a recorded repair, not changed expectations.
+
+The first dispatch, `46214080123` at `a3ee3be0` and tag
+`roadmap/count-lookups-2026-11-29`, was cancelled while both jobs were queued
+with no steps started. Review found that its intended ordinary service binary
+used diagnostic mode, adding a live-storage check. The corrected source uses
+plain mode for ordinary code inspection and diagnostic mode only for observed
+builds and controls. The reader checks actual compile/link flags and rejects a
+diagnostic image labelled ordinary. No program observation was repeated.

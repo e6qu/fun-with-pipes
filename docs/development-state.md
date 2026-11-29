@@ -94,7 +94,7 @@ retains ordinary O2 disassembly separately. Existing HTTP request/ownership
 helpers are shared without changing their bodies. Per host: 30 service/HTTP
 cases, observed O1/O2 and ordinary O2, plus four actual fault/count controls.
 No compiler/runtime production code changes. Source is frozen before collection
-with `roadmap/count-lookups-2026-11-29`.
+with `roadmap/count-lookups-plain-2026-11-29` after the pre-execution repair below.
 
 Guarded `python3 scripts/test-reference-count-lookups.py` passes three controls
 (0.00 s CPU, 0.13 s elapsed). Its first run exposed an overstrict test expectation
@@ -103,10 +103,17 @@ now removes the boundary and verifies rejection. Guarded
 `python3 scripts/test-resource-frames.py` passes four tests (0.00 s CPU, 0.13 s
 elapsed). Guarded actionlint passes all three changed workflows (3.34 s CPU,
 6.63 s elapsed). Native exact-count controls, actual collection and independent
-reconstruction are pending in the frozen runner dispatch
-`46214080123` at `a3ee3be0c56f80f8fc308b7e26259a46f851c90a`, jobs
-`141194059870` (ARM64) and `141194060374` (AMD64). Both are queued.
-The source tag remains unchanged while a text export path is prepared.
+reconstruction remain pending. Initial dispatch `46214080123` at
+`a3ee3be0c56f80f8fc308b7e26259a46f851c90a`, jobs `141194059870` (ARM64) and
+`141194060374` (AMD64), was cancelled with both jobs queued and no steps started.
+Review found that ordinary service disassembly would have come from diagnostic
+mode, which adds a live-storage check. The correction uses plain mode for the
+ordinary binary and retains diagnostic mode for observers and controls. The
+original source/tag remain immutable; no program observation was repeated.
+The reader now verifies actual compile/link flags, including mode, level,
+architecture and no LTO. Four guarded controls pass (0.10 s CPU, 0.26 s elapsed),
+including rejection of a diagnostic image labelled ordinary. A corrected
+pre-collection tag is frozen before redispatch.
 That export verifies every original byte/native image first, then reconstructs
 retained text and identifies native verification as a runner receipt. It has
 not yet run against a completed census.
@@ -119,9 +126,11 @@ Explicit source-tag routing passes actionlint (3.30 s CPU, 6.66 s elapsed).
 The new text export parses (0.00 s CPU, 0.14 s elapsed), and its workflow choice
 passes actionlint (3.27 s CPU, 6.52 s elapsed).
 
-PR #282's benchmark job `141191332656` passes; its complete log has no compiler
-diagnostics. Documentation has passed both historical and current CPU retained
-reconstruction and is still running. No full final-head acceptance is claimed.
+PR #282's benchmark job `141191332656` and documentation job `141191331801`
+pass. Complete logs contain no unexpected compiler diagnostics; documentation's
+failure text belongs to deliberate runner controls. All eight remaining native
+jobs are running. No full final-head acceptance is claimed. Guarded `cmp` confirms
+identical current generated C on both hosts (0.00 s CPU, 0.01 s elapsed).
 
 ## Verified #281 delivery
 

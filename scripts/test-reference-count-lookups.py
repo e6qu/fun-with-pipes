@@ -2,11 +2,15 @@
 """Reject changed destructor boundaries and false lookup census records."""
 import json
 from pathlib import Path
+import tempfile
+from types import SimpleNamespace
 import unittest
 import zipfile
 
 from nested_resource_counts import instrument as ownership
 from reference_count_lookups import PREFIX, decode, instrument, select, verify_control
+from reference_count_audit import check_build_commands
+from weak_callback_service_build import build_native
 from weak_callback_source import boundary
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,6 +58,34 @@ class Lookups(unittest.TestCase):
             verify_control(good, good | {'slots': 100 + delta}, variant)
             with self.assertRaises(AssertionError):
                 verify_control(good, good, variant)
+
+    def test_declared_optimization_must_match_actual_builder_commands(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            commands = []
+
+            def record(command, expected, environment):
+                row = dict(command=list(map(str, command)), index=len(commands))
+                commands.append(row)
+                return row
+
+            _, linked = build_native(SimpleNamespace(cc='gcc', c_arch='armv8-a'), folder,
+                'fwp', 'source', 'observed', 2, 'diagnostic', True, folder / 'clock.o',
+                'caller', record, {})
+            row = dict(application='service', variant='observed', level=2, command=linked['index'])
+            check_build_commands(commands, row, 'aarch64')
+            for flag, replacement in (('-O2', '-O1'), ('-fno-lto', '-flto'), ('-march=armv8-a', '-march=native')):
+                original = list(commands[0]['command'])
+                commands[0]['command'][original.index(flag)] = replacement
+                with self.subTest(flag=flag), self.assertRaises(AssertionError):
+                    check_build_commands(commands, row, 'aarch64')
+                commands[0]['command'] = original
+            with self.assertRaises(AssertionError):
+                check_build_commands(commands, row | {'variant': 'ordinary'}, 'aarch64')
+            _, linked = build_native(SimpleNamespace(cc='gcc', c_arch='armv8-a'), folder,
+                'fwp', 'source', 'ordinary', 2, 'plain', True, folder / 'clock.o',
+                'caller', record, {})
+            check_build_commands(commands, row | {'variant': 'ordinary', 'command': linked['index']}, 'aarch64')
 
 
 if __name__ == '__main__':

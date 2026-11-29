@@ -76,7 +76,8 @@ def main():
 
     def build(application, source, variant, level):
         if application == 'service':
-            binary, command = build_native(args, folder, 'fwp', source, variant, level, 'diagnostic',
+            mode = 'plain' if variant == 'ordinary' else 'diagnostic'
+            binary, command = build_native(args, folder, 'fwp', source, variant, level, mode,
                 True, clock, (fixtures / 'weak_callback_service_time.c').read_text(), run, env)
         else:
             path = folder / f'http-{variant}-O{level}.c'

@@ -12,6 +12,30 @@ from weak_callback_timing import decode_output
 TEXT_SUFFIXES = {'.json', '.jsonl', '.c', '.h', '.txt', '.su', '.bin'}
 
 
+def check_build_commands(commands, row, arch):
+    """Check the declared level against actual compile/link argv, including no LTO."""
+    command = commands[row['command']]['command']
+    binary = Path(command[-1])
+    level = row['level']
+    c_arch = {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[arch]
+    if row['application'] == 'http':
+        assert command == ['gcc', '-std=gnu11', '-O' + str(level), '-g', '-fno-lto',
+            '-ffp-contract=off', '-march=' + c_arch, '-w', str(binary.with_suffix('.c')),
+            '-lm', '-lpthread', '-ldl', '-lssl', '-lcrypto', '-o', str(binary)], 'HTTP build flags changed'
+        return
+    assert row['application'] == 'service'
+    part = binary.parent
+    flags = ['gcc', '-std=gnu11', '-O' + str(level), '-fno-lto', '-ffp-contract=off',
+             '-march=' + c_arch, '-DSERVICE_FWP=1', '-fstack-usage',
+             '-DSERVICE_DIAGNOSTIC=' + str(int(row['variant'] != 'ordinary')), '-g']
+    for name, warnings in (('factory', ['-w']), ('caller', ['-Wall', '-Wextra', '-Werror'])):
+        source = str(part / (name + '.c'))
+        compiled, = [item['command'] for item in commands if '-c' in item['command'] and source in item['command']]
+        assert compiled == [*flags, *warnings, '-c', source, '-o', str(part / (name + '.o'))], 'service build flags changed'
+    assert command == ['gcc', '-fno-lto', str(part / 'factory.o'), str(part / 'caller.o'),
+        str(part.parent / 'clock.o'), '-lm', '-lpthread', '-ldl', '-o', str(binary)], 'service link flags changed'
+
+
 def text_names(manifest):
     return {name for name in manifest if Path(name).suffix in TEXT_SUFFIXES
             or Path(name).name in ('stdout', 'stderr')}
@@ -65,6 +89,8 @@ def audit_records(folder, source, arch):
     assert report['source'] == source and report['arch'] == arch and not report['failures']
     assert report['profileSource'] == 'ee34aa55306e6a095538375a5c70ca1842223e9d'
     assert report['settings']['c_arch'] == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[arch]
+    assert report['settings']['source'] == source and report['settings']['arch'] == arch
+    assert report['settings']['cc'] == 'gcc' and report['ccVersion'].splitlines()[0].endswith('13.3.0')
     commands = [json.loads(line) for line in (folder / 'commands.jsonl').read_text().splitlines()]
     assert all(row['index'] == index for index, row in enumerate(commands))
     controls = {row['variant']: row for row in report['controls']}
@@ -78,6 +104,7 @@ def audit_records(folder, source, arch):
     assert {(row['application'], row['variant'], row['level']) for row in report['builds']} == expected_builds
     builds = {}
     for row in report['builds']:
+        check_build_commands(commands, row, arch)
         assert manifest[row['path']] == row['sha256']
         linked = commands[row['command']]
         assert linked['status'] == 0 and linked['stdout'] == linked['stderr'] == ''
