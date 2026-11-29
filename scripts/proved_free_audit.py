@@ -78,13 +78,50 @@ def pack_sources(root, manifest):
                 original.unlink()
             else:
                 original.rename(destination)
+    bodies = {path.stem: path.read_bytes() for path in directory.iterdir()}
+    base_hash = max(bodies, key=lambda checksum: (len(bodies[checksum]), checksum))
+    base = bodies[base_hash]
+    deltas = {}
+    for checksum, body in bodies.items():
+        if checksum == base_hash:
+            continue
+        common = min(len(base), len(body))
+        prefix = next((i for i, (a, b) in enumerate(zip(base, body)) if a != b), common)
+        tail = common - prefix
+        suffix = next((i for i in range(tail) if base[-i - 1] != body[-i - 1]), tail)
+        delta = dict(prefix=prefix, suffix=suffix,
+                     middle=base64.b64encode(body[prefix:len(body) - suffix]).decode('ascii'))
+        if len(json.dumps(delta)) + len(checksum) + 128 < len(body):
+            deltas[checksum] = delta
+            (directory / (checksum + '.c')).unlink()
+    if deltas:
+        (root / 'packed-c.json').write_text(json.dumps(
+            dict(version=1, base=base_hash, deltas=deltas), indent=2) + '\n')
 
 
 def source_bodies(root, manifest):
     expected = {checksum for path, checksum in manifest.items() if path.endswith('.c')}
     directory = root / 'packed-c'
-    assert {path.name for path in directory.iterdir()} == {checksum + '.c' for checksum in expected}
-    bodies = {checksum: (directory / (checksum + '.c')).read_bytes() for checksum in expected}
+    index = root / 'packed-c.json'
+    packed = json.loads(index.read_text()) if index.exists() else None
+    deltas = {}
+    if packed is not None:
+        assert set(packed) == {'version', 'base', 'deltas'} and packed['version'] == 1
+        deltas = packed['deltas']
+        assert packed['base'] in expected and packed['base'] not in deltas
+        assert set(deltas) <= expected
+    raw = expected - deltas.keys()
+    assert {path.name for path in directory.iterdir()} == {checksum + '.c' for checksum in raw}
+    bodies = {checksum: (directory / (checksum + '.c')).read_bytes() for checksum in raw}
+    if packed is not None:
+        base = bodies[packed['base']]
+        for checksum, delta in deltas.items():
+            assert set(delta) == {'prefix', 'suffix', 'middle'}
+            prefix, suffix = delta['prefix'], delta['suffix']
+            assert type(prefix) is int and type(suffix) is int
+            assert prefix >= 0 and suffix >= 0 and prefix + suffix <= len(base)
+            middle = base64.b64decode(delta['middle'], validate=True)
+            bodies[checksum] = base[:prefix] + middle + base[len(base) - suffix:]
     assert all(hashlib.sha256(body).hexdigest() == checksum for checksum, body in bodies.items())
     return bodies
 

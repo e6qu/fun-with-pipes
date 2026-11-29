@@ -5,8 +5,8 @@ The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
 `b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
 new branch is `proved-last-owner-free`, published as [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284).
 
-**Next: verify and measure the reciprocal release repair on GitHub, then complete
-the exact-head production/docs/log gates. Preserve the original failed comparison.**
+**Next: retain both passing repaired comparisons, then complete the exact-head
+production/docs/log gates and merge. Preserve the original failed comparison.**
 The [reciprocal small-free repair](measurements/reciprocal-final-free.md) freezes
 the next source change and counterfactual before implementation: reuse the
 existing exact slot reciprocal to remove the physical allocator's integer
@@ -21,7 +21,7 @@ Native probes now exhaust all offsets for all forty classes, free/reuse every
 class and allocation kind, cover wide/big cleanup and reject a corrupted actual
 reciprocal. Local source/assembly/acceptance controls pass (eleven tests,
 0.12 s CPU, 0.62 s elapsed); guarded Rust formatting passes (0.00 s CPU,
-0.14 s elapsed). Native checks and repair timing are not yet claimed.
+0.14 s elapsed). Native checks and repaired measurements pass as recorded below.
 The collector keeps the original reference, limits and workloads and adds an
 explicit unrepaired-candidate counterfactual for the originally failing input.
 Its reader retains the original transformation for the first saved report.
@@ -29,6 +29,39 @@ Guarded repair workflow lint and four Python AST checks pass (each 0.00 s CPU,
 0.13 s elapsed), as do the roadmap audit (489 link sets, 106 immutable records,
 eight steps; 0.36 s CPU, 2.87 s elapsed) and staged whitespace (0.00 s CPU,
 0.01 s elapsed). No local compiler build or performance measurement ran.
+Repair/collector source is `0f021149`, tag
+`roadmap/proved-free-measure-repair-2026-11-29`. Native/WASI checks `46305503147`,
+native comparison `46305528950`, production `46305488198` and docs `46305488178`
+are dispatched. A guarded source-only check verifies that the counterfactual
+service C exactly matches the failed candidate on both hosts (SHA-256
+`ae065ff5f646ab9ce77ae975792b97692b2a17ed9b9a9a5724670870feda9e7a`;
+0.00 s CPU, 0.13 s elapsed). This is source identity, not a new timing result.
+Focused `46305503147`, job `141479798424`, now passes the expanded O1/O2 native
+probe, actual WASI checks and all twelve physical-release suite tests.
+Documentation `46305488178`, job `141479741955`, passes, including reconstruction
+of the unchanged first comparison with the extended reader.
+Both native comparison jobs pass: ARM64 `141479883370` and AMD64 `141479883707`
+in `46305528950`. All 32 service timings and six HTTP timings qualify and pass;
+ARM64 HTTP session 1/256 and AMD64 HTTP session 2/64 remain unqualified. There
+are no qualified regressions or frame-alias gaps. The repaired AMD64 64-expiration
+case is 1.32–1.54% faster than the original reference in its two sessions.
+At the original failing 4,096-batch input, the repair is 1.08–1.33% faster than
+the unrepaired candidate on AMD64 and 0.36–0.37% faster on ARM64, with all four
+comparisons qualified. Both native readers verify removal of the physical-free
+division, exact count/storage invariants and compiler/text/frame limits.
+The source repair has demonstrated benefit; these results do not attribute the
+entire original 3.16% slowdown to one instruction or erase that failed experiment.
+Saved-data export `46308209108`, job `141488355657`, reconstructs both native
+records but stops at 100,754,035 AMD64 text bytes against the unchanged
+100,663,296-byte cap. C packing now shares exact prefixes/suffixes with one
+retained source and stores only the differing bytes when that saves space.
+Every original path still resolves to its original SHA-256; both old whole-source
+and new explicitly versioned packing remain readable. Twelve focused controls
+pass, including changed-middle rejection (0.09 s CPU, 0.54 s elapsed).
+The exporter repair will run from an immutable tag before batching retained
+evidence into the PR head; no native measurement is repeated. The complete new
+production matrix remains in progress; ARM macOS ownership/regular, benchmark
+and documentation gates pass.
 The production run `46265018623` at `1de3912c` failed eight native jobs. Benchmarks
 and documentation `46265018628` passed. The failures have three causes:
 
@@ -89,13 +122,14 @@ There is no unresolved frame alias. ARM64's sixteen service timing comparisons
 pass; AMD64 has nine passes, six unqualified cases and one qualified failure.
 All eight HTTP comparisons are unqualified. No input qualifies for a cross-host
 speedup claim. AMD64 session 1, 64 expired messages, has ratio **1.031558** against
-the frozen **1.02** maximum; both identical-copy controls qualify. This blocks
-merging the optimization. Inspect its saved samples and ordinary generated code
-before choosing a source repair; preserve the original failure and limits.
+the frozen **1.02** maximum; both identical-copy controls qualify. This rejected
+the first candidate. The reciprocal repair and its separate passing comparisons
+are recorded above; preserve the original failure and limits.
 Focused inspection of retained AMD64 service disassembly confirms that the
 selected list/array last-owner paths bypass the second lookup. Function placement
-also changes, but its causal role is unproved. No speculative compiler change or
-unchanged timing rerun was made.
+also changes, but its causal role is unproved. The subsequent source repair uses
+the existing exact reciprocal, with a frozen counterfactual and unchanged limits;
+no unchanged timing rerun was used to obtain acceptance.
 
 Artifact `15321590441` is 21,024,381 bytes, SHA-256
 `0668c49ee3670abf4abc720f9908e3e697d0264180411e7aef41140b05b8f28c`.

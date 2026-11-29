@@ -19,6 +19,30 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class FinalFreeControls(unittest.TestCase):
+    def test_source_prefix_packing_preserves_hashes_and_detects_changed_middle(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            common = b'/* shared runtime declarations */\n' * 100
+            original = common + b'void release(void) { checked_free(); }\n' + common
+            changed = common + b'void release(void) { proved_free(); }\n' + common
+            manifest = {}
+            for name, body in (('reference.c', original), ('candidate.c', changed)):
+                (root / name).write_bytes(body)
+                manifest[name] = hashlib.sha256(body).hexdigest()
+            pack_sources(root, manifest)
+            bodies = source_bodies(root, manifest)
+            self.assertEqual(bodies[manifest['reference.c']], original)
+            self.assertEqual(bodies[manifest['candidate.c']], changed)
+            self.assertLess(sum(path.stat().st_size for path in root.rglob('*') if path.is_file()),
+                            len(original) + len(changed))
+            index = root / 'packed-c.json'
+            packed = json.loads(index.read_text())
+            self.assertEqual(len(packed['deltas']), 1)
+            next(iter(packed['deltas'].values()))['middle'] = 'Y2hhbmdlZA=='
+            index.write_text(json.dumps(packed))
+            with self.assertRaises(AssertionError):
+                source_bodies(root, manifest)
+
     def test_repaired_free_disassembly_rejects_retained_division(self):
         for arch, target, instruction, division in (
             ('x86_64', 'elf64-x86-64', '48 0f af c1\timul %rcx,%rax', '48 f7 f1\tdiv %rcx'),
