@@ -100,9 +100,12 @@ def recovered_upload_diagnostics(found, job, first_name, retry_name):
     """Accept only a timed DNS failure followed by a successful bounded retry."""
     first, = [step for step in job['steps'] if step['name'] == first_name]
     retry, = [step for step in job['steps'] if step['name'] == retry_name]
-    if first['conclusion'] != 'failure':
-        assert first['conclusion'] == 'success' and retry['conclusion'] == 'skipped'
+    if retry['conclusion'] == 'skipped':
+        assert first['conclusion'] == 'success'
         return []
+    # The jobs API reports success after continue-on-error, even when the raw
+    # outcome triggered the retry. Require the actual diagnostic and retry below.
+    assert first['conclusion'] in ('success', 'failure')
     assert retry['conclusion'] == 'success' and job['conclusion'] == 'success'
     begin = datetime.fromisoformat(first['started_at'])
     end = datetime.fromisoformat(first['completed_at'])

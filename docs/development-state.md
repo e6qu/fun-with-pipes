@@ -1,12 +1,15 @@
 # Current work
 
-Updated 2026-11-29. **Current work: prove and measure a last-owner final free.**
+Updated 2026-11-30. **Current work: prove and measure a last-owner final free.**
 The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
 `b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
 new branch is `proved-last-owner-free`, published as [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284).
 
-**Next: complete the final-head production/docs/log gates and squash-merge #284.
-The repaired report and CI-upload fix are published together; preserve the original failure.**
+**Next: finish any outstanding exact-head gates and squash-merge #284.**
+The [PR's live delivery receipt](https://github.com/e6qu/fun-with-pipes/pull/284)
+identifies the final head, every gate and the merge result. The measured repair
+and retained evidence are complete; preserve the original failure. After delivery,
+remaining project goals stay in PLAN; old preparation entries are not new tasks.
 The [reciprocal small-free repair](measurements/reciprocal-final-free.md) freezes
 the next source change and counterfactual before implementation: reuse the
 existing exact slot reciprocal to remove the physical allocator's integer
@@ -89,17 +92,40 @@ CPUs and four Intel Xeon 6975P-C CPUs. The first AMD64 run used EPYC 9V74;
 only within-experiment ratios and the same-host counterfactual establish benefit.
 The original failed experiment remains retained. Documentation now reconstructs
 both reports. Its workflow lint passes under the guard (0.16 s CPU, 0.25 s elapsed).
-The complete repaired-source production matrix remains in progress; ARM macOS
-ownership/regular, Intel macOS ownership, Linux AMD64, both Windows jobs, benchmark
-and documentation gates pass. Final staged local checks pass:
-`python3 scripts/local-guard.py python3 scripts/check-roadmap.py` verifies
-490 document link sets, 106 immutable preparation records and eight roadmap steps
-(0.35 s CPU, 2.75 s elapsed); guarded staged whitespace passes (0.00 s CPU,
-0.14 s elapsed). A guarded `git diff --quiet 0f021149 -- src runtime tests lib bench`
-passes (0.00 s CPU, 0.01 s elapsed): final compiler/runtime, tests and measured
-programs match the accepted measured source. Final delivery still
-requires all nine production gates, documentation and the complete-log audit at
-the exact final head.
+The complete repaired-source production matrix `46305488198` now passes all
+nine jobs at `0f021149`; docs and focused native/WASI checks also pass. This is
+separate from final publication gates.
+
+First publication head `786117da` passes documentation `46313339609`, job
+`141504502865`, including both retained reconstructions and audit controls.
+Its benchmark and both ARM macOS jobs pass. Focused guarded log inspection finds
+no benchmark diagnostics, only the three deliberate documentation failure controls
+(0.20 s CPU, 3.40 s elapsed), and only the recognized OpenSSL notice in ARM macOS
+ownership (0.16 s CPU, 2.40 s elapsed). Full target/archive audit is still required.
+Regular Intel macOS job `141504503577` in production `46313339672` fails checkout:
+a transfer timeout is followed by two failures resolving `github.com`. No tests
+ran; later missing-source/artifact errors follow that failed checkout. GitHub
+rejects an isolated retry while the containing run is still active (HTTP 403).
+
+That failed job exposes an audit edge case: the jobs API reports a failed
+`continue-on-error` upload step with a successful conclusion, while its failed
+outcome triggers the retry. The auditor now uses the retry conclusion and still
+requires exactly one matching DNS diagnostic within the first attempt, a later
+successful retry and successful job. Unknown diagnostics remain errors. Eleven
+controls pass including the observed API semantics and rejection of a retry
+without the exact diagnostic, under `python3 scripts/local-guard.py python3
+scripts/test-production-log-audit.py` (0.10 s CPU, 0.26 s elapsed). Publish this
+reader repair at the final head and require fresh exact-head gates; it changes
+no compiler/runtime or measured program.
+
+The retained-report batch passed `python3 scripts/local-guard.py python3
+scripts/check-roadmap.py`: 490 document link sets, 106 immutable preparation
+records and eight roadmap steps (0.35 s CPU, 2.75 s elapsed). Guarded staged
+whitespace passed (0.00 s CPU, 0.14 s elapsed). A guarded
+`git diff --quiet 0f021149 -- src runtime tests lib bench` passed (0.00 s CPU,
+0.01 s elapsed): compiler/runtime, tests and measured programs match the accepted
+measured source. Final delivery requires all nine production gates,
+documentation and the complete-log audit at the exact final head.
 
 ## Original candidate and CI repair history
 

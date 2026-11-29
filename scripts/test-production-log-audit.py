@@ -36,6 +36,12 @@ class ProductionLogs(unittest.TestCase):
         dns = b'2026-11-29T20:00:01Z ##[error]Failed to CreateArtifact: Unable to make request: ENOTFOUND'
         other = b'2026-11-29T20:00:04Z ##[error]unrelated failure'
         self.assertEqual(AUDIT.recovered_upload_diagnostics([dns, other], job, 'first', 'retry'), [dns])
+        # Observed jobs API behavior: continue-on-error changes the conclusion
+        # to success while the failed outcome still runs the conditional retry.
+        continued = dict(job, steps=[dict(first, conclusion='success'), retry])
+        self.assertEqual(AUDIT.recovered_upload_diagnostics([dns, other], continued, 'first', 'retry'), [dns])
+        with self.assertRaises(AssertionError):
+            AUDIT.recovered_upload_diagnostics([other], continued, 'first', 'retry')
         for lines in ([], [other], [dns, dns], [dns.replace(b'20:00:01', b'20:00:04')]):
             with self.subTest(lines=lines), self.assertRaises(AssertionError):
                 AUDIT.recovered_upload_diagnostics(lines, job, 'first', 'retry')
