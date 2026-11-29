@@ -66,6 +66,8 @@ jobs:
           python3 scripts/check-swift-closure-report.py --directory docs/measurements/swift-scalar-closures-2026-11-09
       - name: Retained resource frame attribution
         run: python3 docs/measurements/resource-frame-attribution-2026-11-27/read.py
+      - name: Retained original service CPU attribution
+        run: python3 docs/measurements/service-cpu-attribution-2026-11-10/read.py
       - name: Retained resource value compiler and application evidence
         run: python3 docs/measurements/resource-value-costs-2026-11-27/read.py
       - name: Retained same-process executable memory evidence

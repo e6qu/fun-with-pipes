@@ -3,7 +3,7 @@
 Updated 2026-11-29. **Current work: refresh service CPU attribution after #276
 and #279**, on `current-service-cpu-costs`, based on merged #281.
 
-**Next: collect both native hosts under the frozen current-source protocol,
+**Next: finish native collection `46210847850`, export verified text evidence,
 and reconstruct all observations before selecting another optimization.**
 [The protocol](measurements/current-service-cpu-costs.md) reuses the existing
 four-peer workloads, sampler and independent audit. No compiler/runtime change
@@ -18,6 +18,25 @@ on GitHub. Existing worktrees and stashes remain intact.
 Guarded `python3 scripts/check-roadmap.py` passes 482 link sets, 106 immutable
 preparation pairs/tags and all eight roadmap statuses (0.64 s sampled CPU,
 4.27 s elapsed).
+
+The frozen source is `ee34aa55`, retained by
+`roadmap/service-cpu-current-2026-11-29`. Both hosts pass sampler capability
+checks and are collecting profiles. New audit work explicitly checks the
+recorded sampler settings and supplies a text-only view after full native-byte
+verification on a runner. Guarded `python3 scripts/test-service-cpu-collect.py`
+passes six tests, including six rehashed mutations;
+`python3 scripts/test-service-cpu-samples.py` passes five tests. The repeated
+collection-control check after sharing validation with replay passes too
+(1.38 s sampled CPU, 2.69 s elapsed).
+
+Guarded historical reconstruction stopped before extraction: the ARM archive
+expands to 108,646,803 bytes, above its 64 MiB local bound. No local bound was
+bypassed. That full check now runs only on GitHub with a fixed 128 MiB per-archive
+budget. Prospective CPU exports use the runner's existing 256 MiB text budget,
+1 GiB original unpacked limit and 20 MiB compressed export limit. No native
+images or large recordings are downloaded locally. Runner verification is pending.
+Guarded actionlint passes both changed workflows (3.52 s CPU, 6.99 s elapsed),
+and the updated documentation audit passes all 482 link sets and eight statuses.
 
 ## Verified #281 delivery
 

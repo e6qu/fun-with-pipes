@@ -17,8 +17,9 @@ from unittest.mock import patch
 
 import cpu_samples
 import service_cpu_collect
-from service_cpu_audit import audit, audit_replay
+from service_cpu_audit import audit, audit_replay, audit_text, text_names
 from service_cpu_replay import verify_recordings
+from service_cpu_text import review as review_text
 from weak_callback_service import expected
 
 TABLE = 'static const fwp_fninfo fwp_fn_table[] = {\n    {1, e0, "service", &fwp_owned_info0},\n};\n'
@@ -161,6 +162,11 @@ class CollectionTests(unittest.TestCase):
             self.assertEqual((result['cases'], result['profiles']), (32, 16))
             with self.assertRaises(AssertionError):
                 audit_replay(replay, 'source', 'wrong decoder', 'aarch64', ['service'])
+            original['settings']['frequency'] = '1000'
+            save()
+            with self.assertRaisesRegex(AssertionError, 'sampling settings changed'):
+                audit_replay(replay, 'source', 'decoder', 'aarch64', ['service'])
+            original['settings']['frequency'] = '997'
             original['cases']['fwp-4096-0']['pilots'].pop(0)
             save()
             with self.assertRaises(AssertionError):
@@ -176,6 +182,70 @@ class CollectionTests(unittest.TestCase):
             save()
             with self.assertRaises(AssertionError):
                 audit_replay(replay, 'source', 'decoder', 'aarch64', ['service'])
+
+    def text_export(self, root):
+        folder, report = self.exercise(root, None)
+        native = audit(folder, 'source', 'aarch64')
+        manifest = json.loads((folder/'sha256.json').read_text())
+        export = root/'text'
+        target = export/'service-cpu-evidence'
+        for name in text_names(manifest) | {'sha256.json'}:
+            destination = target/name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(folder/name, destination)
+        (export/'native-audit.json').write_text(json.dumps(dict(source='source',
+            architecture='aarch64', result=native, originalArtifactDigest='sha256:control')))
+        return export, target, report
+
+    def test_text_export_reconstructs_every_case_without_claiming_native_verification(self):
+        with tempfile.TemporaryDirectory() as name:
+            root, folder, _ = self.text_export(Path(name))
+            result = review_text(root, 'source')
+            self.assertEqual((result['verification']['cases'], len(result['profiles'])), (32, 16))
+            self.assertGreater(result['nativeAuditReceipt']['result']['files'], result['verification']['files'])
+            self.assertTrue(all(p['period'] == 1000 for p in result['profiles'].values()))
+            with self.assertRaisesRegex(AssertionError, 'missing or extra evidence files'):
+                audit(folder, 'source', 'aarch64')
+            (folder/'c-4096-0/user-stacks.txt').unlink()
+            with self.assertRaisesRegex(AssertionError, 'missing or extra text evidence files'):
+                review_text(root, 'source')
+
+    def test_rehashed_text_mutations_cannot_change_periods_phases_pilots_or_settings(self):
+        with tempfile.TemporaryDirectory() as name:
+            _, folder, original = self.text_export(Path(name))
+            manifest_path = folder/'sha256.json'
+            original_manifest = manifest_path.read_bytes()
+            for fault in ('period', 'phase', 'pilot', 'frequency', 'event', 'binary'):
+                with self.subTest(fault=fault):
+                    report = json.loads(json.dumps(original))
+                    path = folder/'summary.json'
+                    saved = path.read_bytes()
+                    if fault == 'period':
+                        path = folder/'c-4096-0/user-stacks.demangled.txt'
+                        saved = path.read_bytes()
+                        data = saved.replace(b'1000 cpu-clock', b'999 cpu-clock')
+                    else:
+                        row = report['cases']['fwp-4096-0']
+                        if fault == 'phase':
+                            row['profile']['attribution']['rows'][0]['phase'] = 'dispatch'
+                        elif fault == 'pilot':
+                            row['pilots'].pop(0)
+                        elif fault == 'frequency':
+                            report['settings']['frequency'] = '1000'
+                        elif fault == 'event':
+                            command = report['commands'][row['profile']['command']]['command']
+                            command[command.index('--event')+1] = 'cycles:u'
+                        else:
+                            report['binaries']['fwp']['sha256'] = '0'*64
+                        data = json.dumps(report).encode()
+                    path.write_bytes(data)
+                    manifest = json.loads(original_manifest)
+                    manifest[str(path.relative_to(folder))] = hashlib.sha256(data).hexdigest()
+                    manifest_path.write_text(json.dumps(manifest))
+                    with self.assertRaises(AssertionError):
+                        audit_text(folder, 'source', 'aarch64')
+                    path.write_bytes(saved)
+                    manifest_path.write_bytes(original_manifest)
 
     def test_wrong_results_fail_and_other_cases_continue(self):
         with tempfile.TemporaryDirectory() as name:

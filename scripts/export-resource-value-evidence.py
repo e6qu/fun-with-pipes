@@ -12,13 +12,15 @@ import tempfile
 import zipfile
 
 from resource_value_review import charged, charged_preparation, compiler, counts, executables, http, memory, runtime
+from service_cpu_audit import audit as service_cpu_audit, text_names
+from service_cpu_text import review as service_cpu
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('run', 'source'):
         parser.add_argument('--' + name, required=True)
-    parser.add_argument('--kind', choices=('compiler', 'runtime', 'counts', 'http', 'memory', 'exec-memory', 'charged-memory', 'charged-preparation'), required=True)
+    parser.add_argument('--kind', choices=('compiler', 'runtime', 'counts', 'http', 'memory', 'exec-memory', 'charged-memory', 'charged-preparation', 'service-cpu'), required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
@@ -45,7 +47,8 @@ def main():
     prefix = {'compiler': 'nested-resource-time-', 'runtime': 'nested-resource-time-',
               'counts': 'nested-resource-owners-', 'http': 'http-load-',
               'memory': 'nested-resource-memory-', 'exec-memory': 'exec-memory-',
-              'charged-memory': 'charged-memory-', 'charged-preparation': 'charged-memory-'}[args.kind]
+              'charged-memory': 'charged-memory-', 'charged-preparation': 'charged-memory-',
+              'service-cpu': 'service-cpu-'}[args.kind]
     artifacts = [row for row in listing['artifacts'] if row['name'].startswith(prefix)]
     assert len(artifacts) in (2, 4), [row['name'] for row in listing['artifacts']]
     index = {}
@@ -79,15 +82,28 @@ def main():
                 command = None
             if command:
                 subprocess.run([*command, '--source', args.source, '--arch', arch], check=True)
+            if args.kind == 'service-cpu':
+                folder = root / 'service-cpu-evidence'
+                native = service_cpu_audit(folder, args.source, arch)
+                (root / 'native-audit.json').write_text(json.dumps(dict(
+                    source=args.source, architecture=arch, result=native,
+                    originalArtifactDigest=artifact['digest']), indent=2) + '\n')
+                manifest = json.loads((folder / 'sha256.json').read_text())
+                # Native bytes and raw recordings have already passed the full
+                # audit. Preserve their original hashes, then select text exactly.
+                for name in set(manifest) - text_names(manifest):
+                    (folder / name).unlink()
             review = {'compiler': compiler, 'http': http, 'counts': counts,
                       'runtime': runtime, 'memory': memory, 'exec-memory': executables,
-                      'charged-memory': charged, 'charged-preparation': charged_preparation}[args.kind](root, args.source)
+                      'charged-memory': charged, 'charged-preparation': charged_preparation,
+                      'service-cpu': service_cpu}[args.kind](root, args.source)
             (root / 'reconstructed.json').write_text(json.dumps(review, indent=2) + '\n')
             kept = 0
             for path in sorted(root.rglob('*')):
-                if not path.is_file() or path.suffix not in (
+                suffixes = (
                     '.json', '.jsonl', '.txt', '.resources', '.stdout', '.stderr', '.log', '.fwp', '.su', '.smaps'
-                ):
+                ) + (('.c', '.h', '.rs', '.swift', '.config', '.patch', '.sha256') if args.kind == 'service-cpu' else ())
+                if not path.is_file() or path.suffix not in suffixes:
                     continue
                 data = path.read_bytes()
                 data.decode('utf-8')
@@ -95,8 +111,8 @@ def main():
                 retained.writestr(name, data)
                 index[name] = dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
                 kept += len(data)
-            # Page walks retain every raw mapping snapshot; other reports are smaller.
-            text_limit = 256 if args.kind == 'memory' else 64
+            # CPU stacks and page walks retain large raw text on the runner.
+            text_limit = 256 if args.kind in ('memory', 'service-cpu') else 64
             assert 0 < kept < text_limit * 1024 * 1024
             shutil.rmtree(root)
             archive.unlink()
@@ -114,7 +130,8 @@ def main():
             else:
                 actual = {'compiler': compiler, 'counts': counts, 'runtime': runtime,
                           'memory': memory, 'exec-memory': executables,
-                          'charged-memory': charged, 'charged-preparation': charged_preparation}[args.kind](root, args.source)
+                          'charged-memory': charged, 'charged-preparation': charged_preparation,
+                          'service-cpu': service_cpu}[args.kind](root, args.source)
             assert actual == reconstructed
         print('Every exported text archive reconstructs without native images', flush=True)
     for job in jobs['jobs']:

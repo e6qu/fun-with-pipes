@@ -88,6 +88,12 @@ Node Buffer warning; the next workflow uses an explicitly verified API download.
 [Earlier failed decoder/build attempts](../service-decoder-replay-2026-11-10/README.md)
 remain separate evidence.
 
+The [runner-only retained reader](read.py) verifies the saved hashes and reconstructs both
+original summaries without executing programs. The ARM text expands to 104 MiB;
+full reconstruction runs on GitHub with a fixed 128 MiB extraction budget per
+archive. It also checks the frozen
+recording settings; these old profiles do not describe the current implementation.
+
 Reproduce either summary with [summarize-service-cpu.py](../../../scripts/summarize-service-cpu.py),
 using the extracted `service-cpu-replayed` folder, retained symbol map and the
 explicit recording/decoder source and architecture shown above. It first audits
