@@ -1,0 +1,48 @@
+name: Verify proved last-owner final frees
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      CC: gcc
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_OPT_LEVEL: '1'
+      CARGO_PROFILE_TEST_OPT_LEVEL: '1'
+      FWP_LTO: '0'
+      FWP_REQUIRE_WASI_ARC: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          components: rustfmt
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cargo/registry
+          key: cargo-registry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Install and require real WASI toolchain
+        run: bash scripts/setup-wasi-linux.sh
+      - name: Check formatting and native ownership probes
+        run: |
+          mkdir -p proved-free-checks
+          cargo fmt --check
+          cargo test --locked --test arc_extensions proved_final_free_preserves_guards_counts_and_storage -- --exact --nocapture 2>&1 | tee proved-free-checks/native.log
+      - name: Check WASI storage and count metadata
+        if: success() || failure()
+        run: |
+          mkdir -p proved-free-checks
+          cargo test --locked --test wasm_arc wasi_allocator_frees_graphs_and_rejects_escaped_counts -- --exact --nocapture 2>&1 | tee proved-free-checks/wasi.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: proved-free-checks
+          path: proved-free-checks/
+          if-no-files-found: error

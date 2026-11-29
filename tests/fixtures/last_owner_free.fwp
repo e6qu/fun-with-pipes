@@ -1,0 +1,14 @@
+keep-pair : (I64, I64) -> (I64, I64)
+keep-pair = id
+keep-mixed : (String, I64) -> (String, I64)
+keep-mixed = id
+keep-list : List[I64] -> List[I64]
+keep-list = id
+keep-array : Array[I64] -> Array[I64]
+keep-array = id
+main = [
+    (7, 9) | keep-pair | echo,
+    ("owned", 42) | keep-mixed | echo,
+    range 0 32 | keep-list | both id (map (add 1)) | echo,
+    range 0 32 | array.from-list | keep-array | both id (array.slice 8 16) | echo,
+] | ignore

@@ -125,15 +125,18 @@ static inline int fwp_rc_release_last(V value) {
     if (entry->count == 1) return 1;
     fwp_wasm_set_count(entry, entry->count - 1); return 0;
 }
-/* Only typed last-owner destruction reaches this path. Stack objects and
- * shared runtime graphs have no count entry and cannot be freed here. Remove
- * metadata before storage reuse so a recycled address never inherits owners. */
-static inline void fwp_rc_free_obj(V value) {
-    if (!fwp_rc_last(value)) return;
+/* Generated no-child-call destruction has already proved last ownership.
+ * Remove metadata before storage reuse, including the disabled-free control. */
+static inline void fwp_rc_free_last(V value) {
     fwp_wasm_forget_count(value);
 #ifndef FWP_RESOURCE_NO_FREE
     free((void *)(uintptr_t)value);
 #endif
+}
+/* Generic callers still require their own last-owner check. */
+static inline void fwp_rc_free_obj(V value) {
+    if (!fwp_rc_last(value)) return;
+    fwp_rc_free_last(value);
 }
 static inline void fwp_rc_free_arr(V value) { fwp_rc_free_obj(value); }
 static inline V fwp_rc_shared(V value) { fwp_rc_share(value); return value; }
@@ -665,6 +668,12 @@ static void fwp_rc_free_obj(V v) {
 }
 static void fwp_rc_free_arr(V v) {
     if (fwp_rc_last(v)) fwp_mem_free((void *)(uintptr_t)v);
+}
+
+/* The generated caller's last-owner guard remains valid: no child destruction,
+ * allocation, callback or suspension intervenes before this physical release. */
+static void fwp_rc_free_last(V v) {
+    fwp_mem_free((void *)(uintptr_t)v);
 }
 
 /* the bytes usable from `v`, the start of a small object of kind 2 or of
