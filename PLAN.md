@@ -132,10 +132,15 @@ are 6.67–8.33% of large-service logical lookups and 5.54% of HTTP lookups;
 representative ordinary assembly retains the repeated work on both hosts.
 Counts do not predict a speedup. The user merged this census in #283.
 
-**Next: verify and measure the [frozen last-owner-free proof](docs/measurements/proved-last-owner-free.md).**
-Select generated bodies without child calls, preserve generic checked callers,
-and keep wrapped recursion outside the proof. Follow the explicit correctness,
+**Next: resolve the qualified regression in the [last-owner-free candidate](docs/measurements/proved-last-owner-free.md).**
+The proof selects generated bodies without child calls, preserves generic
+checked callers and excludes wrapped recursion. Keep its explicit correctness,
 count, time, memory and compiler-cost limits before accepting the candidate.
+The [retained first comparison](docs/measurements/proved-last-owner-free-2026-11-29/README.md)
+reconstructs exact count/storage savings but finds one qualified AMD64 runtime
+regression (3.16%, above the 2% limit) and fourteen unqualified comparisons.
+The optimization remains unmerged; explain and repair the qualified regression
+before acceptance. Do not rerun unchanged timings or claim a cross-host speedup.
 These profiles do not repeat timing acceptance or establish removable-time shares.
 
 The contemporary 4,096-message full-delivery service takes 13.26–15.73 times C's

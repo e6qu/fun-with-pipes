@@ -74,6 +74,11 @@ jobs:
         run: python3 docs/measurements/service-cpu-current-2026-11-29/read.py
       - name: Reconstruct native count-lookup census without running workloads
         run: python3 docs/measurements/reference-count-lookups-2026-11-29/read.py
+      - name: Reconstruct last-owner comparison including its failed acceptance
+        run: >-
+          python3 scripts/read-proved-last-owner-free.py
+          --input docs/measurements/proved-last-owner-free-2026-11-29
+          --source 5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca
       - name: Retained resource value compiler and application evidence
         run: python3 docs/measurements/resource-value-costs-2026-11-27/read.py
       - name: Retained same-process executable memory evidence

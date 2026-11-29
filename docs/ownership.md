@@ -324,6 +324,11 @@ This is an implemented candidate, not verified platform or performance support.
 The [frozen proof and acceptance contract](measurements/proved-last-owner-free.md)
 requires native/WASI fault controls, exact-work comparisons and ordinary timing,
 managed memory, compiler and code-size evidence before delivery.
+The [first comparison](measurements/proved-last-owner-free-2026-11-29/README.md)
+reconstructs exact savings with unchanged managed storage and destructor frames,
+but a qualified AMD64 service case is 3.16% slower against a 2% limit. Native/WASI
+focused fault checks pass at `f8cc8d10`; complete platform gates remain separate.
+The optimization is not accepted for merge while this regression remains.
 
 ## Checked ARC delivery
 

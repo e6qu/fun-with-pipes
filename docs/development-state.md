@@ -5,8 +5,8 @@ The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
 `b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
 new branch is `proved-last-owner-free`, published as [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284).
 
-**Next: verify the repaired probes and leak controls, reconstruct the saved native
-comparison, then pass the complete final-head delivery gates.**
+**Next: diagnose and repair the qualified AMD64 expiration regression before
+accepting the optimization. Preserve the saved measurements and passing CI fixes.**
 The production run `46265018623` at `1de3912c` failed eight native jobs. Benchmarks
 and documentation `46265018628` passed. The failures have three causes:
 
@@ -30,6 +30,11 @@ ends after its live-storage assertions, without calling library teardown.
 Complete original production logs show only the three identified failed targets;
 no additional compiler warning was found. No compiler/runtime implementation
 change is part of this CI repair.
+Focused run `46288109968`, job `141425281443`, passes at `f8cc8d10`: native
+ownership, actual WASI storage/count metadata and all twelve `arc_execution` /
+`ad_tape_scopes` tests pass. Complete focused logs contain no compiler warnings
+or failing tests. Production `46288115191` and docs `46288115016` are still
+delivery checks in progress; they do not override failed performance acceptance.
 
 The proof/limits remain frozen at `a81d969c`, tag
 `roadmap/proved-last-owner-free-2026-11-29`. Collector source is `5e6b78c7`, tag
@@ -39,8 +44,8 @@ completed collection, then failed the audit's requirement for a named
 now verifies native disassembly format and generated destructor symbols without
 requiring that inlinable symbol; exact source, binary hashes, counts and frozen
 acceptance limits remain required. A focused control covers this case and rejects
-wrong-architecture or missing-destructor disassembly. Re-audit the saved artifacts;
-do not rerun unchanged timings. Full reconstruction and acceptance remain pending.
+wrong-architecture or missing-destructor disassembly. Reconstruction now passes;
+do not rerun unchanged timings. Performance acceptance fails as recorded below.
 
 The text exporter verifies original native identities on GitHub before omitting
 executables/objects. It keeps exact sources, command logs, responses and audit
@@ -54,11 +59,34 @@ every original source path to those exact bytes; no data or acceptance check is
 omitted. Partial audit results are retained if a later export step fails.
 The retained reader explicitly treats binary identity as a runner receipt.
 
-Both original comparison job failures are recorded above. Dispatch `numerics.yml` with `suite=proved-free-export`, that `evidence_run`, and
-`source_revision=5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca` to verify/filter on GitHub.
-Do not rerun unchanged timings to seek qualification. Retain accepted or failed
-results, resolve qualified regressions and frame-alias gaps, then require all nine
-current-head production jobs, documentation and complete-log audit before merge.
+Export `46288113799`, job `141425290109`, passes at `f8cc8d10` and reconstructs
+both original native and filtered views. The [retained comparison](measurements/proved-last-owner-free-2026-11-29/README.md)
+records all 80 observed cases and four controls, exact lookup savings, unchanged
+managed storage, sixteen passing compiler-cost comparisons and unchanged frames.
+There is no unresolved frame alias. ARM64's sixteen service timing comparisons
+pass; AMD64 has nine passes, six unqualified cases and one qualified failure.
+All eight HTTP comparisons are unqualified. No input qualifies for a cross-host
+speedup claim. AMD64 session 1, 64 expired messages, has ratio **1.031558** against
+the frozen **1.02** maximum; both identical-copy controls qualify. This blocks
+merging the optimization. Inspect its saved samples and ordinary generated code
+before choosing a source repair; preserve the original failure and limits.
+Focused inspection of retained AMD64 service disassembly confirms that the
+selected list/array last-owner paths bypass the second lookup. Function placement
+also changes, but its causal role is unproved. No speculative compiler change or
+unchanged timing rerun was made.
+
+Artifact `15321590441` is 21,024,381 bytes, SHA-256
+`0668c49ee3670abf4abc720f9908e3e697d0264180411e7aef41140b05b8f28c`.
+Guarded download (0.16 s CPU, 7.30 s elapsed) and size/hash/outer CRC verification
+(0.00 s CPU, 0.13 s elapsed) pass. The bounded text archive is retained; no native
+archive was downloaded locally. Documentation CI now reconstructs the retained
+comparison, including its failed acceptance. After a real repair, require all
+nine exact-head production jobs, documentation and complete-log audit before merge.
+The retained-report update passes guarded `actionlint .github/workflows/roadmap.yml`
+(0.15 s CPU, 0.25 s elapsed) and `python3 scripts/check-roadmap.py`
+(488 link sets, 106 immutable records, eight steps; 0.38 s CPU, 2.90 s elapsed).
+Staged whitespace passes (0.00 s CPU, 0.13 s elapsed). Compiler/runtime and both measured applications
+still match frozen collector source `5e6b78c7` exactly.
 
 Serial local guard checks pass: ten collector/export controls, including inlined-helper and lossless C-source
 packing regressions (0.09 s CPU, 0.63 s elapsed); workflow lint
