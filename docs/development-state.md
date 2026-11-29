@@ -21,22 +21,35 @@ four-way timing, compiler time/RSS, native text and destructor frames. HTTP timi
 includes response validation/file writes and keeps startup/shutdown separate.
 Existing negative leak controls now cover both physical-free paths.
 
-Focused probe run `46262668912` at `d8dd1bc7` is queued; no skipped/emulated result
-is counted as WASI support. Earlier `46262570101` was cancelled while queued
-because repeated `--fn` selects only the last function; the corrected probe uses
-one exported record containing all tested types. No workload ran in that attempt.
+Focused probe run `46264006782` at `e3e68ea1` is queued; no skipped/emulated
+result is counted as WASI support. Earlier queued probes `46262570101` and
+`46262668912` were superseded without running a workload. The first correction
+uses one exported record because repeated `--fn` selects only the last function;
+the final probe also checks wrapped recursion and child-bearing arrays explicitly.
+Production/docs runs at the preparation heads are superseded by the current PR
+head's automatic gates. No native test or timing result exists yet.
 
 The text exporter verifies original native identities on GitHub before omitting
 executables/objects. It keeps exact sources, command logs, responses and audit
 receipts under fixed 96 MiB per-host text / 32 MiB compressed-archive bounds.
-Its retained reader explicitly treats binary identity as a runner receipt.
+Response bodies are deduplicated losslessly using the original path/hash manifest;
+this avoids tens of thousands of duplicate ZIP entries without increasing limits.
+The retained reader explicitly treats binary identity as a runner receipt.
 
-Serial local guard checks pass: seven collector controls, including real child
-reaping and HTTP response validation (0.10 s CPU, 0.65 s elapsed); workflow lint
+When comparison `46263464114` completes, inspect both jobs and failures first.
+Dispatch `numerics.yml` with `suite=proved-free-export`, that `evidence_run`, and
+`source_revision=5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca` to verify/filter on GitHub.
+Do not rerun unchanged timings to seek qualification. Retain accepted or failed
+results, resolve qualified regressions and frame-alias gaps, then require all nine
+current-head production jobs, documentation and complete-log audit before merge.
+
+Serial local guard checks pass: eight collector/export controls, including real child reaping, HTTP response
+validation and lossless response mutation rejection (0.12 s CPU, 0.64 s elapsed); workflow lint
 (3.27 s CPU, 6.50 s elapsed); four Python ASTs (0.00 s CPU, 0.14 s elapsed);
 compiler/test formatting (0.12 s CPU, 0.25 s elapsed); roadmap audit
-(487 link sets, 106 immutable records, eight steps; 0.32 s CPU, 2.63 s elapsed). No local build or native
-performance measurement ran. Full validation and reconstruction stay on GitHub.
+(487 link sets, 106 immutable records, eight steps; 0.32 s CPU, 2.63 s elapsed). Generated output roots are ignored while retained documentation archives remain
+trackable (`git check-ignore -v -n`, 0.00 s CPU, 0.01 s elapsed). No local build
+or native performance measurement ran. Full validation and reconstruction stay on GitHub.
 
 Postmerge main CI `46247441997` passes after an isolated benchmark setup retry.
 Original job `141297664397` failed downloading Ubuntu package indexes before any

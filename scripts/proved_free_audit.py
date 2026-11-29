@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reconstruct native final-free evidence from commands, bytes and complete samples."""
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -9,10 +10,13 @@ import re
 from http_load import REQUEST, response_ok
 from http_ownership_observer import http_observer
 from nested_resource_counts import decode as ownership_counts, instrument as ownership
+from nested_resource_timing import LABELS, order
 from proved_last_owner_free import REFERENCE, compare_counts, decode, instrument, summarize, transform
 from weak_callback_service import CASES
 from weak_callback_source import boundary
 from weak_callback_timing import decode_output, select_pilot
+
+RESPONSE = re.compile(r'^http-[^/]+/response-[0-9]+\.bin$')
 
 
 def digest(path):
@@ -20,11 +24,41 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def pack_responses(root, manifest):
+    """Lossless response deduplication; the original manifest supplies every path."""
+    bodies = {}
+    for path, checksum in manifest.items():
+        if RESPONSE.fullmatch(path):
+            wire = (root / path).read_bytes()
+            assert hashlib.sha256(wire).hexdigest() == checksum
+            bodies[checksum] = base64.b64encode(wire).decode('ascii')
+    assert bodies
+    (root / 'packed-responses.json').write_text(json.dumps(bodies, indent=2) + '\n')
+    for path in manifest:
+        if RESPONSE.fullmatch(path):
+            (root / path).unlink()
+
+
+def response_bodies(root, manifest):
+    encoded = json.loads((root / 'packed-responses.json').read_text())
+    assert set(encoded) == {checksum for path, checksum in manifest.items() if RESPONSE.fullmatch(path)}
+    bodies = {checksum: base64.b64decode(value, validate=True) for checksum, value in encoded.items()}
+    assert all(hashlib.sha256(wire).hexdigest() == checksum for checksum, wire in bodies.items())
+    return bodies
+
+
 def audit(root, source, arch, *, native=True):
     report = json.loads((root / 'report.json').read_text())
     assert (report['source'], report['reference'], report['arch']) == (source, REFERENCE, arch)
     assert not report['failures'], report['failures']
     manifest = json.loads((root / 'manifest.json').read_text())
+    packed = response_bodies(root, manifest) if not native else {}
+
+    def artifact_bytes(path):
+        if not native and RESPONSE.fullmatch(path):
+            return packed[manifest[path]]
+        return (root / path).read_bytes()
+
     omitted = {row['path'] for row in report['compilers'].values()}
     for row in report['builds']:
         omitted.add(row['path'])
@@ -40,12 +74,17 @@ def audit(root, source, arch, *, native=True):
     for path, checksum in manifest.items():
         assert not Path(path).is_absolute() and '..' not in Path(path).parts
         if native or path not in omitted:
-            assert digest(root / path) == checksum, path
+            if not native and RESPONSE.fullmatch(path):
+                assert checksum in packed
+            else:
+                assert digest(root / path) == checksum, path
     assert {'report.json', 'commands.jsonl'} <= manifest.keys()
     commands = [json.loads(line) for line in (root / 'commands.jsonl').read_text().splitlines()]
+    failures = {control['command'] for control in report['controls'] if control['variant'] == 'missing-free'}
     for index, command in enumerate(commands):
         assert command['index'] == index
-        assert command['status'] in (0, 79)
+        assert command['status'] == (79 if index in failures else 0)
+    assert set(report['compilers']) == set(LABELS)
     for label, compiler in report['compilers'].items():
         assert manifest[compiler['path']] == compiler['sha256']
         assert compiler['sha256'] == report['compilers'][label.removesuffix('-copy')]['sha256']
@@ -80,13 +119,19 @@ def audit(root, source, arch, *, native=True):
         assert (folder / 'request.bin').read_bytes() == REQUEST
         assert not (folder / 'stdout').read_bytes()
         for index in range(requests):
-            assert response_ok((folder / f'response-{index}.bin').read_bytes())
+            assert response_ok(artifact_bytes(directory + f'/response-{index}.bin'))
         text = (folder / 'stderr').read_text()
         assert 'stopped\n' in text
         if timed:
             assert 'FWP_HTTP_TOTAL ' not in text and 'FWP_PROVED_FREE ' not in text
             assert all(type(command[key]) is int and command[key] > 0 for key in ('startupNs', 'loopNs', 'shutdownNs', 'maxRssKiB'))
         return command, text
+
+    def warmups(rows):
+        assert len(rows) == 8
+        for index, row in enumerate(rows):
+            round_number, position = divmod(index, 4)
+            assert (row['round'], row['position'], row['label']) == (round_number - 2, position, order(round_number)[position])
 
     for application in ('service', 'http'):
         reference = (root / f'{application}-reference.c').read_text()
@@ -197,9 +242,14 @@ def audit(root, source, arch, *, native=True):
             assert timing['batches'] == select_pilot(timing['pilot'], population, mode)
             for pilot in timing['pilot']:
                 assert pilot['stdout'] == commands[pilot['command']]['stdout']
+                command = commands[pilot['command']]
+                reference_build, = [row for row in report['builds'] if row['application'] == 'service' and row['role'] == 'reference' and not row['observed']]
+                assert command['command'][3].endswith('/' + reference_build['path'])
+                assert command['command'][-3:] == list(map(str, (population, mode, pilot['batches'])))
+                assert not command['stderr']
         else:
             assert timing['batches'] == 1 and not timing['pilot']
-        assert len(timing['warmups']) == 8
+        warmups(timing['warmups'])
         for sample in timing['warmups'] + timing['samples']:
             role = sample['label'].removesuffix('-copy')
             build, = [row for row in report['builds'] if row['application'] == application and row['role'] == role and not row['observed']]
@@ -225,7 +275,7 @@ def audit(root, source, arch, *, native=True):
         if not result['qualified']:
             summary['unresolved'].append(key)
     for key, costs in report['compilerCosts'].items():
-        assert len(costs['warmups']) == 8
+        warmups(costs['warmups'])
         for sample in costs['warmups'] + costs['samples']:
             command = commands[sample['command']]
             assert command['status'] == 0 and not command['stdout'] and not command['stderr']

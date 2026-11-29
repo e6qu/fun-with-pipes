@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import zipfile
 
-from proved_free_audit import audit, digest
+from proved_free_audit import audit, digest, pack_responses
 
 TEXT_LIMIT = 96 * 1024 * 1024
 ZIP_LIMIT = 32 * 1024 * 1024
@@ -83,6 +83,7 @@ def main():
             (root / 'native-audit.json').write_text(json.dumps(receipt, indent=2) + '\n')
             for path in omitted:
                 (root / path).unlink()
+            pack_responses(root, manifest)
             assert audit(root, args.source, arch, native=False) == result
             paths = [path for path in sorted(root.rglob('*')) if path.is_file()]
             total = sum(path.stat().st_size for path in paths)

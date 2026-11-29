@@ -2,6 +2,7 @@
 """Focused controls for last-owner selection and measurement acceptance."""
 from pathlib import Path
 import json
+import hashlib
 import os
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from proved_last_owner_free import GUARD, compare_counts, instrument, selected, 
 from weak_callback_source import boundary
 from nested_resource_counts import instrument as ownership
 from http_ownership_observer import http_run
+from proved_free_audit import pack_responses, response_bodies
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -76,6 +78,27 @@ class FinalFreeControls(unittest.TestCase):
     def test_compiler_limit_is_separate(self):
         self.assertTrue(summarize(self.samples(ratio=1.04), 'durationNs', compiler=True)['accepted'])
         self.assertTrue(summarize(self.samples(ratio=1.051), 'durationNs', compiler=True)['regression'])
+
+    def test_response_pack_preserves_every_byte_and_rejects_mutation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'http-control').mkdir()
+            wires = [b'header\r\n\r\nbody', b'header\r\n\r\nbody', b'other\x00bytes']
+            manifest = {}
+            for index, wire in enumerate(wires):
+                path = f'http-control/response-{index}.bin'
+                (root / path).write_bytes(wire)
+                manifest[path] = hashlib.sha256(wire).hexdigest()
+            pack_responses(root, manifest)
+            bodies = response_bodies(root, manifest)
+            self.assertEqual(len(bodies), 2)
+            self.assertEqual([bodies[checksum] for checksum in manifest.values()], wires)
+            path = root / 'packed-responses.json'
+            packed = json.loads(path.read_text())
+            packed[next(iter(packed))] = 'bXV0YXRlZA=='
+            path.write_text(json.dumps(packed))
+            with self.assertRaises(AssertionError):
+                response_bodies(root, manifest)
 
     def test_http_timing_reaps_real_child_and_validates_responses(self):
         with tempfile.TemporaryDirectory() as temporary:
