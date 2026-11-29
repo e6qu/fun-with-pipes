@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import zipfile
 
-from proved_free_audit import audit, digest, pack_responses
+from proved_free_audit import audit, digest, pack_responses, pack_sources
 
 TEXT_LIMIT = 96 * 1024 * 1024
 ZIP_LIMIT = 32 * 1024 * 1024
@@ -69,6 +69,8 @@ def main():
             root = folder / 'proved-free-evidence'
             arch = artifact['name'].removeprefix('proved-free-')
             result = audit(root, args.source, arch)
+            summaries[arch] = result
+            (output / 'partial-audits.json').write_text(json.dumps(summaries, indent=2) + '\n')
             report = json.loads((root / 'report.json').read_text())
             manifest = json.loads((root / 'manifest.json').read_text())
             omitted = {row['path'] for row in report['compilers'].values()}
@@ -84,6 +86,7 @@ def main():
             for path in omitted:
                 (root / path).unlink()
             pack_responses(root, manifest)
+            pack_sources(root, manifest)
             assert audit(root, args.source, arch, native=False) == result
             paths = [path for path in sorted(root.rglob('*')) if path.is_file()]
             total = sum(path.stat().st_size for path in paths)

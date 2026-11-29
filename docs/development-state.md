@@ -22,7 +22,14 @@ Focused run `46264006782` also stopped at the missing export. Its real WASI
 allocator/count-table test passed at O1/O2, including missing-free, missing-guard
 and disabled-free variants. The focused workflow now includes `arc_execution`
 and `ad_tape_scopes` to verify both repaired controls as well as the new probe.
-No compiler/runtime implementation change is part of this CI repair.
+Repair run `46287400939` at `e29a4335` passes the actual WASI probe and all
+`arc_execution` / `ad_tape_scopes` checks, including both repaired leak controls.
+The native probe progressed past export/type generation and exposed a call to
+`fwp_heap_finish`, available only under `FWP_LIBRARY`. The executable probe now
+ends after its live-storage assertions, without calling library teardown.
+Complete original production logs show only the three identified failed targets;
+no additional compiler warning was found. No compiler/runtime implementation
+change is part of this CI repair.
 
 The proof/limits remain frozen at `a81d969c`, tag
 `roadmap/proved-last-owner-free-2026-11-29`. Collector source is `5e6b78c7`, tag
@@ -40,6 +47,11 @@ executables/objects. It keeps exact sources, command logs, responses and audit
 receipts under fixed 96 MiB per-host text / 32 MiB compressed-archive bounds.
 Response bodies are deduplicated losslessly using the original path/hash manifest;
 this avoids tens of thousands of duplicate ZIP entries without increasing limits.
+Export `46287404903` passed native reconstruction for ARM64, then stopped at
+106,975,369 text bytes against the unchanged 100,663,296-byte bound. Identical
+emitted C is now also stored once by its original hash. The native manifest maps
+every original source path to those exact bytes; no data or acceptance check is
+omitted. Partial audit results are retained if a later export step fails.
 The retained reader explicitly treats binary identity as a runner receipt.
 
 Both original comparison job failures are recorded above. Dispatch `numerics.yml` with `suite=proved-free-export`, that `evidence_run`, and
@@ -48,8 +60,8 @@ Do not rerun unchanged timings to seek qualification. Retain accepted or failed
 results, resolve qualified regressions and frame-alias gaps, then require all nine
 current-head production jobs, documentation and complete-log audit before merge.
 
-Serial local guard checks pass: nine collector/export controls, including the inlined-helper audit regression
-(0.11 s CPU, 0.61 s elapsed); workflow lint
+Serial local guard checks pass: ten collector/export controls, including inlined-helper and lossless C-source
+packing regressions (0.09 s CPU, 0.63 s elapsed); workflow lint
 (3.27 s CPU, 6.50 s elapsed); four Python ASTs (0.00 s CPU, 0.14 s elapsed);
 compiler/test formatting (0.12 s CPU, 0.25 s elapsed); roadmap audit
 (487 link sets, 106 immutable records, eight steps; 0.32 s CPU, 2.63 s elapsed). Generated output roots are ignored while retained documentation archives remain

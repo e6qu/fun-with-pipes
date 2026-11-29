@@ -53,6 +53,5 @@ int main(void) {
     if (ARR(owner)->d[8] != 8) return 242;
     PROBE_ARRAY(owner);
     if (fwp_heap.live != initial) return 243;
-    fwp_heap_finish();
     return 0;
 }

@@ -57,16 +57,43 @@ def response_bodies(root, manifest):
     return bodies
 
 
+def pack_sources(root, manifest):
+    """Store identical emitted C once, preserving original paths in the manifest."""
+    directory = root / 'packed-c'
+    directory.mkdir()
+    for path, checksum in manifest.items():
+        if path.endswith('.c'):
+            original = root / path
+            assert digest(original) == checksum
+            destination = directory / (checksum + '.c')
+            if destination.exists():
+                original.unlink()
+            else:
+                original.rename(destination)
+
+
+def source_bodies(root, manifest):
+    expected = {checksum for path, checksum in manifest.items() if path.endswith('.c')}
+    directory = root / 'packed-c'
+    assert {path.name for path in directory.iterdir()} == {checksum + '.c' for checksum in expected}
+    bodies = {checksum: (directory / (checksum + '.c')).read_bytes() for checksum in expected}
+    assert all(hashlib.sha256(body).hexdigest() == checksum for checksum, body in bodies.items())
+    return bodies
+
+
 def audit(root, source, arch, *, native=True):
     report = json.loads((root / 'report.json').read_text())
     assert (report['source'], report['reference'], report['arch']) == (source, REFERENCE, arch)
     assert not report['failures'], report['failures']
     manifest = json.loads((root / 'manifest.json').read_text())
     packed = response_bodies(root, manifest) if not native else {}
+    sources = source_bodies(root, manifest) if not native else {}
 
     def artifact_bytes(path):
         if not native and RESPONSE.fullmatch(path):
             return packed[manifest[path]]
+        if not native and path.endswith('.c'):
+            return sources[manifest[path]]
         return (root / path).read_bytes()
 
     omitted = {row['path'] for row in report['compilers'].values()}
@@ -86,6 +113,8 @@ def audit(root, source, arch, *, native=True):
         if native or path not in omitted:
             if not native and RESPONSE.fullmatch(path):
                 assert checksum in packed
+            elif not native and path.endswith('.c'):
+                assert checksum in sources
             else:
                 assert digest(root / path) == checksum, path
     assert {'report.json', 'commands.jsonl'} <= manifest.keys()
@@ -146,8 +175,8 @@ def audit(root, source, arch, *, native=True):
             assert (row['round'], row['position'], row['label']) == (round_number - 2, position, order(round_number)[position])
 
     for application in ('service', 'http'):
-        reference = (root / f'{application}-reference.c').read_text()
-        candidate = (root / f'{application}-candidate.c').read_text()
+        reference = artifact_bytes(f'{application}-reference.c').decode()
+        candidate = artifact_bytes(f'{application}-candidate.c').decode()
         expected, rows = transform(reference)
         assert candidate == expected and rows == report['selected'][application]
         for build in report['builds']:
@@ -163,7 +192,8 @@ def audit(root, source, arch, *, native=True):
                     marker = 'static void fwp_rc_free_last(V v) {'
                     expected_source = expected_source.replace(marker, marker + (' return;' if role == 'missing-free' else ' (void)fwp_rc_slot(v);'))
             folder = (root / build['path']).parent
-            assert (folder / ('factory.c' if application == 'service' else 'main.c')).read_text() == expected_source
+            source_path = str((folder / ('factory.c' if application == 'service' else 'main.c')).relative_to(root))
+            assert artifact_bytes(source_path).decode() == expected_source
             compile_command = commands[build['commands'][0]]['command']
             for flag in ('-O' + str(build['level']), '-march=' + report['settings']['c_arch'], '-fno-lto', '-ffp-contract=off', '-fstack-usage'):
                 assert flag in compile_command, (flag, compile_command)

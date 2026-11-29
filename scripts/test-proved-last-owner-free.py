@@ -13,12 +13,30 @@ from proved_last_owner_free import GUARD, compare_counts, instrument, selected, 
 from weak_callback_source import boundary
 from nested_resource_counts import instrument as ownership
 from http_ownership_observer import http_run
-from proved_free_audit import assembly_functions, pack_responses, response_bodies
+from proved_free_audit import assembly_functions, pack_responses, pack_sources, response_bodies, source_bodies
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 class FinalFreeControls(unittest.TestCase):
+    def test_source_pack_preserves_duplicates_and_rejects_modified_bodies(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            originals = {'reference.c': b'int main(void) {return 0;}\n',
+                         'copy.c': b'int main(void) {return 0;}\n',
+                         'observed.c': b'int counter;\n'}
+            manifest = {}
+            for path, body in originals.items():
+                (root / path).write_bytes(body)
+                manifest[path] = hashlib.sha256(body).hexdigest()
+            pack_sources(root, manifest)
+            bodies = source_bodies(root, manifest)
+            self.assertEqual(len(bodies), 2)
+            self.assertEqual({path: bodies[checksum] for path, checksum in manifest.items()}, originals)
+            next((root / 'packed-c').iterdir()).write_bytes(b'changed source')
+            with self.assertRaises(AssertionError):
+                source_bodies(root, manifest)
+
     def test_disassembly_accepts_inlined_helper_but_requires_native_functions(self):
         for arch, target, instruction in (
             ('x86_64', 'elf64-x86-64', 'c3\tret'),
