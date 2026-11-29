@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Reject changed destructor boundaries and false lookup census records."""
+import hashlib
 import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from nested_resource_counts import instrument as ownership
 from reference_count_lookups import PREFIX, decode, instrument, select, verify_control
-from reference_count_audit import check_build_commands, check_generated_source
+from reference_count_audit import check_build_commands, check_generated_source, export_text
 from weak_callback_service_build import build_native
 from weak_callback_source import boundary
 
@@ -104,6 +106,26 @@ class Lookups(unittest.TestCase):
                 path.write_text(observed.replace(marker, changed, 1))
                 with self.subTest(marker=marker), self.assertRaises(AssertionError):
                     check_generated_source(folder, row)
+
+    def test_export_checks_native_before_retaining_only_text(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            files = {'program': b'native bytes', 'factory.o': b'object bytes',
+                     'factory.c': b'code', 'response-0.bin': b'HTTP reply',
+                     'stderr': b'observations'}
+            for name, data in files.items():
+                (folder / name).write_bytes(data)
+            (folder / 'manifest.json').write_text(json.dumps(
+                {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}))
+            with patch('reference_count_audit.audit', side_effect=AssertionError('native audit failed')):
+                with self.assertRaises(AssertionError):
+                    export_text(folder, 'source', 'aarch64')
+            self.assertEqual({path.name for path in folder.iterdir()}, set(files) | {'manifest.json'})
+            with patch('reference_count_audit.audit', return_value={'checked': True}), \
+                 patch('reference_count_audit.audit_records', return_value={'checked': True}):
+                self.assertEqual(export_text(folder, 'source', 'aarch64'), {'checked': True})
+            self.assertEqual({path.name for path in folder.iterdir()},
+                             {'factory.c', 'response-0.bin', 'stderr', 'manifest.json'})
 
 
 if __name__ == '__main__':

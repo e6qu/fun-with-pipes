@@ -146,6 +146,14 @@ observed and deliberate fault builds. Five focused census tests pass under the
 guard (0.12 s CPU, 0.25 s elapsed), including rejection of changed increments,
 removed output release and an omitted report. This reader change leaves the
 frozen measurement source untouched.
+Pre-export review caught a sequencing bug: the text-only reader would reject
+native files still present in the temporary export directory after native
+verification. The exporter now verifies all native bytes, removes only the
+non-text members from that temporary copy, then verifies the exact text set.
+Original artifacts and their full manifests remain intact. Six guarded census
+tests pass (0.10 s CPU, 0.24 s elapsed), including preservation of all files on
+native-audit failure and successful hash-checked filtering. This export has not
+yet run on a completed native census.
 
 ## Verified #281 delivery
 

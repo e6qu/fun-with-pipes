@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 from resource_value_review import charged, charged_preparation, compiler, counts, executables, http, memory, runtime
-from reference_count_audit import audit as audit_lookups, review as count_lookups
+from reference_count_audit import export_text as export_lookups, review as count_lookups
 from service_cpu_archive import extract_text as service_cpu_extract
 from service_cpu_text import review as service_cpu
 
@@ -80,7 +80,7 @@ def main():
                     assert contents.testzip() is None
                     contents.extractall(root)
             if args.kind == 'count-lookups':
-                native = audit_lookups(root / 'reference-count-lookups', args.source, arch)
+                native = export_lookups(root / 'reference-count-lookups', args.source, arch)
                 (root / 'native-audit.json').write_text(json.dumps(dict(
                     source=args.source, architecture=arch, result=native,
                     originalArtifactDigest=artifact['digest']), indent=2) + '\n')

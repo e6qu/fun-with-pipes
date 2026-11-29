@@ -62,6 +62,16 @@ def text_names(manifest):
             or Path(name).name in ('stdout', 'stderr')}
 
 
+def export_text(folder, source, arch):
+    """Verify native evidence before removing images from the temporary export."""
+    result = audit(folder, source, arch)
+    manifest = json.loads((folder / 'manifest.json').read_text())
+    for name in set(manifest) - text_names(manifest):
+        (folder / name).unlink()
+    assert audit_text(folder, source, arch) == result
+    return result
+
+
 def audit_text(folder, source, arch):
     manifest = json.loads((folder / 'manifest.json').read_text())
     expected = text_names(manifest)
