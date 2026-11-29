@@ -130,12 +130,12 @@ gates and is merged.
 All 60 service/HTTP cases and eight controls reconstruct. Repeated typed checks
 are 6.67–8.33% of large-service logical lookups and 5.54% of HTTP lookups;
 representative ordinary assembly retains the repeated work on both hosts.
-Counts do not predict a speedup. No production optimization is selected yet.
+Counts do not predict a speedup. The user merged this census in #283.
 
-**Next: prove eligibility for a compiler-internal last-owner free.**
-Start with generated bodies without child calls, preserve generic checked
-callers, and review recursive/view and foreign-lifetime boundaries. Freeze candidate
-correctness, count, time, memory and compiler-cost limits before implementation.
+**Next: implement and measure the [frozen last-owner-free proof](docs/measurements/proved-last-owner-free.md).**
+Select generated bodies without child calls, preserve generic checked callers,
+and keep wrapped recursion outside the proof. Follow the explicit correctness,
+count, time, memory and compiler-cost limits before accepting the candidate.
 These profiles do not repeat timing acceptance or establish removable-time shares.
 
 The contemporary 4,096-message full-delivery service takes 13.26–15.73 times C's

@@ -1,16 +1,23 @@
 # Current work
 
-Updated 2026-11-29. **Current work: deliver the native lookup census.**
-PR [#282](https://github.com/e6qu/fun-with-pipes/pull/282) is verified and merged;
-the continuation is [PR #283](https://github.com/e6qu/fun-with-pipes/pull/283),
-`count-lookup-census`, now incorporating main.
+Updated 2026-11-29. **Current work: prove and measure a last-owner final free.**
+The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
+`b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
+new branch is `proved-last-owner-free`.
 
-**Next: complete #283's exact-head production, documentation and all-host log
-audit gates, then squash-merge with an explicit one-line subject and empty body.**
-The following compiler task is to prove eligibility for
-a narrowly scoped last-owner free and freeze its correctness/count/time/memory/
-compiler-cost comparison before implementation. No production optimization is
-selected or implemented yet.
+**Next: implement the frozen [last-owner-free contract](measurements/proved-last-owner-free.md),
+then run native correctness/count/time/compiler comparisons before delivery.**
+Only entire generated bodies without child calls are eligible; direct tail loops
+repeat the entry guard, and wrapped recursion remains checked. No implementation
+or performance acceptance is claimed yet. The contract is committed/tagged before
+production edits, and the collector must be frozen before native observations.
+
+Postmerge main CI `46247441997` passes after an isolated benchmark setup retry.
+Original job `141297664397` failed downloading Ubuntu package indexes before any
+benchmark executed; the missing-artifact error was secondary. The other eight
+jobs passed. Retry `141326825947` passes at the same source, run attempt 2.
+Main documentation `46247441905` also passes. No full-log audit of this main run
+is claimed; those records are not the next candidate's gates.
 
 ## #282 final validation
 
@@ -69,14 +76,10 @@ reconstructs the original command bytes against their original hash. No native
 measurement was repeated and no limit raised. All receipts and original tags
 remain preserved; the partial export is not complete evidence.
 
-The retained reader is added to the documentation workflow, but that new
-workflow/head has not yet passed its runner gate. Manual documentation run
-`46221698333`, job `141217621078`, is queued at `3a51f60f`. Full reconstruction stays
-on GitHub with a fixed 128 MiB aggregate text bound. Native identity is
-explicitly a runner receipt. New census-branch production gates remain required.
-The initial PR gates `46222114726` / `46222114727` were queued at `465d0973`;
-the final handoff update supersedes that head. Keep the replacement exact-head
-gates and cancel only those stale runs, not the separate retained-reader check.
+The retained reader runs in documentation CI, including successful main run
+`46247441905`. Full reconstruction stays on GitHub with a fixed 128 MiB aggregate
+text bound. Native identity is explicitly a runner receipt. Superseded census
+PR gates are historical; they are not new tasks or candidate acceptance.
 
 ## Local checks and repository hygiene
 
