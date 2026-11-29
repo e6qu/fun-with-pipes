@@ -6,7 +6,9 @@ keep-list : List[I64] -> List[I64]
 keep-list = id
 keep-array : Array[I64] -> Array[I64]
 keep-array = id
-Probe = { pair: (I64, I64), mixed: (String, I64), list: List[I64], array: Array[I64] }
+PlainChain = { next: Option[PlainChain] }
+Probe = { pair: (I64, I64), mixed: (String, I64), list: List[I64], array: Array[I64],
+    texts: Array[String], chain: PlainChain }
 probe-entry : Probe -> Probe
 probe-entry = id
 main = [

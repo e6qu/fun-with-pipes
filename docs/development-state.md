@@ -3,7 +3,7 @@
 Updated 2026-11-29. **Current work: prove and measure a last-owner final free.**
 The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
 `b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
-new branch is `proved-last-owner-free`.
+new branch is `proved-last-owner-free`, published as [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284).
 
 **Next: collect the frozen native comparison, fix any probe or acceptance failures,
 and retain the evidence before final delivery gates.**
@@ -14,7 +14,8 @@ correctness or performance acceptance is claimed yet.
 
 The proof/limits were frozen at `a81d969c`, tag
 `roadmap/proved-last-owner-free-2026-11-29`, before production edits. The collector
-is frozen with `roadmap/proved-free-measure-2026-11-29` before observations.
+is frozen at `5e6b78c7` with `roadmap/proved-free-measure-2026-11-29` before observations.
+Comparison `46263464114` is queued for native ARM64 and AMD64. No result exists yet.
 It checks the exact generated-C transformation, observed O1/O2 counts, ordinary
 four-way timing, compiler time/RSS, native text and destructor frames. HTTP timing
 includes response validation/file writes and keeps startup/shutdown separate.
@@ -25,10 +26,16 @@ is counted as WASI support. Earlier `46262570101` was cancelled while queued
 because repeated `--fn` selects only the last function; the corrected probe uses
 one exported record containing all tested types. No workload ran in that attempt.
 
+The text exporter verifies original native identities on GitHub before omitting
+executables/objects. It keeps exact sources, command logs, responses and audit
+receipts under fixed 96 MiB per-host text / 32 MiB compressed-archive bounds.
+Its retained reader explicitly treats binary identity as a runner receipt.
+
 Serial local guard checks pass: seven collector controls, including real child
 reaping and HTTP response validation (0.10 s CPU, 0.65 s elapsed); workflow lint
 (3.27 s CPU, 6.50 s elapsed); four Python ASTs (0.00 s CPU, 0.14 s elapsed);
-compiler/test formatting (0.12 s CPU, 0.25 s elapsed). No local build or native
+compiler/test formatting (0.12 s CPU, 0.25 s elapsed); roadmap audit
+(487 link sets, 106 immutable records, eight steps; 0.32 s CPU, 2.63 s elapsed). No local build or native
 performance measurement ran. Full validation and reconstruction stay on GitHub.
 
 Postmerge main CI `46247441997` passes after an isolated benchmark setup retry.

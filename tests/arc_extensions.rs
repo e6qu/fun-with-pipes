@@ -63,6 +63,12 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
         probe = probe.replace(placeholder, name);
     }
     assert!(destructor("(String, I64)").1.contains("fwp_rc_free_obj(v)"));
+    assert!(destructor("String").1.contains("fwp_rc_free_last(v)"));
+    let (_, elements) = destructor("Array[String]");
+    assert!(elements.contains("fwp_rc_free_arr(v)") && !elements.contains("fwp_rc_free_last(v)"));
+    let (_, wrapped) = destructor("PlainChain");
+    assert!(wrapped.matches("fwp_rc_release_last(v)").count() > 1);
+    assert!(wrapped.contains("fwp_rc_free_obj(v)") && !wrapped.contains("fwp_rc_free_last(v)"));
     let (_, pair_body) = destructor("(I64, I64)");
     let runtime = &code[..code.find("int main(").unwrap()];
     let measured = format!("{runtime}\n{probe}")
