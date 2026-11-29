@@ -103,7 +103,11 @@ fn scoped_input_borrows_and_single_root_seeds_preserve_values_and_cleanup() {
     let retained = code.replace(marker, &format!("{marker}\n    fwp_rc_dup(l0);"));
     let release = "static void fwp_rc_free_arr(V v) {\n    if (fwp_rc_last(v)) fwp_mem_free((void *)(uintptr_t)v);\n}";
     assert_eq!(code.matches(release).count(), 1);
-    let leaked = code.replace(release, "static void fwp_rc_free_arr(V v) { (void)v; }");
+    let proved = "static void fwp_rc_free_last(V v) {\n    fwp_mem_free((void *)(uintptr_t)v);\n}";
+    assert_eq!(code.matches(proved).count(), 1);
+    let leaked = code
+        .replace(release, "static void fwp_rc_free_arr(V v) { (void)v; }")
+        .replace(proved, "static void fwp_rc_free_last(V v) { (void)v; }");
     for opt in ["-O1", "-O2"] {
         for (label, source, status) in [
             ("owners", &code, 0),

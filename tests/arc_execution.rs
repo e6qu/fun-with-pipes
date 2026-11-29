@@ -186,10 +186,14 @@ main = range 0 129 | map (choose | checks) | length | echo
             if name == "arrays" && stack == "0" {
                 let needle = "    if (fwp_rc_last(v)) fwp_mem_free((void *)(uintptr_t)v);";
                 assert_eq!(measured.matches(needle).count(), 2);
-                let omitted = measured.replace(
-                    needle,
-                    "    /* negative control: omitted physical reclamation */",
-                );
+                let proved = "static void fwp_rc_free_last(V v) {\n    fwp_mem_free((void *)(uintptr_t)v);\n}";
+                assert_eq!(measured.matches(proved).count(), 1);
+                let omitted = measured
+                    .replace(
+                        needle,
+                        "    /* negative control: omitted physical reclamation */",
+                    )
+                    .replace(proved, "static void fwp_rc_free_last(V v) { (void)v; }");
                 let binary = dir.join("omitted-free.exe");
                 fwp::cgen::compile_c(&omitted, &binary, "-O2").unwrap();
                 let actual = Command::new(binary).output().unwrap();

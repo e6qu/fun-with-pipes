@@ -5,29 +5,35 @@ The user merged [#283](https://github.com/e6qu/fun-with-pipes/pull/283) as
 `b564657c2e1491dc7816099fd8b4e3f2203f09b8`. Local main is fast-forwarded and the
 new branch is `proved-last-owner-free`, published as [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284).
 
-**Next: collect the frozen native comparison, fix any probe or acceptance failures,
-and retain the evidence before final delivery gates.**
-Only entire generated bodies without child calls are eligible; direct tail loops
-repeat the entry guard, and wrapped recursion remains checked. The compiler/runtime
-selection, native/WASI probes and comparison collector are implemented. No runtime
-correctness or performance acceptance is claimed yet.
+**Next: verify the repaired probes and leak controls, reconstruct the saved native
+comparison, then pass the complete final-head delivery gates.**
+The production run `46265018623` at `1de3912c` failed eight native jobs. Benchmarks
+and documentation `46265018628` passed. The failures have three causes:
 
-The proof/limits were frozen at `a81d969c`, tag
-`roadmap/proved-last-owner-free-2026-11-29`, before production edits. The collector
-is frozen at `5e6b78c7` with `roadmap/proved-free-measure-2026-11-29` before observations.
-Comparison `46263464114` is queued for native ARM64 and AMD64. No result exists yet.
-It checks the exact generated-C transformation, observed O1/O2 counts, ordinary
-four-way timing, compiler time/RSS, native text and destructor frames. HTTP timing
-includes response validation/file writes and keeps startup/shutdown separate.
-Existing negative leak controls now cover both physical-free paths.
+- The new `probe-entry` fixture lacked `export`, so descriptor generation stopped
+  before the native C probe. The fixture now declares the export explicitly.
+- `arc_execution` disabled only the two checked free helpers. Its array workload
+  now uses the proved helper, so the deliberate leak was not injected. The control
+  now disables all three paths while preserving the same expected ledger failure.
+- The scoped-gradient missing-release control likewise missed the proved path.
+  It now suppresses both relevant helpers; its expected failure remains unchanged.
 
-Focused probe run `46264006782` at `e3e68ea1` is queued; no skipped/emulated
-result is counted as WASI support. Earlier queued probes `46262570101` and
-`46262668912` were superseded without running a workload. The first correction
-uses one exported record because repeated `--fn` selects only the last function;
-the final probe also checks wrapped recursion and child-bearing arrays explicitly.
-Production/docs runs at the preparation heads are superseded by the current PR
-head's automatic gates. No native test or timing result exists yet.
+Focused run `46264006782` also stopped at the missing export. Its real WASI
+allocator/count-table test passed at O1/O2, including missing-free, missing-guard
+and disabled-free variants. The focused workflow now includes `arc_execution`
+and `ad_tape_scopes` to verify both repaired controls as well as the new probe.
+No compiler/runtime implementation change is part of this CI repair.
+
+The proof/limits remain frozen at `a81d969c`, tag
+`roadmap/proved-last-owner-free-2026-11-29`. Collector source is `5e6b78c7`, tag
+`roadmap/proved-free-measure-2026-11-29`. Both native jobs in `46263464114`
+completed collection, then failed the audit's requirement for a named
+`fwp_rc_free_obj` symbol. Optimizers may inline or fold that helper. The reader
+now verifies native disassembly format and generated destructor symbols without
+requiring that inlinable symbol; exact source, binary hashes, counts and frozen
+acceptance limits remain required. A focused control covers this case and rejects
+wrong-architecture or missing-destructor disassembly. Re-audit the saved artifacts;
+do not rerun unchanged timings. Full reconstruction and acceptance remain pending.
 
 The text exporter verifies original native identities on GitHub before omitting
 executables/objects. It keeps exact sources, command logs, responses and audit
@@ -36,20 +42,20 @@ Response bodies are deduplicated losslessly using the original path/hash manifes
 this avoids tens of thousands of duplicate ZIP entries without increasing limits.
 The retained reader explicitly treats binary identity as a runner receipt.
 
-When comparison `46263464114` completes, inspect both jobs and failures first.
-Dispatch `numerics.yml` with `suite=proved-free-export`, that `evidence_run`, and
+Both original comparison job failures are recorded above. Dispatch `numerics.yml` with `suite=proved-free-export`, that `evidence_run`, and
 `source_revision=5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca` to verify/filter on GitHub.
 Do not rerun unchanged timings to seek qualification. Retain accepted or failed
 results, resolve qualified regressions and frame-alias gaps, then require all nine
 current-head production jobs, documentation and complete-log audit before merge.
 
-Serial local guard checks pass: eight collector/export controls, including real child reaping, HTTP response
-validation and lossless response mutation rejection (0.12 s CPU, 0.64 s elapsed); workflow lint
+Serial local guard checks pass: nine collector/export controls, including the inlined-helper audit regression
+(0.11 s CPU, 0.61 s elapsed); workflow lint
 (3.27 s CPU, 6.50 s elapsed); four Python ASTs (0.00 s CPU, 0.14 s elapsed);
 compiler/test formatting (0.12 s CPU, 0.25 s elapsed); roadmap audit
 (487 link sets, 106 immutable records, eight steps; 0.32 s CPU, 2.63 s elapsed). Generated output roots are ignored while retained documentation archives remain
-trackable (`git check-ignore -v -n`, 0.00 s CPU, 0.01 s elapsed). No local build
-or native performance measurement ran. Full validation and reconstruction stay on GitHub.
+trackable (`git check-ignore -v -n`, 0.00 s CPU, 0.01 s elapsed). The CI repair also passes guarded Rust formatting (0.03 s CPU, 0.25 s elapsed)
+and focused workflow lint (0.00 s CPU, 0.13 s elapsed). No local build or native
+performance measurement ran. Full validation and reconstruction stay on GitHub.
 
 Postmerge main CI `46247441997` passes after an isolated benchmark setup retry.
 Original job `141297664397` failed downloading Ubuntu package indexes before any

@@ -13,12 +13,23 @@ from proved_last_owner_free import GUARD, compare_counts, instrument, selected, 
 from weak_callback_source import boundary
 from nested_resource_counts import instrument as ownership
 from http_ownership_observer import http_run
-from proved_free_audit import pack_responses, response_bodies
+from proved_free_audit import assembly_functions, pack_responses, response_bodies
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 class FinalFreeControls(unittest.TestCase):
+    def test_disassembly_accepts_inlined_helper_but_requires_native_functions(self):
+        for arch, target, instruction in (
+            ('x86_64', 'elf64-x86-64', 'c3\tret'),
+            ('aarch64', 'elf64-littleaarch64', 'd65f03c0\tret'),
+        ):
+            text = f'program: file format {target}\n\nDisassembly of section .text:\n\n0000000000001000 <fwp_drop1>:\n    1000:\t{instruction}\n'
+            self.assertEqual(assembly_functions(text, arch), ['fwp_drop1'])
+            for broken in (text.replace(target, 'unknown'), text.replace('<fwp_drop1>', '<unrelated>'), ''):
+                with self.assertRaises(AssertionError):
+                    assembly_functions(broken, arch)
+
     def test_selection_excludes_children_and_wrapped_paths(self):
         def body(identifier, text):
             return f'/* T{identifier} */\nstatic void fwp_drop{identifier}(V v) {{\n{GUARD}{text}\n    }}\n}}\n'

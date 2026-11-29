@@ -9,7 +9,7 @@ keep-array = id
 PlainChain = { next: Option[PlainChain] }
 Probe = { pair: (I64, I64), mixed: (String, I64), list: List[I64], array: Array[I64],
     texts: Array[String], chain: PlainChain }
-probe-entry : Probe -> Probe
+export probe-entry : Probe -> Probe
 probe-entry = id
 main = [
     (7, 9) | keep-pair | echo,

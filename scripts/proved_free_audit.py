@@ -24,6 +24,16 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def assembly_functions(text, arch):
+    """Require target disassembly, without requiring an inlinable helper symbol."""
+    target = {'aarch64': 'elf64-littleaarch64', 'x86_64': 'elf64-x86-64'}[arch]
+    assert 'file format ' + target in text
+    assert 'Disassembly of section .text:' in text
+    functions = re.findall(r'^[0-9a-f]+ <([^>]+)>:$', text, re.M)
+    assert any(re.fullmatch(r'fwp_drop[0-9]+(?:\..*)?', name) for name in functions)
+    return functions
+
+
 def pack_responses(root, manifest):
     """Lossless response deduplication; the original manifest supplies every path."""
     bodies = {}
@@ -110,7 +120,9 @@ def audit(root, source, arch, *, native=True):
             assert int(size['stdout'].splitlines()[1].split()[0]) == row['textBytes']
             assembly = commands[row['assemblyCommand']]
             assert assembly['command'][:3] == ['objdump', '-d', '-l'] and assembly['status'] == 0
-            assert '<fwp_rc_free_obj' in assembly['stdout'] and 'fwp_drop' in assembly['stdout']
+            # GCC may inline the generic free or fold it into an equivalent
+            # helper. Its symbol's presence is not a correctness requirement.
+            assembly_functions(assembly['stdout'], arch)
 
     def http(directory, requests, timed=False):
         folder = root / directory

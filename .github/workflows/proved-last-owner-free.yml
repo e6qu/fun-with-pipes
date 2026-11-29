@@ -40,6 +40,11 @@ jobs:
         run: |
           mkdir -p proved-free-checks
           cargo test --locked --test wasm_arc wasi_allocator_frees_graphs_and_rejects_escaped_counts -- --exact --nocapture 2>&1 | tee proved-free-checks/wasi.log
+      - name: Check physical-release fault controls
+        if: success() || failure()
+        run: |
+          mkdir -p proved-free-checks
+          cargo test --locked --no-fail-fast --test arc_execution --test ad_tape_scopes -- --nocapture 2>&1 | tee proved-free-checks/release-controls.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
