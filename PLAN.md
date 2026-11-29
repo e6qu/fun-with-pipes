@@ -123,7 +123,8 @@ All 64 correctness cases and 32 profiles reconstruct on native Linux ARM64/AMD64
 Count lookup accounts for 16.5–18.6% and 23.7–25.4% of leaf samples respectively.
 Unknown work and erased phase boundaries remain explicit. The failed aggregate
 export is repaired by streaming original-byte verification; no measurement was
-repeated. Final delivery gates remain pending.
+repeated. PR #282 passes all final production, documentation and complete-log
+gates and is merged.
 
 **Current diagnosis: [native last-owner lookup census](docs/measurements/reference-count-lookups-2026-11-29/README.md).**
 All 60 service/HTTP cases and eight controls reconstruct. Repeated typed checks

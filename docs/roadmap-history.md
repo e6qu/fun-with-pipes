@@ -11,6 +11,19 @@ records. This index explains what changed and which claims remain unproved.
 Historical milestone codes refer to their original contracts, not current tasks.
 [The current milestones](../PLAN.md#milestones) supersede those old queues.
 
+## Current service CPU attribution (PR #282)
+
+[PR #282](https://github.com/e6qu/fun-with-pipes/pull/282) records current
+four-peer service costs after both lifetime-ownership improvements. All
+[64 correctness cases and 32 profiles](measurements/service-cpu-current-2026-11-29/README.md)
+reconstruct on native ARM64/AMD64. Count lookup accounts for 16.5–18.6% and
+23.7–25.4% of leaf samples respectively; unknown work and erased phase boundaries
+remain explicit. The export streams original-byte verification and retains the
+initial extraction-limit failure without repeating measurements. All nine
+production jobs, documentation and complete-log audit pass before squash merge.
+This is current attribution and evidence validation, with no new speedup or
+memory-acceptance claim.
+
 ## Charged-memory resolution (PR #281)
 
 [PR #281](https://github.com/e6qu/fun-with-pipes/pull/281) adds bounded cgroup

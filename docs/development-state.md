@@ -1,12 +1,11 @@
 # Current work
 
-Updated 2026-11-29. **Current work: deliver #282 and the native lookup census.**
-PR [#282](https://github.com/e6qu/fun-with-pipes/pull/282) stays at
-`6ba20fe3478e4c5ca94b0017a83ed512dfcf866d`; the independent continuation is
-`count-lookup-census`, based on that head.
+Updated 2026-11-29. **Current work: deliver the native lookup census.**
+PR [#282](https://github.com/e6qu/fun-with-pipes/pull/282) is verified and merged;
+the continuation is `count-lookup-census`, now incorporating main.
 
-**Next: finish the all-host log audit and squash-merge #282, then publish the
-retained census PR.** The following compiler task is to prove eligibility for
+**Next: publish the retained census PR and complete its exact-head gates.**
+The following compiler task is to prove eligibility for
 a narrowly scoped last-owner free and freeze its correctness/count/time/memory/
 compiler-cost comparison before implementation. No production optimization is
 selected or implemented yet.
@@ -23,10 +22,22 @@ untrusted-client test. Documentation's failure text belongs to deliberate contro
 Partial audit `46217120716`, job `141203644435`, passes regular ARM macOS's
 131 target logs and complete job log. The required all-host audit
 [`46221194081`](https://github.com/e6qu/fun-with-pipes/actions/runs/46221194081),
-job `141216057913`, is queued. Merge requires that audit, the unchanged exact
-head, explicit one-line subject and empty body. Verify the squash tree against
-tested tree `741dcaefecb170d3b535e49464800fd3d3e04b35` before considering
-duplicate postmerge run cancellation.
+job `141216057913`, passes all ten reports: Linux 257 target logs per host,
+regular macOS 131 each, ownership macOS 126 each, Windows 57 logs covering
+155 targets each, plus benchmark/documentation full logs. Audit artifact
+`15293399962` is 1,207,427 bytes, GitHub SHA-256
+`e6b312c1eb152e5a9b9758fb6d88ee10a5b24efdcedb9f4434b2bb6cdc0dac4a`.
+Artifact/source/coverage verification ran on GitHub; no local archive check is claimed.
+
+#282 squash-merged as `1fc63529e5c60b9d5939d8a76fbf8adc1760bb33`. Its actual
+message is exactly one line, with no body/trailers. Its tree equals the tested
+head: `741dcaefecb170d3b535e49464800fd3d3e04b35`. Local main fast-forwarded;
+duplicate postmerge `46221868009` and `46221868052` were cancelled only after
+tree equality. Those cancellations are not gate evidence.
+Merging that squash history into the census branch produced seven overlapping
+conflicts. The incoming tree equals the existing `6ba20fe3` ancestor, so the
+census versions were preserved. Merge `4e7558c6` has the unchanged census tree
+`a73edc8a4c3da2445c416d37214c63cace558077`; frozen tags remain intact.
 
 ## Completed census and remaining validation
 
@@ -57,7 +68,8 @@ measurement was repeated and no limit raised. All receipts and original tags
 remain preserved; the partial export is not complete evidence.
 
 The retained reader is added to the documentation workflow, but that new
-workflow/head has not yet passed its runner gate. Full reconstruction stays
+workflow/head has not yet passed its runner gate. Manual documentation run
+`46221698333`, job `141217621078`, is queued at `3a51f60f`. Full reconstruction stays
 on GitHub with a fixed 128 MiB aggregate text bound. Native identity is
 explicitly a runner receipt. New census-branch production gates remain required.
 
@@ -73,6 +85,8 @@ All checks are serial, low priority and bounded by
   eight statuses and commit messages pass (0.36 s CPU, 2.74 s elapsed).
 - `actionlint .github/workflows/roadmap.yml`: pass (0.09 s CPU, 0.26 s elapsed).
 - AST parsing of the retained reader: pass (0.00 s CPU, 0.13 s elapsed).
+- Final roadmap recheck after handoff consolidation: pass (0.34 s CPU,
+  2.72 s elapsed); staged whitespace: pass (0.00 s CPU, 0.13 s elapsed).
 - Targeted streaming inspection of ordinary HTTP free-helper assembly: pass
   (0.36 s CPU, 0.73 s elapsed); full disassembly stays in the retained archive.
 
