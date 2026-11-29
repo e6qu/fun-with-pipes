@@ -115,10 +115,31 @@ architecture and no LTO. Four guarded controls pass (0.10 s CPU, 0.26 s elapsed)
 including rejection of a diagnostic image labelled ordinary. The corrected
 pre-collection tag freezes `edafeef4d1f9b02105cc3b1f4fc87e16a9f1ac6a`.
 Corrected census `46215883560`, jobs `141199794860` (ARM64) and `141199795122`
-(AMD64), is queued. No native result is claimed yet.
-That export verifies every original byte/native image first, then reconstructs
-retained text and identifies native verification as a runner receipt. It has
-not yet run against a completed census.
+(AMD64), passes: each host reconstructs 30 cases and four native controls.
+Both complete logs have no unexpected diagnostics. Their reported summaries
+have identical counts across all 20 observed cases per host; a guarded comparison
+of the small log summaries passes (0.00 s CPU, 0.13 s elapsed). This comparison
+does not replace the full artifact reconstruction.
+Export `46219836343` at `ef9e5e4accd12743a80212981d2f3ca44f7b7ecd`, job
+`141211856451`, verified AMD64 native bytes and source reconstruction, then
+stopped at the unchanged 64 MiB per-host text limit. Its partial artifact
+`15293412760` is 9,695,234 bytes, SHA-256
+`f3611a2a7f9539e8462ee6f58f1f1565e44e9cbd4057928fcb1ad350f661944e`.
+Guarded size/hash and archive-directory inspection passes (0.00 s CPU, 0.12 s
+elapsed): the partial view contains 83,347,545 text bytes, including ordinary
+disassembly both as files and inside the 31,414,378-byte command log. No large
+text member was expanded locally. The repair retains one disassembly copy and
+reconstructs the original command log byte-for-byte against its original hash.
+Six guarded tests pass (0.10 s CPU, 0.25 s elapsed), including a rehashed assembly
+mutation that must fail original-command reconstruction. No measurement is
+repeated and no export limit is raised. Corrected export remains pending.
+It verifies every original byte/native image first, then reconstructs retained
+text and identifies native verification as a runner receipt. Native ARM artifact
+`15292304437` is 20,192,845 bytes, SHA-256
+`1a09e07353a190eb797854c7f27fc4cdcd1124b6ee66a712f62e4cd3149344ac`;
+AMD artifact `15292364670` is 21,759,985 bytes, SHA-256
+`134e36ba3e5506873b0347dc8eb97e0ebb392fcabe2b16ba4f09b10dd493b7e1`.
+No original native archive is downloaded locally.
 
 Seven census/shared-helper Python files parse under the guard (0.00 s CPU,
 0.14 s elapsed). Roadmap checks pass 484 link sets (0.37 s CPU, 2.89 s elapsed).
@@ -129,12 +150,14 @@ The new text export parses (0.00 s CPU, 0.14 s elapsed), and its workflow choice
 passes actionlint (3.27 s CPU, 6.52 s elapsed).
 
 PR #282's benchmark job `141191332656`, documentation job `141191331801`,
-regular ARM macOS job `141191332586` and ownership ARM macOS job `141191332640`
+regular ARM macOS job `141191332586`, ownership ARM macOS job `141191332640`
+and ownership Intel macOS job `141191332591`
 pass. Complete logs contain no unexpected compiler diagnostics; documentation's
 failure text belongs to deliberate runner controls, and macOS reports only the
-recognized Homebrew notice that OpenSSL is already current. Six production
+recognized Homebrew notice that OpenSSL is already current. Five production
 jobs are running. Partial regular ARM macOS artifact audit `46217120716`, job
-`141203644435`, is queued; the full all-host audit remains required.
+`141203644435`, passes all 131 target logs and the full job log; the full
+all-host audit remains required.
 No full final-head acceptance is claimed. Guarded `cmp` confirms
 identical current generated C on both hosts (0.00 s CPU, 0.01 s elapsed).
 The census reader also rejects extra service diagnostics; its four focused

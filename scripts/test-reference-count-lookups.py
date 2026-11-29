@@ -11,7 +11,7 @@ import zipfile
 
 from nested_resource_counts import instrument as ownership
 from reference_count_lookups import PREFIX, decode, instrument, select, verify_control
-from reference_count_audit import check_build_commands, check_generated_source, export_text
+from reference_count_audit import audit_text, check_build_commands, check_generated_source, export_text
 from weak_callback_service_build import build_native
 from weak_callback_source import boundary
 
@@ -112,7 +112,12 @@ class Lookups(unittest.TestCase):
             folder = Path(temporary)
             files = {'program': b'native bytes', 'factory.o': b'object bytes',
                      'factory.c': b'code', 'response-0.bin': b'HTTP reply',
-                     'stderr': b'observations'}
+                     'stderr': b'observations', 'service-ordinary.asm.txt': b'service assembly\n',
+                     'http-ordinary.asm.txt': b'HTTP assembly\n'}
+            commands = [dict(command=['objdump', '-d', '-l', app],
+                             stdout=files[app + '-ordinary.asm.txt'].decode(), stderr='', status=0)
+                        for app in ('service', 'http')]
+            files['commands.jsonl'] = ''.join(json.dumps(row) + '\n' for row in commands).encode()
             for name, data in files.items():
                 (folder / name).write_bytes(data)
             (folder / 'manifest.json').write_text(json.dumps(
@@ -125,7 +130,16 @@ class Lookups(unittest.TestCase):
                  patch('reference_count_audit.audit_records', return_value={'checked': True}):
                 self.assertEqual(export_text(folder, 'source', 'aarch64'), {'checked': True})
             self.assertEqual({path.name for path in folder.iterdir()},
-                             {'factory.c', 'response-0.bin', 'stderr', 'manifest.json'})
+                             {'factory.c', 'response-0.bin', 'stderr', 'manifest.json',
+                              'service-ordinary.asm.txt', 'http-ordinary.asm.txt', 'commands-compact.jsonl'})
+            # Rehashing an altered assembly file cannot change the original command receipt.
+            (folder / 'http-ordinary.asm.txt').write_bytes(b'altered assembly\n')
+            manifest = json.loads((folder / 'manifest.json').read_text())
+            manifest['http-ordinary.asm.txt'] = hashlib.sha256(b'altered assembly\n').hexdigest()
+            (folder / 'manifest.json').write_text(json.dumps(manifest))
+            with patch('reference_count_audit.audit_records', return_value={'checked': True}), \
+                 self.assertRaisesRegex(AssertionError, 'command log does not reconstruct'):
+                audit_text(folder, 'source', 'aarch64')
 
 
 if __name__ == '__main__':

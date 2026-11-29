@@ -7,7 +7,7 @@ from http_load import REQUEST, response_ok
 from http_ownership_observer import http_observer
 from nested_resource_counts import decode as ownership_counts, instrument as ownership
 from reference_count_lookups import CONTROL, decode, instrument, select, summarize, verify_control
-from weak_callback_service import CASES, replace_once
+from weak_callback_service import CASES, replace_once, unique_fields
 from weak_callback_source import boundary
 from weak_callback_timing import decode_output
 
@@ -68,20 +68,55 @@ def export_text(folder, source, arch):
     manifest = json.loads((folder / 'manifest.json').read_text())
     for name in set(manifest) - text_names(manifest):
         (folder / name).unlink()
+    commands = read_commands(folder)
+    assemblies = {manifest[app + '-ordinary.asm.txt']: app + '-ordinary.asm.txt'
+                  for app in ('service', 'http')}
+    seen = set()
+    for row in commands:
+        if row['command'][0] == 'objdump':
+            name = assemblies[hashlib.sha256(row['stdout'].encode()).hexdigest()]
+            assert name not in seen
+            seen.add(name)
+            row['stdout'] = {'file': name}
+    assert seen == set(assemblies.values())
+    (folder / 'commands-compact.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in commands))
+    (folder / 'commands.jsonl').unlink()
     assert audit_text(folder, source, arch) == result
     return result
 
 
+def read_commands(folder):
+    path = folder / 'commands.jsonl'
+    if not path.exists():
+        path = folder / 'commands-compact.jsonl'
+    rows = [json.loads(line, object_pairs_hook=unique_fields) for line in path.read_text().splitlines()]
+    for row in rows:
+        if isinstance(row['stdout'], dict):
+            assert path.name == 'commands-compact.jsonl' and row['command'][:3] == ['objdump', '-d', '-l']
+            assert set(row['stdout']) == {'file'}
+            name = row['stdout']['file']
+            assert name in ('service-ordinary.asm.txt', 'http-ordinary.asm.txt')
+            row['stdout'] = (folder / name).read_text()
+        assert isinstance(row['stdout'], str)
+    return rows
+
+
 def audit_text(folder, source, arch):
     manifest = json.loads((folder / 'manifest.json').read_text())
-    expected = text_names(manifest)
+    expected = text_names(manifest) - {'commands.jsonl'} | {'commands-compact.jsonl'}
     actual = {str(path.relative_to(folder)) for path in folder.rglob('*') if path.is_file()}
     assert actual == expected | {'manifest.json'}, 'missing or extra census text'
     for name in expected:
+        if name == 'commands-compact.jsonl':
+            continue
         path = folder / name
         assert path.resolve().is_relative_to(folder.resolve())
         with path.open('rb') as stream:
             assert hashlib.file_digest(stream, 'sha256').hexdigest() == manifest[name], name
+    original = hashlib.sha256()
+    for row in read_commands(folder):
+        original.update((json.dumps(row) + '\n').encode())
+    assert original.hexdigest() == manifest['commands.jsonl'], 'original command log does not reconstruct'
     return audit_records(folder, source, arch)
 
 
@@ -122,7 +157,7 @@ def audit_records(folder, source, arch):
     assert report['settings']['c_arch'] == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[arch]
     assert report['settings']['source'] == source and report['settings']['arch'] == arch
     assert report['settings']['cc'] == 'gcc' and report['ccVersion'].splitlines()[0].endswith('13.3.0')
-    commands = [json.loads(line) for line in (folder / 'commands.jsonl').read_text().splitlines()]
+    commands = read_commands(folder)
     assert all(row['index'] == index for index, row in enumerate(commands))
     controls = {row['variant']: row for row in report['controls']}
     assert len(report['controls']) == 4 and set(controls) == {'extra-lookup', 'known-count', 'missing-event', 'missing-release'}

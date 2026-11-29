@@ -112,3 +112,8 @@ The export reader also rebuilds each observer and fault-control source from the
 retained original program and compares the exact C text. Altered counters,
 removed result releases and omitted reports fail this check even if someone
 updates the artifact's file hashes or supplies plausible count totals.
+
+The text export keeps one copy of each ordinary disassembly. A compact command
+log references those copies; the reader reconstructs the original command log
+byte-for-byte and checks its original SHA-256. This removes duplicated output
+without discarding commands or changing the 64 MiB per-host export budget.
