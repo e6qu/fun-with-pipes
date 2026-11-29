@@ -12,13 +12,15 @@ import tempfile
 import zipfile
 
 from resource_value_review import charged, charged_preparation, compiler, counts, executables, http, memory, runtime
+from service_cpu_archive import extract_text as service_cpu_extract
+from service_cpu_text import review as service_cpu
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('run', 'source'):
         parser.add_argument('--' + name, required=True)
-    parser.add_argument('--kind', choices=('compiler', 'runtime', 'counts', 'http', 'memory', 'exec-memory', 'charged-memory', 'charged-preparation'), required=True)
+    parser.add_argument('--kind', choices=('compiler', 'runtime', 'counts', 'http', 'memory', 'exec-memory', 'charged-memory', 'charged-preparation', 'service-cpu'), required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
@@ -45,7 +47,8 @@ def main():
     prefix = {'compiler': 'nested-resource-time-', 'runtime': 'nested-resource-time-',
               'counts': 'nested-resource-owners-', 'http': 'http-load-',
               'memory': 'nested-resource-memory-', 'exec-memory': 'exec-memory-',
-              'charged-memory': 'charged-memory-', 'charged-preparation': 'charged-memory-'}[args.kind]
+              'charged-memory': 'charged-memory-', 'charged-preparation': 'charged-memory-',
+              'service-cpu': 'service-cpu-'}[args.kind]
     artifacts = [row for row in listing['artifacts'] if row['name'].startswith(prefix)]
     assert len(artifacts) in (2, 4), [row['name'] for row in listing['artifacts']]
     index = {}
@@ -62,13 +65,19 @@ def main():
             with archive.open('rb') as stream:
                 assert 'sha256:' + hashlib.file_digest(stream, 'sha256').hexdigest() == artifact['digest']
             root = (args.output / 'native').resolve()
-            with zipfile.ZipFile(archive) as contents:
-                assert sum(row.file_size for row in contents.infolist()) < 1024 * 1024 * 1024
-                assert len(contents.namelist()) == len(set(contents.namelist()))
-                assert all((root / name).resolve().is_relative_to(root) for name in contents.namelist())
-                assert contents.testzip() is None
-                contents.extractall(root)
             arch = 'aarch64' if 'aarch64' in artifact['name'] or 'arm' in artifact['name'] else 'x86_64'
+            with zipfile.ZipFile(archive) as contents:
+                if args.kind == 'service-cpu':
+                    native = service_cpu_extract(contents, root, args.source, arch)
+                    (root / 'native-audit.json').write_text(json.dumps(dict(
+                        source=args.source, architecture=arch, result=native,
+                        originalArtifactDigest=artifact['digest']), indent=2) + '\n')
+                else:
+                    assert sum(row.file_size for row in contents.infolist()) < 1024 * 1024 * 1024
+                    assert len(contents.namelist()) == len(set(contents.namelist()))
+                    assert all((root / name).resolve().is_relative_to(root) for name in contents.namelist())
+                    assert contents.testzip() is None
+                    contents.extractall(root)
             if args.kind == 'runtime':
                 command = ['python3', 'scripts/audit-nested-resource-time.py', '--input',
                            str(root / 'nested-time-comparison'), '--peers', str(root / 'nested-time-peers')]
@@ -81,13 +90,15 @@ def main():
                 subprocess.run([*command, '--source', args.source, '--arch', arch], check=True)
             review = {'compiler': compiler, 'http': http, 'counts': counts,
                       'runtime': runtime, 'memory': memory, 'exec-memory': executables,
-                      'charged-memory': charged, 'charged-preparation': charged_preparation}[args.kind](root, args.source)
+                      'charged-memory': charged, 'charged-preparation': charged_preparation,
+                      'service-cpu': service_cpu}[args.kind](root, args.source)
             (root / 'reconstructed.json').write_text(json.dumps(review, indent=2) + '\n')
             kept = 0
             for path in sorted(root.rglob('*')):
-                if not path.is_file() or path.suffix not in (
+                suffixes = (
                     '.json', '.jsonl', '.txt', '.resources', '.stdout', '.stderr', '.log', '.fwp', '.su', '.smaps'
-                ):
+                ) + (('.c', '.h', '.rs', '.swift', '.config', '.patch', '.sha256') if args.kind == 'service-cpu' else ())
+                if not path.is_file() or path.suffix not in suffixes:
                     continue
                 data = path.read_bytes()
                 data.decode('utf-8')
@@ -95,8 +106,8 @@ def main():
                 retained.writestr(name, data)
                 index[name] = dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
                 kept += len(data)
-            # Page walks retain every raw mapping snapshot; other reports are smaller.
-            text_limit = 256 if args.kind == 'memory' else 64
+            # CPU stacks and page walks retain large raw text on the runner.
+            text_limit = 256 if args.kind in ('memory', 'service-cpu') else 64
             assert 0 < kept < text_limit * 1024 * 1024
             shutil.rmtree(root)
             archive.unlink()
@@ -114,7 +125,8 @@ def main():
             else:
                 actual = {'compiler': compiler, 'counts': counts, 'runtime': runtime,
                           'memory': memory, 'exec-memory': executables,
-                          'charged-memory': charged, 'charged-preparation': charged_preparation}[args.kind](root, args.source)
+                          'charged-memory': charged, 'charged-preparation': charged_preparation,
+                          'service-cpu': service_cpu}[args.kind](root, args.source)
             assert actual == reconstructed
         print('Every exported text archive reconstructs without native images', flush=True)
     for job in jobs['jobs']:

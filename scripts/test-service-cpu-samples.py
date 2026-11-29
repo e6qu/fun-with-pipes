@@ -3,7 +3,7 @@
 import unittest
 
 from cpu_samples import stacks, unknown_frame
-from service_cpu_samples import attribute, fwp_functions, source_name
+from service_cpu_samples import attribute, fwp_functions, source_name, summarize
 
 
 class ServiceSamplesTests(unittest.TestCase):
@@ -20,6 +20,15 @@ class ServiceSamplesTests(unittest.TestCase):
                          [('construction','allocation'),('dispatch','release'),
                           ('caller/runtime/unresolved','remaining operation'),('caller/runtime/unresolved','unavailable')])
         self.assertEqual(sum(row['period'] for row in report['rows']),3750)
+        summary = summarize(report, stacks(text))
+        self.assertEqual(summary['samples'], 4)
+        self.assertEqual(summary['samplesWithUnknownFrames'], 1)
+        self.assertEqual(summary['samplesWithoutFrames'], 1)
+        self.assertEqual(summary['unknownLeafPercent'], 20)
+        self.assertEqual(summary['cleanupPushPopLeafPercent'], 0)
+        self.assertAlmostEqual(sum(summary['operationPercent'].values()), 100)
+        self.assertAlmostEqual(sum(summary['phasePercent'].values()), 100)
+        self.assertAlmostEqual(sum(summary['leafPercent'].values()), 100)
 
     def test_anonymous_inlined_work_does_not_invent_a_phase(self):
         text = '1000 cpu-clock:u:\n 12 f1 (program)\n 14 service_run (program)\n'

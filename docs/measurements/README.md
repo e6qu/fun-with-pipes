@@ -9,7 +9,14 @@ identities. Do not edit observations to make an old experiment describe new code
 
 ## Current diagnosis
 
-Current qualification: [charged-memory peaks](charged-memory-2026-11-28/README.md).
+Completed observation: [current service CPU costs](service-cpu-current-2026-11-29/README.md),
+after the two delivered lifetime-ownership improvements. All 64 correctness cases
+and 32 profiles reconstruct. Count lookup is 16.5–18.6% of ARM64 and 23.7–25.4%
+of AMD64 leaf samples. Next, [count repeated last-owner lookups](reference-count-lookups.md)
+in the service and HTTP before selecting a production change. The earlier CPU
+percentages below describe their original implementation.
+
+Completed qualification: [charged-memory peaks](charged-memory-2026-11-28/README.md).
 All 416 corrected executions reconstruct. Both hosts pass coarse calibration and
 fail fine calibration; none of sixteen service host/cases qualifies for a fine
 gate. [The 175 initial executions](charged-memory-first-2026-11-28/README.md)

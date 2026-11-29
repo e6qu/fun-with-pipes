@@ -1,4 +1,5 @@
 """Account for service samples with explicit source phases and unresolved work."""
+from collections import Counter
 import json
 import re
 
@@ -27,6 +28,29 @@ OPERATIONS = (
     ('synchronization', re.compile(r'^(?:_+)?pthread_\w+\b|^(?:_+)?futex\w*\b')),
     ('memory movement', re.compile(r'^(?:_+)?(?:memcpy|memmove|memset)\w*\b')),
 )
+
+
+def summarize(attribution, samples):
+    """Summarize reconstructed periods without merging phases and operations."""
+    total = attribution['period']
+    operations, phases, leaves = Counter(), Counter(), Counter()
+    for row in attribution['rows']:
+        operations[row['operation']] += row['period']
+        phases[row['phase']] += row['period']
+    for sample in samples:
+        leaf = sample['frames'][0]['symbol'] if sample['frames'] else '[no decoded frame]'
+        leaves[leaf] += sample['period']
+    unknown = sum(s['period'] for s in samples if not s['frames'] or unknown_frame(s['frames'][0]))
+    cleanup = leaves['fwp_cleanup_push'] + leaves['fwp_cleanup_pop']
+    assert sum(leaves.values()) == sum(phases.values()) == sum(operations.values()) == total
+    return dict(samples=attribution['samples'], period=total,
+        serviceSamples=attribution['serviceSamples'],
+        samplesWithUnknownFrames=attribution['samplesWithUnknownFrames'],
+        samplesWithoutFrames=attribution['samplesWithoutFrames'],
+        unknownLeafPercent=100*unknown/total, cleanupPushPopLeafPercent=100*cleanup/total,
+        operationPercent={k:100*v/total for k,v in operations.items()},
+        phasePercent={k:100*v/total for k,v in phases.items()},
+        leafPercent={k:100*v/total for k,v in leaves.most_common()})
 
 
 def fwp_functions(source):

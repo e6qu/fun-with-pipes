@@ -7,10 +7,57 @@ import json
 from pathlib import Path
 import struct
 
-from cpu_samples import histogram, recording_messages, stacks
+from cpu_samples import CORE_REGISTERS, histogram, recording_messages, stacks
 from service_cpu_collect import MINIMUM_NS
 from service_cpu_samples import attribute, fwp_functions
 from weak_callback_timing import BATCHES, CASES, PEERS, decode_output
+
+TEXT_SUFFIXES = {'.json', '.txt', '.stdout', '.stderr', '.c', '.h', '.rs', '.swift', '.fwp', '.su', '.config'}
+
+
+def text_names(manifest):
+    """The explicit text view excludes native images, objects and perf recordings."""
+    return {name for name in manifest if Path(name).suffix in TEXT_SUFFIXES}
+
+
+def check_settings(report, source, arch):
+    settings = report['settings']
+    assert settings['source'] == source and settings['arch'] == arch
+    assert settings['action'] == 'collect' and settings['tag'] == report['tag']
+    assert report['tag'].startswith('roadmap/service-cpu-')
+    assert (settings['frequency'], settings['stack_bytes'], settings['ring_bytes']) == ('997', '32768', '262144'), 'sampling settings changed'
+    assert settings['user_registers'].split(',') == CORE_REGISTERS[arch]
+    assert settings['target'] == arch + '-unknown-linux-gnu'
+    assert settings['c_arch'] == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[arch]
+    assert settings['rust_cpu'] == {'aarch64': 'generic', 'x86_64': 'x86-64'}[arch]
+    assert 0 < float(settings['deadline']) <= 120
+    return settings
+
+
+def check_recording(command, settings, key):
+    recording = command[command.index('--output')+1]
+    assert Path(recording).parts[-2:] == (key, 'perf.data')
+    assert command[:-4] == [settings['perf'], 'record', '--event', 'cpu-clock:u',
+        '--freq', '997', '--strict-freq', '--inherit', '--call-graph', 'dwarf,32768',
+        '--user-regs=' + settings['user_registers'], '--mmap-pages', '262144B',
+        '--no-buildid-cache', '--output', recording, '--'], 'recording settings changed'
+    return recording
+
+
+def audit_text(folder, source, arch):
+    """Reconstruct retained text; native-byte verification remains a runner receipt."""
+    manifest = json.loads((folder/'sha256.json').read_text())
+    expected = text_names(manifest)
+    actual = {str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file()}
+    assert actual == expected | {'sha256.json'}, 'missing or extra text evidence files'
+    for name in expected:
+        assert (folder/name).resolve().is_relative_to(folder.resolve()), 'unsafe evidence path'
+        assert hashlib.sha256((folder/name).read_bytes()).hexdigest() == manifest[name], name
+    report = json.loads((folder/'summary.json').read_text())
+    for metadata in report['binaries'].values():
+        assert manifest[metadata['path']] == metadata['sha256'], 'binary identity changed'
+        assert metadata['elfMachine'] == {'aarch64': 183, 'x86_64': 62}[arch]
+    return audit_records(folder, source, arch, len(expected))
 
 
 def audit(folder, source, arch):
@@ -18,25 +65,34 @@ def audit(folder, source, arch):
     files = {str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file() and p.name != 'sha256.json'}
     assert files == set(manifest), 'missing or extra evidence files'
     for name, digest in manifest.items():
+        assert (folder/name).resolve().is_relative_to(folder.resolve()), 'unsafe evidence path'
         assert hashlib.sha256((folder/name).read_bytes()).hexdigest() == digest, name
     report = json.loads((folder/'summary.json').read_text())
-    assert report['source'] == source and report['settings']['arch'] == arch
-    assert report['settings']['action'] == 'collect'
-    assert not report['failures'] and 'failure' not in report
-    assert set(report['binaries']) == set(PEERS)
-    assert set(report['cases']) == {f'{peer}-{n}-{mode}' for peer in PEERS for n, mode in CASES}
-    commands = report['commands']
-    assert all(c['status'] == 0 and 'timeoutSeconds' not in c for c in commands)
-    names = fwp_functions((folder/'original.c').read_text())
-    assert names == json.loads((folder/'function-names.json').read_text())
-    for peer in PEERS:
-        metadata = report['binaries'][peer]
+    for metadata in report['binaries'].values():
+        assert manifest[metadata['path']] == metadata['sha256'], 'binary identity changed'
         binary = folder/metadata['path']
         assert hashlib.sha256(binary.read_bytes()).hexdigest() == metadata['sha256']
         with binary.open('rb') as stream:
             header = stream.read(20)
         assert header[:6] == b'\x7fELF\x02\x01'
         assert struct.unpack_from('<H', header, 18)[0] == metadata['elfMachine'] == {'aarch64': 183, 'x86_64': 62}[arch]
+    return audit_records(folder, source, arch, len(files))
+
+
+def audit_records(folder, source, arch, files):
+    report = json.loads((folder/'summary.json').read_text())
+    assert report['source'] == source and report['settings']['arch'] == arch
+    assert report['settings']['action'] == 'collect'
+    assert not report['failures'] and 'failure' not in report
+    assert set(report['binaries']) == set(PEERS)
+    assert set(report['cases']) == {f'{peer}-{n}-{mode}' for peer in PEERS for n, mode in CASES}
+    settings = check_settings(report, source, arch)
+    commands = report['commands']
+    assert all(c['status'] == 0 and 'timeoutSeconds' not in c for c in commands)
+    names = fwp_functions((folder/'original.c').read_text())
+    assert names == json.loads((folder/'function-names.json').read_text())
+    for peer in PEERS:
+        metadata = report['binaries'][peer]
         for population, mode in CASES:
             key = f'{peer}-{population}-{mode}'
             row = report['cases'][key]
@@ -69,8 +125,7 @@ def audit(folder, source, arch):
             sampled = row['profile']
             output(sampled['command'], row['batches'], True)
             assert sampled['stdout'] == commands[sampled['command']]['stdout']
-            recording = str(Path(commands[sampled['command']]['command'][
-                commands[sampled['command']]['command'].index('--output')+1]))
+            recording = check_recording(commands[sampled['command']]['command'], settings, key)
             flat = [c for c in commands if c['command'][1:2] == ['report'] and recording in c['command']]
             assert len(flat) == 1
             assert histogram(flat[0]['stdout'], False) == sampled['flat']
@@ -84,7 +139,7 @@ def audit(folder, source, arch):
             reconstructed = attribute(decoded, sampled['flat'], peer=peer, functions=names if peer == 'fwp' else None)
             assert reconstructed == sampled['attribution']
             assert reconstructed == json.loads((directory/'attribution.json').read_text())
-    return dict(cases=len(report['cases']), profiles=sum('profile' in r for r in report['cases'].values()), files=len(files))
+    return dict(cases=len(report['cases']), profiles=sum('profile' in r for r in report['cases'].values()), files=files)
 
 
 def audit_replay(folder, source, decoder, arch, names):
@@ -94,6 +149,7 @@ def audit_replay(folder, source, decoder, arch, names):
              if p.is_file() and p.name != 'sha256.json'}
     assert files == set(manifest), 'missing or extra replay files'
     for name, digest in manifest.items():
+        assert (folder/name).resolve().is_relative_to(folder.resolve()), 'unsafe evidence path'
         assert hashlib.sha256((folder/name).read_bytes()).hexdigest() == digest, name
     report = json.loads((folder/'summary.json').read_text())
     original = json.loads(gzip.decompress((folder/'original-summary.json.gz').read_bytes()))
@@ -101,6 +157,7 @@ def audit_replay(folder, source, decoder, arch, names):
     assert report['decoderSource'] == decoder and original['settings']['arch'] == arch
     assert report['originalFailures'] == original['failures']
     assert not report['failures']
+    settings = check_settings(original, source, arch)
     assert set(report['profiles']) == {f'{peer}-4096-{mode}' for peer in PEERS for mode in range(4)}
     commands = original['commands']
     outputs = {}
@@ -145,7 +202,7 @@ def audit_replay(folder, source, decoder, arch, names):
             sampled = [c for c in commands if c['command'][1:2] == ['record']
                        and Path(c['command'][c['command'].index('--output')+1]).parts[-2:] == (key, 'perf.data')]
             assert len(sampled) == 1
-            recording = sampled[0]['command'][sampled[0]['command'].index('--output')+1]
+            recording = check_recording(sampled[0]['command'], settings, key)
             flat = [c for c in commands if c['command'][1:2] == ['report']
                     and recording in c['command']]
             assert len(flat) == 1 and not flat[0]['stderr']

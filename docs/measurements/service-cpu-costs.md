@@ -3,7 +3,10 @@
 **Verified replay complete.** [Both native hosts](service-cpu-attribution-2026-11-10/README.md)
 pass all sixteen profiles and independent reconstruction of all 32 service cases.
 [Failed attempts and their repair](service-decoder-replay-2026-11-10/README.md)
-remain retained. The selected next change is [nested resource-owner borrowing](nested-resource-owners.md).
+remain retained. That observation selected [nested resource-owner borrowing](nested-resource-owners.md),
+delivered in #276. #279 subsequently removes more lifetime holds. For the next
+selection, follow [the current-source observation](current-service-cpu-costs.md);
+the original percentages below describe the earlier implementation.
 The [complete service comparison](weak-callback-time-2026-11-09/README.md) found
 that delivering 4,096 messages takes about 19–20 times C's service time and 5–7
 times Swift's. Different queues, representations and synchronization prevent

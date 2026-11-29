@@ -58,7 +58,7 @@ Each milestone preserves earlier behavior and coverage. A smaller executable or
 fewer requested operations is evidence, but does not by itself finish a runtime
 performance milestone. Working-memory gains and runtime tradeoffs must be explicit.
 
-## Current work: measure the remaining lifetime holds
+## Current work: investigate repeated reference-count lookup
 
 #270–272 deliver fresh-array stores, captured-map ownership and known callbacks;
 original noisy or unmet milestone 1–3 timing acceptance remains open. #273 and
@@ -105,7 +105,7 @@ reconstructs 512 service executions: GNU time is below actual terminal residency
 in 254/256 traced processes, and ordinary identical copies differ by over 5% in
 42/128 pairs. All final production, documentation and complete-log gates pass.
 
-**Current work: [qualify prospective charged-memory peaks](docs/measurements/charged-memory-protocol.md).**
+**Delivered in #281: [qualify prospective charged-memory peaks](docs/measurements/charged-memory-protocol.md).**
 Test isolated cgroup lifecycle accounting, known increments and identical copies
 on both native Linux architectures. Keep charged peaks distinct from RSS and
 managed storage. The fixed fine/coarse resolution and service-copy controls
@@ -115,10 +115,21 @@ The [completed experiment](docs/measurements/charged-memory-2026-11-28/README.md
 reconstructs all 416 corrected executions: both hosts pass coarse and fail fine
 calibration, and none of the sixteen service host/cases qualifies for a fine gate.
 The 175 initial executions retain their release-counter failures and fine misses.
-Deliver the protocol and raw evidence with all final gates. Then refresh current
-executed-cost attribution after #276/#279 before selecting another optimization;
-the earlier CPU shares describe the program before those changes. Do not continue
+All final production, documentation and complete-log gates pass. Do not continue
 changing the memory observer to force a fine-memory qualification.
+
+**Current evidence: [executed-cost attribution after #276/#279](docs/measurements/service-cpu-current-2026-11-29/README.md).**
+All 64 correctness cases and 32 profiles reconstruct on native Linux ARM64/AMD64.
+Count lookup accounts for 16.5–18.6% and 23.7–25.4% of leaf samples respectively.
+Unknown work and erased phase boundaries remain explicit. The failed aggregate
+export is repaired by streaming original-byte verification; no measurement was
+repeated. Final delivery gates remain pending.
+
+**Next: [investigate repeated last-owner lookup](docs/measurements/reference-count-lookups.md).**
+Count executed typed-destruction paths in the service and HTTP, and inspect
+optimized native code before selecting a production change. Freeze candidate
+correctness, count, time, memory and compiler-cost limits before implementation.
+These profiles do not repeat timing acceptance or establish removable-time shares.
 
 The contemporary 4,096-message full-delivery service takes 13.26–15.73 times C's
 time and 4.00–4.78 times Swift's. Different representations and synchronization matter;

@@ -1,5 +1,9 @@
 # Queued service: ownership and cleanup dominate identified CPU work
 
+These are historical profiles from before #276 and #279. Their selected
+resource-lifetime improvements have shipped. Use the [current profiles](../service-cpu-current-2026-11-29/README.md)
+to choose new work; the proposal below records the original decision.
+
 Both native replays pass all sixteen profiles and independently reconstruct all
 32 peer/case outputs, calibration choices, sample periods and attribution rows.
 No program was rerun. The reader repair changes only profiler symbol parsing;
@@ -87,6 +91,12 @@ concern optional manual pages. The artifact-download action emits a deprecated
 Node Buffer warning; the next workflow uses an explicitly verified API download.
 [Earlier failed decoder/build attempts](../service-decoder-replay-2026-11-10/README.md)
 remain separate evidence.
+
+The [runner-only retained reader](read.py) verifies the saved hashes and reconstructs both
+original summaries without executing programs. The ARM text expands to 104 MiB;
+full reconstruction runs on GitHub with a fixed 128 MiB extraction budget per
+archive. It also checks the frozen
+recording settings; these old profiles do not describe the current implementation.
 
 Reproduce either summary with [summarize-service-cpu.py](../../../scripts/summarize-service-cpu.py),
 using the extracted `service-cpu-replayed` folder, retained symbol map and the
