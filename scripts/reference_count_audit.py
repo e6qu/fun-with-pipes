@@ -4,12 +4,33 @@ import json
 from pathlib import Path
 
 from http_load import REQUEST, response_ok
-from nested_resource_counts import decode as ownership_counts
-from reference_count_lookups import decode, select, summarize, verify_control
-from weak_callback_service import CASES
+from http_ownership_observer import http_observer
+from nested_resource_counts import decode as ownership_counts, instrument as ownership
+from reference_count_lookups import CONTROL, decode, instrument, select, summarize, verify_control
+from weak_callback_service import CASES, replace_once
+from weak_callback_source import boundary
 from weak_callback_timing import decode_output
 
 TEXT_SUFFIXES = {'.json', '.jsonl', '.c', '.h', '.txt', '.su', '.bin'}
+
+
+def check_generated_source(folder, row):
+    """Reconstruct the exact source, including the deliberate fault controls."""
+    app, variant = row['application'], row['variant']
+    original = (folder / (app + '-original.c')).read_text()
+    expected = boundary(original) if app == 'service' else original
+    if variant != 'ordinary':
+        expected = ownership(expected) if app == 'service' else http_observer(original)
+        observer = variant if variant in ('extra-lookup', 'missing-event') else 'observed'
+        expected, _ = instrument(expected, app, observer)
+        if variant in ('known-count', 'missing-event'):
+            marker = '    V argument = fwp_rc_fresh(fwp_tuple2((V)population, (V)mode));'
+            expected = replace_once(expected, marker, CONTROL + marker)
+        elif variant == 'missing-release':
+            expected = replace_once(expected, '    fwp_rc_free_obj(output);', '')
+    binary = folder / row['path']
+    source = binary.parent / 'factory.c' if app == 'service' else binary.with_suffix('.c')
+    assert source.read_text() == expected, 'generated census source changed: ' + row['path']
 
 
 def check_build_commands(commands, row, arch):
@@ -104,6 +125,7 @@ def audit_records(folder, source, arch):
     assert {(row['application'], row['variant'], row['level']) for row in report['builds']} == expected_builds
     builds = {}
     for row in report['builds']:
+        check_generated_source(folder, row)
         check_build_commands(commands, row, arch)
         assert manifest[row['path']] == row['sha256']
         linked = commands[row['command']]

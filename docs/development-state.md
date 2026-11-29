@@ -141,6 +141,11 @@ The census reader also rejects extra service diagnostics; its four focused
 controls pass under the guard (0.10 s CPU, 0.25 s elapsed). The protocol now
 explicitly distinguishes logical observed entries from ordinary native calls
 or metadata loads: counters can constrain optimization.
+Independent export reconstruction now checks exact generated C for ordinary,
+observed and deliberate fault builds. Five focused census tests pass under the
+guard (0.12 s CPU, 0.25 s elapsed), including rejection of changed increments,
+removed output release and an omitted report. This reader change leaves the
+frozen measurement source untouched.
 
 ## Verified #281 delivery
 

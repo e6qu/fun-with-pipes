@@ -108,3 +108,7 @@ used diagnostic mode, adding a live-storage check. The corrected source uses
 plain mode for ordinary code inspection and diagnostic mode only for observed
 builds and controls. The reader checks actual compile/link flags and rejects a
 diagnostic image labelled ordinary. No program observation was repeated.
+The export reader also rebuilds each observer and fault-control source from the
+retained original program and compares the exact C text. Altered counters,
+removed result releases and omitted reports fail this check even if someone
+updates the artifact's file hashes or supplies plausible count totals.

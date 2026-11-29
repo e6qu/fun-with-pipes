@@ -9,7 +9,7 @@ import zipfile
 
 from nested_resource_counts import instrument as ownership
 from reference_count_lookups import PREFIX, decode, instrument, select, verify_control
-from reference_count_audit import check_build_commands
+from reference_count_audit import check_build_commands, check_generated_source
 from weak_callback_service_build import build_native
 from weak_callback_source import boundary
 
@@ -86,6 +86,24 @@ class Lookups(unittest.TestCase):
                 'fwp', 'source', 'ordinary', 2, 'plain', True, folder / 'clock.o',
                 'caller', record, {})
             check_build_commands(commands, row | {'variant': 'ordinary', 'command': linked['index']}, 'aarch64')
+
+    def test_audit_rejects_changed_observer_even_with_matching_counts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / 'service-original.c').write_text(self.source)
+            part = folder / 'observed'
+            part.mkdir()
+            observed, _ = instrument(ownership(boundary(self.source)), 'service', 'observed')
+            path = part / 'factory.c'
+            row = dict(application='service', variant='observed', path='observed/program')
+            path.write_text(observed)
+            check_generated_source(folder, row)
+            for marker, changed in (('lookup_slots++;', 'lookup_slots += 2;'),
+                                    ('    fwp_rc_free_obj(output);', ''),
+                                    ('lookup_report();', '/* omitted report */')):
+                path.write_text(observed.replace(marker, changed, 1))
+                with self.subTest(marker=marker), self.assertRaises(AssertionError):
+                    check_generated_source(folder, row)
 
 
 if __name__ == '__main__':
