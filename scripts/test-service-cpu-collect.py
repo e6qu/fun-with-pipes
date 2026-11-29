@@ -14,9 +14,11 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 import cpu_samples
 import service_cpu_collect
+import service_cpu_archive
 from service_cpu_audit import audit, audit_replay, audit_text, text_names
 from service_cpu_replay import verify_recordings
 from service_cpu_text import review as review_text
@@ -246,6 +248,61 @@ class CollectionTests(unittest.TestCase):
                         audit_text(folder, 'source', 'aarch64')
                     path.write_bytes(saved)
                     manifest_path.write_bytes(original_manifest)
+
+    def recording_archive(self, root, fault=None):
+        folder, report = self.exercise(root, None)
+        for path in folder.glob('*/perf.data'):
+            path.write_bytes(b'recorded bytes' * 8192)
+        if fault == 'machine':
+            binary = folder/report['binaries']['fwp']['path']
+            header = bytearray(binary.read_bytes())
+            struct.pack_into('<H', header, 18, 62)
+            binary.write_bytes(header)
+            report['binaries']['fwp']['sha256'] = hashlib.sha256(header).hexdigest()
+            (folder/'summary.json').write_text(json.dumps(report))
+        manifest = {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in folder.rglob('*') if p.is_file() and p.name != 'sha256.json'}
+        (folder/'sha256.json').write_text(json.dumps(manifest))
+        if fault == 'hash':
+            (folder/'fwp-4096-0/perf.data').write_bytes(b'altered recording')
+        archive_path = root/'original.zip'
+        with zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for path in folder.rglob('*'):
+                if path.is_file():
+                    archive.write(path, 'service-cpu-evidence/' + str(path.relative_to(folder)))
+            if fault == 'path':
+                archive.writestr('../outside.txt', 'escape')
+        return archive_path
+
+    def test_streamed_recordings_exceed_text_storage_without_being_materialized(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            archive_path = self.recording_archive(root)
+            destination = root/'retained'
+            with zipfile.ZipFile(archive_path) as archive:
+                text_bytes = sum(row.file_size for row in archive.infolist()
+                    if Path(row.filename).suffix in service_cpu_archive.TEXT_SUFFIXES)
+                budget = text_bytes + 1024
+                self.assertGreater(sum(row.file_size for row in archive.infolist()), budget)
+                with patch.object(service_cpu_archive, 'TEXT_LIMIT', budget):
+                    verified = service_cpu_archive.extract_text(archive, destination, 'source', 'aarch64')
+            folder = destination/'service-cpu-evidence'
+            self.assertFalse(list(folder.rglob('perf.data')))
+            self.assertFalse(list(folder.rglob('program')))
+            self.assertEqual((verified['cases'], verified['profiles']), (32, 16))
+            self.assertEqual(audit_text(folder, 'source', 'aarch64')['profiles'], 16)
+
+    def test_streamed_export_rejects_native_corruption_paths_and_text_over_budget(self):
+        for fault, expected in (('hash', 'original member hash mismatch'),
+                                ('machine', 'native machine mismatch'), ('path', 'unsafe archive member'),
+                                ('budget', 'text storage budget exceeded')):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                archive_path = self.recording_archive(root, fault)
+                with zipfile.ZipFile(archive_path) as archive, patch.object(service_cpu_archive,
+                        'TEXT_LIMIT', 1 if fault == 'budget' else service_cpu_archive.TEXT_LIMIT):
+                    with self.assertRaisesRegex(AssertionError, expected):
+                        service_cpu_archive.extract_text(archive, root/'retained', 'source', 'aarch64')
 
     def test_wrong_results_fail_and_other_cases_continue(self):
         with tempfile.TemporaryDirectory() as name:

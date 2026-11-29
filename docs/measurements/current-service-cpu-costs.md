@@ -21,7 +21,9 @@ repaired symbol reader and independent audit. Keep the following choices fixed:
   retain actual installed versions, host topology, kernel, commands and image IDs.
 - Check 64 and 4,096 messages, each with 16 integers, for delivery, cancellation,
   expired receivers and handled errors. All 32 peer/case results per host must
-  match independently computed checksums, delivery counts and cleanup outcomes.
+  match independently computed checksums, delivery counts and handled-error
+  outcomes. Physical-release counts remain a separate ownership observation;
+  neither these result fields nor CPU samples measure released storage.
 - Profile the sixteen large peer/cases per host. For each, retain every trial
   in the existing 16–16,384 batch ladder, stopping at the first trial with at
   least one second of service work. Retain one ordinary and one sampled
@@ -42,6 +44,13 @@ The independent audit must reconstruct results, first qualifying pilot choice,
 raw/decoded sample counts and periods, and every attribution row. Lost samples,
 missing cases, altered totals and false phase assignments must fail their
 existing controls. Audit all compiler and profiler diagnostics on both hosts.
+
+Export verifies the original artifact identity, streams every original member
+through its hash/CRC checks, and checks native ELF headers. It writes only the
+bounded text view, preserving original hashes for omitted native bytes. The
+retained reader reconstructs the text independently and identifies native-byte
+verification as a runner receipt. A failed extraction/export is not a failed
+service observation and does not authorize rerunning a completed collection.
 
 Report each sample once by phase and once by operation. Retain actual classified
 ancestors as well as leaves; report unresolved leaves, unknown ancestors and

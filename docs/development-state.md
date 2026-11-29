@@ -3,7 +3,7 @@
 Updated 2026-11-29. **Current work: refresh service CPU attribution after #276
 and #279**, on `current-service-cpu-costs`, based on merged #281.
 
-**Next: finish native collection `46210847850`, export verified text evidence,
+**Next: repair the bounded export of completed native collection `46210847850`,
 and reconstruct all observations before selecting another optimization.**
 [The protocol](measurements/current-service-cpu-costs.md) reuses the existing
 four-peer workloads, sampler and independent audit. No compiler/runtime change
@@ -21,7 +21,9 @@ preparation pairs/tags and all eight roadmap statuses (0.64 s sampled CPU,
 
 The frozen source is `ee34aa55`, retained by
 `roadmap/service-cpu-current-2026-11-29`. Both hosts pass sampler capability
-checks and are collecting profiles. New audit work explicitly checks the
+checks and complete all 32 cases and 16 profiles per host. Jobs `141183993640`
+and `141183993749` pass without compiler/profiler diagnostics; package notices
+concern optional manual pages. New audit work explicitly checks the
 recorded sampler settings and supplies a text-only view after full native-byte
 verification on a runner. Guarded `python3 scripts/test-service-cpu-collect.py`
 passes six tests, including six rehashed mutations;
@@ -34,9 +36,23 @@ expands to 108,646,803 bytes, above its 64 MiB local bound. No local bound was
 bypassed. That full check now runs only on GitHub with a fixed 128 MiB per-archive
 budget. Prospective CPU exports use the runner's existing 256 MiB text budget,
 1 GiB original unpacked limit and 20 MiB compressed export limit. No native
-images or large recordings are downloaded locally. Runner verification is pending.
+images or large recordings are downloaded locally.
 Guarded actionlint passes both changed workflows (3.52 s CPU, 6.99 s elapsed),
 and the updated documentation audit passes all 482 link sets and eight statuses.
+
+Export `46211622687`, job `141186413031`, verifies and exports AMD64's 64,028,641
+text bytes, then stops before extracting ARM64 because its original archive
+expands beyond 1 GiB. The partial export is not complete evidence. Preserve this
+failure and both original native artifacts. The repair hashes every archive
+member in 1 MiB blocks and checks native ELF headers without materializing
+recordings/images. Retained text stays below 256 MiB per host; compressed input
+stays below 256 MiB, each streamed member below 1 GiB, and the export below 20 MiB.
+Guarded `python3 scripts/test-service-cpu-collect.py` now passes eight tests,
+including streamed data larger than the text budget, altered native hashes,
+wrong native architecture, unsafe paths and text-budget rejection
+(2.45 s CPU, 4.87 s elapsed). No service measurement is repeated.
+Documentation `46211575868` has passed historical CPU reconstruction and is
+still completing the remaining audit; its final result is pending.
 
 ## Verified #281 delivery
 

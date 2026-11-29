@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 from resource_value_review import charged, charged_preparation, compiler, counts, executables, http, memory, runtime
-from service_cpu_audit import audit as service_cpu_audit, text_names
+from service_cpu_archive import extract_text as service_cpu_extract
 from service_cpu_text import review as service_cpu
 
 
@@ -65,13 +65,19 @@ def main():
             with archive.open('rb') as stream:
                 assert 'sha256:' + hashlib.file_digest(stream, 'sha256').hexdigest() == artifact['digest']
             root = (args.output / 'native').resolve()
-            with zipfile.ZipFile(archive) as contents:
-                assert sum(row.file_size for row in contents.infolist()) < 1024 * 1024 * 1024
-                assert len(contents.namelist()) == len(set(contents.namelist()))
-                assert all((root / name).resolve().is_relative_to(root) for name in contents.namelist())
-                assert contents.testzip() is None
-                contents.extractall(root)
             arch = 'aarch64' if 'aarch64' in artifact['name'] or 'arm' in artifact['name'] else 'x86_64'
+            with zipfile.ZipFile(archive) as contents:
+                if args.kind == 'service-cpu':
+                    native = service_cpu_extract(contents, root, args.source, arch)
+                    (root / 'native-audit.json').write_text(json.dumps(dict(
+                        source=args.source, architecture=arch, result=native,
+                        originalArtifactDigest=artifact['digest']), indent=2) + '\n')
+                else:
+                    assert sum(row.file_size for row in contents.infolist()) < 1024 * 1024 * 1024
+                    assert len(contents.namelist()) == len(set(contents.namelist()))
+                    assert all((root / name).resolve().is_relative_to(root) for name in contents.namelist())
+                    assert contents.testzip() is None
+                    contents.extractall(root)
             if args.kind == 'runtime':
                 command = ['python3', 'scripts/audit-nested-resource-time.py', '--input',
                            str(root / 'nested-time-comparison'), '--peers', str(root / 'nested-time-peers')]
@@ -82,17 +88,6 @@ def main():
                 command = None
             if command:
                 subprocess.run([*command, '--source', args.source, '--arch', arch], check=True)
-            if args.kind == 'service-cpu':
-                folder = root / 'service-cpu-evidence'
-                native = service_cpu_audit(folder, args.source, arch)
-                (root / 'native-audit.json').write_text(json.dumps(dict(
-                    source=args.source, architecture=arch, result=native,
-                    originalArtifactDigest=artifact['digest']), indent=2) + '\n')
-                manifest = json.loads((folder / 'sha256.json').read_text())
-                # Native bytes and raw recordings have already passed the full
-                # audit. Preserve their original hashes, then select text exactly.
-                for name in set(manifest) - text_names(manifest):
-                    (folder / name).unlink()
             review = {'compiler': compiler, 'http': http, 'counts': counts,
                       'runtime': runtime, 'memory': memory, 'exec-memory': executables,
                       'charged-memory': charged, 'charged-preparation': charged_preparation,
