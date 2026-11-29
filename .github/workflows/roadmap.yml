@@ -56,6 +56,7 @@ jobs:
           sudo env GITHUB_ACTIONS=true python3 -W error::ResourceWarning scripts/test-charged-memory.py
           python3 scripts/test-resource-field-census.py
           python3 scripts/test-resource-frames.py
+          python3 scripts/test-reference-count-lookups.py
           python3 scripts/test-nested-resource-counts.py
           python3 scripts/test-nested-resource-analysis.py
           python3 scripts/test-nested-resource-timing.py

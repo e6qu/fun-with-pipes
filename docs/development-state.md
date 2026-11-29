@@ -1,11 +1,13 @@
 # Current work
 
 Updated 2026-11-29. **Current work: deliver current service CPU attribution and
-investigate repeated count lookup**, on `current-service-cpu-costs`, based on #281.
+investigate repeated count lookup**. PR #282 remains at `6ba20fe3` on
+`current-service-cpu-costs`; independent census preparation is on
+`count-lookup-census`, based on that head.
 
-**Next: complete this batch's final delivery gates, then freeze and execute the
-[repeated count-lookup census](measurements/reference-count-lookups.md) in the
-service and HTTP before selecting a production optimization.**
+**Next: run and reconstruct the frozen [count-lookup census](measurements/reference-count-lookups.md)
+in the service and HTTP while PR #282's final gates run; merge #282 only after
+all exact-head jobs and complete-log audit pass.**
 [The protocol](measurements/current-service-cpu-costs.md) reuses the existing
 four-peer workloads, sampler and independent audit. No compiler/runtime change
 or new timing acceptance is selected yet. Old CPU shares predate both ownership
@@ -76,6 +78,32 @@ passes 484 link sets, 106 immutable pairs/tags and eight statuses (0.62 s CPU,
 0.15 s elapsed). A guarded `git check-ignore` probe confirms nine generated
 paths are ignored and the retained CPU archive, reader and metadata stay
 trackable (0.00 s CPU, 0.14 s elapsed). No ignore-rule change is needed.
+
+## Current delivery and independent preparation
+
+[PR #282](https://github.com/e6qu/fun-with-pipes/pull/282) is a normal PR at
+`6ba20fe3478e4c5ca94b0017a83ed512dfcf866d`. Production `46213212981` has begun
+its nine jobs after queueing; documentation `46213213009`, job `141191331801`,
+is queued. No final-head gate is yet claimed passed. Its head is preserved while
+the next branch prepares an untimed census.
+
+The new observer selects only generated typed destructors with their explicit
+last-owner guard, counts final rechecks without adding an extra lookup, and
+checks the existing predicate succeeds once for each selected execution. It
+retains ordinary O2 disassembly separately. Existing HTTP request/ownership
+helpers are shared without changing their bodies. Per host: 30 service/HTTP
+cases, observed O1/O2 and ordinary O2, plus four actual fault/count controls.
+No compiler/runtime production code changes. Source is frozen before collection
+with `roadmap/count-lookups-2026-11-29`.
+
+Guarded `python3 scripts/test-reference-count-lookups.py` passes three controls
+(0.00 s CPU, 0.13 s elapsed). Its first run exposed an overstrict test expectation
+that adding a harmless comment should invalidate the lookup marker; the control
+now removes the boundary and verifies rejection. Guarded
+`python3 scripts/test-resource-frames.py` passes four tests (0.00 s CPU, 0.13 s
+elapsed). Guarded actionlint passes all three changed workflows (3.34 s CPU,
+6.63 s elapsed). Native exact-count controls, actual collection and independent
+reconstruction remain unrun until the frozen runner dispatch.
 
 ## Verified #281 delivery
 

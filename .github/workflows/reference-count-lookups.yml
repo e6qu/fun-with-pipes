@@ -1,0 +1,87 @@
+name: Count repeated native reference-count lookups
+on:
+  workflow_call:
+    inputs:
+      source_tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  census:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            c_arch: armv8-a
+          - runner: ubuntu-24.04
+            arch: x86_64
+            c_arch: x86-64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      CC: gcc
+      CXX: g++
+      FWP_LTO: '0'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_OPT_LEVEL: '1'
+      CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: 'true'
+      CARGO_PROFILE_DEV_OVERFLOW_CHECKS: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require frozen source and native architecture
+        env:
+          SOURCE_TAG: ${{ inputs.source_tag }}
+        run: |
+          [[ "$SOURCE_TAG" == roadmap/count-lookups-* ]]
+          test "$(git rev-parse "$SOURCE_TAG^{commit}")" = "$GITHUB_SHA"
+          test "$(uname -m)" = "${{ matrix.arch }}"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cargo/registry
+          key: cargo-registry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Install native dependencies and check observers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ binutils libssl-dev pkg-config
+          python3 scripts/test-reference-count-lookups.py
+          python3 scripts/test-resource-frames.py
+          python3 scripts/test-nested-resource-counts.py
+          python3 scripts/test-http-load.py
+      - name: Build unchanged compiler
+        run: |
+          mkdir count-lookup-build
+          git rev-parse HEAD > count-lookup-build/source.txt
+          rustc -Vv > count-lookup-build/rust.txt
+          gcc --version > count-lookup-build/gcc.txt
+          cargo fetch --locked 2>&1 | tee count-lookup-build/fetch.log
+          cargo build --locked --offline --bin fwp 2>&1 | tee count-lookup-build/build.log
+      - name: Count service and HTTP lookups with actual fault controls
+        run: >-
+          python3 scripts/measure-reference-count-lookups.py
+          --compiler target/debug/fwp --output reference-count-lookups
+          --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+          --cc gcc --c-arch "${{ matrix.c_arch }}"
+      - name: Independently reconstruct outputs, counts and native identities
+        run: >-
+          python3 scripts/audit-reference-count-lookups.py
+          --input reference-count-lookups --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reference-count-lookups-${{ matrix.arch }}
+          path: |
+            count-lookup-build/
+            reference-count-lookups/
+          if-no-files-found: error

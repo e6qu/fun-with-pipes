@@ -54,3 +54,40 @@ explicit managed-storage and resident-snapshot contracts, and use charged
 peaks only within the [qualified coarse resolution](charged-memory-2026-11-28/README.md).
 Do not repeat old timings, change layouts or add ownership syntax on the strength
 of these profiles alone.
+
+## Frozen census execution
+
+The observer is prepared on `count-lookup-census`, based on PR #282's exact head
+`6ba20fe3478e4c5ca94b0017a83ed512dfcf866d`. Tag
+`roadmap/count-lookups-2026-11-29` retains the source before collection.
+This is a count investigation, not an optimization or timing experiment.
+
+Run native Ubuntu 24.04 ARM64/AMD64 with GCC 13.3, Rust 1.99.1, explicit
+`armv8-a`/`x86-64`, no LTO and floating-point contraction disabled. Build the
+unchanged compiler at Rust O1 with debug/overflow checks. Require source equality
+with the CPU recording for compiler/runtime/library/application inputs and exact
+equality of the emitted service C. Retain actual tool versions, host and commands.
+
+Per host, ordinary O2 and observed O1/O2 each check eight service cases and HTTP
+connections of 64 and 256 sequential validated requests: 30 case executions.
+Each service call has one batch. HTTP checks every response and graceful shutdown.
+Observed builds retain existing exact service/HTTP ownership and physical-live
+storage checks. Ordinary O2 binaries retain debug locations and disassembly;
+observer executions provide no ordinary speed or allocation-layout acceptance.
+
+Instrument the native lookup entry, last-owner predicate, and final frees in
+generated typed destructors whose initial last-owner guard matches exactly.
+Record each destructor's emitted type, free sites, child calls, recursion and
+array-view handling. At every selected final free, require the existing predicate
+to succeed exactly once, without adding another lookup to test that condition.
+Service counts must agree between O1 and O2. Do not infer dynamic HTTP equality
+across separately scheduled server processes.
+
+Four dedicated service controls at O2 check one actual extra lookup, a known
+sequence of six lookups with one successful last-owner check and released
+storage, a missing observer event rejected by that sequence, and an omitted
+physical release rejected by the existing live-storage check. Preserve raw
+stdout/stderr, commands and all failures. Full reconstruction verifies every
+manifest member, native architecture/identity, exact outputs, all counters and
+control deltas. Child processes have 180-second deadlines; each workflow job has
+a 30-minute limit. Failures require a recorded repair, not changed expectations.
