@@ -1,0 +1,61 @@
+name: Retain verified runtime-helper census on its work branch
+on:
+  workflow_call:
+    inputs:
+      evidence_run:
+        type: string
+        required: true
+      source_revision:
+        type: string
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  retain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:limit=1m
+      - name: Require the designated work branch
+        run: |
+          test "$GITHUB_REF" = refs/heads/runtime-helper-census
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Reconstruct native archives and export retained text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVIDENCE_RUN: ${{ inputs.evidence_run }}
+          EVIDENCE_SOURCE: ${{ inputs.source_revision }}
+        run: >-
+          python3 scripts/export-resource-value-evidence.py
+          --run "$EVIDENCE_RUN" --source "$EVIDENCE_SOURCE"
+          --kind count-lookups --output resource-value-review
+      - name: Verify observer controls and retention source syntax
+        run: |
+          python3 scripts/test-runtime-helper-lookups.py
+          python3 scripts/test-reference-count-lookups.py
+          python3 -m py_compile scripts/retain-runtime-helper-census.py docs/measurements/runtime-helper-census-2026-11-30/read.py
+      - name: Retain exact exported bytes and reconstruct the permanent reader
+        run: |
+          python3 scripts/retain-runtime-helper-census.py
+          python3 docs/measurements/runtime-helper-census-2026-11-30/read.py
+          python3 scripts/check-roadmap.py
+          git diff --check
+      - name: Commit only verified evidence without overwriting concurrent work
+        run: |
+          git config user.name "$(git show -s --format=%an HEAD)"
+          git config user.email "$(git show -s --format=%ae HEAD)"
+          git add docs/measurements/runtime-helper-census-2026-11-30
+          git commit -m "Retain verified native runtime-helper census"
+          git push origin HEAD:refs/heads/runtime-helper-census
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: runtime-helper-retention
+          path: |
+            resource-value-review/*.json
+            resource-value-review/*.log.gz
+          if-no-files-found: error

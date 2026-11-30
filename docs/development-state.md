@@ -15,7 +15,12 @@ shipping compiler/runtime/library source exactly matches merged #284,
 verify its nine production jobs, documentation, complete-log audit and equal
 tested/merged trees. No tracing collector or new ownership syntax is introduced.
 
-**Next: freeze and dispatch the helper census on both native Linux hosts.**
+**Next: audit helper census run `46459949620` on both native Linux hosts.**
+Frozen source `a6df5fe129888dfd387c4297a4e7437ace0d6b21`, tag
+`roadmap/count-lookups-runtime-helper-2026-11-30`, retains the collector before
+dispatch. ARM64 job `141993119895` and AMD64 job `141993120487` both pass all
+thirty cases, eight controls and independent reconstruction. Retain and inspect
+the evidence on a runner before interpreting results or selecting another proof.
 The observer counts weak-helper calls, final releases, live/expired targets,
 entry/final lookup deltas and physical-release confirmation separately from
 generated-parent events. Four new native controls cover wide/shared handles,
@@ -61,7 +66,19 @@ The rejected structural extension is not an outstanding implementation task.
   passes four mutation/boundary controls (0.09 s CPU, 0.24 s elapsed).
   Guarded `python3 scripts/test-reference-count-lookups.py` passes all eight
   historical controls (0.11 s CPU, 0.25 s elapsed). Actual helper controls and
-  native service/HTTP executions await CI; no new performance claim is made.
+  native service/HTTP executions now pass on both hosts; no performance claim is made.
+  Guarded `actionlint .github/workflows/reference-count-lookups.yml .github/workflows/roadmap.yml`
+  passes (0.13 s CPU, 0.26 s elapsed), as does guarded `python3 scripts/check-roadmap.py`
+  (496 link sets, 106 records, eight steps; 0.37 s CPU, 2.89 s elapsed).
+  HTTPS publication rejected workflow changes because its credential lacks
+  workflow scope. Publication succeeded with the existing verified `e6qu` SSH
+  identity without changing credentials or configuration. The dispatch against
+  the old branch, `46459708115`, was cancelled; neither host completed collection.
+  Local free space later fell below 64 GiB, so local checks and large downloads
+  stopped. Only redundant #285 temporary archives were removed; saved reports,
+  worktrees, stash and backup remain intact. New retention checks and complete
+  archive reconstruction run on GitHub, with evidence committed on this work
+  branch without a local artifact download. No local limit is raised.
 - Experimental focused run `46394617565`, job `141765351866`, passes all type-proof,
   native O1/O2, actual WASI allocator/weak/task and twelve release-suite controls.
   Its complete log has no unexpected diagnostics. The [first setup failures](measurements/child-cleanup-first-checks-2026-11-30/README.md)

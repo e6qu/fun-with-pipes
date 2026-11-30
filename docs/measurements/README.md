@@ -9,6 +9,11 @@ identities. Do not edit observations to make an old experiment describe new code
 
 ## Current diagnosis
 
+In progress: [weak-metadata runtime-helper checks](runtime-helper-lookups.md).
+The frozen observer measures helper-internal entry and final checks separately
+from generated-parent events. Native results are pending; this is not a runtime
+optimization or a performance result.
+
 Completed observation: [current service CPU costs](service-cpu-current-2026-11-29/README.md),
 after the two delivered lifetime-ownership improvements. All 64 correctness cases
 and 32 profiles reconstruct. Count lookup is 16.5–18.6% of ARM64 and 23.7–25.4%
