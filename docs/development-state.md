@@ -5,17 +5,22 @@ lookup costs before selecting another optimization.** Branch:
 `lookup-callsite-attribution`, based on merged #286, `061a61ef93b0d29368f0c86b8c97711d8f98d780`.
 Local main is synchronized. Production code remains unchanged.
 
-**Next: implement the [frozen direct-caller protocol](measurements/lookup-callers.md).** Inventory
-the runtime callers of `fwp_rc_slot`, then specify executed caller counts and
-whether the returned slot represents no count, a unique owner or sharing.
-Require the category totals to reconcile with the independent global observer;
-cover null/unmanaged values, real counted storage, wide counts, reuse and
-missing/extra-event controls. Preserve ordinary service/HTTP outputs, O1/O2
-agreement, exact generated-source reconstruction and uninstrumented assembly.
-Use the existing representative service and HTTP cases; collect on native
-GitHub runners. Choose an ownership improvement only after this attribution
-identifies substantial avoidable work. Do not retry the rejected weak-metadata
-final-free or structural cleanup extensions, or rerun unchanged timings.
+**Next: collect and independently reconstruct the frozen caller census on native
+Linux ARM64/AMD64.** Protocol commit `8f3599f2` precedes implementation. The
+observer inventories all twelve service and nineteen HTTP direct callers,
+classifies five returned-slot states, and reconciles every event with the global
+counter. Five caller controls complement the four existing global controls.
+Production compiler/runtime/library sources are unchanged. No native results or
+performance claim exists yet.
+
+Focused checks passed serially under `python3 scripts/local-guard.py`:
+`python3 scripts/test-lookup-callers.py` (7 tests, 1.20 s CPU/2.40 s elapsed),
+`python3 scripts/test-runtime-helper-lookups.py` (5 tests, 0.12 s/0.25 s), and
+`python3 scripts/test-reference-count-lookups.py` (8 tests, 0.11 s/0.25 s).
+The first caller-test run caught a declaration-format mismatch in an assertion;
+that assertion was corrected and the full focused file passed. Whitespace checks
+pass. Native compilation, fault execution and evidence reconstruction are still
+required; local tests alone do not establish native support.
 
 ## Latest delivery
 

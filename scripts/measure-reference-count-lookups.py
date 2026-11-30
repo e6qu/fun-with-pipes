@@ -16,6 +16,7 @@ from process_wait import run_capture
 from reference_count_lookups import (CHILD_CLEANUP_BASELINE, CONTROL, PROFILE_SOURCE,
                                      decode, instrument, summarize, verify_control)
 import runtime_helper_lookups as helpers
+import lookup_callers as callers
 from weak_callback_service import CASES, replace_once
 from weak_callback_service_build import build_native
 from weak_callback_source import boundary
@@ -34,10 +35,11 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     for name in ('source', 'arch', 'cc', 'c-arch'):
         parser.add_argument('--' + name, required=True)
-    parser.add_argument('--baseline', choices=(PROFILE_SOURCE, CHILD_CLEANUP_BASELINE, helpers.BASELINE),
+    parser.add_argument('--baseline', choices=(PROFILE_SOURCE, CHILD_CLEANUP_BASELINE, helpers.BASELINE, callers.BASELINE),
                         default=PROFILE_SOURCE)
     args = parser.parse_args()
     helper_census = args.baseline == helpers.BASELINE
+    caller_census = args.baseline == callers.BASELINE
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
     assert platform.system() == 'Linux' and platform.machine() == args.arch
     assert args.c_arch == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[args.arch]
@@ -116,6 +118,9 @@ def main():
             observed, selected = instrument(base, application, 'observed')
             if helper_census:
                 observed = helpers.instrument(observed, application, 'observed')
+            if caller_census:
+                observed = callers.instrument(observed, application, 'observed')
+                report.setdefault('callers', {})[application] = callers.inventory(original, application)
             report['selected'][application] = selected
             plain = build(application, ordinary, 'ordinary', 2)
             # Inspect ordinary optimized code. Debug locations do not add observer counters.
@@ -147,12 +152,15 @@ def main():
                         entry['summary'] = summarize(entry['counts'], selected)
                         if helper_census:
                             entry['helpers'] = helpers.decode(text, entry['counts'])
+                        if caller_census:
+                            entry['callers'] = callers.decode(text, report['callers'][application], entry['counts'])
                     report['cases'][key] = entry
                     print('RESULT', key, entry.get('summary', 'ordinary results pass'), flush=True)
                     save()
             if application == 'service':
                 for variant in ('extra-lookup', 'known-count', 'missing-event', 'missing-release',
-                                *(helpers.VARIANTS if helper_census else ())):
+                                *(helpers.VARIANTS if helper_census else ()),
+                                *(callers.VARIANTS if caller_census else ())):
                     source, _ = instrument(base, application, 'extra-lookup' if variant == 'extra-lookup'
                                            else 'missing-event' if variant == 'missing-event' else 'observed')
                     if variant in ('known-count', 'missing-event'):
@@ -162,10 +170,14 @@ def main():
                         source = replace_once(source, '    fwp_rc_free_obj(output);', '')
                     if helper_census:
                         source = helpers.instrument(source, application, variant)
+                    if caller_census and variant in callers.VARIANTS:
+                        source = callers.instrument(source, application, variant)
                     binary = build(application, source, variant, 2)
                     status = {'missing-event': 81, 'missing-release': 79}.get(variant, 0)
                     if variant in helpers.VARIANTS[1:]:
                         status = 82
+                    if variant in callers.VARIANTS[1:]:
+                        status = 83
                     row = run([binary, 64, 0, 1], (status, None, None), env)
                     if variant == 'extra-lookup':
                         decode_output(row['stdout'], 64, 0, 1)
@@ -174,6 +186,15 @@ def main():
                     elif variant == 'known-count':
                         decode_output(row['stdout'], 64, 0, 1)
                         assert row['stderr'].startswith('lookup exact-count control: six lookups, one last-owner check, storage released\n')
+                    elif variant == 'caller-known':
+                        decode_output(row['stdout'], 64, 0, 1)
+                        assert row['stderr'].startswith('lookup caller exact-state control passed\n')
+                        reference = report['cases']['service/observed/O2/64-0']
+                        assert decode(row['stderr'], selected) == reference['counts']
+                        assert callers.decode(row['stderr'], report['callers']['service'], reference['counts']) == reference['callers']
+                        assert ownership_counts(row['stderr'].splitlines()[1]) == reference['ownership']
+                    elif variant in callers.VARIANTS[1:]:
+                        assert row['stderr'] == callers.ERROR and row['stdout'] == ''
                     elif variant == 'helper-known':
                         decode_output(row['stdout'], 64, 0, 1)
                         assert row['stderr'].startswith('runtime helper exact-count control passed\n')
@@ -196,8 +217,8 @@ def main():
         {str(path.relative_to(folder)): digest(path) for path in sorted(folder.rglob('*')) if path.is_file()}, indent=2) + '\n')
     assert not report['failures'], report['failures']
     assert len(report['cases']) == 30
-    assert len(report['controls']) == (8 if helper_census else 4)
-    assert len(report['builds']) == (14 if helper_census else 10)
+    assert len(report['controls']) == (9 if caller_census else 8 if helper_census else 4)
+    assert len(report['builds']) == (15 if caller_census else 14 if helper_census else 10)
 
 
 if __name__ == '__main__':
