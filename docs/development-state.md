@@ -6,18 +6,14 @@ passes on Linux ARM64/AMD64: sixty service/HTTP cases and sixteen fault controls
 Each complete service case frees weak metadata once; HTTP never invokes this
 helper. No runtime optimization or elapsed-time benefit is claimed.
 
-**Next: finish runner-side retention, inspect ordinary assembly, then publish
-this coherent batch with all final gates.** Established read-only export
-`46472377562`, job `142037407798`, is queued at the cleaned head `f615eb26`.
-It verifies both original native
-archives and the filtered text. Retain its bounded export and inspect ordinary
-assembly under the local guard, then reconstruct the permanent reader on CI.
-The nine production jobs,
-documentation and complete-log/native-artifact audit remain required before
-merge. Standing authorization covers publication, fixes and squash merge.
-The established exporter now also has a direct manual entry point with the same
-required run/source/kind inputs and identical verification steps; validate that
-route independently of the large numerical-workflow dispatch graph.
+**Next: publish this batch and finish its exact-head gates.** Established
+read-only export [46472377562](https://github.com/e6qu/fun-with-pipes/actions/runs/46472377562),
+job `142037407798`, passes at `f615eb267b1b466daa2e3e7699b0e32ffd9c2aac`.
+It verifies both original native archives and the filtered text. The export is
+retained with ordinary assembly excerpts, original metadata and complete logs.
+The nine production jobs, documentation reconstruction and complete-log/native
+artifact audit remain required before merge. Standing authorization covers
+publication, fixes and squash merge.
 
 ## Current result and scope
 
@@ -84,19 +80,22 @@ focused checks resumed under the unchanged guard. No limits were raised.
 The generated target directory contains no build output.
 
 HTTPS publication rejected workflow changes because its credential lacks workflow
-scope. Publication succeeds with the existing verified `e6qu` SSH identity, with
-no credential/configuration changes. Dispatch `46459708115` against the old
-branch was cancelled. Queued retention `46461228901` was superseded to include
-assembly excerpts; queued AMD64 retention `46462027088` was moved to the ARM64
-byte-audit lane. That queued job, `46463411413`, was subsequently cancelled for
-macOS `46466814578`, which also remained unassigned. All were cancelled before
-execution. With local disk reserve recovered, use the established read-only
-exporter; the unused publication workflow is removed. None of these attempts
-reruns the native census. No scheduling/permission annotation or pending approval
-was reported. The old October 16 run `38888712709` remains listed in progress
-despite all 24 jobs being completed (failure/skipped). Its metadata was preserved
-under the guard (0.10 s CPU, 1.73 s elapsed); GitHub rejected cancellation because
-the run is already completed internally. The attempt changed no job or artifact.
+scope. Publication succeeds with the existing verified `e6qu` SSH identity,
+without credential/configuration changes. Earlier queued retention alternatives
+were cancelled before execution; the temporary write-enabled workflow and direct
+manual export trigger are removed. The established export subsequently passed,
+so retaining larger original archives was unnecessary. Direct export
+`46473776808` also passed; no census was rerun. Only the established export is
+retained. Cancellation of the already-completed export changed nothing.
+
+Guarded retention checks export artifact `15405667997` (14,304,540 bytes,
+SHA256 `71225440ff46264db118cfba25043506dde52090839c6ab552866d788267c7ce`)
+and selects ordinary assembly (1.16 s CPU, 8.20 s elapsed). Selected assembly
+inspection passes (0.00 s CPU, 0.13 s elapsed): both service binaries include
+a standalone helper and inlined helper scopes; neither HTTP binary includes
+a matching helper/wrapper/debug scope. These are code-presence observations,
+not execution counts or elapsed-time measurements. Full permanent reconstruction
+remains a final documentation CI gate.
 
 ## Preceding delivery
 

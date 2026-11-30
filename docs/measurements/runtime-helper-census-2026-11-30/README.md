@@ -75,6 +75,27 @@ assembly, all observed sources and raw records. Compressed metadata preserves
 the original run, jobs and artifact identities, and compressed logs retain both
 native jobs. `assembly-review.txt` is reconstructed from ordinary assembly.
 
+Export [46472377562](https://github.com/e6qu/fun-with-pipes/actions/runs/46472377562)
+passes at `f615eb267b1b466daa2e3e7699b0e32ffd9c2aac`, job `142037407798`.
+Artifact `15405667997` is 14,304,540 bytes with SHA256
+`71225440ff46264db118cfba25043506dde52090839c6ab552866d788267c7ce`.
+The retained inner `reports.zip` is 14,894,456 bytes. The exporter audits native
+images before filtering them out; the saved native audit receipts and original
+artifact digests distinguish that executed check from text reconstruction.
+
+Ordinary O2 service assembly on both hosts contains a standalone
+`fwp_weak_channel_drop` and inlined helper debug scopes in channel/owner cleanup.
+The HTTP assembly contains no matching helper, weak wrapper or inline helper
+debug scope. The selected excerpts preserve surrounding instructions and source
+locations. They identify emitted code; the observed counters establish execution
+frequency. Neither is a machine-instruction timing measurement.
+
+The native hosts are four-CPU Neoverse-N2 ARM64 and Intel Xeon 6975P-C AMD64,
+using GCC 13.3.0. For 4,096-item delivery, both observed O2 runs report 73,750
+allocation requests, 2,425,128 requested bytes, 1,016,280 peak charged bytes and
+320 initial/final live bytes. These are managed-storage observations, not RSS.
+Compiler flags and complete commands remain in the archive.
+
 Final production, documentation and complete-log gates remain required for
 delivery. Earlier timing and RSS misses, and the rejected structural cleanup
 extension, remain unchanged. This result rules out a weak-metadata final-free

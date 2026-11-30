@@ -1,20 +1,5 @@
 name: Retain resource value evidence without native image downloads
 on:
-  workflow_dispatch:
-    inputs:
-      evidence_run:
-        description: Completed native evidence run to verify
-        type: string
-        required: true
-      source_revision:
-        description: Exact measured source commit
-        type: string
-        required: true
-      kind:
-        description: Retained evidence format
-        type: choice
-        options: [compiler, runtime, counts, http, memory, exec-memory, charged-memory, charged-preparation, service-cpu, count-lookups]
-        required: true
   workflow_call:
     inputs:
       evidence_run:
