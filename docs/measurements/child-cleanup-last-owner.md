@@ -7,6 +7,22 @@ The starting compiler/runtime is merged commit
 change; its callback lists, state records and payload wrappers are investigation
 leads, not current counts or predicted speedups.
 
+**Outcome: the first structural extension is rejected.** Source `98f062f5`
+passes focused native/WASI correctness but fails the frozen ARM64 frame limit
+and the cross-host benefit rule in run `46394627170`. The shipping compiler
+returns to #284's accepted proof. The protocol below remains the original
+contract; no unchanged timing run or relaxed threshold qualifies the candidate.
+Expanded cleanup regression tests, the census and the failed comparison remain.
+
+Ordinary ARM64 assembly confirms that HTTP `fwp_drop65`
+(`List[Option[Option[(String, String)]]]`) grows from 48 to 64 bytes and
+`fwp_drop37` (`Json`) from 32 to 48 bytes. Both retain the same child-call
+structure; the changed physical-free call path adds register saves: `x23` at
+stack offset 48 in the list and `x21` at offset 32 in JSON. These are ordinary
+register-allocation costs. Fewer logical lookups do not guarantee smaller
+frames or enough elapsed-time benefit. This evidence does not justify a
+type-specific exception, new inlining policy or broader ownership proof.
+
 ## Frozen observation before production changes
 
 Tag `roadmap/count-lookups-child-cleanup-2026-11-30` will retain the collector

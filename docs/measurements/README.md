@@ -24,9 +24,12 @@ All 32 service timings and six HTTP timings qualify and pass; two HTTP timings
 remain noisy. Four service inputs meet the cross-host speedup rule, with exact
 count/storage invariants and compiler/text/frame limits preserved. A separate
 counterfactual demonstrates benefit against the unrepaired candidate. [All final
-delivery gates pass](../development-receipts-2026-11-30.md) in #284. The next
+delivery gates pass](../development-receipts-2026-11-30.md) in #284. The
 [child-cleanup investigation](child-cleanup-last-owner.md) measures remaining
-checked frees on that merged implementation before selecting another proof.
+checked frees and tests a structural proof. Correctness passes, but the candidate
+fails ARM64 frame limits and the cross-host benefit rule, so it is removed from
+the shipping compiler. The census, failed comparison and expanded cleanup
+controls remain useful evidence.
 The earlier CPU percentages below describe their original implementation.
 
 Completed qualification: [charged-memory peaks](charged-memory-2026-11-28/README.md).

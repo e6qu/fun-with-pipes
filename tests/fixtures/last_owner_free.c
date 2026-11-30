@@ -13,9 +13,9 @@ static int probe_children(void) {
         fwp_rc_dup(text);
         probe_lookups = 0;
         PROBE_MIXED(parent);
-        if (probe_lookups != 2) return 204;
         if (fwp_heap.live != child_live || STR(text)->len != 5 ||
                 memcmp(STR(text)->d, "child", 5)) return 202;
+        if (probe_lookups != 3) return 204;
         PROBE_STRING(text);
         if (fwp_heap.live != initial) return 203;
 
@@ -27,7 +27,7 @@ static int probe_children(void) {
         probe_lookups = 0;
         PROBE_MIXED(parent);
         probe_parent = probe_child = 0;
-        if (probe_lookups != 2 || !probe_child_freed || fwp_heap.live != initial) return 205;
+        if (probe_lookups != 3 || !probe_child_freed || fwp_heap.live != initial) return 205;
     }
     uint64_t unmanaged[4] = {0};
     PROBE_MIXED(PTR(unmanaged));
@@ -45,10 +45,10 @@ static int probe_children(void) {
     V slice = fwp_rc_fresh(PTR(view));
     probe_lookups = 0;
     PROBE_TEXTS(slice);
-    if (probe_lookups != 2 || !fwp_rc_last(array)) return 207;
+    if (probe_lookups != 3 || !fwp_rc_last(array)) return 207;
     probe_lookups = 0;
     PROBE_TEXTS(array);
-    if (probe_lookups != 5 || !fwp_rc_last(text) || STR(text)->len != 6) return 208;
+    if (probe_lookups != 6 || !fwp_rc_last(text) || STR(text)->len != 6) return 208;
     PROBE_STRING(text);
     if (fwp_heap.live != initial) return 209;
 
@@ -64,7 +64,7 @@ static int probe_children(void) {
         V value = fwp_rc_fresh(PTR(map));
         probe_lookups = 0;
         if (columns == 1) PROBE_KEYS(value); else PROBE_HEADERS(value);
-        if (probe_lookups != 3 || !fwp_rc_last(text)) return 210;
+        if (probe_lookups != 4 || !fwp_rc_last(text)) return 210;
         PROBE_STRING(text);
         if (fwp_heap.live != initial) return 211;
     }
@@ -77,7 +77,7 @@ static int probe_children(void) {
     }
     probe_lookups = 0;
     PROBE_CHAIN(chain);
-    if (probe_lookups != 66 || fwp_heap.live != initial) return 212;
+    if (probe_lookups != 131 || fwp_heap.live != initial) return 212;
 
     for (int expired = 0; expired <= 1; expired++) {
         fwp_chan *channel = fwp_mem_alloc(sizeof *channel);

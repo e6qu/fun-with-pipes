@@ -56,8 +56,15 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
         ("(I64, I64)", "PROBE_PAIR"),
         ("List[I64]", "PROBE_LIST"),
         ("Array[I64]", "PROBE_ARRAY"),
-        ("(String, I64)", "PROBE_MIXED"),
         ("String", "PROBE_STRING"),
+    ] {
+        let (name, body) = destructor(ty);
+        assert!(body.contains("fwp_rc_free_last(v)"), "{ty}: {body}");
+        assert!(!body.contains("fwp_rc_free_obj(v)"), "{ty}: {body}");
+        probe = probe.replace(placeholder, name);
+    }
+    for (ty, placeholder) in [
+        ("(String, I64)", "PROBE_MIXED"),
         ("Array[String]", "PROBE_TEXTS"),
         ("Map[String, I64]", "PROBE_HEADERS"),
         ("Set[String]", "PROBE_KEYS"),
@@ -65,18 +72,21 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
         ("(WeakChannel[I64], String)", "PROBE_WEAK"),
     ] {
         let (name, body) = destructor(ty);
-        assert!(body.contains("fwp_rc_free_last(v)"), "{ty}: {body}");
-        assert!(!body.contains("fwp_rc_free_obj(v)"), "{ty}: {body}");
+        assert!(!body.contains("fwp_rc_free_last(v)"), "{ty}: {body}");
+        assert!(
+            body.contains("fwp_rc_free_obj(v)") || body.contains("fwp_rc_free_arr(v)"),
+            "{ty}: {body}"
+        );
         probe = probe.replace(placeholder, name);
     }
     for ty in ["StrongBox", "CallbackBox", "Probe"] {
         assert!(destructor(ty).1.contains("fwp_rc_free_obj(v)"), "{ty}");
     }
     let (_, elements) = destructor("Array[String]");
-    assert!(!elements.contains("fwp_rc_free_arr(v)") && elements.contains("fwp_rc_free_last(v)"));
+    assert!(elements.contains("fwp_rc_free_arr(v)") && !elements.contains("fwp_rc_free_last(v)"));
     let (_, wrapped) = destructor("PlainChain");
     assert!(wrapped.matches("fwp_rc_release_last(v)").count() > 1);
-    assert!(!wrapped.contains("fwp_rc_free_obj(v)") && wrapped.contains("fwp_rc_free_last(v)"));
+    assert!(wrapped.contains("fwp_rc_free_obj(v)") && !wrapped.contains("fwp_rc_free_last(v)"));
     let (_, pair_body) = destructor("(I64, I64)");
     let runtime = &code[..code.find("int main(").unwrap()];
     let measured = format!("{runtime}\n{probe}")
@@ -115,7 +125,7 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
     );
     let missing_parent = measured.replace(
         mixed_body,
-        &mixed_body.replace("fwp_rc_free_last(v);", "/* omitted parent */"),
+        &mixed_body.replace("fwp_rc_free_obj(v);", "/* omitted parent */"),
     );
     let missing_child_guard = measured.replace(
         mixed_body,
@@ -128,12 +138,12 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
     // overwrite its fields. The control must not depend on a use-after-free.
     let early_parent = mixed_body
         .replace(
-            "fwp_rc_free_last(v);",
-            "if (!probe_parent) fwp_rc_free_last(v);",
+            "fwp_rc_free_obj(v);",
+            "if (!probe_parent) fwp_rc_free_obj(v);",
         )
         .replace(
             &child_call,
-            &format!("if (probe_parent) fwp_rc_free_last(v); {child_call}"),
+            &format!("if (probe_parent) fwp_rc_free_obj(v); {child_call}"),
         );
     let wrong_order = measured.replace(mixed_body, &early_parent);
     assert_ne!(wrong_order, measured);

@@ -325,15 +325,14 @@ implementation, focused verification and final performance/delivery acceptance.
 The last-owner release path omits a repeated final count check when its entry
 check stays valid through cleanup. The delivered #284 proof covers bodies without
 child calls; its [measurements and platform gates](development-receipts-2026-11-30.md)
-pass. The next implementation extends that proof through ordinary structural
-children and weak-channel metadata, using `src/cgen/drop_proofs.rs`. It checks
-actual monomorphic fields across every constructor; recursive components are
-cached only after all reachable edges are checked. Closures, strong resources
-and unknown cleanup remain excluded. Child and physical-free order, direct and
-wrapped tail guards, array-view owner guards and WASI metadata removal stay intact.
-The [current contract](measurements/child-cleanup-last-owner.md) records the
-measured selection and frozen acceptance limits; native validation and timing
-of the extension are pending. It introduces no ownership syntax.
+pass. The [child-cleanup experiment](measurements/child-cleanup-last-owner.md)
+extended that proof through ordinary structural children and weak-channel
+metadata. Its focused native/WASI correctness checks pass, but it fails the
+frozen stack and cross-host benefit limits. The extension is removed from the
+shipping compiler; the immutable experiment retains its implementation and
+measurements. Child-calling and wrapped cleanup keeps checked final frees.
+Expanded probes cover aliases, views, maps/sets, wrapped recursion, weak expiry
+and deliberately broken cleanup order without changing ownership syntax.
 
 The [gradient-storage group](measurements/gradient-call-storage.md) adds a
 private direct entry for known `ad.scope` callbacks returning arrays. It keeps

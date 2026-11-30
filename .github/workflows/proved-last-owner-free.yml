@@ -39,7 +39,6 @@ jobs:
         run: |
           mkdir -p proved-free-checks
           cargo fmt --check
-          cargo test --locked --lib cgen::drop_proofs::tests -- --nocapture 2>&1 | tee proved-free-checks/type-proof.log
           cargo test --locked --test arc_extensions proved_final_free_preserves_guards_counts_and_storage -- --exact --nocapture 2>&1 | tee proved-free-checks/native.log
       - name: Check WASI storage and count metadata
         if: success() || failure()

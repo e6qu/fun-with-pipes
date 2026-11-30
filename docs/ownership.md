@@ -339,18 +339,22 @@ or ownership boundaries. [All final-head platform, documentation and complete-lo
 gates pass](development-receipts-2026-11-30.md) in #284; the original failed
 experiment is not reclassified.
 
-### Child cleanup extension under validation
+### Child cleanup experiment rejected
 
 The [current census](measurements/child-cleanup-census-2026-11-30/README.md)
-selects structural records/containers and weak-handle payload wrappers. The new
-compiler proof checks every reachable child type, including recursive variants,
-before using a proved final free. Weak handles release metadata without following
-the target; strong resources, closures and unknown cleanup remain checked.
-No field, view-owner or physical-free operation moves. Native probes cover shared
+selects structural records/containers and weak-handle payload wrappers. The
+experimental proof checked every reachable child type, including recursive
+variants, before using a proved final free. Weak handles release metadata without
+following the target. Focused native/WASI correctness passes, but the
+[frozen ordinary measurements](measurements/child-cleanup-last-owner.md#selected-extension-and-frozen-acceptance)
+fail: two ARM64 HTTP destructor frames grow by 16 bytes and no input meets the
+cross-host two-session benefit rule. The shipping compiler retains #284's proof;
+the broader implementation remains only in the immutable experiment.
+Expanded native probes cover shared
 parents/children, maps/sets, views, wrapped recursion, weak expiry and deliberately
-broken guards, child/parent release and release order. Implementation is complete;
-these probes and the [frozen ordinary measurements](measurements/child-cleanup-last-owner.md#selected-extension-and-frozen-acceptance)
-still need runner validation. #284's passing gates do not verify this extension.
+broken guards, child/parent release and release order. Their expected lookup
+counts include the retained final checks. Final delivery gates must validate
+these tests and the complete saved evidence.
 
 ## Checked ARC delivery
 

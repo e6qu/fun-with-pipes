@@ -1,6 +1,7 @@
 # Current work
 
-Updated 2026-11-30. **Current work: last-owner proof across child cleanup.**
+Updated 2026-11-30. **Current work: retain rejected child-cleanup evidence and
+deliver stronger cleanup regression coverage.**
 [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284) is merged as
 `5d29fd7b78df4dbe4d3783a823ea5d17f555968a`. Its nine production jobs,
 documentation and complete-log audit all pass at the tested head; the merged
@@ -8,8 +9,8 @@ and tested trees match. [Delivery receipts](development-receipts-2026-11-30.md)
 retain exact identities, checks and the original failures. The current branch
 is `child-cleanup-last-owner`.
 
-**Next: validate the implemented structural/weak-metadata child-cleanup proof
-on native/WASI runners and measure it against merged #284.**
+**Next: finish native evidence export, validate the retained tests against
+#284's unchanged production source, and pass all final-head gates.**
 [PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) contains this batch.
 The [current census](measurements/child-cleanup-census-2026-11-30/README.md)
 passes all 60 cases/eight controls in run `46389243824`, source `4f59b122`, tag
@@ -19,12 +20,17 @@ both original native archives and retains bounded text. The
 is frozen before implementation by `roadmap/child-cleanup-proof-2026-11-30`.
 Structural cleanup including weak metadata covers 2.42–3.15% of current service
 lookup entries and 2.74–2.75% in HTTP. Ordinary assembly confirms the repeated
-checks. These are operation counts, not speedups. The compiler now checks complete monomorphic cleanup graphs, caches only
-completed proofs and selects final frees without moving cleanup. Expanded native
+checks. These are operation counts, not speedups. The experimental compiler
+checked complete monomorphic cleanup graphs and cached only completed proofs.
+It is rejected after measurement and removed from the shipping compiler.
+Guarded `git diff --exit-code 5d29fd7b -- src runtime lib` passes (0.00 s CPU,
+0.13 s elapsed): production source exactly matches accepted #284. Expanded native
 probes cover aliasing, maps/sets, views, wrapped recursion, weak metadata and four
-additional deliberately broken cleanup variants. Focused CI also runs the three
-type-proof controls and actual WASI weak/task cleanup. Runtime benefit,
-memory/compiler limits and all final gates remain required.
+additional deliberately broken cleanup variants. The retained tests expect
+the original final checks, including 131 lookups for the wrapped chain.
+Focused CI retains actual WASI weak/task cleanup. The experimental type-proof
+controls remain in its frozen source, alongside its passing focused results.
+Final native/WASI, production, documentation and complete-log gates remain required.
 
 Thirteen focused source/event/acceptance controls pass under
 `python3 scripts/local-guard.py python3 scripts/test-proved-last-owner-free.py`
@@ -49,11 +55,18 @@ passes its reader, but ARM64 job `141765386653` fails the frozen frame limit:
 HTTP `fwp_drop65` grows from 48 to 64 bytes and `fwp_drop37` from 32 to 48.
 ARM service improvements are approximately 0.6–1.0%; no input reaches the
 required 1% in both sessions. This candidate is not accepted. Preserve the
-complete failed experiment, inspect ordinary assembly and freeze any repair
-before changing production code. No unchanged timing rerun or relaxed limit.
+complete failed experiment. Assembly confirms extra saves of `x23` in the list
+and `x21` in JSON with unchanged child-call structure. There is no justified
+repair in this batch; withdraw the optimization without an unchanged timing
+rerun or relaxed limit. Guarded selected assembly inspection passes (0.49 s CPU,
+1.00 s elapsed); original artifact download/hash checking passes (1.18 s CPU,
+60.57 s elapsed). Full reconstruction stays on GitHub.
 The reader now records frame regressions before its final failure, allowing
 native/text export to reconstruct all evidence instead of stopping at the
-first bad frame. Current-head production `46394595514` remains in progress;
+first bad frame. Export `46399577082`, job `141782252914`, is queued at reader
+commit `b9da4e12`. Its thirteen focused controls pass (0.15 s CPU, 0.64 s elapsed).
+Superseded production `46394595514` is cancelled after withdrawal; reader-only
+matrix `46399576464` is cancelled without counting it as validation. The old
 documentation `46394595834`, job `141765262216`, passes. Its complete
 501,041-byte log contains only three expected deliberate-failure controls
 (guarded 0.00 s CPU, 0.13 s elapsed).
@@ -102,7 +115,7 @@ outputs. Full builds, measurements and evidence reconstruction run on GitHub.
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release with all gates | Four original RSS limits; validate and measure the implemented child-cleanup extension |
+| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release with all gates | Four original RSS limits; deliver rejected child-cleanup evidence and stronger regression coverage |
 
 The [416 corrected memory executions](measurements/charged-memory-2026-11-28/README.md)
 qualify coarse calibration but fail fine calibration. No service host/case
