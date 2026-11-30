@@ -322,6 +322,16 @@ and repeated type hashing at later uses of the same local.
 and [current measurement contract](measurements/resource-field-costs.md) distinguish
 implementation, focused verification and final performance/delivery acceptance.
 
+The current last-owner candidate selects complete destructor bodies whose entry
+count check stays valid until physical release. Selection uses the field types:
+there can be no counted child except a direct self-tail read before release.
+Each tail iteration repeats the entry check. Pointer-free array views similarly
+repeat that check for their backing owner. Wrapped recursion and any child drop
+keep the final checked free. The runtime's physical allocator and WASI count-table
+removal remain shared with existing release paths. This is compiler-internal;
+it adds no ownership syntax. The [frozen contract](measurements/proved-last-owner-free.md)
+requires native measurements and final platform gates before acceptance.
+
 The [gradient-storage group](measurements/gradient-call-storage.md) adds a
 private direct entry for known `ad.scope` callbacks returning arrays. It keeps
 read-only list inputs borrowed only when every caller retains the input beyond

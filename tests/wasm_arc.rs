@@ -198,6 +198,7 @@ fn wasi_allocator_frees_graphs_and_rejects_escaped_counts() {
     std::fs::write(&source, "main = 42 | echo\n").unwrap();
     let code = allocator_source(&source, &dir.join("main.c"));
     let missing_free = code.replace("    free((void *)(uintptr_t)value);", "    (void)value;");
+    let disabled_free = format!("#define FWP_RESOURCE_NO_FREE 1\n{code}");
     let missing_guard=code.replace("    if (entry && fwp_wasm_count(entry))\n        fwp_trap(\"internal: counted owner escaped ARC contract\");","    (void)entry;");
     assert_ne!(missing_free, code);
     assert_ne!(missing_guard, code);
@@ -211,7 +212,12 @@ fn wasi_allocator_frees_graphs_and_rejects_escaped_counts() {
             "probe.exe"
         });
         for opt in ["-O1", "-O2"] {
-            for (candidate, status) in [(&code, 0), (&missing_free, 237), (&missing_guard, 239)] {
+            for (candidate, status) in [
+                (&code, 0),
+                (&missing_free, 237),
+                (&missing_guard, 239),
+                (&disabled_free, 0),
+            ] {
                 let text = if target == fwp::cgen::Target::Native {
                     format!("#define __wasm__ 1\n{candidate}")
                 } else {

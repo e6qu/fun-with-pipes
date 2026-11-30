@@ -11,3 +11,8 @@
 __pycache__/
 *.pyc
 *.pyo
+
+/proved-free-checks/
+/proved-free-evidence/
+/proved-free-build/
+/proved-free-export/

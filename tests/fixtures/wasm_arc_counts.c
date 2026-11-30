@@ -8,13 +8,22 @@ static void wasm_arc_observe_free(void *p){
 /* The harness places this observer before the generated runtime's frees. */
 static int wasm_arc_recover(void){return 1;}
 static jmp_buf wasm_arc_jump;
-static void wasm_arc_drop_leaf(V value){if(fwp_rc_release_last(value))fwp_rc_free_obj(value);}
+static void wasm_arc_drop_leaf(V value){if(fwp_rc_release_last(value))fwp_rc_free_last(value);}
 static void wasm_arc_drop_pair(V value){
     if(!fwp_rc_release_last(value))return;
     wasm_arc_drop_leaf(OBJ(value)->f[0]);wasm_arc_drop_leaf(OBJ(value)->f[1]);fwp_rc_free_obj(value);
 }
 int main(void){
     fwp_heap_start();
+#ifdef FWP_RESOURCE_NO_FREE
+    V leaf=fwp_rc_fresh(fwp_cstr("metadata still belongs to the runtime"));
+    wasm_arc_leaf=(void *)(uintptr_t)leaf;
+    wasm_arc_drop_leaf(leaf);
+    if(fwp_wasm_counts_live||wasm_arc_leaf_frees)return 245;
+    /* This variant deliberately suppresses physical release, not metadata removal. */
+    free(wasm_arc_leaf);
+    return 0;
+#else
     for(int i=0;i<128;i++){
         V leaf=fwp_rc_fresh(fwp_cstr("counted WASI data"));fwp_rc_dup(leaf);
         V pair=fwp_rc_fresh(fwp_tuple2(leaf,leaf));
@@ -46,4 +55,5 @@ int main(void){
         if(fwp_rc_slot(bits[i]))return 243;
     }
     return fwp_wasm_counts_live?244:0;
+#endif
 }

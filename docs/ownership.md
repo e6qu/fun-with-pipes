@@ -308,6 +308,36 @@ Long-chain destruction uses iterative release where supported so that dropping
 large lists or wrapped chains need not recurse through one C frame per node.
 This is separate from optimizing a program's recursive function calls.
 
+## Proved final frees under evaluation
+
+The current candidate avoids a second count lookup when a generated destructor's
+entry guard already proves exactly one owner and no child destruction, allocation,
+callback or suspension intervenes. It uses the existing physical allocator and
+slot clearing. Shared, wide-count, uncounted and unmanaged values still pass
+through the same entry guard. Direct-tail loops guard every new node; array views
+guard their backing owner separately. Bodies with child calls, wrapped recursive
+paths, resource wrappers and generic callers retain the checked free operation.
+WASI removes the count-table entry before physical release, including metadata
+removal in its disabled-free control.
+
+The [frozen proof and acceptance contract](measurements/proved-last-owner-free.md)
+requires native/WASI fault controls, exact-work comparisons and ordinary timing,
+managed memory, compiler and code-size evidence before delivery.
+The [first comparison](measurements/proved-last-owner-free-2026-11-29/README.md)
+retains a qualified 3.16% AMD64 regression. A separately frozen
+[reciprocal repair](measurements/reciprocal-final-free.md) replaces small-object
+physical-release division with the existing exact multiply-and-shift index.
+Exhaustive byte-offset probes cover all forty size classes; native release/reuse
+checks cover all allocation kinds, wide/big cleanup and corrupted metadata.
+Focused native and actual WASI checks pass at `0f021149`.
+
+The [repaired comparison](measurements/proved-last-owner-repaired-2026-11-29/README.md)
+passes all 32 qualified service timings, six qualified HTTP timings and the exact
+count/storage, compiler and text/frame limits. Two HTTP comparisons remain noisy.
+The isolated repair demonstrates benefit on both hosts without changing storage
+or ownership boundaries. Final-head platform and complete-log gates remain a
+separate requirement; the original failed experiment is not reclassified.
+
 ## Checked ARC delivery
 
 ### Native executables and services

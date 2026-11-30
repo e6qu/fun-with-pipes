@@ -1,0 +1,1960 @@
+{
+  "aarch64": {
+    "source": "5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca",
+    "arch": "aarch64",
+    "counts": {
+      "64-0": {
+        "savedLookups": 260,
+        "originalLookups": 13517,
+        "fraction": 0.019235037360361026
+      },
+      "64-1": {
+        "savedLookups": 244,
+        "originalLookups": 12733,
+        "fraction": 0.019162805309039504
+      },
+      "64-2": {
+        "savedLookups": 194,
+        "originalLookups": 10620,
+        "fraction": 0.018267419962335215
+      },
+      "64-3": {
+        "savedLookups": 198,
+        "originalLookups": 7530,
+        "fraction": 0.026294820717131476
+      },
+      "4096-0": {
+        "savedLookups": 16388,
+        "originalLookups": 860237,
+        "fraction": 0.019050563972486653
+      },
+      "4096-1": {
+        "savedLookups": 15364,
+        "originalLookups": 810061,
+        "fraction": 0.018966472895251097
+      },
+      "4096-2": {
+        "savedLookups": 12290,
+        "originalLookups": 675900,
+        "fraction": 0.01818316318982098
+      },
+      "4096-3": {
+        "savedLookups": 12294,
+        "originalLookups": 467178,
+        "fraction": 0.026315451498144175
+      }
+    },
+    "http": {
+      "O1": {
+        "requestDelta": 192,
+        "slopes": {
+          "reference": {
+            "ownership": {
+              "pushes": 478464,
+              "pops": 478464,
+              "unwinds": 0,
+              "dupCalls": 254208,
+              "dropCalls": 0,
+              "releaseCalls": 380160,
+              "retains": 186048,
+              "decrements": 186048,
+              "requests": 65472,
+              "requestedBytes": 1713600,
+              "initialLiveBytes": 0,
+              "finalLiveBytes": 0,
+              "peakChargedBytes": 0
+            },
+            "counts": {
+              "slots": 849024,
+              "last": 91584,
+              "fast": 0
+            },
+            "typed": [
+              8832,
+              1152,
+              384,
+              0,
+              1728,
+              0,
+              0,
+              0
+            ]
+          },
+          "candidate": {
+            "ownership": {
+              "pushes": 478464,
+              "pops": 478464,
+              "unwinds": 0,
+              "dupCalls": 254208,
+              "dropCalls": 0,
+              "releaseCalls": 380160,
+              "retains": 186048,
+              "decrements": 186048,
+              "requests": 65472,
+              "requestedBytes": 1713600,
+              "initialLiveBytes": 0,
+              "finalLiveBytes": 0,
+              "peakChargedBytes": 0
+            },
+            "counts": {
+              "slots": 836928,
+              "last": 79488,
+              "fast": 12096
+            },
+            "typed": [
+              8832,
+              1152,
+              384,
+              0,
+              1728,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "lookupDeltaBeyondRemovedRechecks": 0,
+        "ownershipDifferences": {
+          "pushes": 0,
+          "pops": 0,
+          "unwinds": 0,
+          "dupCalls": 0,
+          "dropCalls": 0,
+          "releaseCalls": 0,
+          "retains": 0,
+          "decrements": 0,
+          "requests": 0,
+          "requestedBytes": 0,
+          "initialLiveBytes": 0,
+          "finalLiveBytes": 0,
+          "peakChargedBytes": 0
+        }
+      },
+      "O2": {
+        "requestDelta": 192,
+        "slopes": {
+          "reference": {
+            "ownership": {
+              "pushes": 478464,
+              "pops": 478464,
+              "unwinds": 0,
+              "dupCalls": 254208,
+              "dropCalls": 0,
+              "releaseCalls": 380160,
+              "retains": 186048,
+              "decrements": 186048,
+              "requests": 65472,
+              "requestedBytes": 1713600,
+              "initialLiveBytes": 0,
+              "finalLiveBytes": 0,
+              "peakChargedBytes": 0
+            },
+            "counts": {
+              "slots": 849024,
+              "last": 91584,
+              "fast": 0
+            },
+            "typed": [
+              8832,
+              1152,
+              384,
+              0,
+              1728,
+              0,
+              0,
+              0
+            ]
+          },
+          "candidate": {
+            "ownership": {
+              "pushes": 478464,
+              "pops": 478464,
+              "unwinds": 0,
+              "dupCalls": 254208,
+              "dropCalls": 0,
+              "releaseCalls": 380160,
+              "retains": 186048,
+              "decrements": 186048,
+              "requests": 65472,
+              "requestedBytes": 1713600,
+              "initialLiveBytes": 0,
+              "finalLiveBytes": 0,
+              "peakChargedBytes": 0
+            },
+            "counts": {
+              "slots": 836928,
+              "last": 79488,
+              "fast": 12096
+            },
+            "typed": [
+              8832,
+              1152,
+              384,
+              0,
+              1728,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "lookupDeltaBeyondRemovedRechecks": 0,
+        "ownershipDifferences": {
+          "pushes": 0,
+          "pops": 0,
+          "unwinds": 0,
+          "dupCalls": 0,
+          "dropCalls": 0,
+          "releaseCalls": 0,
+          "retains": 0,
+          "decrements": 0,
+          "requests": 0,
+          "requestedBytes": 0,
+          "initialLiveBytes": 0,
+          "finalLiveBytes": 0,
+          "peakChargedBytes": 0
+        }
+      }
+    },
+    "text": {
+      "service": {
+        "reference": 92867,
+        "candidate": 92851,
+        "limit": 93795.67
+      },
+      "http": {
+        "reference": 1375194,
+        "candidate": 1379058,
+        "limit": 1388945.94
+      }
+    },
+    "stack": {
+      "service": {
+        "reference": {
+          "fwp_drop1": 48,
+          "fwp_drop5": 48,
+          "fwp_drop6": 32,
+          "fwp_drop14": 32,
+          "fwp_drop3": 48,
+          "fwp_drop2": 48,
+          "fwp_drop8": 48,
+          "fwp_drop10": 48,
+          "fwp_drop9": 32,
+          "fwp_drop15": 48,
+          "fwp_drop16": 48
+        },
+        "candidate": {
+          "fwp_drop1": 48,
+          "fwp_drop5": 48,
+          "fwp_drop3": 48,
+          "fwp_drop2": 48,
+          "fwp_drop6": 32,
+          "fwp_drop14": 32,
+          "fwp_drop8": 48,
+          "fwp_drop10": 48,
+          "fwp_drop9": 32,
+          "fwp_drop15": 48,
+          "fwp_drop16": 48
+        }
+      },
+      "http": {
+        "reference": {
+          "fwp_drop49": 48,
+          "fwp_drop1": 0,
+          "fwp_drop7": 48,
+          "fwp_drop218": 32,
+          "fwp_drop15": 0,
+          "fwp_drop95": 32,
+          "fwp_drop139": 32,
+          "fwp_drop8": 32,
+          "fwp_drop35": 0,
+          "fwp_drop40": 0,
+          "fwp_drop57": 0,
+          "fwp_drop89": 32,
+          "fwp_drop188": 48,
+          "fwp_drop17": 32,
+          "fwp_drop16": 48,
+          "fwp_drop62": 32,
+          "fwp_drop146": 32,
+          "fwp_drop28": 0,
+          "fwp_drop33": 32,
+          "fwp_drop68": 48,
+          "fwp_drop67": 32,
+          "fwp_drop64": 32,
+          "fwp_drop65": 48,
+          "fwp_drop29": 0,
+          "fwp_drop91": 0,
+          "fwp_drop18": 32,
+          "fwp_drop23": 32,
+          "fwp_drop24": 32,
+          "fwp_drop22": 48,
+          "fwp_drop298": 32,
+          "fwp_drop19": 48,
+          "fwp_drop145": 32,
+          "fwp_drop103": 32,
+          "fwp_drop112": 32,
+          "fwp_drop111": 32,
+          "fwp_drop6": 32,
+          "fwp_drop5": 32,
+          "fwp_drop108": 32,
+          "fwp_drop137": 32,
+          "fwp_drop25": 32,
+          "fwp_drop75": 32,
+          "fwp_drop160": 32,
+          "fwp_drop173": 32,
+          "fwp_drop224": 32,
+          "fwp_drop223": 32,
+          "fwp_drop169": 32,
+          "fwp_drop14": 32,
+          "fwp_drop214": 32,
+          "fwp_drop226": 32,
+          "fwp_drop215": 32,
+          "fwp_drop219": 32,
+          "fwp_drop20": 32,
+          "fwp_drop73": 32,
+          "fwp_drop60": 32,
+          "fwp_drop147": 32,
+          "fwp_drop212": 32,
+          "fwp_drop208": 32,
+          "fwp_drop37": 32,
+          "fwp_drop38": 48,
+          "fwp_drop36": 32,
+          "fwp_drop39": 48,
+          "fwp_drop43": 32,
+          "fwp_drop41": 32,
+          "fwp_drop45": 32,
+          "fwp_drop231": 32,
+          "fwp_drop232": 32,
+          "fwp_drop234": 32,
+          "fwp_drop241": 32,
+          "fwp_drop240": 32,
+          "fwp_drop251": 32,
+          "fwp_drop246": 32,
+          "fwp_drop229": 32,
+          "fwp_drop176": 32,
+          "fwp_drop186": 32,
+          "fwp_drop174": 32,
+          "fwp_drop213": 32,
+          "fwp_drop175": 32,
+          "fwp_drop184": 32,
+          "fwp_drop239": 32,
+          "fwp_drop88": 32,
+          "fwp_drop100": 32,
+          "fwp_drop230": 32,
+          "fwp_drop243": 48,
+          "fwp_drop0": 48,
+          "fwp_drop9": 32,
+          "fwp_drop85": 32,
+          "fwp_drop105": 32,
+          "fwp_drop264": 32,
+          "fwp_drop279": 32,
+          "fwp_drop104": 32,
+          "fwp_drop258": 32,
+          "fwp_drop265": 32,
+          "fwp_drop260": 32,
+          "fwp_drop259": 32,
+          "fwp_drop113": 32,
+          "fwp_drop148": 32,
+          "fwp_drop107": 32,
+          "fwp_drop106": 32,
+          "fwp_drop118": 32,
+          "fwp_drop136": 32,
+          "fwp_drop93": 32,
+          "fwp_drop86": 32,
+          "fwp_drop92": 32,
+          "fwp_drop96": 32,
+          "fwp_drop144": 32,
+          "fwp_drop82": 48,
+          "fwp_drop242": 32
+        },
+        "candidate": {
+          "fwp_drop49": 48,
+          "fwp_drop1": 0,
+          "fwp_drop7": 48,
+          "fwp_drop218": 32,
+          "fwp_drop15": 0,
+          "fwp_drop139": 32,
+          "fwp_drop8": 32,
+          "fwp_drop35": 0,
+          "fwp_drop40": 0,
+          "fwp_drop57": 0,
+          "fwp_drop95": 32,
+          "fwp_drop89": 32,
+          "fwp_drop17": 32,
+          "fwp_drop16": 48,
+          "fwp_drop62": 32,
+          "fwp_drop146": 32,
+          "fwp_drop28": 0,
+          "fwp_drop33": 32,
+          "fwp_drop68": 48,
+          "fwp_drop67": 32,
+          "fwp_drop64": 32,
+          "fwp_drop65": 48,
+          "fwp_drop29": 0,
+          "fwp_drop91": 0,
+          "fwp_drop188": 48,
+          "fwp_drop18": 32,
+          "fwp_drop23": 32,
+          "fwp_drop24": 32,
+          "fwp_drop22": 48,
+          "fwp_drop298": 32,
+          "fwp_drop19": 48,
+          "fwp_drop103": 32,
+          "fwp_drop6": 32,
+          "fwp_drop5": 32,
+          "fwp_drop112": 32,
+          "fwp_drop111": 32,
+          "fwp_drop145": 32,
+          "fwp_drop108": 32,
+          "fwp_drop137": 32,
+          "fwp_drop25": 32,
+          "fwp_drop75": 32,
+          "fwp_drop160": 32,
+          "fwp_drop173": 32,
+          "fwp_drop224": 32,
+          "fwp_drop223": 32,
+          "fwp_drop169": 32,
+          "fwp_drop14": 32,
+          "fwp_drop214": 32,
+          "fwp_drop226": 32,
+          "fwp_drop215": 32,
+          "fwp_drop219": 32,
+          "fwp_drop20": 32,
+          "fwp_drop73": 32,
+          "fwp_drop60": 32,
+          "fwp_drop147": 32,
+          "fwp_drop212": 32,
+          "fwp_drop208": 32,
+          "fwp_drop37": 32,
+          "fwp_drop38": 48,
+          "fwp_drop36": 32,
+          "fwp_drop39": 48,
+          "fwp_drop43": 32,
+          "fwp_drop41": 32,
+          "fwp_drop45": 32,
+          "fwp_drop231": 32,
+          "fwp_drop232": 32,
+          "fwp_drop234": 32,
+          "fwp_drop241": 32,
+          "fwp_drop240": 32,
+          "fwp_drop251": 32,
+          "fwp_drop246": 32,
+          "fwp_drop229": 32,
+          "fwp_drop176": 32,
+          "fwp_drop186": 32,
+          "fwp_drop174": 32,
+          "fwp_drop213": 32,
+          "fwp_drop239": 32,
+          "fwp_drop175": 32,
+          "fwp_drop184": 32,
+          "fwp_drop88": 32,
+          "fwp_drop100": 32,
+          "fwp_drop230": 32,
+          "fwp_drop243": 48,
+          "fwp_drop0": 48,
+          "fwp_drop9": 32,
+          "fwp_drop85": 32,
+          "fwp_drop105": 32,
+          "fwp_drop264": 32,
+          "fwp_drop279": 32,
+          "fwp_drop104": 32,
+          "fwp_drop258": 32,
+          "fwp_drop265": 32,
+          "fwp_drop260": 32,
+          "fwp_drop259": 32,
+          "fwp_drop113": 32,
+          "fwp_drop148": 32,
+          "fwp_drop107": 32,
+          "fwp_drop106": 32,
+          "fwp_drop118": 32,
+          "fwp_drop136": 32,
+          "fwp_drop93": 32,
+          "fwp_drop86": 32,
+          "fwp_drop92": 32,
+          "fwp_drop96": 32,
+          "fwp_drop144": 32,
+          "fwp_drop82": 48,
+          "fwp_drop242": 32
+        }
+      }
+    },
+    "timings": {
+      "service/session-1/64-0": {
+        "medians": {
+          "reference": 78339984.5,
+          "reference-copy": 78315002.0,
+          "candidate": 77594051.5,
+          "candidate-copy": 77587875.0
+        },
+        "copyRatios": {
+          "reference": 1.0003190001833877,
+          "candidate": 1.0000796065106823
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9904782595406308,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/64-1": {
+        "medians": {
+          "reference": 73015829.0,
+          "reference-copy": 72993052.5,
+          "candidate": 72330908.5,
+          "candidate-copy": 72327503.5
+        },
+        "copyRatios": {
+          "reference": 1.000312036546218,
+          "candidate": 1.0000470775270156
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9906195614104443,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/64-2": {
+        "medians": {
+          "reference": 56469802.0,
+          "reference-copy": 56428265.5,
+          "candidate": 56024612.0,
+          "candidate-copy": 56011059.0
+        },
+        "copyRatios": {
+          "reference": 1.0007360938641645,
+          "candidate": 1.0002419700723744
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9921163173194764,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/64-3": {
+        "medians": {
+          "reference": 177795532.5,
+          "reference-copy": 177842670.5,
+          "candidate": 175772804.0,
+          "candidate-copy": 175829034.5
+        },
+        "copyRatios": {
+          "reference": 1.000265124771906,
+          "candidate": 1.0003199044375488
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9886232883832444,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/4096-0": {
+        "medians": {
+          "reference": 80851467.0,
+          "reference-copy": 81138298.0,
+          "candidate": 80035602.5,
+          "candidate-copy": 80042187.0
+        },
+        "copyRatios": {
+          "reference": 1.0035476288884158,
+          "candidate": 1.0000822696374405
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9899090946612014,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/4096-1": {
+        "medians": {
+          "reference": 76606364.5,
+          "reference-copy": 76665466.5,
+          "candidate": 76036870.0,
+          "candidate-copy": 76085300.5
+        },
+        "copyRatios": {
+          "reference": 1.0007715024774475,
+          "candidate": 1.0006369344240498
+        },
+        "qualified": true,
+        "candidateOverReference": 0.992565963628257,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/4096-2": {
+        "medians": {
+          "reference": 58197905.0,
+          "reference-copy": 58398030.0,
+          "candidate": 57700499.0,
+          "candidate-copy": 57966884.0
+        },
+        "copyRatios": {
+          "reference": 1.0034386976644607,
+          "candidate": 1.004616684510822
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9914531974991196,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/4096-3": {
+        "medians": {
+          "reference": 179933074.0,
+          "reference-copy": 180528491.5,
+          "candidate": 178549281.5,
+          "candidate-copy": 178170013.0
+        },
+        "copyRatios": {
+          "reference": 1.0033091053621415,
+          "candidate": 1.0021286887373129
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9923094044400086,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/64-0": {
+        "medians": {
+          "reference": 78336307.5,
+          "reference-copy": 78324411.0,
+          "candidate": 77621872.0,
+          "candidate-copy": 77628228.0
+        },
+        "copyRatios": {
+          "reference": 1.0001518875130768,
+          "candidate": 1.0000818841369865
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9908798930815063,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/64-1": {
+        "medians": {
+          "reference": 73018569.0,
+          "reference-copy": 73033767.5,
+          "candidate": 72370715.0,
+          "candidate-copy": 72381485.5
+        },
+        "copyRatios": {
+          "reference": 1.0002081456841478,
+          "candidate": 1.0001488240098222
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9911275445565086,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/64-2": {
+        "medians": {
+          "reference": 56435222.0,
+          "reference-copy": 56399599.0,
+          "candidate": 56002714.5,
+          "candidate-copy": 55997617.0
+        },
+        "copyRatios": {
+          "reference": 1.0006316179659362,
+          "candidate": 1.000091030659394
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9923362133668935,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/64-3": {
+        "medians": {
+          "reference": 177765936.0,
+          "reference-copy": 177833154.5,
+          "candidate": 175819801.0,
+          "candidate-copy": 175813679.0
+        },
+        "copyRatios": {
+          "reference": 1.0003781292496894,
+          "candidate": 1.0000348209538348
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9890522613961316,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/4096-0": {
+        "medians": {
+          "reference": 80258188.0,
+          "reference-copy": 80328299.0,
+          "candidate": 79486638.5,
+          "candidate-copy": 79484566.5
+        },
+        "copyRatios": {
+          "reference": 1.000873568189703,
+          "candidate": 1.0000260679537076
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9903866568729411,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/4096-1": {
+        "medians": {
+          "reference": 76782877.5,
+          "reference-copy": 76873759.0,
+          "candidate": 76272502.0,
+          "candidate-copy": 76251456.0
+        },
+        "copyRatios": {
+          "reference": 1.0011836167510133,
+          "candidate": 1.0002760078443618
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9933530037344589,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/4096-2": {
+        "medians": {
+          "reference": 58220913.0,
+          "reference-copy": 58254015.0,
+          "candidate": 57680374.5,
+          "candidate-copy": 57719040.5
+        },
+        "copyRatios": {
+          "reference": 1.0005685585864996,
+          "candidate": 1.0006703493230613
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9907157330219126,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/4096-3": {
+        "medians": {
+          "reference": 179765598.0,
+          "reference-copy": 179568425.0,
+          "candidate": 177203128.0,
+          "candidate-copy": 177412301.5
+        },
+        "copyRatios": {
+          "reference": 1.0010980382547767,
+          "candidate": 1.001180416521767
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9857454928612092,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "http/session-1/64-0": {
+        "medians": {
+          "reference": 11708371.0,
+          "reference-copy": 12048132.0,
+          "candidate": 11762249.5,
+          "candidate-copy": 11958634.0
+        },
+        "copyRatios": {
+          "reference": 1.0290186397407461,
+          "candidate": 1.0166961685347689
+        },
+        "qualified": false,
+        "candidateOverReference": 1.0046017076158589,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "http/session-1/256-0": {
+        "medians": {
+          "reference": 49288227.0,
+          "reference-copy": 49710492.0,
+          "candidate": 50257680.5,
+          "candidate-copy": 48329626.0
+        },
+        "copyRatios": {
+          "reference": 1.0085672588709673,
+          "candidate": 1.0398938427539248
+        },
+        "qualified": false,
+        "candidateOverReference": 1.0196690682340837,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "http/session-2/64-0": {
+        "medians": {
+          "reference": 11514430.0,
+          "reference-copy": 12368119.5,
+          "candidate": 11854954.5,
+          "candidate-copy": 12053645.0
+        },
+        "copyRatios": {
+          "reference": 1.074140838929934,
+          "candidate": 1.0167601233728902
+        },
+        "qualified": false,
+        "candidateOverReference": 1.0295737175005624,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "http/session-2/256-0": {
+        "medians": {
+          "reference": 48091204.0,
+          "reference-copy": 50906151.5,
+          "candidate": 48828696.0,
+          "candidate-copy": 49559205.5
+        },
+        "copyRatios": {
+          "reference": 1.0585335210156102,
+          "candidate": 1.0149606596088496
+        },
+        "qualified": false,
+        "candidateOverReference": 1.015335278359843,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      }
+    },
+    "compiler": {
+      "service/session-1": {
+        "time": {
+          "medians": {
+            "reference": 395742789.0,
+            "reference-copy": 393406062.5,
+            "candidate": 393857462.0,
+            "candidate-copy": 394029587.0
+          },
+          "copyRatios": {
+            "reference": 1.0059397318006507,
+            "candidate": 1.0004370235849436
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9952359788923406,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        },
+        "rss": {
+          "medians": {
+            "reference": 55992.0,
+            "reference-copy": 55998.0,
+            "candidate": 56000.0,
+            "candidate-copy": 56030.0
+          },
+          "copyRatios": {
+            "reference": 1.0001071581654521,
+            "candidate": 1.0005357142857143
+          },
+          "qualified": true,
+          "candidateOverReference": 1.0001428775539363,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        }
+      },
+      "service/session-2": {
+        "time": {
+          "medians": {
+            "reference": 396687829.5,
+            "reference-copy": 395742867.0,
+            "candidate": 396191991.5,
+            "candidate-copy": 397193891.0
+          },
+          "copyRatios": {
+            "reference": 1.0023878194120426,
+            "candidate": 1.0025288232006073
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9987500549219648,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        },
+        "rss": {
+          "medians": {
+            "reference": 56000.0,
+            "reference-copy": 55984.0,
+            "candidate": 55998.0,
+            "candidate-copy": 56000.0
+          },
+          "copyRatios": {
+            "reference": 1.0002857959416975,
+            "candidate": 1.00003571556127
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9999642857142857,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        }
+      },
+      "http/session-1": {
+        "time": {
+          "medians": {
+            "reference": 1471792602.0,
+            "reference-copy": 1473307205.5,
+            "candidate": 1461739154.0,
+            "candidate-copy": 1471581807.0
+          },
+          "copyRatios": {
+            "reference": 1.001029087588796,
+            "candidate": 1.0067335221698521
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9931692495353364,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        },
+        "rss": {
+          "medians": {
+            "reference": 127258.0,
+            "reference-copy": 127276.0,
+            "candidate": 127212.0,
+            "candidate-copy": 127168.0
+          },
+          "copyRatios": {
+            "reference": 1.0001414449386286,
+            "candidate": 1.0003459989934576
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9996385296012824,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        }
+      },
+      "http/session-2": {
+        "time": {
+          "medians": {
+            "reference": 1447685321.0,
+            "reference-copy": 1467624555.0,
+            "candidate": 1432543821.0,
+            "candidate-copy": 1451693943.5
+          },
+          "copyRatios": {
+            "reference": 1.0137731824110967,
+            "candidate": 1.0133679139299432
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9895408900122432,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        },
+        "rss": {
+          "medians": {
+            "reference": 127280.0,
+            "reference-copy": 127280.0,
+            "candidate": 127222.0,
+            "candidate-copy": 127212.0
+          },
+          "copyRatios": {
+            "reference": 1.0,
+            "candidate": 1.0000786089362639
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9995443117536141,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        }
+      }
+    },
+    "regressions": [],
+    "unresolved": [
+      "http/session-1/64-0",
+      "http/session-1/256-0",
+      "http/session-2/64-0",
+      "http/session-2/256-0"
+    ]
+  },
+  "x86_64": {
+    "source": "5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca",
+    "arch": "x86_64",
+    "counts": {
+      "64-0": {
+        "savedLookups": 260,
+        "originalLookups": 13517,
+        "fraction": 0.019235037360361026
+      },
+      "64-1": {
+        "savedLookups": 244,
+        "originalLookups": 12733,
+        "fraction": 0.019162805309039504
+      },
+      "64-2": {
+        "savedLookups": 194,
+        "originalLookups": 10620,
+        "fraction": 0.018267419962335215
+      },
+      "64-3": {
+        "savedLookups": 198,
+        "originalLookups": 7530,
+        "fraction": 0.026294820717131476
+      },
+      "4096-0": {
+        "savedLookups": 16388,
+        "originalLookups": 860237,
+        "fraction": 0.019050563972486653
+      },
+      "4096-1": {
+        "savedLookups": 15364,
+        "originalLookups": 810061,
+        "fraction": 0.018966472895251097
+      },
+      "4096-2": {
+        "savedLookups": 12290,
+        "originalLookups": 675900,
+        "fraction": 0.01818316318982098
+      },
+      "4096-3": {
+        "savedLookups": 12294,
+        "originalLookups": 467178,
+        "fraction": 0.026315451498144175
+      }
+    },
+    "http": {
+      "O1": {
+        "requestDelta": 192,
+        "slopes": {
+          "reference": {
+            "ownership": {
+              "pushes": 478464,
+              "pops": 478464,
+              "unwinds": 0,
+              "dupCalls": 254208,
+              "dropCalls": 0,
+              "releaseCalls": 380160,
+              "retains": 186048,
+              "decrements": 186048,
+              "requests": 65472,
+              "requestedBytes": 1713600,
+              "initialLiveBytes": 0,
+              "finalLiveBytes": 0,
+              "peakChargedBytes": 0
+            },
+            "counts": {
+              "slots": 849024,
+              "last": 91584,
+              "fast": 0
+            },
+            "typed": [
+              8832,
+              1152,
+              384,
+              0,
+              1728,
+              0,
+              0,
+              0
+            ]
+          },
+          "candidate": {
+            "ownership": {
+              "pushes": 478464,
+              "pops": 478464,
+              "unwinds": 0,
+              "dupCalls": 254208,
+              "dropCalls": 0,
+              "releaseCalls": 380160,
+              "retains": 186048,
+              "decrements": 186048,
+              "requests": 65472,
+              "requestedBytes": 1713600,
+              "initialLiveBytes": 0,
+              "finalLiveBytes": 0,
+              "peakChargedBytes": 0
+            },
+            "counts": {
+              "slots": 836928,
+              "last": 79488,
+              "fast": 12096
+            },
+            "typed": [
+              8832,
+              1152,
+              384,
+              0,
+              1728,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "lookupDeltaBeyondRemovedRechecks": 0,
+        "ownershipDifferences": {
+          "pushes": 0,
+          "pops": 0,
+          "unwinds": 0,
+          "dupCalls": 0,
+          "dropCalls": 0,
+          "releaseCalls": 0,
+          "retains": 0,
+          "decrements": 0,
+          "requests": 0,
+          "requestedBytes": 0,
+          "initialLiveBytes": 0,
+          "finalLiveBytes": 0,
+          "peakChargedBytes": 0
+        }
+      },
+      "O2": {
+        "requestDelta": 192,
+        "slopes": {
+          "reference": {
+            "ownership": {
+              "pushes": 478464,
+              "pops": 478464,
+              "unwinds": 0,
+              "dupCalls": 254208,
+              "dropCalls": 0,
+              "releaseCalls": 380160,
+              "retains": 186048,
+              "decrements": 186048,
+              "requests": 65472,
+              "requestedBytes": 1713600,
+              "initialLiveBytes": 0,
+              "finalLiveBytes": 0,
+              "peakChargedBytes": 0
+            },
+            "counts": {
+              "slots": 849024,
+              "last": 91584,
+              "fast": 0
+            },
+            "typed": [
+              8832,
+              1152,
+              384,
+              0,
+              1728,
+              0,
+              0,
+              0
+            ]
+          },
+          "candidate": {
+            "ownership": {
+              "pushes": 478464,
+              "pops": 478464,
+              "unwinds": 0,
+              "dupCalls": 254208,
+              "dropCalls": 0,
+              "releaseCalls": 380160,
+              "retains": 186048,
+              "decrements": 186048,
+              "requests": 65472,
+              "requestedBytes": 1713600,
+              "initialLiveBytes": 0,
+              "finalLiveBytes": 0,
+              "peakChargedBytes": 0
+            },
+            "counts": {
+              "slots": 836928,
+              "last": 79488,
+              "fast": 12096
+            },
+            "typed": [
+              8832,
+              1152,
+              384,
+              0,
+              1728,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "lookupDeltaBeyondRemovedRechecks": 0,
+        "ownershipDifferences": {
+          "pushes": 0,
+          "pops": 0,
+          "unwinds": 0,
+          "dupCalls": 0,
+          "dropCalls": 0,
+          "releaseCalls": 0,
+          "retains": 0,
+          "decrements": 0,
+          "requests": 0,
+          "requestedBytes": 0,
+          "initialLiveBytes": 0,
+          "finalLiveBytes": 0,
+          "peakChargedBytes": 0
+        }
+      }
+    },
+    "text": {
+      "service": {
+        "reference": 99852,
+        "candidate": 99820,
+        "limit": 100850.52
+      },
+      "http": {
+        "reference": 1486923,
+        "candidate": 1486643,
+        "limit": 1501792.23
+      }
+    },
+    "stack": {
+      "service": {
+        "reference": {
+          "fwp_drop1": 32,
+          "fwp_drop5": 32,
+          "fwp_drop6": 32,
+          "fwp_drop14": 32,
+          "fwp_drop3": 48,
+          "fwp_drop2": 48,
+          "fwp_drop8": 32,
+          "fwp_drop10": 32,
+          "fwp_drop9": 16,
+          "fwp_drop15": 48,
+          "fwp_drop16": 32
+        },
+        "candidate": {
+          "fwp_drop1": 32,
+          "fwp_drop5": 32,
+          "fwp_drop3": 48,
+          "fwp_drop2": 48,
+          "fwp_drop6": 32,
+          "fwp_drop14": 32,
+          "fwp_drop8": 32,
+          "fwp_drop10": 32,
+          "fwp_drop9": 16,
+          "fwp_drop15": 48,
+          "fwp_drop16": 32
+        }
+      },
+      "http": {
+        "reference": {
+          "fwp_drop49": 16,
+          "fwp_drop1": 8,
+          "fwp_drop7": 32,
+          "fwp_drop218": 16,
+          "fwp_drop15": 8,
+          "fwp_drop95": 16,
+          "fwp_drop8": 16,
+          "fwp_drop35": 8,
+          "fwp_drop40": 8,
+          "fwp_drop57": 8,
+          "fwp_drop139": 16,
+          "fwp_drop89": 16,
+          "fwp_drop188": 32,
+          "fwp_drop17": 16,
+          "fwp_drop16": 32,
+          "fwp_drop62": 16,
+          "fwp_drop146": 16,
+          "fwp_drop28": 8,
+          "fwp_drop33": 16,
+          "fwp_drop68": 32,
+          "fwp_drop67": 16,
+          "fwp_drop64": 16,
+          "fwp_drop65": 32,
+          "fwp_drop29": 8,
+          "fwp_drop91": 8,
+          "fwp_drop18": 16,
+          "fwp_drop23": 16,
+          "fwp_drop24": 16,
+          "fwp_drop22": 32,
+          "fwp_drop298": 16,
+          "fwp_drop19": 32,
+          "fwp_drop112": 16,
+          "fwp_drop111": 16,
+          "fwp_drop145": 16,
+          "fwp_drop6": 16,
+          "fwp_drop5": 16,
+          "fwp_drop103": 16,
+          "fwp_drop108": 32,
+          "fwp_drop137": 16,
+          "fwp_drop25": 16,
+          "fwp_drop75": 16,
+          "fwp_drop160": 16,
+          "fwp_drop173": 16,
+          "fwp_drop224": 16,
+          "fwp_drop223": 16,
+          "fwp_drop169": 16,
+          "fwp_drop14": 16,
+          "fwp_drop214": 16,
+          "fwp_drop226": 16,
+          "fwp_drop215": 16,
+          "fwp_drop219": 16,
+          "fwp_drop20": 16,
+          "fwp_drop73": 16,
+          "fwp_drop60": 16,
+          "fwp_drop147": 16,
+          "fwp_drop212": 16,
+          "fwp_drop208": 16,
+          "fwp_drop37": 32,
+          "fwp_drop38": 32,
+          "fwp_drop36": 16,
+          "fwp_drop39": 32,
+          "fwp_drop43": 16,
+          "fwp_drop41": 16,
+          "fwp_drop45": 16,
+          "fwp_drop231": 16,
+          "fwp_drop232": 16,
+          "fwp_drop234": 16,
+          "fwp_drop241": 16,
+          "fwp_drop240": 16,
+          "fwp_drop251": 16,
+          "fwp_drop246": 16,
+          "fwp_drop229": 16,
+          "fwp_drop176": 16,
+          "fwp_drop186": 16,
+          "fwp_drop174": 16,
+          "fwp_drop213": 16,
+          "fwp_drop175": 16,
+          "fwp_drop184": 32,
+          "fwp_drop239": 16,
+          "fwp_drop88": 32,
+          "fwp_drop100": 32,
+          "fwp_drop230": 32,
+          "fwp_drop243": 32,
+          "fwp_drop0": 32,
+          "fwp_drop9": 16,
+          "fwp_drop85": 16,
+          "fwp_drop105": 16,
+          "fwp_drop264": 16,
+          "fwp_drop279": 16,
+          "fwp_drop104": 16,
+          "fwp_drop258": 16,
+          "fwp_drop265": 16,
+          "fwp_drop260": 16,
+          "fwp_drop259": 16,
+          "fwp_drop113": 16,
+          "fwp_drop148": 16,
+          "fwp_drop107": 16,
+          "fwp_drop106": 16,
+          "fwp_drop118": 16,
+          "fwp_drop136": 16,
+          "fwp_drop93": 16,
+          "fwp_drop86": 16,
+          "fwp_drop92": 16,
+          "fwp_drop96": 32,
+          "fwp_drop144": 16,
+          "fwp_drop82": 32,
+          "fwp_drop242": 16
+        },
+        "candidate": {
+          "fwp_drop49": 16,
+          "fwp_drop1": 8,
+          "fwp_drop7": 32,
+          "fwp_drop218": 16,
+          "fwp_drop15": 8,
+          "fwp_drop95": 16,
+          "fwp_drop8": 16,
+          "fwp_drop35": 8,
+          "fwp_drop40": 8,
+          "fwp_drop57": 8,
+          "fwp_drop139": 16,
+          "fwp_drop89": 16,
+          "fwp_drop188": 32,
+          "fwp_drop17": 16,
+          "fwp_drop16": 32,
+          "fwp_drop62": 16,
+          "fwp_drop146": 16,
+          "fwp_drop28": 8,
+          "fwp_drop33": 16,
+          "fwp_drop68": 32,
+          "fwp_drop67": 16,
+          "fwp_drop64": 16,
+          "fwp_drop65": 32,
+          "fwp_drop29": 8,
+          "fwp_drop91": 8,
+          "fwp_drop18": 16,
+          "fwp_drop23": 16,
+          "fwp_drop24": 16,
+          "fwp_drop22": 32,
+          "fwp_drop298": 16,
+          "fwp_drop19": 32,
+          "fwp_drop6": 16,
+          "fwp_drop5": 16,
+          "fwp_drop103": 16,
+          "fwp_drop145": 16,
+          "fwp_drop112": 16,
+          "fwp_drop111": 16,
+          "fwp_drop108": 32,
+          "fwp_drop137": 16,
+          "fwp_drop25": 16,
+          "fwp_drop75": 16,
+          "fwp_drop160": 16,
+          "fwp_drop173": 16,
+          "fwp_drop224": 16,
+          "fwp_drop223": 16,
+          "fwp_drop169": 16,
+          "fwp_drop14": 16,
+          "fwp_drop214": 16,
+          "fwp_drop226": 16,
+          "fwp_drop215": 16,
+          "fwp_drop219": 16,
+          "fwp_drop20": 16,
+          "fwp_drop73": 16,
+          "fwp_drop60": 16,
+          "fwp_drop147": 16,
+          "fwp_drop212": 16,
+          "fwp_drop208": 16,
+          "fwp_drop37": 32,
+          "fwp_drop38": 32,
+          "fwp_drop36": 16,
+          "fwp_drop39": 32,
+          "fwp_drop43": 16,
+          "fwp_drop41": 16,
+          "fwp_drop45": 16,
+          "fwp_drop231": 16,
+          "fwp_drop232": 16,
+          "fwp_drop234": 16,
+          "fwp_drop241": 16,
+          "fwp_drop240": 16,
+          "fwp_drop251": 16,
+          "fwp_drop246": 16,
+          "fwp_drop229": 16,
+          "fwp_drop176": 16,
+          "fwp_drop186": 16,
+          "fwp_drop174": 16,
+          "fwp_drop213": 16,
+          "fwp_drop239": 16,
+          "fwp_drop175": 16,
+          "fwp_drop184": 32,
+          "fwp_drop88": 32,
+          "fwp_drop100": 32,
+          "fwp_drop230": 32,
+          "fwp_drop243": 32,
+          "fwp_drop0": 32,
+          "fwp_drop9": 16,
+          "fwp_drop85": 16,
+          "fwp_drop105": 16,
+          "fwp_drop264": 16,
+          "fwp_drop279": 16,
+          "fwp_drop104": 16,
+          "fwp_drop258": 16,
+          "fwp_drop265": 16,
+          "fwp_drop260": 16,
+          "fwp_drop259": 16,
+          "fwp_drop113": 16,
+          "fwp_drop148": 16,
+          "fwp_drop107": 16,
+          "fwp_drop106": 16,
+          "fwp_drop118": 16,
+          "fwp_drop136": 16,
+          "fwp_drop93": 16,
+          "fwp_drop86": 16,
+          "fwp_drop92": 16,
+          "fwp_drop96": 32,
+          "fwp_drop144": 16,
+          "fwp_drop82": 32,
+          "fwp_drop242": 16
+        }
+      }
+    },
+    "timings": {
+      "service/session-1/64-0": {
+        "medians": {
+          "reference": 70969013.5,
+          "reference-copy": 70000852.0,
+          "candidate": 71511214.0,
+          "candidate-copy": 70635205.5
+        },
+        "copyRatios": {
+          "reference": 1.0138307102319268,
+          "candidate": 1.0124018680741291
+        },
+        "qualified": true,
+        "candidateOverReference": 1.007639961065543,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/64-1": {
+        "medians": {
+          "reference": 64732260.0,
+          "reference-copy": 65197034.0,
+          "candidate": 67305291.5,
+          "candidate-copy": 65730521.0
+        },
+        "copyRatios": {
+          "reference": 1.0071799439722946,
+          "candidate": 1.0239579798857825
+        },
+        "qualified": false,
+        "candidateOverReference": 1.0397488284821201,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "service/session-1/64-2": {
+        "medians": {
+          "reference": 193014297.0,
+          "reference-copy": 191710364.5,
+          "candidate": 199105508.5,
+          "candidate-copy": 200958129.0
+        },
+        "copyRatios": {
+          "reference": 1.0068015754046515,
+          "candidate": 1.0093047174533596
+        },
+        "qualified": true,
+        "candidateOverReference": 1.0315583435770046,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": true
+      },
+      "service/session-1/64-3": {
+        "medians": {
+          "reference": 154918333.0,
+          "reference-copy": 154256012.5,
+          "candidate": 156884101.5,
+          "candidate-copy": 154999531.5
+        },
+        "copyRatios": {
+          "reference": 1.0042936446318422,
+          "candidate": 1.012158552879239
+        },
+        "qualified": true,
+        "candidateOverReference": 1.0126890630820304,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/4096-0": {
+        "medians": {
+          "reference": 71820085.5,
+          "reference-copy": 71734779.5,
+          "candidate": 72731193.0,
+          "candidate-copy": 71378995.5
+        },
+        "copyRatios": {
+          "reference": 1.001189186062808,
+          "candidate": 1.0189439132692755
+        },
+        "qualified": true,
+        "candidateOverReference": 1.0126859706954818,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/4096-1": {
+        "medians": {
+          "reference": 66869883.5,
+          "reference-copy": 66773019.0,
+          "candidate": 67142609.5,
+          "candidate-copy": 66682940.0
+        },
+        "copyRatios": {
+          "reference": 1.001450653294559,
+          "candidate": 1.0068933598308654
+        },
+        "qualified": true,
+        "candidateOverReference": 1.0040784578307214,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-1/4096-2": {
+        "medians": {
+          "reference": 51379531.0,
+          "reference-copy": 50592852.0,
+          "candidate": 53463116.5,
+          "candidate-copy": 51420040.0
+        },
+        "copyRatios": {
+          "reference": 1.015549212366996,
+          "candidate": 1.0397330787762904
+        },
+        "qualified": false,
+        "candidateOverReference": 1.0405528322163937,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "service/session-1/4096-3": {
+        "medians": {
+          "reference": 156500707.0,
+          "reference-copy": 155553652.5,
+          "candidate": 156008876.0,
+          "candidate-copy": 155156224.0
+        },
+        "copyRatios": {
+          "reference": 1.006088281983607,
+          "candidate": 1.0054954418070912
+        },
+        "qualified": true,
+        "candidateOverReference": 0.9968573241014176,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/64-0": {
+        "medians": {
+          "reference": 69769977.0,
+          "reference-copy": 69562289.5,
+          "candidate": 70293195.0,
+          "candidate-copy": 70163316.0
+        },
+        "copyRatios": {
+          "reference": 1.0029856334731477,
+          "candidate": 1.001851095521198
+        },
+        "qualified": true,
+        "candidateOverReference": 1.0074991855020965,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/64-1": {
+        "medians": {
+          "reference": 64683543.5,
+          "reference-copy": 64463974.0,
+          "candidate": 65927798.5,
+          "candidate-copy": 64346231.5
+        },
+        "copyRatios": {
+          "reference": 1.003406080735885,
+          "candidate": 1.024579015167345
+        },
+        "qualified": false,
+        "candidateOverReference": 1.0192360364425612,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "service/session-2/64-2": {
+        "medians": {
+          "reference": 49707821.5,
+          "reference-copy": 48701155.5,
+          "candidate": 50174308.5,
+          "candidate-copy": 50673064.0
+        },
+        "copyRatios": {
+          "reference": 1.0206702693121932,
+          "candidate": 1.0099404558809215
+        },
+        "qualified": false,
+        "candidateOverReference": 1.0093845794469187,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "service/session-2/64-3": {
+        "medians": {
+          "reference": 154547767.5,
+          "reference-copy": 154143928.5,
+          "candidate": 157511720.5,
+          "candidate-copy": 153926337.5
+        },
+        "copyRatios": {
+          "reference": 1.0026198826248287,
+          "candidate": 1.0232928494124665
+        },
+        "qualified": false,
+        "candidateOverReference": 1.0191782323869545,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "service/session-2/4096-0": {
+        "medians": {
+          "reference": 71748212.0,
+          "reference-copy": 71524176.5,
+          "candidate": 71859080.0,
+          "candidate-copy": 71202287.5
+        },
+        "copyRatios": {
+          "reference": 1.003132304501262,
+          "candidate": 1.0092243174069373
+        },
+        "qualified": true,
+        "candidateOverReference": 1.0015452371133653,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/4096-1": {
+        "medians": {
+          "reference": 66894022.0,
+          "reference-copy": 67373789.5,
+          "candidate": 67458413.0,
+          "candidate-copy": 66242050.0
+        },
+        "copyRatios": {
+          "reference": 1.0071720534310227,
+          "candidate": 1.018362399714381
+        },
+        "qualified": true,
+        "candidateOverReference": 1.0084370917329504,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/4096-2": {
+        "medians": {
+          "reference": 51361036.5,
+          "reference-copy": 50441048.5,
+          "candidate": 51521334.5,
+          "candidate-copy": 52183914.5
+        },
+        "copyRatios": {
+          "reference": 1.0182388754270244,
+          "candidate": 1.0128603035311516
+        },
+        "qualified": true,
+        "candidateOverReference": 1.0031210039929783,
+        "limit": 1.02,
+        "accepted": true,
+        "regression": false
+      },
+      "service/session-2/4096-3": {
+        "medians": {
+          "reference": 159152364.0,
+          "reference-copy": 156140361.0,
+          "candidate": 157752928.0,
+          "candidate-copy": 154593120.5
+        },
+        "copyRatios": {
+          "reference": 1.0192903550415129,
+          "candidate": 1.0204395091436167
+        },
+        "qualified": false,
+        "candidateOverReference": 0.9912069417957248,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "http/session-1/64-0": {
+        "medians": {
+          "reference": 10680292.0,
+          "reference-copy": 10820371.5,
+          "candidate": 11106365.5,
+          "candidate-copy": 10644752.0
+        },
+        "copyRatios": {
+          "reference": 1.0131156994584043,
+          "candidate": 1.04336535975662
+        },
+        "qualified": false,
+        "candidateOverReference": 1.039893431752615,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "http/session-1/256-0": {
+        "medians": {
+          "reference": 41618080.5,
+          "reference-copy": 39992178.0,
+          "candidate": 38810079.5,
+          "candidate-copy": 39460140.0
+        },
+        "copyRatios": {
+          "reference": 1.0406555126855057,
+          "candidate": 1.016749785323166
+        },
+        "qualified": false,
+        "candidateOverReference": 0.9325293005764645,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "http/session-2/64-0": {
+        "medians": {
+          "reference": 10815870.5,
+          "reference-copy": 9623416.0,
+          "candidate": 10765863.5,
+          "candidate-copy": 10462983.5
+        },
+        "copyRatios": {
+          "reference": 1.1239117689602112,
+          "candidate": 1.0289477661892519
+        },
+        "qualified": false,
+        "candidateOverReference": 0.9953765163885792,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      },
+      "http/session-2/256-0": {
+        "medians": {
+          "reference": 42151788.5,
+          "reference-copy": 38806772.5,
+          "candidate": 41462816.0,
+          "candidate-copy": 41630302.5
+        },
+        "copyRatios": {
+          "reference": 1.08619670703097,
+          "candidate": 1.0040394386141067
+        },
+        "qualified": false,
+        "candidateOverReference": 0.983654964011788,
+        "limit": 1.02,
+        "accepted": false,
+        "regression": false
+      }
+    },
+    "compiler": {
+      "service/session-1": {
+        "time": {
+          "medians": {
+            "reference": 368920272.0,
+            "reference-copy": 369455387.0,
+            "candidate": 369675802.0,
+            "candidate-copy": 370622641.5
+          },
+          "copyRatios": {
+            "reference": 1.0014504895518455,
+            "candidate": 1.002561269888041
+          },
+          "qualified": true,
+          "candidateOverReference": 1.002047949265309,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        },
+        "rss": {
+          "medians": {
+            "reference": 57478.0,
+            "reference-copy": 57484.0,
+            "candidate": 57468.0,
+            "candidate-copy": 57586.0
+          },
+          "copyRatios": {
+            "reference": 1.0001043877657538,
+            "candidate": 1.0020533166283845
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9998260203904102,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        }
+      },
+      "service/session-2": {
+        "time": {
+          "medians": {
+            "reference": 365800189.0,
+            "reference-copy": 365301577.0,
+            "candidate": 366164565.0,
+            "candidate-copy": 364044678.5
+          },
+          "copyRatios": {
+            "reference": 1.0013649325143756,
+            "candidate": 1.0058231492594116
+          },
+          "qualified": true,
+          "candidateOverReference": 1.0009961066477195,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        },
+        "rss": {
+          "medians": {
+            "reference": 57492.0,
+            "reference-copy": 57482.0,
+            "candidate": 57560.0,
+            "candidate-copy": 57528.0
+          },
+          "copyRatios": {
+            "reference": 1.0001739675028705,
+            "candidate": 1.000556250869142
+          },
+          "qualified": true,
+          "candidateOverReference": 1.0011827732554095,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        }
+      },
+      "http/session-1": {
+        "time": {
+          "medians": {
+            "reference": 1344793143.0,
+            "reference-copy": 1348763487.0,
+            "candidate": 1350284474.5,
+            "candidate-copy": 1344077283.0
+          },
+          "copyRatios": {
+            "reference": 1.002952382692213,
+            "candidate": 1.0046181805008605
+          },
+          "qualified": true,
+          "candidateOverReference": 1.0040834023645822,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        },
+        "rss": {
+          "medians": {
+            "reference": 128926.0,
+            "reference-copy": 128904.0,
+            "candidate": 128886.0,
+            "candidate-copy": 128874.0
+          },
+          "copyRatios": {
+            "reference": 1.0001706696456278,
+            "candidate": 1.000093114204572
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9996897445045996,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        }
+      },
+      "http/session-2": {
+        "time": {
+          "medians": {
+            "reference": 1354907291.0,
+            "reference-copy": 1347180476.0,
+            "candidate": 1345158268.5,
+            "candidate-copy": 1349404756.5
+          },
+          "copyRatios": {
+            "reference": 1.0057355455617514,
+            "candidate": 1.0031568686744463
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9928046571416671,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        },
+        "rss": {
+          "medians": {
+            "reference": 128932.0,
+            "reference-copy": 128828.0,
+            "candidate": 128864.0,
+            "candidate-copy": 128870.0
+          },
+          "copyRatios": {
+            "reference": 1.000807277920949,
+            "candidate": 1.0000465607151725
+          },
+          "qualified": true,
+          "candidateOverReference": 0.9994725902025874,
+          "limit": 1.05,
+          "accepted": true,
+          "regression": false
+        }
+      }
+    },
+    "regressions": [
+      "service/session-1/64-2"
+    ],
+    "unresolved": [
+      "service/session-1/64-1",
+      "service/session-1/4096-2",
+      "service/session-2/64-1",
+      "service/session-2/64-2",
+      "service/session-2/64-3",
+      "service/session-2/4096-3",
+      "http/session-1/64-0",
+      "http/session-1/256-0",
+      "http/session-2/64-0",
+      "http/session-2/256-0"
+    ]
+  }
+}

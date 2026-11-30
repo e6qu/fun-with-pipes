@@ -1,0 +1,98 @@
+name: Measure proved last-owner final frees
+on:
+  workflow_call:
+    inputs:
+      source_tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            c_arch: armv8-a
+          - runner: ubuntu-24.04
+            arch: x86_64
+            c_arch: x86-64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      CC: gcc
+      CXX: g++
+      FWP_LTO: '0'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_OPT_LEVEL: '1'
+      CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: 'true'
+      CARGO_PROFILE_DEV_OVERFLOW_CHECKS: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require frozen source and native architecture
+        env:
+          SOURCE_TAG: ${{ inputs.source_tag }}
+        run: |
+          [[ "$SOURCE_TAG" == roadmap/proved-free-measure-* ]]
+          test "$(git rev-parse "$SOURCE_TAG^{commit}")" = "$GITHUB_SHA"
+          test "$(uname -m)" = "${{ matrix.arch }}"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cargo/registry
+          key: cargo-registry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Select Ubuntu archive for AMD64 packages
+        if: runner.arch == 'X64'
+        run: printf 'https://archive.ubuntu.com/ubuntu/\n' | sudo tee /etc/apt/apt-mirrors.txt
+      - name: Install native dependencies and check observers
+        run: |
+          sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any update
+          sudo apt-get install -y gcc g++ binutils libssl-dev pkg-config time
+          python3 scripts/test-proved-last-owner-free.py
+          python3 scripts/test-http-load.py
+      - name: Build both compilers with the same profile
+        run: |
+          mkdir proved-free-build
+          git rev-parse HEAD > proved-free-build/source.txt
+          rustc -Vv > proved-free-build/rust.txt
+          gcc --version > proved-free-build/gcc.txt
+          cargo fetch --locked 2>&1 | tee proved-free-build/fetch.log
+          cargo build --locked --offline --bin fwp 2>&1 | tee proved-free-build/candidate.log
+          cp target/debug/fwp proved-free-build/candidate
+          git worktree add --detach proved-free-build/reference b564657c2e1491dc7816099fd8b4e3f2203f09b8
+          (
+            cd proved-free-build/reference
+            cargo build --locked --offline --bin fwp 2>&1 | tee ../reference.log
+          )
+          cp proved-free-build/reference/target/debug/fwp proved-free-build/reference-compiler
+          git worktree remove --force proved-free-build/reference
+      - name: Collect exact work and ordinary comparisons
+        run: >-
+          python3 scripts/measure-proved-last-owner-free.py
+          --reference proved-free-build/reference-compiler --candidate proved-free-build/candidate
+          --output proved-free-evidence --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+          --cc gcc --c-arch "${{ matrix.c_arch }}"
+          --repair reciprocal-small-free
+      - name: Independently reconstruct and enforce qualified limits
+        run: >-
+          python3 scripts/audit-proved-last-owner-free.py
+          --input proved-free-evidence --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: proved-free-${{ matrix.arch }}
+          path: |
+            proved-free-build/*.txt
+            proved-free-build/*.log
+            proved-free-evidence/
+          if-no-files-found: error

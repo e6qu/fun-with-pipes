@@ -96,6 +96,32 @@ def recovered_checkout_diagnostics(log, job, source):
     return recovered
 
 
+def recovered_upload_diagnostics(found, job, first_name, retry_name):
+    """Accept only a timed DNS failure followed by a successful bounded retry."""
+    first, = [step for step in job['steps'] if step['name'] == first_name]
+    retry, = [step for step in job['steps'] if step['name'] == retry_name]
+    if retry['conclusion'] == 'skipped':
+        assert first['conclusion'] == 'success'
+        return []
+    # The jobs API reports success after continue-on-error, even when the raw
+    # outcome triggered the retry. Require the actual diagnostic and retry below.
+    assert first['conclusion'] in ('success', 'failure')
+    assert retry['conclusion'] == 'success' and job['conclusion'] == 'success'
+    begin = datetime.fromisoformat(first['started_at'])
+    end = datetime.fromisoformat(first['completed_at'])
+    retry_begin = datetime.fromisoformat(retry['started_at'])
+    assert begin <= end <= retry_begin
+    recovered = []
+    for line in found:
+        timestamp, _, message = line.partition(b' ')
+        if message == b'##[error]Failed to CreateArtifact: Unable to make request: ENOTFOUND':
+            when = datetime.fromisoformat(timestamp.decode())
+            if begin <= when and when.timestamp() < end.timestamp() + 1:
+                recovered.append(line)
+    assert len(recovered) == 1, 'inspect any new upload diagnostic explicitly'
+    return recovered
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--run', type=int, required=True)
@@ -168,28 +194,17 @@ def main():
         expected_diagnostics = recovered_checkout_diagnostics(log, job, SOURCE)
         found = [line for line in found if line not in expected_diagnostics]
         if label.startswith('mac-'):
-            first_name = ('Publish individual ownership test logs' if label.endswith('ownership')
-                          else 'Publish individual regular test logs')
-            retry_name = ('Retry individual ownership test log upload' if label.endswith('ownership')
-                          else 'Retry individual regular test log upload')
-            first, = [step for step in job['steps'] if step['name'] == first_name]
-            retry, = [step for step in job['steps'] if step['name'] == retry_name]
-            if first['conclusion'] == 'failure':
-                assert retry['conclusion'] == 'success' and job['conclusion'] == 'success'
-                begin = datetime.fromisoformat(first['started_at'])
-                end = datetime.fromisoformat(first['completed_at'])
-                recovered = []
-                for line in found:
-                    timestamp, _, message = line.partition(b' ')
-                    if message == b'##[error]Failed to CreateArtifact: Unable to make request: ENOTFOUND':
-                        when = datetime.fromisoformat(timestamp.decode())
-                        assert begin <= when and when.timestamp() < end.timestamp() + 1
-                        recovered.append(line)
-                assert len(recovered) == 1, 'inspect any new upload diagnostic explicitly'
+            pairs = [('Publish individual ownership test logs', 'Retry individual ownership test log upload')
+                     if label.endswith('ownership') else
+                     ('Publish individual regular test logs', 'Retry individual regular test log upload')]
+            if label.endswith('ownership') and any(
+                    step['name'] == 'Retry native-memory diagnostic upload' for step in job['steps']):
+                pairs.append(('Publish native-memory diagnostics before the remaining shard',
+                              'Retry native-memory diagnostic upload'))
+            for first_name, retry_name in pairs:
+                recovered = recovered_upload_diagnostics(found, job, first_name, retry_name)
                 found = [line for line in found if line not in recovered]
                 expected_diagnostics.extend(recovered)
-            else:
-                assert first['conclusion'] == 'success' and retry['conclusion'] == 'skipped'
         if label.startswith('windows-'):
             found, windows_expected = windows_diagnostics(log)
             found = [line for line in found if line not in expected_diagnostics]

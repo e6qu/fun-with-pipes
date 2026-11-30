@@ -292,10 +292,15 @@ fn scaled_text_tools_release_partial_results_and_file_handles() {
                 .arg(&cfile),
         );
         let measured = file_application_memory::observe(&std::fs::read_to_string(&cfile).unwrap());
-        let omitted = measured.replace(
-            "static void fwp_rc_free_obj(V v) {",
-            "static void fwp_rc_free_obj(V v) { if(file_app_active) return;",
-        );
+        let omitted = measured
+            .replace(
+                "static void fwp_rc_free_obj(V v) {",
+                "static void fwp_rc_free_obj(V v) { if(file_app_active) return;",
+            )
+            .replace(
+                "static void fwp_rc_free_last(V v) {",
+                "static void fwp_rc_free_last(V v) { if(file_app_active) return;",
+            );
         let unclosed = measured.replace(
             "#define FILE_APP_OMIT_CLOSE 0",
             "#define FILE_APP_OMIT_CLOSE 1",

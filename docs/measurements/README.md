@@ -16,8 +16,16 @@ of AMD64 leaf samples. The [native lookup census](reference-count-lookups-2026-1
 reconstructs 60 service/HTTP cases and eight controls. Typed rechecks are
 6.67–8.33% of large-service logical lookup entries and 5.54% in HTTP;
 representative ordinary assembly preserves repeated work. No speedup is inferred.
-Next, prove a narrowly scoped last-owner free and freeze its comparison before
-implementation. The earlier CPU percentages below describe their original implementation.
+The [first last-owner-free comparison](proved-last-owner-free-2026-11-29/README.md)
+retains one qualified 3.16% AMD64 regression and fourteen noisy comparisons.
+The [repaired comparison](proved-last-owner-repaired-2026-11-29/README.md)
+replaces physical-release division with the allocator's exact reciprocal index.
+All 32 service timings and six HTTP timings qualify and pass; two HTTP timings
+remain noisy. Four service inputs meet the cross-host speedup rule, with exact
+count/storage invariants and compiler/text/frame limits preserved. A separate
+counterfactual demonstrates benefit against the unrepaired candidate. Final-head
+delivery gates remain separate from this passing measurement acceptance.
+The earlier CPU percentages below describe their original implementation.
 
 Completed qualification: [charged-memory peaks](charged-memory-2026-11-28/README.md).
 All 416 corrected executions reconstruct. Both hosts pass coarse calibration and

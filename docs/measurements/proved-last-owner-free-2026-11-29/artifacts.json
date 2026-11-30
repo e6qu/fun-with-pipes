@@ -1,0 +1,45 @@
+{
+  "total_count": 2,
+  "artifacts": [
+    {
+      "id": 15313971849,
+      "node_id": "MDg6QXJ0aWZhY3QxNTMxMzk3MTg0OQ==",
+      "name": "proved-free-aarch64",
+      "size_in_bytes": 153552713,
+      "url": "https://api.github.com/repos/e6qu/fun-with-pipes/actions/artifacts/15313971849",
+      "archive_download_url": "https://api.github.com/repos/e6qu/fun-with-pipes/actions/artifacts/15313971849/zip",
+      "expired": false,
+      "digest": "sha256:ee1a233f071fe8eee03eb036af506bbc4564250ca3f598583796a5b71231841b",
+      "created_at": "2026-11-29T13:56:40Z",
+      "updated_at": "2026-11-29T13:56:40Z",
+      "expires_at": "2027-02-27T12:40:05Z",
+      "workflow_run": {
+        "id": 46263464114,
+        "repository_id": 1400763332,
+        "head_repository_id": 1400763332,
+        "head_branch": "roadmap/proved-free-measure-2026-11-29",
+        "head_sha": "5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca"
+      }
+    },
+    {
+      "id": 15313702198,
+      "node_id": "MDg6QXJ0aWZhY3QxNTMxMzcwMjE5OA==",
+      "name": "proved-free-x86_64",
+      "size_in_bytes": 167830853,
+      "url": "https://api.github.com/repos/e6qu/fun-with-pipes/actions/artifacts/15313702198",
+      "archive_download_url": "https://api.github.com/repos/e6qu/fun-with-pipes/actions/artifacts/15313702198/zip",
+      "expired": false,
+      "digest": "sha256:c22ec0a641d6ec0703a2b3078c43bf31052223a9110dcf46b6126550d218ff65",
+      "created_at": "2026-11-29T13:57:25Z",
+      "updated_at": "2026-11-29T13:57:25Z",
+      "expires_at": "2027-02-27T12:40:05Z",
+      "workflow_run": {
+        "id": 46263464114,
+        "repository_id": 1400763332,
+        "head_repository_id": 1400763332,
+        "head_branch": "roadmap/proved-free-measure-2026-11-29",
+        "head_sha": "5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca"
+      }
+    }
+  ]
+}

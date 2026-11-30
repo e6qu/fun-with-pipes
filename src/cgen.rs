@@ -1940,16 +1940,13 @@ impl<'p> Gen<'p> {
         if matches!(mt, MT::Con(n, _) if matches!(n.as_str(), "std::String" | "std::Bytes" | "std::I128" | "std::U128" | "std::F128"))
         {
             return format!(
-                "{}        fwp_rc_free_obj(v);\n        return;\n    }}\n}}\n",
+                "{}        fwp_rc_free_last(v);\n        return;\n    }}\n}}\n",
                 head
             );
         }
         let container = matches!(mt, MT::Con(n, _) if crate::rc::is_container(n));
         if container {
             let mut elements = String::new();
-            if matches!(mt, MT::Con(name, _) if name == "std::Array") {
-                elements.push_str("        if (fwp_array_is_view(v)) { V owner = fwp_array_owner(v); fwp_rc_free_arr(v); v = owner; continue; }\n");
-            }
             if let MT::Con(name, types) = mt {
                 if name == "std::Array"
                     && types.len() == 1
@@ -1980,8 +1977,20 @@ impl<'p> Gen<'p> {
                     }
                 }
             }
+            // A view owner is guarded on the next iteration. Only bodies with
+            // no element destruction keep the entry's last-owner proof here.
+            let free = if elements.is_empty() {
+                "fwp_rc_free_last"
+            } else {
+                "fwp_rc_free_arr"
+            };
+            let view = if matches!(mt, MT::Con(name, _) if name == "std::Array") {
+                format!("        if (fwp_array_is_view(v)) {{ V owner = fwp_array_owner(v); {free}(v); v = owner; continue; }}\n")
+            } else {
+                String::new()
+            };
             return format!(
-                "{head}{elements}        fwp_rc_free_arr(v);\n        return;\n    }}\n}}\n"
+                "{head}{view}{elements}        {free}(v);\n        return;\n    }}\n}}\n"
             );
         }
         let shapes = &self.prog.shapes;
@@ -1997,6 +2006,20 @@ impl<'p> Gen<'p> {
                 .map(|(tag, (_, fs))| (tag as u32, fs.clone()))
                 .collect(),
             _ => Vec::new(),
+        };
+        // Across every constructor, the only counted field permitted here is
+        // the direct self-tail consumed by the next guarded iteration. This
+        // excludes child calls and wrapped recursion without inspecting C text.
+        let free = if cases.iter().all(|(_, fields)| {
+            let tail = fields.iter().rposition(|ty| ty == mt);
+            fields
+                .iter()
+                .enumerate()
+                .all(|(index, ty)| Some(index) == tail || !counted(ty))
+        }) {
+            "fwp_rc_free_last"
+        } else {
+            "fwp_rc_free_obj"
         };
         let mut body = String::new();
         let one = cases.len() == 1;
@@ -2030,7 +2053,7 @@ impl<'p> Gen<'p> {
             match tail {
                 Some(k) => {
                     let _ = writeln!(body, "{}    V next = OBJ(v)->f[{}];", ind, k);
-                    let _ = writeln!(body, "{}    fwp_rc_free_obj(v);", ind);
+                    let _ = writeln!(body, "{ind}    {free}(v);");
                     let _ = writeln!(body, "{}    v = next;", ind);
                     if let Some((_, path)) = &wrapped {
                         for (step, fields) in path.iter().enumerate() {
@@ -2055,7 +2078,7 @@ impl<'p> Gen<'p> {
                     let _ = writeln!(body, "{}    continue;", ind);
                 }
                 None => {
-                    let _ = writeln!(body, "{}    fwp_rc_free_obj(v);", ind);
+                    let _ = writeln!(body, "{ind}    {free}(v);");
                     let _ = writeln!(body, "{}    return;", ind);
                 }
             }

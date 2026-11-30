@@ -260,10 +260,15 @@ static V field_yield(void) {
     ) + &probe;
     let physical = "static void fwp_rc_free_obj(V v) {\n    if (fwp_rc_last(v)) fwp_mem_free((void *)(uintptr_t)v);\n}";
     assert_eq!(code.matches(physical).count(), 1);
-    let broken = code.replace(
-        physical,
-        "static void fwp_rc_free_obj(V v) { (void)v; /* omitted physical release */ }",
-    );
+    let broken = code
+        .replace(
+            physical,
+            "static void fwp_rc_free_obj(V v) { (void)v; /* omitted physical release */ }",
+        )
+        .replace(
+            "static void fwp_rc_free_last(V v) {",
+            "static void fwp_rc_free_last(V v) { (void)v; return;",
+        );
     let mut failures = Vec::new();
     for opt in ["-O1", "-O2"] {
         for (label, source, expected) in [("unwind", &code, 0), ("missing-free", &broken, 245)] {

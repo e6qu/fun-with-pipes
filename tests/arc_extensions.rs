@@ -8,6 +8,108 @@ fn checked(command: &mut Command) -> Output {
 }
 
 #[test]
+fn proved_final_free_preserves_guards_counts_and_storage() {
+    let dir = fwp::cgen::TempDir::new("last-owner-free").unwrap();
+    let input = dir.join("main.fwp");
+    std::fs::write(&input, include_str!("fixtures/last_owner_free.fwp")).unwrap();
+    let reference = checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .env("FWP_NO_OPT", "1")
+            .args(["run", "--interp"])
+            .arg(&input),
+    );
+    let cfile = dir.join("main.c");
+    checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .args(["build", "--emit-c"])
+            .arg(&input)
+            .arg("-o")
+            .arg(&cfile),
+    );
+    let ordinary = std::fs::read_to_string(&cfile).unwrap();
+    for opt in ["-O1", "-O2"] {
+        let binary = dir.join("ordinary.exe");
+        fwp::cgen::compile_c(&ordinary, &binary, opt).unwrap();
+        let actual = checked(&mut Command::new(binary));
+        assert_eq!(actual.stdout, reference.stdout, "{opt}");
+        assert!(actual.stderr.is_empty(), "{actual:?}");
+    }
+    // One exported boundary forces these descriptors even when main specializes.
+    checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .args(["build", "--emit-c", "--fn", "probe-entry"])
+            .arg(&input)
+            .arg("-o")
+            .arg(&cfile),
+    );
+    let code = std::fs::read_to_string(&cfile).unwrap();
+    let destructor = |ty: &str| {
+        let marker = format!("/* {ty} */\nstatic void ");
+        let start = code.find(&marker).unwrap_or_else(|| panic!("missing {ty}"));
+        let definition = &code[start + marker.len()..];
+        let name = definition.split_once('(').unwrap().0;
+        let end = definition.find("\n}\n").unwrap() + 3;
+        (name, &definition[..end])
+    };
+    let mut probe = include_str!("fixtures/last_owner_free.c").to_owned();
+    for (ty, placeholder) in [
+        ("(I64, I64)", "PROBE_PAIR"),
+        ("List[I64]", "PROBE_LIST"),
+        ("Array[I64]", "PROBE_ARRAY"),
+    ] {
+        let (name, body) = destructor(ty);
+        assert!(body.contains("fwp_rc_free_last(v)"), "{ty}: {body}");
+        assert!(!body.contains("fwp_rc_free_obj(v)"), "{ty}: {body}");
+        probe = probe.replace(placeholder, name);
+    }
+    assert!(destructor("(String, I64)").1.contains("fwp_rc_free_obj(v)"));
+    assert!(destructor("String").1.contains("fwp_rc_free_last(v)"));
+    let (_, elements) = destructor("Array[String]");
+    assert!(elements.contains("fwp_rc_free_arr(v)") && !elements.contains("fwp_rc_free_last(v)"));
+    let (_, wrapped) = destructor("PlainChain");
+    assert!(wrapped.matches("fwp_rc_release_last(v)").count() > 1);
+    assert!(wrapped.contains("fwp_rc_free_obj(v)") && !wrapped.contains("fwp_rc_free_last(v)"));
+    let (_, pair_body) = destructor("(I64, I64)");
+    let runtime = &code[..code.find("int main(").unwrap()];
+    let measured = format!("{runtime}\n{probe}")
+        .replace(
+            "typedef uint64_t V;",
+            "typedef uint64_t V;\nstatic unsigned probe_lookups;",
+        )
+        .replace(
+            "static inline uint8_t *fwp_rc_slot(V v) {",
+            "static inline uint8_t *fwp_rc_slot(V v) {\n    probe_lookups++;",
+        );
+    let missing_guard = measured.replace(
+        pair_body,
+        &pair_body.replace(
+            "if (!fwp_rc_release_last(v)) return;",
+            "/* omitted guard */",
+        ),
+    );
+    let missing_free = measured.replace(
+        "static void fwp_rc_free_last(V v) {\n    fwp_mem_free((void *)(uintptr_t)v);",
+        "static void fwp_rc_free_last(V v) {\n    (void)v;",
+    );
+    assert_ne!(missing_guard, measured);
+    assert_ne!(missing_free, measured);
+    let wrong_reciprocal = format!("#define PROBE_BAD_RECIPROCAL\n{measured}");
+    for opt in ["-O1", "-O2"] {
+        for (source, status) in [
+            (&measured, 0),
+            (&missing_guard, 231),
+            (&missing_free, 233),
+            (&wrong_reciprocal, 247),
+        ] {
+            let binary = dir.join("probe.exe");
+            fwp::cgen::compile_c(source, &binary, opt).unwrap();
+            let actual = Command::new(binary).output().unwrap();
+            assert_eq!(actual.status.code(), Some(status), "{opt}: {actual:?}");
+        }
+    }
+}
+
+#[test]
 fn extended_owners_match_raw_interpreter_and_reclaim() {
     let dir = std::env::temp_dir().join(format!("fwp-arc-extensions-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -194,10 +296,15 @@ main = [
                 assert!(actual.stderr.is_empty(), "{actual:?}");
             }
             // Omitting physical freeing must fail the same live-storage ledger.
-            let omitted = measured.replace(
-                "static void fwp_rc_free_obj(V v) {",
-                "static void fwp_rc_free_obj(V v) { return;",
-            );
+            let omitted = measured
+                .replace(
+                    "static void fwp_rc_free_obj(V v) {",
+                    "static void fwp_rc_free_obj(V v) { return;",
+                )
+                .replace(
+                    "static void fwp_rc_free_last(V v) {",
+                    "static void fwp_rc_free_last(V v) { return;",
+                );
             assert_ne!(omitted, measured);
             let binary = dir.join(format!("{name}-{stack}-omitted"));
             fwp::cgen::compile_c(&omitted, &binary, "-O1").unwrap();

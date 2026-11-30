@@ -1,0 +1,38 @@
+name: Retain proved last-owner free comparisons
+on:
+  workflow_call:
+    inputs:
+      evidence_run:
+        type: string
+        required: true
+      source_revision:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    # This job hashes and reconstructs both architectures' saved bytes;
+    # native execution already happened on their separate collection runners.
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify original native bytes and reconstruct filtered text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVIDENCE_RUN: ${{ inputs.evidence_run }}
+          SOURCE: ${{ inputs.source_revision }}
+        run: >-
+          python3 scripts/export-proved-last-owner-free.py
+          --run "$EVIDENCE_RUN" --source "$SOURCE" --output proved-free-export
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: proved-free-text
+          path: |
+            proved-free-export/*.json
+            proved-free-export/reports.zip
+            proved-free-export/*.log.gz
+          if-no-files-found: error

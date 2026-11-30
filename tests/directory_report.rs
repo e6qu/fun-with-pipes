@@ -285,10 +285,15 @@ fn scaled_directory_reports_bound_live_storage_and_release_error_paths() {
             .arg(&cfile),
     );
     let measured = file_application_memory::observe(&std::fs::read_to_string(&cfile).unwrap());
-    let omitted = measured.replace(
-        "static void fwp_rc_free_obj(V v) {",
-        "static void fwp_rc_free_obj(V v) { if(file_app_active) return;",
-    );
+    let omitted = measured
+        .replace(
+            "static void fwp_rc_free_obj(V v) {",
+            "static void fwp_rc_free_obj(V v) { if(file_app_active) return;",
+        )
+        .replace(
+            "static void fwp_rc_free_last(V v) {",
+            "static void fwp_rc_free_last(V v) { if(file_app_active) return;",
+        );
     assert_ne!(omitted, measured);
     let unclosed = measured.replace(
         "#define FILE_APP_OMIT_CLOSE 0",

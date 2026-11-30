@@ -315,11 +315,21 @@ jobs:
           set -o pipefail
           cargo test --test native_memory golden_programs_with_counted_ownership -- --exact --nocapture 2>&1 | tee "$RUNNER_TEMP/native-corpus.log"
       - name: Publish native-memory diagnostics before the remaining shard
+        id: corpus_log
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: native-corpus-log-${{ matrix.runner }}
           path: ${{ runner.temp }}/native-corpus.log
+          if-no-files-found: error
+      - name: Retry native-memory diagnostic upload
+        if: ${{ always() && steps.corpus_log.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-corpus-log-${{ matrix.runner }}
+          path: ${{ runner.temp }}/native-corpus.log
+          if-no-files-found: error
       - name: Second macOS test shard
         if: ${{ !cancelled() }}
         run: python3 scripts/run-native-tests.py --idle-timeout 1800 --shard ownership --logs "$RUNNER_TEMP/macos-ownership-tests"

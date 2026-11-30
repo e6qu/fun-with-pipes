@@ -324,12 +324,16 @@ fn array_text_counts_allocations_and_releases_every_iteration() {
                 let release = "    free(b->d);\n    return r;";
                 assert_eq!(code.matches(release).count(), 1);
                 code = code.replace(release, "    if(!text_watch || text_bad!=2) {\n        free(b->d);\n        if(text_watch) text_raw_live -= b->cap;\n    }\n    return r;");
-                let drop = "static void fwp_rc_free_obj(V v) {";
-                assert_eq!(code.matches(drop).count(), 1);
-                code = code.replace(
-                    drop,
-                    &format!("{drop}\n    if(text_watch && text_bad==1)return;"),
-                );
+                for drop in [
+                    "static void fwp_rc_free_obj(V v) {",
+                    "static void fwp_rc_free_last(V v) {",
+                ] {
+                    assert_eq!(code.matches(drop).count(), 1);
+                    code = code.replace(
+                        drop,
+                        &format!("{drop}\n    if(text_watch && text_bad==1)return;"),
+                    );
+                }
                 let entries: Vec<_> = code
                     .lines()
                     .filter(|line| line.starts_with("    V r = caf"))
