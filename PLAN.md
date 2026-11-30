@@ -58,7 +58,7 @@ Each milestone preserves earlier behavior and coverage. A smaller executable or
 fewer requested operations is evidence, but does not by itself finish a runtime
 performance milestone. Working-memory gains and runtime tradeoffs must be explicit.
 
-## Current work: retain child-cleanup findings and strengthen release checks
+## Current work: attribute remaining runtime-helper checks
 
 #270–272 deliver fresh-array stores, captured-map ownership and known callbacks;
 original noisy or unmet milestone 1–3 timing acceptance remains open. #273 and
@@ -146,15 +146,21 @@ comparisons. All nine exact-head production jobs, documentation and the complete
 audit pass; [delivery receipts](docs/development-receipts-2026-11-30.md) verify the merge.
 These measurements do not complete earlier memory or peer goals.
 
-**Next: finish the [child-cleanup experiment](docs/measurements/child-cleanup-last-owner.md)
-as retained evidence and expanded cleanup regression coverage.**
+The [child-cleanup experiment](docs/measurements/child-cleanup-last-owner.md)
+is delivered as retained evidence and expanded cleanup regression coverage in
+#285, with [all final gates verified](docs/development-receipts-2026-11-30.md#pr-285-delivery).
 The [current native census](docs/measurements/child-cleanup-census-2026-11-30/README.md)
 identifies ordinary structural and weak-metadata children whose cleanup preserves
 last ownership. Focused native/WASI checks pass, but two ARM64 HTTP frames grow
-and no input meets the required cross-host benefit. Remove the unaccepted
-optimization, retain all original results and validate the expanded checked-free
-probes with all final gates. Further optimization requires a separately frozen,
-evidence-based mechanism; unchanged timing reruns are not new work.
+and no input meets the required cross-host benefit. The unaccepted optimization
+is removed and all original results remain recorded.
+
+**Next: attribute remaining runtime-helper rechecks, starting with weak metadata.**
+Prepare a bounded census on merged #285 using the same service/HTTP programs,
+exact-source and fault controls. Existing parent-destructor counters do not
+establish helper-internal execution counts. Freeze observation before collection;
+select any new proof only after inspecting executed counts and ordinary assembly.
+Unchanged timing reruns and relaxed limits are not new work.
 
 The pre-#284 4,096-message full-delivery service takes 13.26–15.73 times C's
 time and 4.00–4.78 times Swift's. Different representations and synchronization matter;

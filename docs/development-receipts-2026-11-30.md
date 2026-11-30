@@ -3,6 +3,45 @@
 This file preserves the preceding handoff as historical evidence. Its old next
 actions are superseded by [the live handoff](development-state.md).
 
+## PR 285 delivery
+
+The user merged [PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) at
+2026-11-30T12:32:16Z as `cf9863c4710057011672f448417a7406c5112614`.
+Tested head `b5a25784d479f1389ca8ce12c84e8b349c0ef882` and the merge both have
+tree `399f9cb31260e9bf90401e0e8ffd330d9cc42c80`. The actual one-line subject is
+`Retain child-cleanup measurements and strengthen release checks (#285)`, with
+no body. Production compiler/runtime/library code remains identical to #284;
+the failed structural extension is retained as evidence, not shipped.
+
+All nine production jobs pass in [run 46403341991](https://github.com/e6qu/fun-with-pipes/actions/runs/46403341991),
+attempt 1. [Documentation 46403342291](https://github.com/e6qu/fun-with-pipes/actions/runs/46403342291),
+job `141795190480`, also passes at the exact tested head. After the user's merge,
+[audit 46419720541](https://github.com/e6qu/fun-with-pipes/actions/runs/46419720541),
+job `141851471715`, verifies all ten reports with `issues-all.json == []`.
+Each Linux host retains 257 target logs, regular macOS 131, ownership macOS 126
+and Windows 57; each Windows job's 155 started targets match successful retained
+results. Benchmark and documentation full logs are included.
+
+Audit artifact `15378840524` is 1,199,417 bytes, SHA-256
+`4039ab255b124bd44c2a02dc866bee3392a64ea150207fbec6e4a5b151b133a5`.
+Guarded bounded size/hash/CRC and empty-issue checks pass (0.09 s CPU,
+2.51 s elapsed); full native artifact reconstruction ran on GitHub. Every
+completed job log was also reviewed under the local guard, with only the
+expected macOS OpenSSL notices and three deliberate documentation controls.
+
+Revised [focused run 46400796594](https://github.com/e6qu/fun-with-pipes/actions/runs/46400796594),
+job `141786450011`, passes native O1/O2, actual WASI allocator/weak/task cleanup
+and all twelve release-suite controls at `f0079be0`. Its complete 67,205-byte
+log has no unexpected diagnostics. Guarded source/test/workflow equality with
+the final head passes (0.00 s CPU, 0.13 s elapsed).
+
+Post-merge duplicates `46419603082` and `46419602828` were cancelled only after
+tested/merged tree equality was verified. Guarded main fetch/switch/fast-forward
+passes (1.45/0.00/0.19 s CPU; 3.02/0.13/0.37 s elapsed). Clean main, tree equality,
+one-line merge message, stash `451bbf713d451f2d62d80fd7676839404875846a` and
+backup `540b0682408d751afb6e439d58a3b887bdcba373` verification passes (0.16 s CPU,
+0.24 s elapsed). Existing worktrees are preserved.
+
 ## Verified delivery of PR #284
 
 [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284) merged at

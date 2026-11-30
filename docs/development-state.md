@@ -1,18 +1,27 @@
 # Current work
 
-Updated 2026-11-30. **Current work: deliver child-cleanup findings and expanded
-release regression coverage in [PR #285](https://github.com/e6qu/fun-with-pipes/pull/285).**
-Branch: `child-cleanup-last-owner`. The structural optimization is rejected;
+Updated 2026-11-30. **Current work: prepare attribution of remaining
+runtime-helper count checks.** Branch: `runtime-helper-census`.
+[PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) is merged as
+`cf9863c4710057011672f448417a7406c5112614`; all nine exact-head production jobs,
+documentation and the complete-log/native-artifact audit pass. The tested and
+merged trees match. [Delivery receipts](development-receipts-2026-11-30.md#pr-285-delivery)
+retain actual identities, checks and preservation results. This new branch
+currently records the delivery and next investigation; no new collector or
+optimization is implemented. The structural optimization remains rejected;
 shipping compiler/runtime/library source exactly matches merged #284,
 `5d29fd7b78df4dbe4d3783a823ea5d17f555968a`. [#284 receipts](development-receipts-2026-11-30.md)
 verify its nine production jobs, documentation, complete-log audit and equal
 tested/merged trees. No tracing collector or new ownership syntax is introduced.
 
-**Next: finish the revised cleanup validation and all nine exact-final-head
-production jobs, documentation and complete-log/artifact audit, then squash
-merge with an explicit one-line subject and empty body.** Standing authorization
-covers publication, fixes and that merge. Queued jobs gate merging, not independent
-work. Do not count superseded or cancelled matrices as verified support.
+**Next: define a bounded native census of runtime-helper rechecks, starting
+with weak metadata, on merged #285.** Existing counters cover generated parent
+destructors; do not infer helper-internal event counts from those parent counts.
+Preserve the same service/HTTP inputs, exact ordinary-source comparison and
+fault controls. Freeze the observation protocol before collection; select and
+freeze any later optimization only from executed counts and ordinary assembly.
+Standing authorization covers publication, fixes and squash merge after all
+final gates. No unchanged timing rerun or relaxed acceptance limit is new work.
 
 ## Result and shipping scope
 
@@ -41,10 +50,8 @@ actual WASI weak/task cleanup and installs its Asyncify dependency. The observer
 separates pre-existing proved frees from new events; the reader records frame
 failures before its final acceptance failure, so full evidence remains exportable.
 
-After delivery, independently attribute remaining runtime-helper checks, starting
-with weak metadata, on the restored implementation. Freeze any new mechanism
-against executed counts and ordinary assembly before coding; a smaller operation
-count alone does not establish a useful optimization.
+A smaller operation count alone does not establish a useful optimization.
+The rejected structural extension is not an outstanding implementation task.
 
 ## Validation and evidence
 
@@ -60,9 +67,14 @@ count alone does not establish a useful optimization.
   The queued macOS export `46399577082` was cancelled before execution; the
   successful Linux export only reads saved bytes and does not rerun native work.
 - Revised shipping tests run at `f0079be0` in `46400796594`, job `141786450011`.
-  Native O1/O2 probes and WASI allocator/count-table checks pass; WASI weak/task
-  cleanup is in progress. The final source still needs the nine production
-  jobs, documentation reconstruction and complete log/native-artifact audit.
+  Native O1/O2, actual WASI allocator/weak/task and twelve release-suite controls
+  all pass. Final source/tests/workflow match this passing revision.
+- All nine jobs in production `46403341991` and documentation `46403342291`, job
+  `141795190480`, pass at `b5a25784d479f1389ca8ce12c84e8b349c0ef882`.
+  Complete audit `46419720541`, job `141851471715`, passes all ten reports with
+  an empty issue list. Merge `cf9863c4` has the identical tested tree. Post-merge
+  duplicates were cancelled only after equality verification; main was synced
+  cleanly before creating this next-work branch.
   All superseded preparation/experimental/interim matrices were cancelled.
 
 ## Local checks and repository hygiene
@@ -82,6 +94,9 @@ No local build or timing collection ran. Fixed resource limits remain unchanged.
   link sets, 106 immutable records and eight steps (0.36 s CPU, 2.79 s elapsed).
   An initial invocation named nonexistent `audit-roadmap.py`; the correct command
   above passes. Whitespace checks pass.
+- Delivery-handoff update: guarded `python3 scripts/check-roadmap.py` passes
+  the same 495 link sets, 106 records and eight steps (0.36 s CPU, 2.79 s elapsed);
+  guarded `git diff --check` passes (0.00 s CPU, 0.13 s elapsed).
 - Census download/hash/outer-CRC and selected source hashes pass (0.30 s CPU,
   5.49 s elapsed). Failed-comparison export size/hash/outer-CRC and summary
   identities pass (0.18 s CPU, 7.59 s elapsed). Selected ordinary assembly
@@ -102,7 +117,7 @@ No local build or timing collection ran. Fixed resource limits remain unchanged.
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release with all gates | Four original RSS limits; deliver rejected child-cleanup evidence and stronger regression coverage |
+| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 rejected-extension evidence and cleanup controls; all gates | Four original RSS limits; attribute remaining runtime-helper checks before selecting another optimization |
 
 The [416 corrected memory executions](measurements/charged-memory-2026-11-28/README.md)
 qualify coarse calibration but fail fine calibration. No service host/case
@@ -111,7 +126,7 @@ Do not keep changing that observer to seek qualification.
 
 ## Historical receipts and preservation
 
-[The latest receipts](development-receipts-2026-11-30.md) preserve #283–284
+[The latest receipts](development-receipts-2026-11-30.md) preserve #283–285
 preparation and delivery. [Earlier receipts](development-receipts-2026-11-29.md)
 retain #281–282; [November 28 receipts](development-receipts-2026-11-28.md)
 retain #277–280. Old next actions are historical; this file is the live handoff.

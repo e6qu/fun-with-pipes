@@ -11,6 +11,22 @@ records. This index explains what changed and which claims remain unproved.
 Historical milestone codes refer to their original contracts, not current tasks.
 [The current milestones](../PLAN.md#milestones) supersede those old queues.
 
+## Child-cleanup evidence and release controls (PR #285)
+
+[PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) extends native cleanup
+regression coverage and supplies the Asyncify dependency for real WASI weak/task
+checks. Its [structural optimization experiment](measurements/child-cleanup-rejected-2026-11-30/README.md)
+passes focused correctness but fails ARM64 destructor-frame limits and the
+cross-host benefit rule. The optimization is removed; production code retains
+#284's accepted behavior. The current census, failed comparison, original setup
+failures and noisy results remain reproducible.
+
+All nine exact-head production jobs and documentation pass. The user merged
+the PR; the subsequent complete-log/native-artifact audit passes all ten reports.
+[Delivery receipts](development-receipts-2026-11-30.md#pr-285-delivery) verify equal
+tested/merged trees and preserve the exact checks. Earlier memory and timing
+goals remain open.
+
 ## Proved final release and exact allocator indexing (PR #284)
 
 [PR #284](https://github.com/e6qu/fun-with-pipes/pull/284) omits repeated last-owner
