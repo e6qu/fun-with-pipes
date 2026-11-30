@@ -13,7 +13,8 @@ permissions:
   actions: read
 jobs:
   retain:
-    runs-on: ubuntu-24.04
+    # Reconstruct saved bytes; both native workload executions are retained.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
