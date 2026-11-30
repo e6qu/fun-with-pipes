@@ -3,10 +3,9 @@
 Updated 2026-11-30. **Current work: attribute the larger remaining reference-count
 lookup costs before selecting another optimization.** Branch:
 `lookup-callsite-attribution`, based on merged #286, `061a61ef93b0d29368f0c86b8c97711d8f98d780`.
-Local main is synchronized. No new optimization or observation protocol is yet
-implemented or frozen on this branch.
+Local main is synchronized. Production code remains unchanged.
 
-**Next: freeze a bounded direct-caller census against this baseline.** Inventory
+**Next: implement the [frozen direct-caller protocol](measurements/lookup-callers.md).** Inventory
 the runtime callers of `fwp_rc_slot`, then specify executed caller counts and
 whether the returned slot represents no count, a unique owner or sharing.
 Require the category totals to reconcile with the independent global observer;
