@@ -12,7 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from reference_count_audit import review
-from runtime_helper_lookups import BASELINE
+from runtime_helper_lookups import BASELINE, assembly_excerpt
 
 SOURCE = 'a6df5fe129888dfd387c4297a4e7437ace0d6b21'
 RUN = 46459949620
@@ -50,6 +50,7 @@ def main():
                     destination.write(block)
                     digest.update(block)
             assert digest.hexdigest() == expected['sha256'], entry.filename
+        assembly = []
         for name, artifact in sorted(selected.items()):
             actual = review(root / name, SOURCE)
             assert actual == json.loads((root / name / 'reconstructed.json').read_text())
@@ -62,6 +63,12 @@ def main():
             for key, row in sorted(result['runtimeHelpers'].items()):
                 print(actual['arch'], key, json.dumps(row, sort_keys=True))
             print(name, '30 cases and eight controls reconstruct')
+            for app in ('service', 'http'):
+                prefix = root / name / 'reference-count-lookups' / app
+                assembly.append(f'\n=== {actual["arch"]} {app}: ordinary O2 ===\n' + assembly_excerpt(
+                    prefix.with_name(app + '-original.c').read_text(),
+                    prefix.with_name(app + '-ordinary.asm.txt').read_text()))
+        assert (here / 'assembly-review.txt').read_text() == ''.join(assembly)
     for job in active:
         assert gzip.decompress((here / f'job-{job["id"]}.log.gz').read_bytes())
     print('60 native cases and sixteen controls reconstruct; no speedup is inferred')

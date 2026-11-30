@@ -1,5 +1,6 @@
 """Observe weak-metadata helper checks without changing production ownership."""
 import json
+import re
 
 from weak_callback_service import replace_once, unique_fields
 
@@ -111,3 +112,22 @@ def decode(text, lookups):
 def summarize(row, lookups):
     return dict(weakMetadata=row, allLookups=lookups['slots'],
                 finalRecheckFraction=row['freeSlots'] / lookups['slots'])
+
+
+def assembly_excerpt(source, assembly):
+    """Select ordinary helper symbols and inline debug scopes, not counters.
+
+    These are inspection excerpts, not a machine-instruction count. A missing
+    symbol is reported explicitly; inlining or identical-function folding can
+    remove a standalone wrapper. The complete ordinary assembly stays retained.
+    """
+    wrappers = set(re.findall(
+        r'^static void (fwp_drop\d+)\(V v\) \{ fwp_weak_channel_drop\(v\); \}', source, re.M))
+    names = wrappers | {'fwp_weak_channel_drop'}
+    blocks = re.findall(r'^([0-9a-f]+ <([^>]+)>:\n.*?)(?=^[0-9a-f]+ <|\Z)', assembly, re.M | re.S)
+    selected = [block for block, name in blocks
+                if name.split('.')[0] in names or '\nfwp_weak_channel_drop():\n' in block]
+    header = 'Weak wrappers in generated C: ' + ', '.join(sorted(wrappers)) + '\n'
+    if not selected:
+        return header + 'No standalone helper/wrapper or inline helper debug scope found.\n'
+    return header + ''.join(selected)

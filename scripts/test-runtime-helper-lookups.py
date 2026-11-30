@@ -16,6 +16,18 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class Helpers(unittest.TestCase):
+    def test_ordinary_assembly_selection_keeps_inline_scopes_and_reports_absence(self):
+        source = 'static void fwp_drop7(V v) { fwp_weak_channel_drop(v); }\n'
+        assembly = ('0001 <unrelated>:\n nop\n'
+                    '0002 <fwp_drop7>:\n ret\n'
+                    '0003 <inlined>:\nfwp_weak_channel_drop():\n test\n'
+                    '0004 <fwp_weak_channel_drop.part.0>:\n ret\n')
+        excerpt = helpers.assembly_excerpt(source, assembly)
+        self.assertNotIn('<unrelated>', excerpt)
+        for name in ('fwp_drop7', 'inlined', 'fwp_weak_channel_drop.part.0'):
+            self.assertIn('<' + name + '>', excerpt)
+        self.assertIn('No standalone helper', helpers.assembly_excerpt(source, ''))
+
     @classmethod
     def setUpClass(cls):
         with zipfile.ZipFile(ROOT / 'docs/measurements/service-cpu-current-2026-11-29/reports.zip') as archive:
