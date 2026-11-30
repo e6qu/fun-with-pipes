@@ -167,7 +167,9 @@ def main():
                 compiler = output / report['compilers'][role]['path']
                 run([compiler, 'build', '--memory', 'dynamic', '--emit-c', '-O2', *options, fixture, '-o', cfile])
                 generated[role] = cfile.read_text()
-            with zipfile.ZipFile(ROOT / 'docs/measurements/reference-count-lookups-2026-11-29/reports.zip') as archive:
+            census = ('child-cleanup-census-2026-11-30' if extended else
+                      'reference-count-lookups-2026-11-29')
+            with zipfile.ZipFile(ROOT / 'docs/measurements' / census / 'reports.zip') as archive:
                 retained = archive.read(f'reference-count-lookups-{args.arch}/reference-count-lookups/{application}-original.c').decode()
             assert generated['reference'] == retained, 'reference changed from the retained census'
             expected, rows = (child_transform(generated['reference']) if extended else

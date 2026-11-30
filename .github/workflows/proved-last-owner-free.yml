@@ -30,6 +30,11 @@ jobs:
           key: cargo-registry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - name: Install and require real WASI toolchain
         run: bash scripts/setup-wasi-linux.sh
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install required Asyncify tool
+        run: npm install -g binaryen
       - name: Check formatting and native ownership probes
         run: |
           mkdir -p proved-free-checks

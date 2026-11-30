@@ -33,8 +33,19 @@ Thirteen focused source/event/acceptance controls pass under
 both variants, so only the additional final-free events establish savings.
 Its independent emitted-call-graph transformation must exactly match candidate
 C. The frozen service counts and HTTP slope are mandatory audit checks.
-The candidate measurement source will be retained as
-`roadmap/proved-free-measure-child-cleanup-2026-11-30` before dispatch.
+Source `2d5bbf73`, tag `roadmap/proved-free-measure-child-cleanup-2026-11-30`,
+passes all three type-proof tests, the expanded native O1/O2 probe, actual WASI
+allocator/count-table checks and twelve physical-release controls. The
+[first validation logs](measurements/child-cleanup-first-checks-2026-11-30/README.md)
+retain two setup failures: focused WASI weak/task checks lack Asyncify, and both
+measurement hosts compare the new reference with the old census archive before
+running any measurements. Install the production Node 24/binaryen tool and select
+the current census for this extension. Production code, limits and workloads
+remain unchanged. Freeze the repaired collector as
+`roadmap/proved-free-measure-child-cleanup-collector-2026-11-30` before retry.
+Preparation documentation `46391683453` passes, including full census and weak
+classification reconstruction. Superseded preparation matrices `46389563038`
+and `46391683434` were cancelled after the implemented source was published.
 
 ## Local checks and repository hygiene
 
