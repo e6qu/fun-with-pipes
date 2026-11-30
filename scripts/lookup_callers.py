@@ -80,8 +80,9 @@ CONTROL = '''
             caller_probe(value, 2);
             if (!fwp_rc_unique(value) || !fwp_rc_unique_mut(value)) caller_fail();
             /* A uniquely owned allocation is reused in place. */
-            ((V *)(uintptr_t)value)[0] = 123;
-            if (((V *)(uintptr_t)value)[0] != 123) caller_fail();
+            volatile V *reused = (volatile V *)(uintptr_t)value;
+            reused[0] = 123;
+            if (reused[0] != 123) caller_fail();
             if (!fwp_rc_release_last(value)) caller_fail();
             fwp_rc_free_obj(value);
             if (fwp_heap.live != caller_initial_live) caller_fail();
