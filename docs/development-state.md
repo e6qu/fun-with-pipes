@@ -1,25 +1,27 @@
 # Current work
 
-Updated 2026-11-30. **Current work: prepare attribution of remaining
+Updated 2026-11-30. **Current work: collect and verify weak-metadata
 runtime-helper count checks.** Branch: `runtime-helper-census`.
 [PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) is merged as
 `cf9863c4710057011672f448417a7406c5112614`; all nine exact-head production jobs,
 documentation and the complete-log/native-artifact audit pass. The tested and
 merged trees match. [Delivery receipts](development-receipts-2026-11-30.md#pr-285-delivery)
-retain actual identities, checks and preservation results. This new branch
-currently records the delivery and next investigation; no new collector or
-optimization is implemented. The structural optimization remains rejected;
+retain actual identities, checks and preservation results. The new observer
+implements the [frozen helper protocol](measurements/runtime-helper-lookups.md)
+from `b4ed7d0d`; native collection is not yet verified. No production optimization
+is implemented. The structural optimization remains rejected;
 shipping compiler/runtime/library source exactly matches merged #284,
 `5d29fd7b78df4dbe4d3783a823ea5d17f555968a`. [#284 receipts](development-receipts-2026-11-30.md)
 verify its nine production jobs, documentation, complete-log audit and equal
 tested/merged trees. No tracing collector or new ownership syntax is introduced.
 
-**Next: define a bounded native census of runtime-helper rechecks, starting
-with weak metadata, on merged #285.** Existing counters cover generated parent
-destructors; do not infer helper-internal event counts from those parent counts.
-Preserve the same service/HTTP inputs, exact ordinary-source comparison and
-fault controls. Freeze the observation protocol before collection; select and
-freeze any later optimization only from executed counts and ordinary assembly.
+**Next: freeze and dispatch the helper census on both native Linux hosts.**
+The observer counts weak-helper calls, final releases, live/expired targets,
+entry/final lookup deltas and physical-release confirmation separately from
+generated-parent events. Four new native controls cover wide/shared handles,
+expiration/reuse, an extra lookup, missing event and missing release. Reconstruct
+all source and results, inspect ordinary assembly, then select and freeze any
+later optimization only from executed evidence.
 Standing authorization covers publication, fixes and squash merge after all
 final gates. No unchanged timing rerun or relaxed acceptance limit is new work.
 
@@ -55,6 +57,11 @@ The rejected structural extension is not an outstanding implementation task.
 
 ## Validation and evidence
 
+- Current helper preparation: guarded `python3 scripts/test-runtime-helper-lookups.py`
+  passes four mutation/boundary controls (0.09 s CPU, 0.24 s elapsed).
+  Guarded `python3 scripts/test-reference-count-lookups.py` passes all eight
+  historical controls (0.11 s CPU, 0.25 s elapsed). Actual helper controls and
+  native service/HTTP executions await CI; no new performance claim is made.
 - Experimental focused run `46394617565`, job `141765351866`, passes all type-proof,
   native O1/O2, actual WASI allocator/weak/task and twelve release-suite controls.
   Its complete log has no unexpected diagnostics. The [first setup failures](measurements/child-cleanup-first-checks-2026-11-30/README.md)

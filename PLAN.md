@@ -156,9 +156,9 @@ and no input meets the required cross-host benefit. The unaccepted optimization
 is removed and all original results remain recorded.
 
 **Next: attribute remaining runtime-helper rechecks, starting with weak metadata.**
-Prepare a bounded census on merged #285 using the same service/HTTP programs,
+The [frozen bounded census](docs/measurements/runtime-helper-lookups.md) on merged #285 uses the same service/HTTP programs,
 exact-source and fault controls. Existing parent-destructor counters do not
-establish helper-internal execution counts. Freeze observation before collection;
+establish helper-internal execution counts. Observation is frozen before collection;
 select any new proof only after inspecting executed counts and ordinary assembly.
 Unchanged timing reruns and relaxed limits are not new work.
 
