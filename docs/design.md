@@ -322,16 +322,18 @@ and repeated type hashing at later uses of the same local.
 and [current measurement contract](measurements/resource-field-costs.md) distinguish
 implementation, focused verification and final performance/delivery acceptance.
 
-The delivered last-owner proof selects complete destructor bodies whose entry
-count check stays valid until physical release. Selection uses the field types:
-there can be no counted child except a direct self-tail read before release.
-Each tail iteration repeats the entry check. Pointer-free array views similarly
-repeat that check for their backing owner. Wrapped recursion and any child drop
-keep the final checked free. The runtime's physical allocator and WASI count-table
-removal remain shared with existing release paths. This is compiler-internal;
-it adds no ownership syntax. The [frozen contract](measurements/proved-last-owner-free.md)
-records its limits; [#284 delivery](development-receipts-2026-11-30.md) verifies
-native measurements and all final platform gates.
+The last-owner release path omits a repeated final count check when its entry
+check stays valid through cleanup. The delivered #284 proof covers bodies without
+child calls; its [measurements and platform gates](development-receipts-2026-11-30.md)
+pass. The next implementation extends that proof through ordinary structural
+children and weak-channel metadata, using `src/cgen/drop_proofs.rs`. It checks
+actual monomorphic fields across every constructor; recursive components are
+cached only after all reachable edges are checked. Closures, strong resources
+and unknown cleanup remain excluded. Child and physical-free order, direct and
+wrapped tail guards, array-view owner guards and WASI metadata removal stay intact.
+The [current contract](measurements/child-cleanup-last-owner.md) records the
+measured selection and frozen acceptance limits; native validation and timing
+of the extension are pending. It introduces no ownership syntax.
 
 The [gradient-storage group](measurements/gradient-call-storage.md) adds a
 private direct entry for known `ad.scope` callbacks returning arrays. It keeps

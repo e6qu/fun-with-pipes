@@ -34,12 +34,18 @@ jobs:
         run: |
           mkdir -p proved-free-checks
           cargo fmt --check
+          cargo test --locked --lib cgen::drop_proofs::tests -- --nocapture 2>&1 | tee proved-free-checks/type-proof.log
           cargo test --locked --test arc_extensions proved_final_free_preserves_guards_counts_and_storage -- --exact --nocapture 2>&1 | tee proved-free-checks/native.log
       - name: Check WASI storage and count metadata
         if: success() || failure()
         run: |
           mkdir -p proved-free-checks
           cargo test --locked --test wasm_arc wasi_allocator_frees_graphs_and_rejects_escaped_counts -- --exact --nocapture 2>&1 | tee proved-free-checks/wasi.log
+      - name: Check WASI weak metadata and task cleanup
+        if: success() || failure()
+        run: |
+          mkdir -p proved-free-checks
+          cargo test --locked --test wasm_arc wasi_tasks_release_captures_channels_stacks_and_scheduler -- --exact --nocapture 2>&1 | tee proved-free-checks/wasi-tasks.log
       - name: Check physical-release fault controls
         if: success() || failure()
         run: |

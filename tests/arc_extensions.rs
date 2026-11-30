@@ -56,29 +56,41 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
         ("(I64, I64)", "PROBE_PAIR"),
         ("List[I64]", "PROBE_LIST"),
         ("Array[I64]", "PROBE_ARRAY"),
+        ("(String, I64)", "PROBE_MIXED"),
+        ("String", "PROBE_STRING"),
+        ("Array[String]", "PROBE_TEXTS"),
+        ("Map[String, I64]", "PROBE_HEADERS"),
+        ("Set[String]", "PROBE_KEYS"),
+        ("PlainChain", "PROBE_CHAIN"),
+        ("(WeakChannel[I64], String)", "PROBE_WEAK"),
     ] {
         let (name, body) = destructor(ty);
         assert!(body.contains("fwp_rc_free_last(v)"), "{ty}: {body}");
         assert!(!body.contains("fwp_rc_free_obj(v)"), "{ty}: {body}");
         probe = probe.replace(placeholder, name);
     }
-    assert!(destructor("(String, I64)").1.contains("fwp_rc_free_obj(v)"));
-    assert!(destructor("String").1.contains("fwp_rc_free_last(v)"));
+    for ty in ["StrongBox", "CallbackBox", "Probe"] {
+        assert!(destructor(ty).1.contains("fwp_rc_free_obj(v)"), "{ty}");
+    }
     let (_, elements) = destructor("Array[String]");
-    assert!(elements.contains("fwp_rc_free_arr(v)") && !elements.contains("fwp_rc_free_last(v)"));
+    assert!(!elements.contains("fwp_rc_free_arr(v)") && elements.contains("fwp_rc_free_last(v)"));
     let (_, wrapped) = destructor("PlainChain");
     assert!(wrapped.matches("fwp_rc_release_last(v)").count() > 1);
-    assert!(wrapped.contains("fwp_rc_free_obj(v)") && !wrapped.contains("fwp_rc_free_last(v)"));
+    assert!(!wrapped.contains("fwp_rc_free_obj(v)") && wrapped.contains("fwp_rc_free_last(v)"));
     let (_, pair_body) = destructor("(I64, I64)");
     let runtime = &code[..code.find("int main(").unwrap()];
     let measured = format!("{runtime}\n{probe}")
         .replace(
             "typedef uint64_t V;",
-            "typedef uint64_t V;\nstatic unsigned probe_lookups;",
+            "typedef uint64_t V;\nstatic unsigned probe_lookups, probe_child_freed;\nstatic V probe_parent, probe_child;",
         )
         .replace(
             "static inline uint8_t *fwp_rc_slot(V v) {",
             "static inline uint8_t *fwp_rc_slot(V v) {\n    probe_lookups++;",
+        )
+        .replace(
+            "static void fwp_mem_free(void *p) {\n    size_t ci;",
+            "static void fwp_mem_free(void *p) {\n    if (probe_parent && (V)(uintptr_t)p == probe_parent && !probe_child_freed) exit(224);\n    if (probe_child && (V)(uintptr_t)p == probe_child) probe_child_freed = 1;\n    size_t ci;",
         );
     let missing_guard = measured.replace(
         pair_body,
@@ -93,6 +105,38 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
     );
     assert_ne!(missing_guard, measured);
     assert_ne!(missing_free, measured);
+    let (_, mixed_body) = destructor("(String, I64)");
+    let (string_drop, _) = destructor("String");
+    let child_call = format!("{string_drop}(OBJ(v)->f[0]);");
+    assert!(mixed_body.contains(&child_call));
+    let missing_child = measured.replace(
+        mixed_body,
+        &mixed_body.replace(&child_call, "/* omitted child */"),
+    );
+    let missing_parent = measured.replace(
+        mixed_body,
+        &mixed_body.replace("fwp_rc_free_last(v);", "/* omitted parent */"),
+    );
+    let missing_child_guard = measured.replace(
+        mixed_body,
+        &mixed_body.replace(
+            "if (!fwp_rc_release_last(v)) return;",
+            "/* omitted parent guard */",
+        ),
+    );
+    // Stop in the physical-free hook before a reordered parent release could
+    // overwrite its fields. The control must not depend on a use-after-free.
+    let early_parent = mixed_body
+        .replace(
+            "fwp_rc_free_last(v);",
+            "if (!probe_parent) fwp_rc_free_last(v);",
+        )
+        .replace(
+            &child_call,
+            &format!("if (probe_parent) fwp_rc_free_last(v); {child_call}"),
+        );
+    let wrong_order = measured.replace(mixed_body, &early_parent);
+    assert_ne!(wrong_order, measured);
     let wrong_reciprocal = format!("#define PROBE_BAD_RECIPROCAL\n{measured}");
     for opt in ["-O1", "-O2"] {
         for (source, status) in [
@@ -100,6 +144,10 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
             (&missing_guard, 231),
             (&missing_free, 233),
             (&wrong_reciprocal, 247),
+            (&missing_child, 204),
+            (&missing_parent, 202),
+            (&missing_child_guard, 201),
+            (&wrong_order, 224),
         ] {
             let binary = dir.join("probe.exe");
             fwp::cgen::compile_c(source, &binary, opt).unwrap();

@@ -16,6 +16,7 @@ use crate::ownership::ResultOwnership;
 use crate::value::Value;
 
 mod constant_values;
+mod drop_proofs;
 mod field_transfers;
 mod fold_fields;
 mod numeric_parameters;
@@ -453,6 +454,7 @@ struct Gen<'p> {
     /// Drop functions by type (`Gen::drop_id`): a reference given up, and
     /// on the last one the object freed with what it holds.
     drops: HashMap<MT, usize>,
+    drop_proofs: drop_proofs::DropProofs,
     drop_defs: Vec<String>,
     cleanup_defs: Vec<String>,
     /// Type-directed ownership of fresh runtime result trees.
@@ -1945,6 +1947,7 @@ impl<'p> Gen<'p> {
             );
         }
         let container = matches!(mt, MT::Con(n, _) if crate::rc::is_container(n));
+        let closed = self.drop_proofs.closed(&self.prog.shapes, mt);
         if container {
             let mut elements = String::new();
             if let MT::Con(name, types) = mt {
@@ -1977,9 +1980,9 @@ impl<'p> Gen<'p> {
                     }
                 }
             }
-            // A view owner is guarded on the next iteration. Only bodies with
-            // no element destruction keep the entry's last-owner proof here.
-            let free = if elements.is_empty() {
+            // A view owner is guarded on the next iteration. Proved child
+            // cleanup cannot acquire or invalidate this container's owner.
+            let free = if elements.is_empty() || closed {
                 "fwp_rc_free_last"
             } else {
                 "fwp_rc_free_arr"
@@ -2007,16 +2010,16 @@ impl<'p> Gen<'p> {
                 .collect(),
             _ => Vec::new(),
         };
-        // Across every constructor, the only counted field permitted here is
-        // the direct self-tail consumed by the next guarded iteration. This
-        // excludes child calls and wrapped recursion without inspecting C text.
-        let free = if cases.iter().all(|(_, fields)| {
-            let tail = fields.iter().rposition(|ty| ty == mt);
-            fields
-                .iter()
-                .enumerate()
-                .all(|(index, ty)| Some(index) == tail || !counted(ty))
-        }) {
+        // Keep the prior no-child proof; otherwise every constructor and its
+        // reachable child cleanup must preserve the entry's last owner.
+        let free = if closed
+            || cases.iter().all(|(_, fields)| {
+                let tail = fields.iter().rposition(|ty| ty == mt);
+                fields
+                    .iter()
+                    .enumerate()
+                    .all(|(index, ty)| Some(index) == tail || !counted(ty))
+            }) {
             "fwp_rc_free_last"
         } else {
             "fwp_rc_free_obj"
@@ -2071,7 +2074,12 @@ impl<'p> Gen<'p> {
                                 }
                             }
                             let _ = writeln!(body, "{ind}    V next{step} = OBJ(v)->f[{last}];");
-                            let _ = writeln!(body, "{ind}    fwp_rc_free_obj(v);");
+                            let wrapper_free = if closed {
+                                "fwp_rc_free_last"
+                            } else {
+                                "fwp_rc_free_obj"
+                            };
+                            let _ = writeln!(body, "{ind}    {wrapper_free}(v);");
                             let _ = writeln!(body, "{ind}    v = next{step};");
                         }
                     }
@@ -10987,6 +10995,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         descs: HashMap::new(),
         desc_defs: Vec::new(),
         drops: HashMap::new(),
+        drop_proofs: drop_proofs::DropProofs::default(),
         drop_defs: Vec::new(),
         cleanup_defs: Vec::new(),
         tree_owners: HashMap::new(),

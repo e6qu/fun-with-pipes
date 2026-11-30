@@ -73,7 +73,7 @@ def transform(reference, *, reciprocal_free=False):
     return expected, rows
 
 
-def instrument(source, application, rows, candidate):
+def instrument(source, application, rows, candidate, *, existing_last=False):
     indexes = {row['function']: index for index, row in enumerate(rows)}
     free = re.compile(r'\bfwp_rc_free_last\(v\);') if candidate else FREE
 
@@ -91,7 +91,7 @@ def instrument(source, application, rows, candidate):
     for marker, counter in (
         ('static inline uint8_t *fwp_rc_slot(V v) {', 'slots'),
         ('static inline int fwp_rc_last(V v) {', 'last'),
-        *((('static void fwp_rc_free_last(V v) {', 'fast'),) if candidate else ()),
+        *((('static void fwp_rc_free_last(V v) {', 'fast'),) if candidate or existing_last else ()),
     ):
         source = replace_once(source, marker, marker + '\n    proved_' + counter + '++;')
     report = '''static void proved_report(void) {
@@ -115,23 +115,28 @@ def instrument(source, application, rows, candidate):
     return source
 
 
-def decode(text, rows, candidate):
+def decode(text, rows, candidate, *, existing_last=False):
     line, = [line[len(PREFIX):] for line in text.splitlines() if line.startswith(PREFIX)]
     result = json.loads(line, object_pairs_hook=unique_fields)
     assert set(result) == {'slots', 'last', 'fast', 'typed'}
     assert all(type(result[key]) is int and result[key] >= 0 for key in ('slots', 'last', 'fast'))
     assert len(result['typed']) == len(rows) and all(type(value) is int and value >= 0 for value in result['typed'])
     assert result['slots'] >= result['last']
-    assert result['fast'] == (sum(result['typed']) if candidate else 0)
+    if existing_last:
+        assert result['fast'] >= (sum(result['typed']) if candidate else 0)
+    else:
+        assert result['fast'] == (sum(result['typed']) if candidate else 0)
     return result
 
 
-def compare_counts(reference, candidate):
+def compare_counts(reference, candidate, *, existing_last=False):
     assert reference['ownership'] == candidate['ownership'], (reference, candidate)
     before, after = reference['counts'], candidate['counts']
     assert before['typed'] == after['typed']
     saved = sum(before['typed'])
-    assert saved > 0 and before['fast'] == 0 and after['fast'] == saved
+    assert saved > 0 and after['fast'] - before['fast'] == saved
+    if not existing_last:
+        assert before['fast'] == 0
     assert before['slots'] - after['slots'] == before['last'] - after['last'] == saved
     return dict(savedLookups=saved, originalLookups=before['slots'], fraction=saved / before['slots'])
 

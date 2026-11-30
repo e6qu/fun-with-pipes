@@ -125,7 +125,7 @@ static inline int fwp_rc_release_last(V value) {
     if (entry->count == 1) return 1;
     fwp_wasm_set_count(entry, entry->count - 1); return 0;
 }
-/* Generated no-child-call destruction has already proved last ownership.
+/* Generated guards stay valid through proved structural child cleanup.
  * Remove metadata before storage reuse, including the disabled-free control. */
 static inline void fwp_rc_free_last(V value) {
     fwp_wasm_forget_count(value);
@@ -672,8 +672,8 @@ static void fwp_rc_free_arr(V v) {
     if (fwp_rc_last(v)) fwp_mem_free((void *)(uintptr_t)v);
 }
 
-/* The generated caller's last-owner guard remains valid: no child destruction,
- * allocation, callback or suspension intervenes before this physical release. */
+/* The generated caller's last-owner guard remains valid through proved child
+ * cleanup: no parent alias, allocation, callback or suspension intervenes. */
 static void fwp_rc_free_last(V v) {
     fwp_mem_free((void *)(uintptr_t)v);
 }

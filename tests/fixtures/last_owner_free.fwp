@@ -7,8 +7,11 @@ keep-list = id
 keep-array : Array[I64] -> Array[I64]
 keep-array = id
 PlainChain = { next: Option[PlainChain] }
+StrongBox = { channel: Channel[I64] }
+CallbackBox = { callback: () -> () }
 Probe = { pair: (I64, I64), mixed: (String, I64), list: List[I64], array: Array[I64],
-    texts: Array[String], chain: PlainChain }
+    texts: Array[String], chain: PlainChain, headers: Map[String, I64], keys: Set[String],
+    weak: (WeakChannel[I64], String), strong: StrongBox, callback: CallbackBox }
 export probe-entry : Probe -> Probe
 probe-entry = id
 main = [

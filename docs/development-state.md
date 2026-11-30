@@ -8,8 +8,8 @@ and tested trees match. [Delivery receipts](development-receipts-2026-11-30.md)
 retain exact identities, checks and the original failures. The current branch
 is `child-cleanup-last-owner`.
 
-**Next: implement the frozen structural/weak-metadata child-cleanup proof,
-then run focused native/WASI controls and ordinary native measurements.**
+**Next: validate the implemented structural/weak-metadata child-cleanup proof
+on native/WASI runners and measure it against merged #284.**
 [PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) contains this batch.
 The [current census](measurements/child-cleanup-census-2026-11-30/README.md)
 passes all 60 cases/eight controls in run `46389243824`, source `4f59b122`, tag
@@ -19,9 +19,22 @@ both original native archives and retains bounded text. The
 is frozen before implementation by `roadmap/child-cleanup-proof-2026-11-30`.
 Structural cleanup including weak metadata covers 2.42–3.15% of current service
 lookup entries and 2.74–2.75% in HTTP. Ordinary assembly confirms the repeated
-checks. These are operation counts, not speedups. No production change is
-implemented yet. Runtime benefit, memory/compiler limits and all final gates
-remain required.
+checks. These are operation counts, not speedups. The compiler now checks complete monomorphic cleanup graphs, caches only
+completed proofs and selects final frees without moving cleanup. Expanded native
+probes cover aliasing, maps/sets, views, wrapped recursion, weak metadata and four
+additional deliberately broken cleanup variants. Focused CI also runs the three
+type-proof controls and actual WASI weak/task cleanup. Runtime benefit,
+memory/compiler limits and all final gates remain required.
+
+Thirteen focused source/event/acceptance controls pass under
+`python3 scripts/local-guard.py python3 scripts/test-proved-last-owner-free.py`
+(0.14 s CPU, 0.61 s elapsed). Guarded `cargo fmt --all` passes (0.99 s CPU,
+1.98 s elapsed). The measurement observer counts pre-existing proved frees on
+both variants, so only the additional final-free events establish savings.
+Its independent emitted-call-graph transformation must exactly match candidate
+C. The frozen service counts and HTTP slope are mandatory audit checks.
+The candidate measurement source will be retained as
+`roadmap/proved-free-measure-child-cleanup-2026-11-30` before dispatch.
 
 ## Local checks and repository hygiene
 
@@ -55,7 +68,7 @@ outputs. Full builds, measurements and evidence reconstruction run on GitHub.
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release with all gates | Four original RSS limits; implement and measure the frozen child-cleanup extension |
+| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release with all gates | Four original RSS limits; validate and measure the implemented child-cleanup extension |
 
 The [416 corrected memory executions](measurements/charged-memory-2026-11-28/README.md)
 qualify coarse calibration but fail fine calibration. No service host/case

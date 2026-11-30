@@ -310,7 +310,7 @@ This is separate from optimizing a program's recursive function calls.
 
 ## Proved final frees
 
-The delivered compiler avoids a second count lookup when a generated destructor's
+The proof delivered in #284 avoids a second count lookup when a generated destructor's
 entry guard already proves exactly one owner and no child destruction, allocation,
 callback or suspension intervenes. It uses the existing physical allocator and
 slot clearing. Shared, wide-count, uncounted and unmanaged values still pass
@@ -338,6 +338,19 @@ The isolated repair demonstrates benefit on both hosts without changing storage
 or ownership boundaries. [All final-head platform, documentation and complete-log
 gates pass](development-receipts-2026-11-30.md) in #284; the original failed
 experiment is not reclassified.
+
+### Child cleanup extension under validation
+
+The [current census](measurements/child-cleanup-census-2026-11-30/README.md)
+selects structural records/containers and weak-handle payload wrappers. The new
+compiler proof checks every reachable child type, including recursive variants,
+before using a proved final free. Weak handles release metadata without following
+the target; strong resources, closures and unknown cleanup remain checked.
+No field, view-owner or physical-free operation moves. Native probes cover shared
+parents/children, maps/sets, views, wrapped recursion, weak expiry and deliberately
+broken guards, child/parent release and release order. Implementation is complete;
+these probes and the [frozen ordinary measurements](measurements/child-cleanup-last-owner.md#selected-extension-and-frozen-acceptance)
+still need runner validation. #284's passing gates do not verify this extension.
 
 ## Checked ARC delivery
 

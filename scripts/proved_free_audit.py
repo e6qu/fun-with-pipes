@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 
+from child_cleanup_free import COUNTS as CHILD_COUNTS, EXTENSION, REFERENCE as CHILD_REFERENCE, transform as child_transform
 from http_load import REQUEST, response_ok
 from http_ownership_observer import http_observer
 from nested_resource_counts import decode as ownership_counts, instrument as ownership
@@ -128,10 +129,14 @@ def source_bodies(root, manifest):
 
 def audit(root, source, arch, *, native=True):
     report = json.loads((root / 'report.json').read_text())
-    assert (report['source'], report['reference'], report['arch']) == (source, REFERENCE, arch)
+    extension = report.get('extension')
+    assert extension in (None, EXTENSION)
+    extended = extension == EXTENSION
+    assert (report['source'], report['reference'], report['arch']) == (source, CHILD_REFERENCE if extended else REFERENCE, arch)
     assert not report['failures'], report['failures']
     repair = report.get('repair')
     assert repair in (None, 'reciprocal-small-free'), repair
+    assert not (extended and repair)
     manifest = json.loads((root / 'manifest.json').read_text())
     packed = response_bodies(root, manifest) if not native else {}
     sources = source_bodies(root, manifest) if not native else {}
@@ -228,7 +233,8 @@ def audit(root, source, arch, *, native=True):
     for application in ('service', 'http'):
         reference = artifact_bytes(f'{application}-reference.c').decode()
         candidate = artifact_bytes(f'{application}-candidate.c').decode()
-        expected, rows = transform(reference, reciprocal_free=bool(repair))
+        expected, rows = (child_transform(reference) if extended else
+                          transform(reference, reciprocal_free=bool(repair)))
         assert candidate == expected and rows == report['selected'][application]
         for build in report['builds']:
             if build['application'] != application:
@@ -241,7 +247,7 @@ def audit(root, source, arch, *, native=True):
             expected_source = boundary(original) if application == 'service' else original
             if build['observed']:
                 expected_source = ownership(expected_source) if application == 'service' else http_observer(expected_source)
-                expected_source = instrument(expected_source, application, rows, role != 'reference')
+                expected_source = instrument(expected_source, application, rows, role != 'reference', existing_last=extended)
                 if role in ('missing-free', 'extra-lookup'):
                     marker = 'static void fwp_rc_free_last(V v) {'
                     expected_source = expected_source.replace(marker, marker + (' return;' if role == 'missing-free' else ' (void)fwp_rc_slot(v);'))
@@ -270,14 +276,16 @@ def audit(root, source, arch, *, native=True):
                         line, = [line.removeprefix('FWP_HTTP_TOTAL ') for line in text.splitlines() if line.startswith('FWP_HTTP_TOTAL ')]
                         owner = ownership_counts(line)
                     assert entry['ownership'] == owner
-                    assert entry['counts'] == decode(text, rows, role == 'candidate')
+                    assert entry['counts'] == decode(text, rows, role == 'candidate', existing_last=extended)
         if application == 'service':
             for population, mode in CASES:
                 comparisons = []
                 for level in (1, 2):
                     entries = [report['cases'][f'service/{role}/O{level}/{population}-{mode}'] for role in ('reference', 'candidate')]
-                    comparisons.append(compare_counts(*entries))
+                    comparisons.append(compare_counts(*entries, existing_last=extended))
                 assert comparisons[0] == comparisons[1]
+                if extended:
+                    assert comparisons[0]['savedLookups'] == CHILD_COUNTS[f'{population}-{mode}']
                 summary['counts'][f'{population}-{mode}'] = comparisons[0]
         else:
             for level in (1, 2):
@@ -294,7 +302,11 @@ def audit(root, source, arch, *, native=True):
                 saved = sum(before['typed'])
                 difference = before['counts']['slots'] - after['counts']['slots'] - saved
                 assert before['counts']['last'] - after['counts']['last'] == saved
-                assert after['counts']['fast'] == saved
+                assert after['counts']['fast'] - before['counts']['fast'] == saved
+                if extended:
+                    assert saved == 192 * 120, 'HTTP selected recheck slope changed'
+                else:
+                    assert before['counts']['fast'] == 0
                 summary['http'][f'O{level}'] = dict(requestDelta=192, slopes=slopes,
                     lookupDeltaBeyondRemovedRechecks=difference,
                     ownershipDifferences={key: after['ownership'][key] - before['ownership'][key] for key in before['ownership']})
@@ -328,7 +340,7 @@ def audit(root, source, arch, *, native=True):
             assert command['status'] == 79 and command['stderr'] == 'service storage not released\n' and not command['stdout']
         else:
             assert control['variant'] == 'extra-lookup' and command['status'] == 0
-            row = decode(command['stderr'], report['selected']['service'], True)
+            row = decode(command['stderr'], report['selected']['service'], True, existing_last=extended)
             baseline = report['cases']['service/candidate/O2/64-0']['counts']
             assert row == baseline | {'slots': baseline['slots'] + baseline['fast']}
     for key, timing in report['timings'].items():
