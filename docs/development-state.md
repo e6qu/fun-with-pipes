@@ -8,22 +8,38 @@ and tested trees match. [Delivery receipts](development-receipts-2026-11-30.md)
 retain exact identities, checks and the original failures. The current branch
 is `child-cleanup-last-owner`.
 
-**Next: measure remaining checked frees on the merged implementation, then
-freeze one worthwhile child-cleanup extension before changing production code.**
-The [investigation contract](measurements/child-cleanup-last-owner.md) separates
-ordinary structural destruction from resource and closure cleanup. The previous
-census identifies likely sites, but its counts and CPU shares predate #284.
-Run the current-source census on native Linux ARM64/AMD64, inspect ordinary
-assembly and preserve output, ownership, physical-free and observer controls.
-No extension has been implemented or accepted yet.
+**Next: implement the frozen structural/weak-metadata child-cleanup proof,
+then run focused native/WASI controls and ordinary native measurements.**
+[PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) contains this batch.
+The [current census](measurements/child-cleanup-census-2026-11-30/README.md)
+passes all 60 cases/eight controls in run `46389243824`, source `4f59b122`, tag
+`roadmap/count-lookups-child-cleanup-2026-11-30`. Export `46390411444` reconstructs
+both original native archives and retains bounded text. The
+[proof and acceptance contract](measurements/child-cleanup-last-owner.md#selected-extension-and-frozen-acceptance)
+is frozen before implementation by `roadmap/child-cleanup-proof-2026-11-30`.
+Structural cleanup including weak metadata covers 2.42–3.15% of current service
+lookup entries and 2.74–2.75% in HTTP. Ordinary assembly confirms the repeated
+checks. These are operation counts, not speedups. No production change is
+implemented yet. Runtime benefit, memory/compiler limits and all final gates
+remain required.
 
 ## Local checks and repository hygiene
 
-Focused census controls pass: seven tests under
+Focused census controls pass: eight tests under
 `python3 scripts/local-guard.py python3 scripts/test-reference-count-lookups.py`
-(0.08 s CPU, 0.25 s elapsed). Guarded `actionlint` on the census and dispatcher
+(0.10 s CPU, 0.24 s elapsed). Guarded `actionlint` on the census and dispatcher
 workflows passes (3.11 s CPU, 6.19 s elapsed).
-No local builds or performance measurements run for this batch. Use
+The roadmap audit passes 493 link sets, 106 immutable records and eight steps
+(0.35 s CPU, 2.76 s elapsed). Guarded documentation workflow lint passes
+(0.21 s CPU, 0.37 s elapsed); staged whitespace passes (0.00 s CPU, 0.13 s elapsed).
+`python3 scripts/local-guard.py python3 /private/tmp/fwp-285-retain-census.py`
+verifies the bounded text export size/hash/outer CRC and selected source/summary
+hashes (0.30 s CPU, 5.49 s elapsed). Full reconstruction ran on GitHub.
+The collector now checks actual `lib/` rather than nonexistent `std/`; guarded
+source equality confirms the frozen collector had no library or production
+changes (0.00 s CPU, 0.01 s elapsed). The guarded ignore probe confirms generated
+outputs are ignored and source/protocol/retained reports trackable (0.00 s CPU,
+0.13 s elapsed). No local builds or performance measurements run for this batch. Use
 `python3 scripts/local-guard.py COMMAND...` for serial bounded focused checks.
 The census reuses ignored `/count-lookup-build/` and `/reference-count-lookups/`
 outputs. Full builds, measurements and evidence reconstruction run on GitHub.
@@ -39,7 +55,7 @@ outputs. Full builds, measurements and evidence reconstruction run on GitHub.
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release with all gates | Four original RSS limits; measure remaining child-cleanup checks before extending the proof |
+| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release with all gates | Four original RSS limits; implement and measure the frozen child-cleanup extension |
 
 The [416 corrected memory executions](measurements/charged-memory-2026-11-28/README.md)
 qualify coarse calibration but fail fine calibration. No service host/case

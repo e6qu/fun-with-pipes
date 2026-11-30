@@ -146,11 +146,11 @@ comparisons. All nine exact-head production jobs, documentation and the complete
 audit pass; [delivery receipts](docs/development-receipts-2026-11-30.md) verify the merge.
 These measurements do not complete earlier memory or peer goals.
 
-**Next: [measure remaining checks across child cleanup](docs/measurements/child-cleanup-last-owner.md).**
-Use the merged implementation to identify ordinary structural destructors whose
-child calls cannot invalidate the parent's last-owner decision. Freeze correctness
-and performance limits from current observations before implementing one worthwhile
-extension. Resource and closure cleanup require separate proof. Preserve all
+**Next: [extend last ownership across proved child cleanup](docs/measurements/child-cleanup-last-owner.md).**
+The [current native census](docs/measurements/child-cleanup-census-2026-11-30/README.md)
+identifies ordinary structural and weak-metadata children whose cleanup cannot
+invalidate the parent's last-owner decision. Correctness and performance limits
+are frozen before implementation. Strong-resource and closure cleanup stay checked. Preserve all
 original noisy timing and memory results; unchanged reruns are not new work.
 
 The pre-#284 4,096-message full-delivery service takes 13.26–15.73 times C's

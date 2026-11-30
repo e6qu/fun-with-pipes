@@ -40,7 +40,7 @@ def main():
     assert platform.system() == 'Linux' and platform.machine() == args.arch
     assert args.c_arch == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[args.arch]
     assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == args.source == os.environ['GITHUB_SHA']
-    subprocess.run(['git', 'diff', '--exit-code', args.baseline, 'HEAD', '--', 'src', 'runtime', 'std',
+    subprocess.run(['git', 'diff', '--exit-code', args.baseline, 'HEAD', '--', 'src', 'runtime', 'lib',
                     'tests/fixtures/weak_callback_service.fwp', 'examples/server/api.fwp'], check=True)
     folder = args.output.resolve()
     folder.mkdir(parents=True, exist_ok=False)

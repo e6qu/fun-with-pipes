@@ -38,6 +38,21 @@ class Lookups(unittest.TestCase):
         with self.assertRaises(AssertionError):
             child_cleanup_candidates(source, selected, counts | {'typed': [2]})
 
+    def test_weak_metadata_leaf_requires_exact_cleanup_and_excludes_closures(self):
+        source = ('/* Parent */\nstatic void fwp_drop1(V v) {\n' + GUARD
+                  + '        fwp_drop2(OBJ(v)->f[0]);\n        fwp_rc_free_obj(v);\n    }\n}\n'
+                  + 'static void fwp_drop2(V v) { fwp_weak_channel_drop(v); }\n'
+                  + 'static void fwp_weak_channel_drop(V value) {\n'
+                  + '    if (fwp_rc_release_last(value)) fwp_rc_free_arr(value);\n}\n')
+        selected, counts = select(source), dict(slots=10, typed=[3])
+        self.assertEqual(child_cleanup_candidates(source, selected, counts)['closedRechecks'], 0)
+        self.assertEqual(child_cleanup_candidates(source, selected, counts, weak_metadata=True)['closedRechecks'], 3)
+        with self.assertRaisesRegex(AssertionError, 'weak metadata cleanup changed'):
+            child_cleanup_candidates(source.replace('fwp_rc_free_arr(value);', 'user_callback(value);'),
+                                     selected, counts, weak_metadata=True)
+        self.assertEqual(child_cleanup_candidates(source.replace('fwp_weak_channel_drop(v);',
+            'fwp_closure_drop(v);'), selected, counts, weak_metadata=True)['closedRechecks'], 0)
+
     @classmethod
     def setUpClass(cls):
         with zipfile.ZipFile(ROOT / 'docs/measurements/service-cpu-current-2026-11-29/reports.zip') as archive:
