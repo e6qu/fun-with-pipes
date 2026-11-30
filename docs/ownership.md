@@ -357,6 +357,14 @@ counts include the retained final checks. All nine final production jobs,
 documentation and complete-log/native-artifact audit pass in
 [#285's delivery](development-receipts-2026-11-30.md#pr-285-delivery).
 
+The subsequent [runtime-helper census](measurements/runtime-helper-census-2026-11-30/README.md)
+separates generated-parent checks from weak metadata's own cleanup. Native ARM64
+and AMD64 observe exactly one final metadata release per complete service case
+and none in HTTP. Shared-handle calls consume their own references; they do not
+each release the metadata allocation. Omitting the final helper check is not a
+useful optimization target for these workloads. The runtime remains unchanged;
+the census's final delivery gates are still in progress.
+
 ## Checked ARC delivery
 
 ### Native executables and services

@@ -9,10 +9,12 @@ identities. Do not edit observations to make an old experiment describe new code
 
 ## Current diagnosis
 
-In progress: [weak-metadata runtime-helper checks](runtime-helper-lookups.md).
-The frozen observer measures helper-internal entry and final checks separately
-from generated-parent events. Native results are pending; this is not a runtime
-optimization or a performance result.
+Completed native observation: [weak-metadata runtime-helper checks](runtime-helper-census-2026-11-30/README.md).
+Both hosts observe one final metadata recheck per complete service case and no
+helper calls in HTTP. All sixty cases and sixteen controls pass. The observation
+rules out a weak-metadata final-free optimization for these workloads; no runtime
+change or elapsed-time benefit is claimed. Evidence retention and delivery gates
+remain in progress.
 
 Completed observation: [current service CPU costs](service-cpu-current-2026-11-29/README.md),
 after the two delivered lifetime-ownership improvements. All 64 correctness cases

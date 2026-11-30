@@ -6,6 +6,12 @@ The previous census counts generated parent destructors; those counts cannot
 establish how often runtime helpers execute. No production optimization is part
 of this census, and operation counts do not predict elapsed-time improvements.
 
+**Outcome: [the native census](runtime-helper-census-2026-11-30/README.md) rules out
+this final-free optimization for the measured workloads.** Both hosts observe
+one final metadata recheck per service case and no helper calls in HTTP. The
+protocol below remains the original observation contract; no runtime change or
+timing run is justified by this result.
+
 ## Frozen observation protocol
 
 Preserve compiler, runtime, library and application source exactly against that
