@@ -13,8 +13,9 @@ Completed native observation: [weak-metadata runtime-helper checks](runtime-help
 Both hosts observe one final metadata recheck per complete service case and no
 helper calls in HTTP. All sixty cases and sixteen controls pass. The observation
 rules out a weak-metadata final-free optimization for these workloads; no runtime
-change or elapsed-time benefit is claimed. Evidence retention and delivery gates
-remain in progress.
+change or elapsed-time benefit is claimed. Evidence is retained and
+[all delivery gates pass](../development-receipts-2026-11-30.md#pr-286-delivery)
+in merged #286.
 
 Completed observation: [current service CPU costs](service-cpu-current-2026-11-29/README.md),
 after the two delivered lifetime-ownership improvements. All 64 correctness cases

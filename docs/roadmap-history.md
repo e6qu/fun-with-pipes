@@ -11,6 +11,21 @@ records. This index explains what changed and which claims remain unproved.
 Historical milestone codes refer to their original contracts, not current tasks.
 [The current milestones](../PLAN.md#milestones) supersede those old queues.
 
+## Weak-metadata helper census (PR #286)
+
+[PR #286](https://github.com/e6qu/fun-with-pipes/pull/286) separates helper-internal
+checks from generated-parent destruction counts. Sixty native service/HTTP cases
+and sixteen controls pass: weak metadata is finally freed once per service case,
+and its helper is never called by the measured HTTP workload. This does not
+justify a final-free optimization. Ordinary C/assembly, raw observations,
+native audit receipts and complete logs remain reproducible through the
+[permanent reader](measurements/runtime-helper-census-2026-11-30/README.md).
+
+All nine production jobs, documentation and complete-log/native-artifact audit
+pass before squash merge. [The delivery receipt](development-receipts-2026-11-30.md#pr-286-delivery)
+records equal tested/merged trees and the successful retries of two interrupted
+macOS jobs. The runtime and earlier performance/memory goals remain unchanged.
+
 ## Child-cleanup evidence and release controls (PR #285)
 
 [PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) extends native cleanup
