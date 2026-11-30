@@ -5,6 +5,7 @@
 /exec-memory/
 /count-lookup-build/
 /reference-count-lookups/
+/resource-value-review/
 /web/fwp.wasm
 /web/examples/
 /.worktrees/

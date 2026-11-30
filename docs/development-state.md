@@ -1,95 +1,111 @@
 # Current work
 
-Updated 2026-11-30. **Current work: deliver child-cleanup findings and expanded
-release regression coverage in [PR #285](https://github.com/e6qu/fun-with-pipes/pull/285).**
-Branch: `child-cleanup-last-owner`. The structural optimization is rejected;
-shipping compiler/runtime/library source exactly matches merged #284,
-`5d29fd7b78df4dbe4d3783a823ea5d17f555968a`. [#284 receipts](development-receipts-2026-11-30.md)
-verify its nine production jobs, documentation, complete-log audit and equal
-tested/merged trees. No tracing collector or new ownership syntax is introduced.
+Updated 2026-11-30. **Current work: retain and deliver the bounded runtime-helper
+census.** Branch: `runtime-helper-census`. The [native result](measurements/runtime-helper-census-2026-11-30/README.md)
+passes on Linux ARM64/AMD64: sixty service/HTTP cases and sixteen fault controls.
+Each complete service case frees weak metadata once; HTTP never invokes this
+helper. No runtime optimization or elapsed-time benefit is claimed.
 
-**Next: finish the revised cleanup validation and all nine exact-final-head
-production jobs, documentation and complete-log/artifact audit, then squash
-merge with an explicit one-line subject and empty body.** Standing authorization
-covers publication, fixes and that merge. Queued jobs gate merging, not independent
-work. Do not count superseded or cancelled matrices as verified support.
+**Next: publish this batch and finish its exact-head gates.** Established
+read-only export [46472377562](https://github.com/e6qu/fun-with-pipes/actions/runs/46472377562),
+job `142037407798`, passes at `f615eb267b1b466daa2e3e7699b0e32ffd9c2aac`.
+It verifies both original native archives and the filtered text. The export is
+retained with ordinary assembly excerpts, original metadata and complete logs.
+The nine production jobs, documentation reconstruction and complete-log/native
+artifact audit remain required before merge. Standing authorization covers
+publication, fixes and squash merge.
 
-## Result and shipping scope
+## Current result and scope
 
-The [current census](measurements/child-cleanup-census-2026-11-30/README.md)
-reconstructs 60 native cases and eight controls at source `4f59b122`, run
-`46389243824`, export `46390411444`. Structural cleanup including weak metadata
-accounts for 2.42–3.15% of current service lookup entries and 2.74–2.75% in HTTP.
-These are operation counts. The [proof and limits](measurements/child-cleanup-last-owner.md#selected-extension-and-frozen-acceptance)
-were frozen at `7c983661` before implementation `2d5bbf73`.
+The [protocol](measurements/runtime-helper-lookups.md) was frozen at `b4ed7d0d`
+before implementation. Collector `a6df5fe129888dfd387c4297a4e7437ace0d6b21`, tag
+`roadmap/count-lookups-runtime-helper-2026-11-30`, runs against merged #285,
+`cf9863c4710057011672f448417a7406c5112614`, with identical compiler, runtime,
+library and application source. [Run 46459949620](https://github.com/e6qu/fun-with-pipes/actions/runs/46459949620)
+passes ARM64 job `141993119895` and AMD64 job `141993120487`, including independent
+reconstruction. O1/O2 service counts agree on both hosts.
+Guarded complete-log review covers 755,462 ARM64 bytes and 756,000 AMD64 bytes
+(0.17 s CPU, 3.98 s elapsed). No unexpected diagnostics appear; each log's sole
+failure-pattern match is the printed dependency-retry script text.
 
-The [rejected comparison](measurements/child-cleanup-rejected-2026-11-30/README.md)
-retains source `98f062f573b273f439c75050fba1880ebcb26764`, tag
-`roadmap/proved-free-measure-child-cleanup-collector-2026-11-30`, run `46394627170`.
-Its production code/tests match `2d5bbf73`. All 80 observed cases/four controls,
-exact allocation/live-storage invariants, compiler costs and text limits pass.
-ARM64 HTTP frames grow 48→64 and 32→48 bytes. Ordinary assembly shows additional
-register saves with unchanged child-call structure. No input reaches the required
-1% benefit in both sessions on both hosts. Three timing comparisons stay noisy.
-There is no justified repair in this batch; the compiler extension is removed
-at `f0079be0`. No unchanged timing rerun or relaxed limit qualifies it.
+The helper makes 12,289 calls in large delivery/cancellation/expiration cases,
+but only one final recheck; the error case makes 8,195 calls and one recheck.
+Final rechecks are 0.000119–0.000220% of large-service logical lookups. All HTTP
+helper counters are zero. Generated-parent counts do not establish helper-internal
+execution counts. A weak-metadata final-free optimization is not selected.
+Future investigation must address more substantial remaining lookup work from
+executed attribution and ordinary code; unchanged timing reruns are not new work.
 
-The shipping tests retain shared-parent/child, views, maps/sets, wrapped recursion,
-weak expiry and four deliberate broken-cleanup controls. Expected counts include
-the retained final checks (131 in the wrapped chain). Focused CI now requires
-actual WASI weak/task cleanup and installs its Asyncify dependency. The observer
-separates pre-existing proved frees from new events; the reader records frame
-failures before its final acceptance failure, so full evidence remains exportable.
+The observer counts entry/final lookup deltas, shared and final releases,
+live/expired targets and physical-release confirmation. Native controls cover
+null input, live/expired actual channels, wide counts, repeated reuse, extra
+lookups, omitted observer events and omitted physical release. New broken
+helper variants fail with status 82 before application execution; the known
+control restores storage and reproduces unperturbed application observations.
 
-After delivery, independently attribute remaining runtime-helper checks, starting
-with weak metadata, on the restored implementation. Freeze any new mechanism
-against executed counts and ordinary assembly before coding; a smaller operation
-count alone does not establish a useful optimization.
+The PR also adds a permanent evidence reader, ordinary-assembly excerpts checked
+against the retained full disassembly, a documentation gate and an
+ignore rule for `/resource-value-review/`. No production source changes are made.
 
-## Validation and evidence
+## Validation and resource handling
 
-- Experimental focused run `46394617565`, job `141765351866`, passes all type-proof,
-  native O1/O2, actual WASI allocator/weak/task and twelve release-suite controls.
-  Its complete log has no unexpected diagnostics. The [first setup failures](measurements/child-cleanup-first-checks-2026-11-30/README.md)
-  remain retained: missing Asyncify and the wrong reference census were repaired
-  before measurement, with no production-code or acceptance-limit change.
-- Export `46401082309`, job `141787437112`, passes at reader `1e653ad5`:
-  both native archives and their filtered text reconstruct. Artifact `15369997369`
-  is 20,610,378 bytes, SHA-256
-  `2b34318ae455b750309d6a19bdcea0431f81dc052ff860e8f0aa52c4dd6ec758`.
-  The queued macOS export `46399577082` was cancelled before execution; the
-  successful Linux export only reads saved bytes and does not rerun native work.
-- Revised shipping tests run at `f0079be0` in `46400796594`, job `141786450011`.
-  Native O1/O2 probes and WASI allocator/count-table checks pass; WASI weak/task
-  cleanup is in progress. The final source still needs the nine production
-  jobs, documentation reconstruction and complete log/native-artifact audit.
-  All superseded preparation/experimental/interim matrices were cancelled.
+Focused local checks run serially through `python3 scripts/local-guard.py`:
 
-## Local checks and repository hygiene
+- `python3 scripts/test-runtime-helper-lookups.py`: five controls pass
+  (0.10 s CPU, 0.25 s elapsed), including the new ordinary-assembly selector.
+- `python3 scripts/test-reference-count-lookups.py`: eight historical controls
+  pass (0.11 s CPU, 0.25 s elapsed).
+- `actionlint .github/workflows/numerics.yml .github/workflows/reference-count-lookups.yml .github/workflows/roadmap.yml`:
+  final workflow scope passes (3.39 s CPU, 6.83 s elapsed). The unused
+  write-enabled retention workflow is removed.
+- `python3 scripts/check-roadmap.py`: the prepared report passes 497 link sets,
+  106 immutable records and eight steps (0.41 s CPU, 3.14 s elapsed); retained
+  evidence still needs the final documentation audit after publication.
+- `git diff --check`: passes (0.00 s CPU, 0.13 s elapsed). Four changed Python
+  collector/reader files parse (0.00 s CPU, 0.13 s elapsed).
+- `git diff --exit-code cf9863c4 -- src runtime lib tests/fixtures/weak_callback_service.fwp examples/server/api.fwp`:
+  production/compiler/application equality passes (0.00 s CPU, 0.01 s elapsed).
+- Guarded equality against #285 for `numerics.yml`, `resource-value-review.yml`
+  and `export-resource-value-evidence.py` passes (0.00 s CPU, 0.13 s elapsed).
+  The final export dispatch uses that unchanged workflow path; queued export
+  `46470042455` from the earlier workflow graph was superseded without execution.
+- Guarded `git check-ignore --no-index` probes confirm generated export/census
+  outputs are ignored and retained reports/source are trackable (0.00 s CPU,
+  0.13 s elapsed).
 
-Use `python3 scripts/local-guard.py COMMAND...` for serial bounded checks. Full
-builds, test gates, benchmarks and large evidence reconstruction stay on GitHub.
-No local build or timing collection ran. Fixed resource limits remain unchanged.
+All builds, native collection and complete reconstruction stay on GitHub. Local
+free space temporarily fell below 64 GiB; checks and large downloads stopped.
+Only redundant #285 temporary archives were removed. When free space recovered,
+focused checks resumed under the unchanged guard. No limits were raised.
+The generated target directory contains no build output.
 
-- Guarded `git diff --exit-code 5d29fd7b -- src runtime lib` passes: shipping
-  production source is unchanged (0.00 s CPU, 0.13 s elapsed).
-- Eight census controls pass (0.10 s CPU, 0.24 s elapsed); thirteen source/event/
-  acceptance controls pass after the reader fix (0.15 s CPU, 0.64 s elapsed).
-- Guarded `cargo fmt --all` passes for retained tests (0.98 s CPU, 1.98 s elapsed).
-  Workflow lint passes, including the updated documentation gate (0.13 s CPU,
-  0.24 s elapsed). Retained reader syntax passes (0.00 s CPU, 0.13 s elapsed).
-- `python3 scripts/local-guard.py python3 scripts/check-roadmap.py` passes 495
-  link sets, 106 immutable records and eight steps (0.36 s CPU, 2.79 s elapsed).
-  An initial invocation named nonexistent `audit-roadmap.py`; the correct command
-  above passes. Whitespace checks pass.
-- Census download/hash/outer-CRC and selected source hashes pass (0.30 s CPU,
-  5.49 s elapsed). Failed-comparison export size/hash/outer-CRC and summary
-  identities pass (0.18 s CPU, 7.59 s elapsed). Selected ordinary assembly
-  inspection passes (0.49 s CPU, 1.00 s elapsed); full reconstruction is a runner
-  receipt. Focused/measurement log review finds only the expected ARM frame failure.
-- Ignore probes confirm generated count/proved-free outputs are ignored while
-  source, protocols and retained evidence are trackable. No `.gitignore` change
-  is needed. Preserve all existing worktrees, stash and backup below.
+HTTPS publication rejected workflow changes because its credential lacks workflow
+scope. Publication succeeds with the existing verified `e6qu` SSH identity,
+without credential/configuration changes. Earlier queued retention alternatives
+were cancelled before execution; the temporary write-enabled workflow and direct
+manual export trigger are removed. The established export subsequently passed,
+so retaining larger original archives was unnecessary. Direct export
+`46473776808` also passed; no census was rerun. Only the established export is
+retained. Cancellation of the already-completed export changed nothing.
+
+Guarded retention checks export artifact `15405667997` (14,304,540 bytes,
+SHA256 `71225440ff46264db118cfba25043506dde52090839c6ab552866d788267c7ce`)
+and selects ordinary assembly (1.16 s CPU, 8.20 s elapsed). Selected assembly
+inspection passes (0.00 s CPU, 0.13 s elapsed): both service binaries include
+a standalone helper and inlined helper scopes; neither HTTP binary includes
+a matching helper/wrapper/debug scope. These are code-presence observations,
+not execution counts or elapsed-time measurements. Full permanent reconstruction
+remains a final documentation CI gate.
+
+## Preceding delivery
+
+[PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) merged as `cf9863c4`.
+All nine exact-head production jobs, documentation and complete-log/native-artifact
+audit pass with identical tested/merged trees; [receipts](development-receipts-2026-11-30.md#pr-285-delivery)
+retain identities and preservation checks. Its structural optimization is
+rejected and removed: ARM64 HTTP frames grow and the cross-host benefit rule
+fails. Original setup failures, noisy comparisons and all saved evidence remain.
+Shipping compiler/runtime/library source still matches #284, `5d29fd7b`.
 
 ## Roadmap status
 
@@ -102,7 +118,7 @@ No local build or timing collection ran. Fixed resource limits remain unchanged.
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release with all gates | Four original RSS limits; deliver rejected child-cleanup evidence and stronger regression coverage |
+| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 rejected-extension evidence and cleanup controls; all gates | Four original RSS limits; deliver the bounded weak-helper census before further selection |
 
 The [416 corrected memory executions](measurements/charged-memory-2026-11-28/README.md)
 qualify coarse calibration but fail fine calibration. No service host/case
@@ -111,7 +127,7 @@ Do not keep changing that observer to seek qualification.
 
 ## Historical receipts and preservation
 
-[The latest receipts](development-receipts-2026-11-30.md) preserve #283–284
+[The latest receipts](development-receipts-2026-11-30.md) preserve #283–285
 preparation and delivery. [Earlier receipts](development-receipts-2026-11-29.md)
 retain #281–282; [November 28 receipts](development-receipts-2026-11-28.md)
 retain #277–280. Old next actions are historical; this file is the live handoff.

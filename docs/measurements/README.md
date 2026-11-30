@@ -9,6 +9,13 @@ identities. Do not edit observations to make an old experiment describe new code
 
 ## Current diagnosis
 
+Completed native observation: [weak-metadata runtime-helper checks](runtime-helper-census-2026-11-30/README.md).
+Both hosts observe one final metadata recheck per complete service case and no
+helper calls in HTTP. All sixty cases and sixteen controls pass. The observation
+rules out a weak-metadata final-free optimization for these workloads; no runtime
+change or elapsed-time benefit is claimed. Evidence retention and delivery gates
+remain in progress.
+
 Completed observation: [current service CPU costs](service-cpu-current-2026-11-29/README.md),
 after the two delivered lifetime-ownership improvements. All 64 correctness cases
 and 32 profiles reconstruct. Count lookup is 16.5–18.6% of ARM64 and 23.7–25.4%

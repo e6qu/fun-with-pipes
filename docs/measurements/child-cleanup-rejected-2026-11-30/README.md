@@ -140,7 +140,8 @@ identities (0.18 s CPU, 7.59 s elapsed). Full reconstruction stays on GitHub.
 The initial macOS export was cancelled while still queued; it executed no audit.
 The earlier reader-only matrices were superseded, not counted as final gates.
 The shipping tests restore checked-free counts, preserve the expanded alias/
-release-order controls and run in focused validation `46400796594`; all final
-production/documentation/log-audit gates remain required before delivery. Its
-native O1/O2 probes and actual WASI allocator/count-table checks pass; the
-remaining focused weak/task and release-suite steps are still running.
+release-order controls and pass focused validation `46400796594`, including
+native O1/O2, actual WASI allocator/weak/task cleanup and twelve release-suite
+controls. All nine final production jobs, documentation and complete-log/native
+artifact audit pass. [Delivery receipts](../../development-receipts-2026-11-30.md#pr-285-delivery)
+verify the user's merge and equal tested/merged trees.
