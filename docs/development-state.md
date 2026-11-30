@@ -41,8 +41,31 @@ retain two setup failures: focused WASI weak/task checks lack Asyncify, and both
 measurement hosts compare the new reference with the old census archive before
 running any measurements. Install the production Node 24/binaryen tool and select
 the current census for this extension. Production code, limits and workloads
-remain unchanged. Freeze the repaired collector as
-`roadmap/proved-free-measure-child-cleanup-collector-2026-11-30` before retry.
+remain unchanged. Repaired collector `98f062f573b273f439c75050fba1880ebcb26764`
+is frozen at `roadmap/proved-free-measure-child-cleanup-collector-2026-11-30`.
+Focused run `46394617565` passes, including actual WASI weak/task cleanup.
+Native comparison `46394627170` completes both hosts: AMD64 job `141765386704`
+passes its reader, but ARM64 job `141765386653` fails the frozen frame limit:
+HTTP `fwp_drop65` grows from 48 to 64 bytes and `fwp_drop37` from 32 to 48.
+ARM service improvements are approximately 0.6–1.0%; no input reaches the
+required 1% in both sessions. This candidate is not accepted. Preserve the
+complete failed experiment, inspect ordinary assembly and freeze any repair
+before changing production code. No unchanged timing rerun or relaxed limit.
+The reader now records frame regressions before its final failure, allowing
+native/text export to reconstruct all evidence instead of stopping at the
+first bad frame. Current-head production `46394595514` remains in progress;
+documentation `46394595834`, job `141765262216`, passes. Its complete
+501,041-byte log contains only three expected deliberate-failure controls
+(guarded 0.00 s CPU, 0.13 s elapsed).
+The benchmark job `141765261489` passes; its complete 127,534-byte job log has
+no unexpected diagnostics under the production scanner (guarded 0.00 s CPU,
+0.14 s elapsed). Full target/artifact audit is still required.
+Guarded `git diff --exit-code 2d5bbf73 -- src runtime tests lib bench` passes
+(0.00 s CPU, 0.01 s elapsed); production code and tests match the focused native
+success. The repair's roadmap audit passes 494 link sets, 106 immutable records
+and eight steps (0.35 s CPU, 2.77 s elapsed); focused workflow lint and whitespace
+pass. The superseded `2d5bbf73` matrix `46393206276` had a passing benchmark and
+no failed jobs before cancellation after replacement publication.
 Preparation documentation `46391683453` passes, including full census and weak
 classification reconstruction. Superseded preparation matrices `46389563038`
 and `46391683434` were cancelled after the implemented source was published.

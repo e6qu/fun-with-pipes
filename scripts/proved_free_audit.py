@@ -332,8 +332,8 @@ def audit(root, source, arch, *, native=True):
         for name, frame in stacks['candidate'].items():
             if name not in stacks['reference']:
                 summary['unresolved'].append(f'{application}: new emitted destructor frame {name}={frame} requires alias inspection')
-            else:
-                assert frame <= stacks['reference'][name], (application, name, stacks)
+            elif frame > stacks['reference'][name]:
+                summary['regressions'].append(f'stack/{application}/{name}')
     for control in report['controls']:
         command = commands[control['command']]
         if control['variant'] == 'missing-free':
