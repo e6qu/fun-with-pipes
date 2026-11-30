@@ -11,6 +11,24 @@ records. This index explains what changed and which claims remain unproved.
 Historical milestone codes refer to their original contracts, not current tasks.
 [The current milestones](../PLAN.md#milestones) supersede those old queues.
 
+## Proved final release and exact allocator indexing (PR #284)
+
+[PR #284](https://github.com/e6qu/fun-with-pipes/pull/284) omits repeated last-owner
+checks in generated destructors without child calls, and uses the allocator's
+existing exact reciprocal for small-object release. The [repaired comparison](measurements/proved-last-owner-repaired-2026-11-29/README.md)
+passes all 32 qualified service timings and six HTTP timings; two HTTP cases
+remain unqualified. The original regression and noisy comparisons are retained.
+All nine final production jobs, documentation and complete-log audit pass before
+squash merge; [receipts](development-receipts-2026-11-30.md) verify equal trees.
+
+## Executed metadata lookup census (PR #283)
+
+[PR #283](https://github.com/e6qu/fun-with-pipes/pull/283) retains the
+[native census](measurements/reference-count-lookups-2026-11-29/README.md):
+60 service/HTTP cases, eight controls and ordinary assembly reconstruct.
+Logical lookup counts identify candidate costs without predicting a speedup.
+The user merged the census as `b564657c2e1491dc7816099fd8b4e3f2203f09b8`.
+
 ## Current service CPU attribution (PR #282)
 
 [PR #282](https://github.com/e6qu/fun-with-pipes/pull/282) records current

@@ -308,9 +308,9 @@ Long-chain destruction uses iterative release where supported so that dropping
 large lists or wrapped chains need not recurse through one C frame per node.
 This is separate from optimizing a program's recursive function calls.
 
-## Proved final frees under evaluation
+## Proved final frees
 
-The current candidate avoids a second count lookup when a generated destructor's
+The delivered compiler avoids a second count lookup when a generated destructor's
 entry guard already proves exactly one owner and no child destruction, allocation,
 callback or suspension intervenes. It uses the existing physical allocator and
 slot clearing. Shared, wide-count, uncounted and unmanaged values still pass
@@ -335,8 +335,9 @@ The [repaired comparison](measurements/proved-last-owner-repaired-2026-11-29/REA
 passes all 32 qualified service timings, six qualified HTTP timings and the exact
 count/storage, compiler and text/frame limits. Two HTTP comparisons remain noisy.
 The isolated repair demonstrates benefit on both hosts without changing storage
-or ownership boundaries. Final-head platform and complete-log gates remain a
-separate requirement; the original failed experiment is not reclassified.
+or ownership boundaries. [All final-head platform, documentation and complete-log
+gates pass](development-receipts-2026-11-30.md) in #284; the original failed
+experiment is not reclassified.
 
 ## Checked ARC delivery
 

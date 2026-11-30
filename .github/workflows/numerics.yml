@@ -110,6 +110,7 @@ jobs:
     uses: ./.github/workflows/reference-count-lookups.yml
     with:
       source_tag: ${{ inputs.count_lookup_tag }}
+      baseline: ${{ inputs.source_revision }}
   charged_memory:
     if: inputs.suite == 'charged-memory-controls' || inputs.suite == 'charged-memory-qualification'
     uses: ./.github/workflows/charged-memory.yml
