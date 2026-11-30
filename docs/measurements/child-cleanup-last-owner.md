@@ -7,7 +7,7 @@ The starting compiler/runtime is merged commit
 change; its callback lists, state records and payload wrappers are investigation
 leads, not current counts or predicted speedups.
 
-**Outcome: the first structural extension is rejected.** Source `98f062f5`
+**Outcome: [the first structural extension is rejected](child-cleanup-rejected-2026-11-30/README.md).** Source `98f062f5`
 passes focused native/WASI correctness but fails the frozen ARM64 frame limit
 and the cross-host benefit rule in run `46394627170`. The shipping compiler
 returns to #284's accepted proof. The protocol below remains the original

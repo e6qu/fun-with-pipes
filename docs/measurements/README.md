@@ -27,7 +27,8 @@ counterfactual demonstrates benefit against the unrepaired candidate. [All final
 delivery gates pass](../development-receipts-2026-11-30.md) in #284. The
 [child-cleanup investigation](child-cleanup-last-owner.md) measures remaining
 checked frees and tests a structural proof. Correctness passes, but the candidate
-fails ARM64 frame limits and the cross-host benefit rule, so it is removed from
+fails ARM64 frame limits and the cross-host benefit rule in the
+[retained comparison](child-cleanup-rejected-2026-11-30/README.md), so it is removed from
 the shipping compiler. The census, failed comparison and expanded cleanup
 controls remain useful evidence.
 The earlier CPU percentages below describe their original implementation.
