@@ -8,12 +8,16 @@ helper. No runtime optimization or elapsed-time benefit is claimed.
 
 **Next: finish runner-side retention, inspect ordinary assembly, then publish
 this coherent batch with all final gates.** Established read-only export
-`46470042455`, job `142029147594`, is queued. It verifies both original native
+`46472377562`, job `142037407798`, is queued at the cleaned head `f615eb26`.
+It verifies both original native
 archives and the filtered text. Retain its bounded export and inspect ordinary
 assembly under the local guard, then reconstruct the permanent reader on CI.
 The nine production jobs,
 documentation and complete-log/native-artifact audit remain required before
 merge. Standing authorization covers publication, fixes and squash merge.
+The established exporter now also has a direct manual entry point with the same
+required run/source/kind inputs and identical verification steps; validate that
+route independently of the large numerical-workflow dispatch graph.
 
 ## Current result and scope
 
@@ -65,6 +69,10 @@ Focused local checks run serially through `python3 scripts/local-guard.py`:
   collector/reader files parse (0.00 s CPU, 0.13 s elapsed).
 - `git diff --exit-code cf9863c4 -- src runtime lib tests/fixtures/weak_callback_service.fwp examples/server/api.fwp`:
   production/compiler/application equality passes (0.00 s CPU, 0.01 s elapsed).
+- Guarded equality against #285 for `numerics.yml`, `resource-value-review.yml`
+  and `export-resource-value-evidence.py` passes (0.00 s CPU, 0.13 s elapsed).
+  The final export dispatch uses that unchanged workflow path; queued export
+  `46470042455` from the earlier workflow graph was superseded without execution.
 - Guarded `git check-ignore --no-index` probes confirm generated export/census
   outputs are ignored and retained reports/source are trackable (0.00 s CPU,
   0.13 s elapsed).
@@ -85,8 +93,10 @@ macOS `46466814578`, which also remained unassigned. All were cancelled before
 execution. With local disk reserve recovered, use the established read-only
 exporter; the unused publication workflow is removed. None of these attempts
 reruns the native census. No scheduling/permission annotation or pending approval
-was reported. The old October 16 run `38888712709` remains marked in progress
-despite all 24 jobs being completed; it was inspected read-only and left intact.
+was reported. The old October 16 run `38888712709` remains listed in progress
+despite all 24 jobs being completed (failure/skipped). Its metadata was preserved
+under the guard (0.10 s CPU, 1.73 s elapsed); GitHub rejected cancellation because
+the run is already completed internally. The attempt changed no job or artifact.
 
 ## Preceding delivery
 
