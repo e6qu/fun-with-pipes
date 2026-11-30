@@ -13,6 +13,8 @@ filtered text, reconstructs the permanent reader, and commits only retained
 evidence using a normal fast-forward push. The nine production jobs,
 documentation and complete-log/native-artifact audit remain required before
 merge. Standing authorization covers publication, fixes and squash merge.
+The queued Linux retention jobs have now been superseded by the macOS byte-audit
+lane; the next dispatch reads the same original Linux evidence without execution.
 
 ## Current result and scope
 
