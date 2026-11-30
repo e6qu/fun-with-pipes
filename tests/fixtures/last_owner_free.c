@@ -1,4 +1,104 @@
 /* The harness substitutes the actual generated destructor names. */
+static int probe_children(void) {
+    size_t initial = fwp_heap.live;
+    for (int round = 0; round < 64; round++) {
+        V text = fwp_rc_fresh(fwp_cstr("child"));
+        size_t child_live = fwp_heap.live;
+        V parent = fwp_rc_fresh(fwp_tuple2(text, 42));
+        size_t occupied = fwp_heap.live;
+        fwp_rc_dup(parent);
+        probe_lookups = 0;
+        PROBE_MIXED(parent);
+        if (probe_lookups != 1 || fwp_heap.live != occupied) return 201;
+        fwp_rc_dup(text);
+        probe_lookups = 0;
+        PROBE_MIXED(parent);
+        if (fwp_heap.live != child_live || STR(text)->len != 5 ||
+                memcmp(STR(text)->d, "child", 5)) return 202;
+        if (probe_lookups != 3) return 204;
+        PROBE_STRING(text);
+        if (fwp_heap.live != initial) return 203;
+
+        text = fwp_rc_fresh(fwp_cstr("child"));
+        parent = fwp_rc_fresh(fwp_tuple2(text, 42));
+        probe_parent = parent;
+        probe_child = text;
+        probe_child_freed = 0;
+        probe_lookups = 0;
+        PROBE_MIXED(parent);
+        probe_parent = probe_child = 0;
+        if (probe_lookups != 3 || !probe_child_freed || fwp_heap.live != initial) return 205;
+    }
+    uint64_t unmanaged[4] = {0};
+    PROBE_MIXED(PTR(unmanaged));
+    PROBE_MIXED(0);
+    if (fwp_heap.live != initial) return 206;
+
+    V text = fwp_rc_fresh(fwp_cstr("shared"));
+    V array = fwp_rc_fresh(fwp_arr_new(4));
+    for (int i = 0; i < 4; i++) { fwp_rc_dup(text); ARR(array)->d[i] = text; }
+    fwp_rc_dup(array);
+    fwp_array_view *view = fwp_alloc(sizeof *view);
+    view->len = FWP_ARRAY_VIEW_FLAG | 2;
+    view->owner = array;
+    view->data = (const unsigned char *)(ARR(array)->d + 1);
+    V slice = fwp_rc_fresh(PTR(view));
+    probe_lookups = 0;
+    PROBE_TEXTS(slice);
+    if (probe_lookups != 3 || !fwp_rc_last(array)) return 207;
+    probe_lookups = 0;
+    PROBE_TEXTS(array);
+    if (probe_lookups != 6 || !fwp_rc_last(text) || STR(text)->len != 6) return 208;
+    PROBE_STRING(text);
+    if (fwp_heap.live != initial) return 209;
+
+    for (unsigned columns = 1; columns <= 2; columns++) {
+        text = fwp_rc_fresh(fwp_cstr("key"));
+        fwp_map *map = fwp_alloc(sizeof *map + 2 * columns * sizeof(V));
+        map->len = 2;
+        for (unsigned i = 0; i < 2; i++) {
+            if (i == 0) { fwp_rc_dup(text); map->d[0] = text; }
+            else map->d[columns * i] = fwp_rc_fresh(fwp_cstr("second"));
+            if (columns == 2) map->d[columns * i + 1] = i;
+        }
+        V value = fwp_rc_fresh(PTR(map));
+        probe_lookups = 0;
+        if (columns == 1) PROBE_KEYS(value); else PROBE_HEADERS(value);
+        if (probe_lookups != 4 || !fwp_rc_last(text)) return 210;
+        PROBE_STRING(text);
+        if (fwp_heap.live != initial) return 211;
+    }
+
+    V next = 0;
+    V chain = fwp_rc_fresh(fwp_record(1, &next));
+    for (int i = 0; i < 32; i++) {
+        next = fwp_rc_fresh(fwp_some(chain));
+        chain = fwp_rc_fresh(fwp_record(1, &next));
+    }
+    probe_lookups = 0;
+    PROBE_CHAIN(chain);
+    if (probe_lookups != 131 || fwp_heap.live != initial) return 212;
+
+    for (int expired = 0; expired <= 1; expired++) {
+        fwp_chan *channel = fwp_mem_alloc(sizeof *channel);
+        memset(channel, 0, sizeof *channel);
+        V strong = fwp_rc_fresh(PTR(channel));
+        V weak = fwp_p_channel_downgrade(strong);
+        if (expired) fwp_channel_drop(strong);
+        size_t metadata_live = fwp_heap.live;
+        text = fwp_rc_fresh(fwp_cstr("weak"));
+        V parent = fwp_rc_fresh(fwp_tuple2(weak, text));
+        PROBE_WEAK(parent);
+        if (!expired) {
+            if (fwp_heap.live != metadata_live || channel->weak->target != strong ||
+                    !fwp_rc_last(strong) || !fwp_rc_last(weak)) return 213;
+            fwp_channel_drop(strong);
+        }
+        if (fwp_heap.live != initial) return 214;
+    }
+    return 0;
+}
+
 static int probe_small_free(void) {
     V values[HEAP_CHUNK / 16 + 1];
     size_t initial = fwp_heap.live;
@@ -99,5 +199,6 @@ int main(void) {
     if (ARR(owner)->d[8] != 8) return 242;
     PROBE_ARRAY(owner);
     if (fwp_heap.live != initial) return 243;
-    return probe_small_free();
+    int children = probe_children();
+    return children ? children : probe_small_free();
 }

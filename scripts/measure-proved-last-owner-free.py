@@ -12,6 +12,7 @@ import time
 import traceback
 import zipfile
 
+from child_cleanup_free import EXTENSION, REFERENCE as CHILD_REFERENCE, transform as child_transform
 from compiler_scaling import resources
 from http_ownership_observer import http_observer, http_run
 from nested_resource_counts import decode as ownership_counts, instrument as ownership
@@ -38,22 +39,29 @@ def main():
         parser.add_argument('--' + name, required=True, type=Path)
     for name in ('source', 'arch', 'cc', 'c-arch'):
         parser.add_argument('--' + name, required=True)
-    parser.add_argument('--repair', choices=['reciprocal-small-free'], required=True)
+    change = parser.add_mutually_exclusive_group(required=True)
+    change.add_argument('--repair', choices=['reciprocal-small-free'])
+    change.add_argument('--extension', choices=[EXTENSION])
     args = parser.parse_args()
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
     assert platform.system() == 'Linux' and platform.machine() == args.arch
     assert args.c_arch == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[args.arch]
     assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == args.source == os.environ['GITHUB_SHA']
+    extended = args.extension == EXTENSION
+    reference_revision = CHILD_REFERENCE if extended else REFERENCE
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     env = {key: value for key, value in os.environ.items()
            if not key.startswith('FWP_') and key not in ('GH_TOKEN', 'GITHUB_TOKEN', 'LD_PRELOAD', 'LD_LIBRARY_PATH')}
     env.update(LC_ALL='C', CC=args.cc, FWP_LTO='0', FWP_STACK='1')
     cpu = min(os.sched_getaffinity(0))
-    report = dict(source=args.source, reference=REFERENCE, arch=args.arch, host=platform.uname()._asdict(),
+    report = dict(source=args.source, reference=reference_revision, arch=args.arch, host=platform.uname()._asdict(),
                   affinity=sorted(os.sched_getaffinity(0)), serviceCpu=cpu, settings=vars(args) | {},
-                  repair=args.repair, repairTimings={},
                   compilers={}, builds=[], selected={}, cases={}, controls=[], timings={}, compilerCosts={}, failures=[])
+    if extended:
+        report['extension'] = EXTENSION
+    else:
+        report.update(repair=args.repair, repairTimings={})
     report['settings'] = {key: str(value) for key, value in vars(args).items()}
     commands = []
 
@@ -145,7 +153,7 @@ def main():
             total, = [line.removeprefix('FWP_HTTP_TOTAL ') for line in text.splitlines() if line.startswith('FWP_HTTP_TOTAL ')]
             owner = ownership_counts(total)
             entry = dict(directory=directory)
-        entry.update(ownership=owner, counts=decode(text, report['selected'][application], role == 'candidate'))
+        entry.update(ownership=owner, counts=decode(text, report['selected'][application], role == 'candidate', existing_last=extended))
         return entry
 
     for application, fixture, options in (
@@ -159,10 +167,13 @@ def main():
                 compiler = output / report['compilers'][role]['path']
                 run([compiler, 'build', '--memory', 'dynamic', '--emit-c', '-O2', *options, fixture, '-o', cfile])
                 generated[role] = cfile.read_text()
-            with zipfile.ZipFile(ROOT / 'docs/measurements/reference-count-lookups-2026-11-29/reports.zip') as archive:
+            census = ('child-cleanup-census-2026-11-30' if extended else
+                      'reference-count-lookups-2026-11-29')
+            with zipfile.ZipFile(ROOT / 'docs/measurements' / census / 'reports.zip') as archive:
                 retained = archive.read(f'reference-count-lookups-{args.arch}/reference-count-lookups/{application}-original.c').decode()
             assert generated['reference'] == retained, 'reference changed from the retained census'
-            expected, rows = transform(generated['reference'], reciprocal_free=True)
+            expected, rows = (child_transform(generated['reference']) if extended else
+                              transform(generated['reference'], reciprocal_free=True))
             assert generated['candidate'] == expected, 'candidate changed outside the frozen transformation'
             report['selected'][application] = rows
             ordinary = {}
@@ -171,7 +182,7 @@ def main():
                 ordinary[role] = build(application, source, role, False, 2)
                 ordinary[role + '-copy'] = ordinary[role].with_name('program-copy')
                 base = ownership(source) if application == 'service' else http_observer(source)
-                observed = instrument(base, application, rows, role == 'candidate')
+                observed = instrument(base, application, rows, role == 'candidate', existing_last=extended)
                 for level in (1, 2):
                     binary = build(application, observed, role, True, level)
                     for population, mode in (CASES if application == 'service' else ((64, 0), (256, 0))):
@@ -190,12 +201,12 @@ def main():
                             assert row['stdout'] == '' and row['stderr'] == 'service storage not released\n'
                         else:
                             decode_output(row['stdout'], 64, 0, 1)
-                            changed = decode(row['stderr'], rows, True)
+                            changed = decode(row['stderr'], rows, True, existing_last=extended)
                             baseline = report['cases']['service/candidate/O2/64-0']['counts']
                             assert changed == baseline | {'slots': baseline['slots'] + baseline['fast']}
                         report['controls'].append(dict(variant=variant, command=row['index']))
                         save()
-            if application == 'service':
+            if application == 'service' and not extended:
                 unrepaired, _ = transform(generated['reference'])
                 counterfactual = build(application, boundary(unrepaired), 'unrepaired', False, 2)
             for session in (1, 2):
@@ -248,7 +259,7 @@ def main():
                 costs['rss'] = summarize(costs['samples'], 'maxRssKiB', compiler=True)
                 print('COMPILER', key, costs['time'], costs['rss'], flush=True)
                 save()
-            if application == 'service':
+            if application == 'service' and not extended:
                 comparison = dict(reference=counterfactual,
                                   candidate=ordinary['candidate'])
                 comparison.update({role + '-copy': path.with_name('program-copy')

@@ -308,9 +308,9 @@ Long-chain destruction uses iterative release where supported so that dropping
 large lists or wrapped chains need not recurse through one C frame per node.
 This is separate from optimizing a program's recursive function calls.
 
-## Proved final frees under evaluation
+## Proved final frees
 
-The current candidate avoids a second count lookup when a generated destructor's
+The proof delivered in #284 avoids a second count lookup when a generated destructor's
 entry guard already proves exactly one owner and no child destruction, allocation,
 callback or suspension intervenes. It uses the existing physical allocator and
 slot clearing. Shared, wide-count, uncounted and unmanaged values still pass
@@ -335,8 +335,26 @@ The [repaired comparison](measurements/proved-last-owner-repaired-2026-11-29/REA
 passes all 32 qualified service timings, six qualified HTTP timings and the exact
 count/storage, compiler and text/frame limits. Two HTTP comparisons remain noisy.
 The isolated repair demonstrates benefit on both hosts without changing storage
-or ownership boundaries. Final-head platform and complete-log gates remain a
-separate requirement; the original failed experiment is not reclassified.
+or ownership boundaries. [All final-head platform, documentation and complete-log
+gates pass](development-receipts-2026-11-30.md) in #284; the original failed
+experiment is not reclassified.
+
+### Child cleanup experiment rejected
+
+The [current census](measurements/child-cleanup-census-2026-11-30/README.md)
+selects structural records/containers and weak-handle payload wrappers. The
+experimental proof checked every reachable child type, including recursive
+variants, before using a proved final free. Weak handles release metadata without
+following the target. Focused native/WASI correctness passes, but the
+[frozen ordinary measurements](measurements/child-cleanup-last-owner.md#selected-extension-and-frozen-acceptance)
+fail: two ARM64 HTTP destructor frames grow by 16 bytes and no input meets the
+cross-host two-session benefit rule. The shipping compiler retains #284's proof;
+the broader implementation remains only in the immutable experiment.
+Expanded native probes cover shared
+parents/children, maps/sets, views, wrapped recursion, weak expiry and deliberately
+broken guards, child/parent release and release order. Their expected lookup
+counts include the retained final checks. Final delivery gates must validate
+these tests and the complete saved evidence.
 
 ## Checked ARC delivery
 

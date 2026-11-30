@@ -9,6 +9,7 @@ import unittest
 import zipfile
 
 from nested_resource_timing import order
+from child_cleanup_free import transform as child_transform
 from proved_last_owner_free import FREE_DIVISION, FREE_RECIPROCAL, GUARD, compare_counts, instrument, selected, summarize, transform
 from weak_callback_source import boundary
 from nested_resource_counts import instrument as ownership
@@ -19,6 +20,26 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class FinalFreeControls(unittest.TestCase):
+    def test_child_cleanup_keeps_existing_proved_events_separate(self):
+        with zipfile.ZipFile(ROOT / 'docs/measurements/child-cleanup-census-2026-11-30/reports.zip') as archive:
+            source = archive.read('reference-count-lookups-aarch64/reference-count-lookups/service-original.c').decode()
+        candidate, rows = child_transform(source)
+        self.assertTrue(any('WeakChannel' in row['type'] for row in rows))
+        self.assertFalse(any(' -> ' in row['type'] or 'Option[Channel[' in row['type'] for row in rows))
+        self.assertEqual(source.count('fwp_rc_release_last(v)'), candidate.count('fwp_rc_release_last(v)'))
+        for original, enabled in ((source, False), (candidate, True)):
+            code = instrument(ownership(boundary(original)), 'service', rows, enabled, existing_last=True)
+            self.assertEqual(code.count('proved_fast++;'), 1)
+            self.assertEqual(code.count('proved_slots++;'), 1)
+        before = dict(ownership={'requests': 4}, counts=dict(slots=100, last=20, fast=8, typed=[3]))
+        after = dict(ownership={'requests': 4}, counts=dict(slots=97, last=17, fast=11, typed=[3]))
+        self.assertEqual(compare_counts(before, after, existing_last=True)['savedLookups'], 3)
+        with self.assertRaises(AssertionError):
+            compare_counts(before, after)
+        for fast in (3, 10, 12):
+            with self.assertRaises(AssertionError):
+                compare_counts(before, after | {'counts': after['counts'] | {'fast': fast}}, existing_last=True)
+
     def test_source_prefix_packing_preserves_hashes_and_detects_changed_middle(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -5,6 +5,9 @@ on:
       source_tag:
         type: string
         required: true
+      child_cleanup:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -28,6 +31,7 @@ jobs:
       CC: gcc
       CXX: g++
       FWP_LTO: '0'
+      REFERENCE: ${{ inputs.child_cleanup && '5d29fd7b78df4dbe4d3783a823ea5d17f555968a' || 'b564657c2e1491dc7816099fd8b4e3f2203f09b8' }}
       CARGO_BUILD_JOBS: '2'
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_OPT_LEVEL: '1'
@@ -59,6 +63,7 @@ jobs:
           sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any update
           sudo apt-get install -y gcc g++ binutils libssl-dev pkg-config time
           python3 scripts/test-proved-last-owner-free.py
+          python3 scripts/test-reference-count-lookups.py
           python3 scripts/test-http-load.py
       - name: Build both compilers with the same profile
         run: |
@@ -69,7 +74,7 @@ jobs:
           cargo fetch --locked 2>&1 | tee proved-free-build/fetch.log
           cargo build --locked --offline --bin fwp 2>&1 | tee proved-free-build/candidate.log
           cp target/debug/fwp proved-free-build/candidate
-          git worktree add --detach proved-free-build/reference b564657c2e1491dc7816099fd8b4e3f2203f09b8
+          git worktree add --detach proved-free-build/reference "$REFERENCE"
           (
             cd proved-free-build/reference
             cargo build --locked --offline --bin fwp 2>&1 | tee ../reference.log
@@ -82,7 +87,7 @@ jobs:
           --reference proved-free-build/reference-compiler --candidate proved-free-build/candidate
           --output proved-free-evidence --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
           --cc gcc --c-arch "${{ matrix.c_arch }}"
-          --repair reciprocal-small-free
+          ${{ inputs.child_cleanup && '--extension structural-children' || '--repair reciprocal-small-free' }}
       - name: Independently reconstruct and enforce qualified limits
         run: >-
           python3 scripts/audit-proved-last-owner-free.py

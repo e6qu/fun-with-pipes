@@ -10,7 +10,8 @@ from unittest.mock import patch
 import zipfile
 
 from nested_resource_counts import instrument as ownership
-from reference_count_lookups import PREFIX, decode, instrument, select, verify_control
+from reference_count_lookups import (GUARD, PREFIX, child_cleanup_candidates, decode,
+                                     instrument, select, verify_control)
 from reference_count_audit import audit_text, check_build_commands, check_generated_source, export_text
 from weak_callback_service_build import build_native
 from weak_callback_source import boundary
@@ -19,6 +20,39 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class Lookups(unittest.TestCase):
+    def test_closed_children_exclude_transitive_opaque_cleanup_and_keep_cycles(self):
+        def body(identifier, children, free='obj'):
+            calls = ''.join(f'        fwp_drop{child}(OBJ(v)->f[0]);\n' for child in children)
+            return (f'/* T{identifier} */\nstatic void fwp_drop{identifier}(V v) {{\n'
+                    f'{GUARD}{calls}        fwp_rc_free_{free}(v);\n        return;\n    }}\n}}\n')
+        source = body(1, [], 'last') + body(2, [1]) + body(3, [4]) + body(4, [3, 2])
+        source += body(5, [6]) + body(6, [7]) + 'static void fwp_drop7(V v) { fwp_closure_drop(v); }\n'
+        selected = select(source)
+        counts = dict(slots=100, typed=[2, 3, 4, 5, 6])
+        result = child_cleanup_candidates(source, selected, counts)
+        self.assertEqual(result['closedRechecks'], 9)
+        self.assertEqual([row['opaqueChildren'] for row in result['byFunction']], [[], [], [], [7], [7]])
+        # A new opaque edge anywhere in the recursive component rejects both members.
+        changed = source.replace('fwp_drop3(OBJ(v)->f[0]);', 'fwp_drop7(OBJ(v)->f[0]);')
+        self.assertEqual(child_cleanup_candidates(changed, selected, counts)['closedRechecks'], 2)
+        with self.assertRaises(AssertionError):
+            child_cleanup_candidates(source, selected, counts | {'typed': [2]})
+
+    def test_weak_metadata_leaf_requires_exact_cleanup_and_excludes_closures(self):
+        source = ('/* Parent */\nstatic void fwp_drop1(V v) {\n' + GUARD
+                  + '        fwp_drop2(OBJ(v)->f[0]);\n        fwp_rc_free_obj(v);\n    }\n}\n'
+                  + 'static void fwp_drop2(V v) { fwp_weak_channel_drop(v); }\n'
+                  + 'static void fwp_weak_channel_drop(V value) {\n'
+                  + '    if (fwp_rc_release_last(value)) fwp_rc_free_arr(value);\n}\n')
+        selected, counts = select(source), dict(slots=10, typed=[3])
+        self.assertEqual(child_cleanup_candidates(source, selected, counts)['closedRechecks'], 0)
+        self.assertEqual(child_cleanup_candidates(source, selected, counts, weak_metadata=True)['closedRechecks'], 3)
+        with self.assertRaisesRegex(AssertionError, 'weak metadata cleanup changed'):
+            child_cleanup_candidates(source.replace('fwp_rc_free_arr(value);', 'user_callback(value);'),
+                                     selected, counts, weak_metadata=True)
+        self.assertEqual(child_cleanup_candidates(source.replace('fwp_weak_channel_drop(v);',
+            'fwp_closure_drop(v);'), selected, counts, weak_metadata=True)['closedRechecks'], 0)
+
     @classmethod
     def setUpClass(cls):
         with zipfile.ZipFile(ROOT / 'docs/measurements/service-cpu-current-2026-11-29/reports.zip') as archive:

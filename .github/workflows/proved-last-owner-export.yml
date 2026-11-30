@@ -15,7 +15,7 @@ jobs:
   export:
     # This job hashes and reconstructs both architectures' saved bytes;
     # native execution already happened on their separate collection runners.
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

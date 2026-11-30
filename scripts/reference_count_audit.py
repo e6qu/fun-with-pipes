@@ -6,7 +6,9 @@ from pathlib import Path
 from http_load import REQUEST, response_ok
 from http_ownership_observer import http_observer
 from nested_resource_counts import decode as ownership_counts, instrument as ownership
-from reference_count_lookups import CONTROL, decode, instrument, select, summarize, verify_control
+from reference_count_lookups import (CHILD_CLEANUP_BASELINE, CONTROL, PROFILE_SOURCE,
+                                     child_cleanup_candidates, decode, instrument, select,
+                                     summarize, verify_control)
 from weak_callback_service import CASES, replace_once, unique_fields
 from weak_callback_source import boundary
 from weak_callback_timing import decode_output
@@ -153,7 +155,8 @@ def audit_records(folder, source, arch):
     manifest = json.loads((folder / 'manifest.json').read_text())
     report = json.loads((folder / 'report.json').read_text())
     assert report['source'] == source and report['arch'] == arch and not report['failures']
-    assert report['profileSource'] == 'ee34aa55306e6a095538375a5c70ca1842223e9d'
+    assert report['profileSource'] in (PROFILE_SOURCE, CHILD_CLEANUP_BASELINE)
+    assert report['settings'].get('baseline', PROFILE_SOURCE) == report['profileSource']
     assert report['settings']['c_arch'] == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[arch]
     assert report['settings']['source'] == source and report['settings']['arch'] == arch
     assert report['settings']['cc'] == 'gcc' and report['ccVersion'].splitlines()[0].endswith('13.3.0')
@@ -248,4 +251,10 @@ def audit_records(folder, source, arch):
             assert command['stdout'] == ''
             assert command['stderr'] == ('lookup exact-count control failed\n' if variant == 'missing-event'
                                          else 'service storage not released\n')
-    return dict(cases=len(expected_cases), controls=len(controls), observed=result)
+    answer = dict(cases=len(expected_cases), controls=len(controls), observed=result)
+    if report['profileSource'] == CHILD_CLEANUP_BASELINE:
+        answer['childCleanup'] = {
+            key: child_cleanup_candidates((folder / (key.split('/')[0] + '-original.c')).read_text(),
+                                          report['selected'][key.split('/')[0]], row['counts'])
+            for key, row in report['cases'].items() if '/observed/' in key}
+    return answer

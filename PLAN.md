@@ -58,7 +58,7 @@ Each milestone preserves earlier behavior and coverage. A smaller executable or
 fewer requested operations is evidence, but does not by itself finish a runtime
 performance milestone. Working-memory gains and runtime tradeoffs must be explicit.
 
-## Current work: prove and measure last-owner final frees
+## Current work: retain child-cleanup findings and strengthen release checks
 
 #270–272 deliver fresh-array stores, captured-map ownership and known callbacks;
 original noisy or unmet milestone 1–3 timing acceptance remains open. #273 and
@@ -132,7 +132,7 @@ are 6.67–8.33% of large-service logical lookups and 5.54% of HTTP lookups;
 representative ordinary assembly retains the repeated work on both hosts.
 Counts do not predict a speedup. The user merged this census in #283.
 
-**Next: finish delivery of the [repaired last-owner release](docs/measurements/proved-last-owner-repaired-2026-11-29/README.md).**
+**Delivered in #284: [repaired last-owner release](docs/measurements/proved-last-owner-repaired-2026-11-29/README.md).**
 The generated destructor omits a repeated count lookup only after proving last
 ownership without intervening child calls. Physical small-object release now
 uses the allocator's exact stored reciprocal instead of integer division.
@@ -142,10 +142,21 @@ repair takes 1.08–1.33% less time than the unrepaired candidate on AMD64 and
 0.36–0.37% less on ARM64. Exact count/storage and compiler/text/frame limits pass.
 The [first failed comparison](docs/measurements/proved-last-owner-free-2026-11-29/README.md)
 remains retained, including its qualified 3.16% regression and fourteen noisy
-comparisons. Complete the final-head production, documentation and log audits
-before merge. These measurements do not complete earlier memory or peer goals.
+comparisons. All nine exact-head production jobs, documentation and the complete-log
+audit pass; [delivery receipts](docs/development-receipts-2026-11-30.md) verify the merge.
+These measurements do not complete earlier memory or peer goals.
 
-The contemporary 4,096-message full-delivery service takes 13.26–15.73 times C's
+**Next: finish the [child-cleanup experiment](docs/measurements/child-cleanup-last-owner.md)
+as retained evidence and expanded cleanup regression coverage.**
+The [current native census](docs/measurements/child-cleanup-census-2026-11-30/README.md)
+identifies ordinary structural and weak-metadata children whose cleanup preserves
+last ownership. Focused native/WASI checks pass, but two ARM64 HTTP frames grow
+and no input meets the required cross-host benefit. Remove the unaccepted
+optimization, retain all original results and validate the expanded checked-free
+probes with all final gates. Further optimization requires a separately frozen,
+evidence-based mechanism; unchanged timing reruns are not new work.
+
+The pre-#284 4,096-message full-delivery service takes 13.26–15.73 times C's
 time and 4.00–4.78 times Swift's. Different representations and synchronization matter;
 the entire gap is not an ARC cost. Preserve explicit profile limitations and do
 not repeat unchanged timings to obtain qualification. Keep the experimental

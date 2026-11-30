@@ -9,6 +9,47 @@ SCALARS = ('slots', 'last', 'lastTrue', 'confirmed')
 DROP = re.compile(r'^/\* ([^\n]*) \*/\nstatic void fwp_drop(\d+)\(V v\) \{\n(.*?)^\}\n', re.M | re.S)
 FREE = re.compile(r'\bfwp_rc_free_(?:obj|arr)\(v\);')
 GUARD = '    for (;;) {\n        if (!fwp_rc_release_last(v)) return;\n'
+PROFILE_SOURCE = 'ee34aa55306e6a095538375a5c70ca1842223e9d'
+CHILD_CLEANUP_BASELINE = '5d29fd7b78df4dbe4d3783a823ea5d17f555968a'
+
+
+def child_cleanup_candidates(source, selected, counts, *, weak_metadata=False):
+    """Attribute current rechecks; a closed emitted graph is only a proof lead.
+
+    Calls outside ordinary generated bodies (including closure/resource wrappers)
+    prevent selection. Recursive ordinary edges are allowed. This does not modify
+    the generated code or turn a logical count into an elapsed-time prediction.
+    """
+    bodies = {int(match[2]): match[3] for match in DROP.finditer(source)}
+    leaves = set()
+    if weak_metadata:
+        leaves = set(map(int, re.findall(
+            r'^static void fwp_drop(\d+)\(V v\) \{ fwp_weak_channel_drop\(v\); \}\n', source, re.M)))
+        if leaves:
+            # This handle owns only metadata; it never destroys or upgrades its target.
+            marker = ('static void fwp_weak_channel_drop(V value) {\n'
+                      '    if (fwp_rc_release_last(value)) fwp_rc_free_arr(value);\n}\n')
+            assert source.count(marker) == 1, 'weak metadata cleanup changed'
+    assert len(selected) == len(counts['typed'])
+    rows = []
+    for row, executions in zip(selected, counts['typed']):
+        pending, seen, opaque = [row['function']], set(), set()
+        while pending:
+            function = pending.pop()
+            if function in seen:
+                continue
+            seen.add(function)
+            if function in leaves:
+                continue
+            if function not in bodies:
+                opaque.add(function)
+                continue
+            pending.extend(map(int, re.findall(r'\bfwp_drop(\d+)\(', bodies[function])))
+        rows.append(dict(function=row['function'], type=row['type'], executions=executions,
+                         closed=not opaque, opaqueChildren=sorted(opaque)))
+    eligible = sum(row['executions'] for row in rows if row['closed'])
+    return dict(closedRechecks=eligible, allLookups=counts['slots'],
+                fraction=eligible / counts['slots'], byFunction=rows)
 
 
 CONTROL = '''

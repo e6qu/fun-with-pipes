@@ -5,6 +5,9 @@ on:
       source_tag:
         type: string
         required: true
+      baseline:
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
@@ -73,6 +76,7 @@ jobs:
           --compiler target/debug/fwp --output reference-count-lookups
           --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
           --cc gcc --c-arch "${{ matrix.c_arch }}"
+          --baseline "${{ inputs.baseline }}"
       - name: Independently reconstruct outputs, counts and native identities
         run: >-
           python3 scripts/audit-reference-count-lookups.py

@@ -13,14 +13,14 @@ import zipfile
 from http_ownership_observer import http_observer, http_run
 from nested_resource_counts import decode as ownership_counts, instrument as ownership
 from process_wait import run_capture
-from reference_count_lookups import CONTROL, decode, instrument, summarize, verify_control
+from reference_count_lookups import (CHILD_CLEANUP_BASELINE, CONTROL, PROFILE_SOURCE,
+                                     decode, instrument, summarize, verify_control)
 from weak_callback_service import CASES, replace_once
 from weak_callback_service_build import build_native
 from weak_callback_source import boundary
 from weak_callback_timing import decode_output
 
 ROOT = Path(__file__).resolve().parent.parent
-PROFILE_SOURCE = 'ee34aa55306e6a095538375a5c70ca1842223e9d'
 
 def digest(path):
     with path.open('rb') as stream:
@@ -33,19 +33,21 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     for name in ('source', 'arch', 'cc', 'c-arch'):
         parser.add_argument('--' + name, required=True)
+    parser.add_argument('--baseline', choices=(PROFILE_SOURCE, CHILD_CLEANUP_BASELINE),
+                        default=PROFILE_SOURCE)
     args = parser.parse_args()
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
     assert platform.system() == 'Linux' and platform.machine() == args.arch
     assert args.c_arch == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[args.arch]
     assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == args.source == os.environ['GITHUB_SHA']
-    subprocess.run(['git', 'diff', '--exit-code', PROFILE_SOURCE, 'HEAD', '--', 'src', 'runtime', 'std',
+    subprocess.run(['git', 'diff', '--exit-code', args.baseline, 'HEAD', '--', 'src', 'runtime', 'lib',
                     'tests/fixtures/weak_callback_service.fwp', 'examples/server/api.fwp'], check=True)
     folder = args.output.resolve()
     folder.mkdir(parents=True, exist_ok=False)
     env = {key: value for key, value in os.environ.items()
            if not key.startswith('FWP_') and key not in ('GH_TOKEN', 'GITHUB_TOKEN', 'LD_PRELOAD', 'LD_LIBRARY_PATH')}
     env.update(LC_ALL='C', CC=args.cc, FWP_LTO='0', FWP_STACK='1')
-    report = dict(source=args.source, profileSource=PROFILE_SOURCE, arch=args.arch,
+    report = dict(source=args.source, profileSource=args.baseline, arch=args.arch,
                   compilerSha256=digest(args.compiler), host=platform.uname()._asdict(),
                   settings={key: str(value) for key, value in vars(args).items()},
                   builds=[], cases={}, controls=[], selected={}, failures=[])
@@ -103,7 +105,7 @@ def main():
             run([args.compiler.resolve(), 'build', '--memory', 'dynamic', '--emit-c', '-O2', *options,
                  path, '-o', generated], (0, '', ''), env)
             original = generated.read_text()
-            if application == 'service':
+            if application == 'service' and args.baseline == PROFILE_SOURCE:
                 with zipfile.ZipFile(ROOT / 'docs/measurements/service-cpu-current-2026-11-29/reports.zip') as archive:
                     retained = archive.read('service-cpu-' + args.arch + '/service-cpu-evidence/original.c')
                 assert generated.read_bytes() == retained, 'service C differs from the recorded CPU workload'
