@@ -178,8 +178,50 @@ def summarize(rows, selected, lookups):
                    for site, row in zip(selected, rows)], key=lambda row: (-row['total'], row['caller']))
 
 
+def leading_callers(cases, application):
+    totals = {}
+    for key, rows in cases.items():
+        if key.startswith(application + '/observed/O2/'):
+            for row in rows:
+                totals[row['caller']] = totals.get(row['caller'], 0) + row['total']
+    return sorted(totals, key=lambda name: (-totals[name], name))[:3]
+
+
+def assembly_report(arch, cases, assemblies):
+    result = []
+    for app in ('service', 'http'):
+        names = leading_callers(cases, app)
+        result.append(f'\n=== {arch} {app}: ordinary O2; {", ".join(names)} ===\n'
+                      + assembly_excerpt(assemblies[app], names))
+    return ''.join(result)
+
+
 def assembly_excerpt(assembly, names):
+    """Keep bounded ordinary symbols/scopes; the archive retains complete code."""
     blocks = re.findall(r'^([0-9a-f]+ <([^>]+)>:\n.*?)(?=^[0-9a-f]+ <|\Z)', assembly, re.M | re.S)
-    selected = [block for block, name in blocks if name.split('.')[0] in names
-                or any('\n' + caller + '():\n' in block for caller in names)]
-    return ''.join(selected) or 'No standalone caller symbol or inline debug scope found.\n'
+    output = []
+    for caller in sorted(names):
+        standalone, scopes = [], []
+        for block, symbol in blocks:
+            if symbol.split('.')[0] == caller:
+                standalone.append(block.splitlines())
+            elif '\n' + caller + '():\n' in block:
+                lines = block.splitlines()
+                scopes.extend((lines, index) for index, line in enumerate(lines)
+                              if line == caller + '():')
+        output.append(f'\n{caller}: {len(standalone)} standalone variants; '
+                      f'{len(scopes)} matching debug scopes in other symbols.\n')
+        if not standalone and not scopes:
+            output.append('No standalone caller symbol or inline debug scope found.\n')
+        for lines in standalone[:2]:
+            output.append('\n'.join(lines[:180]) + '\n')
+            if len(lines) > 180:
+                output.append(f'[{len(lines) - 180} further symbol lines remain in full assembly]\n')
+        if len(standalone) > 2:
+            output.append(f'[{len(standalone) - 2} further variants remain in full assembly]\n')
+        for lines, index in scopes[:2]:
+            output.append(lines[0] + f' [scope excerpt at symbol line {index + 1}]\n')
+            output.append('\n'.join(lines[max(1, index - 2):index + 81]) + '\n')
+        if len(scopes) > 2:
+            output.append(f'[{len(scopes) - 2} further matching scopes remain in full assembly]\n')
+    return ''.join(output)

@@ -110,6 +110,25 @@ class Callers(unittest.TestCase):
         self.assertIn('<app>', result)
         self.assertIn('No standalone', callers.assembly_excerpt('', {'fwp_rc_dup'}))
 
+    def test_assembly_windows_do_not_copy_large_unrelated_function_bodies(self):
+        body = '0001 <app>:\n' + ' nop\n' * 1000
+        body += ('fwp_rc_dup():\n update\n' + ' nop\n' * 1000) * 3
+        result = callers.assembly_excerpt(body, {'fwp_rc_dup'})
+        self.assertIn('3 matching debug scopes', result)
+        self.assertIn('1 further matching scopes remain', result)
+        self.assertLess(len(result.splitlines()), 180)
+        self.assertEqual(result.count(' update\n'), 2)
+
+    def test_leading_callers_aggregate_only_the_selected_application_at_o2(self):
+        cases = {
+            'service/observed/O1/64-0': [dict(caller='excluded', total=999)],
+            'http/observed/O2/64-0': [dict(caller='excluded', total=999)],
+            'service/observed/O2/64-0': [dict(caller=name, total=value)
+                                      for name, value in (('a', 2), ('b', 2), ('c', 1), ('d', 0))],
+            'service/observed/O2/4096-0': [dict(caller='b', total=1), dict(caller='d', total=3)],
+        }
+        self.assertEqual(callers.leading_callers(cases, 'service'), ['b', 'd', 'a'])
+
 
 if __name__ == '__main__':
     unittest.main()
