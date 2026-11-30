@@ -7,14 +7,13 @@ Each complete service case frees weak metadata once; HTTP never invokes this
 helper. No runtime optimization or elapsed-time benefit is claimed.
 
 **Next: finish runner-side retention, inspect ordinary assembly, then publish
-this coherent batch with all final gates.** Retention run `46463411413`, job
-`142005497885`, is queued. It verifies both original native archives and the
-filtered text, reconstructs the permanent reader, and commits only retained
-evidence using a normal fast-forward push. The nine production jobs,
+this coherent batch with all final gates.** Established read-only export
+`46470042455`, job `142029147594`, is queued. It verifies both original native
+archives and the filtered text. Retain its bounded export and inspect ordinary
+assembly under the local guard, then reconstruct the permanent reader on CI.
+The nine production jobs,
 documentation and complete-log/native-artifact audit remain required before
 merge. Standing authorization covers publication, fixes and squash merge.
-The queued Linux retention jobs have now been superseded by the macOS byte-audit
-lane; the next dispatch reads the same original Linux evidence without execution.
 
 ## Current result and scope
 
@@ -45,7 +44,7 @@ helper variants fail with status 82 before application execution; the known
 control restores storage and reproduces unperturbed application observations.
 
 The PR also adds a permanent evidence reader, ordinary-assembly excerpts checked
-against the retained full disassembly, runner-side evidence publication and an
+against the retained full disassembly, a documentation gate and an
 ignore rule for `/resource-value-review/`. No production source changes are made.
 
 ## Validation and resource handling
@@ -56,8 +55,9 @@ Focused local checks run serially through `python3 scripts/local-guard.py`:
   (0.10 s CPU, 0.25 s elapsed), including the new ordinary-assembly selector.
 - `python3 scripts/test-reference-count-lookups.py`: eight historical controls
   pass (0.11 s CPU, 0.25 s elapsed).
-- `actionlint .github/workflows/numerics.yml .github/workflows/runtime-helper-retain.yml .github/workflows/reference-count-lookups.yml .github/workflows/roadmap.yml`:
-  passes (3.48 s CPU, 6.95 s elapsed).
+- `actionlint .github/workflows/numerics.yml .github/workflows/reference-count-lookups.yml .github/workflows/roadmap.yml`:
+  final workflow scope passes (3.39 s CPU, 6.83 s elapsed). The unused
+  write-enabled retention workflow is removed.
 - `python3 scripts/check-roadmap.py`: the prepared report passes 497 link sets,
   106 immutable records and eight steps (0.41 s CPU, 3.14 s elapsed); retained
   evidence still needs the final documentation audit after publication.
@@ -80,7 +80,13 @@ scope. Publication succeeds with the existing verified `e6qu` SSH identity, with
 no credential/configuration changes. Dispatch `46459708115` against the old
 branch was cancelled. Queued retention `46461228901` was superseded to include
 assembly excerpts; queued AMD64 retention `46462027088` was moved to the ARM64
-byte-audit lane. Neither ran a native workload; the census is never repeated.
+byte-audit lane. That queued job, `46463411413`, was subsequently cancelled for
+macOS `46466814578`, which also remained unassigned. All were cancelled before
+execution. With local disk reserve recovered, use the established read-only
+exporter; the unused publication workflow is removed. None of these attempts
+reruns the native census. No scheduling/permission annotation or pending approval
+was reported. The old October 16 run `38888712709` remains marked in progress
+despite all 24 jobs being completed; it was inspected read-only and left intact.
 
 ## Preceding delivery
 

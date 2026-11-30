@@ -65,10 +65,11 @@ Every native archive reconstructs exact generated source, command arguments,
 outputs, ownership/storage observations, native executable identity and results.
 Ordinary builds contain no observer counters or diagnostic storage checks.
 
-The runner-side retention workflow verifies original archive hashes, native
-records and the filtered text view before committing evidence. It refuses to
-overwrite retained files and uses a normal fast-forward branch push. The
-permanent `read.py` reconstructs the saved reports on GitHub; no native workload
+The established read-only exporter verifies original archive hashes, native
+records and the filtered text view on a GitHub runner. Bounded local retention
+checks the exported artifact identity and selects ordinary-assembly excerpts;
+full reconstruction stays on GitHub. The permanent `read.py` reconstructs the
+saved reports on GitHub; no native workload
 is rerun during documentation validation. `reports.zip` retains ordinary C and
 assembly, all observed sources and raw records. Compressed metadata preserves
 the original run, jobs and artifact identities, and compressed logs retain both
