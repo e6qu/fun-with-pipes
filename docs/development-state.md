@@ -80,6 +80,19 @@ captures keep their simpler path. A new native probe repeats normal and injected
 failure calls, checks original aliases and the exact live baseline, and requires
 a deliberately split preparation to fail. This repair is not yet runner-verified.
 
+The capture cleanup repair is committed at `bcb272b8`; correctness run
+`46573039609` includes both semantic comparisons and the new partial-preparation
+probe. Initial measurement run `46571634012` fails at peer collection and
+continues its independent compiler checks. The peer collector's tag whitelist
+omits this project's new prefix; extend it to `roadmap/service-dispatch-` while
+retaining exact tag/head equality. Its frozen timing and acceptance logic are
+unchanged. Four existing timing controls and six service-decision controls pass
+under the local guard (0.03 s CPU/0.25 s elapsed).
+
+Root-only ignore entries now cover the new generated `dispatch-*` measurement
+directories. `git check-ignore --no-index` verifies all eight output groups;
+source files and permanent reports under `docs` remain trackable.
+
 A later commit attempt was stopped by the unchanged local guard when external
 builds reduced free space below 64 GiB. Removed only regenerable golangci-lint,
 Miri, pnpm, pre-commit and GitHub response caches under the user's cleanup

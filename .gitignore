@@ -17,3 +17,13 @@ __pycache__/
 /proved-free-evidence/
 /proved-free-build/
 /proved-free-export/
+
+# Runner-generated service measurements; permanent reports live under docs.
+/dispatch-checks/
+/dispatch-setup/
+/dispatch-reference/
+/dispatch-peers/
+/dispatch-peer-audit-controls/
+/dispatch-comparison/
+/dispatch-compiler-checks/
+/dispatch-compiler-session-*/
