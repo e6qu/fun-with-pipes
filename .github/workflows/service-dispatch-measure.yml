@@ -102,6 +102,8 @@ jobs:
           python3 scripts/measure-service-dispatch.py --reference dispatch-reference/fwp
           --candidate target/release/fwp --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
           --cc gcc --c-arch "${{ matrix.c_arch }}" --output dispatch-comparison
+      - name: Require rejection of damaged raw observations and false conclusions
+        run: python3 scripts/check-service-dispatch-audit.py --input dispatch-comparison --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
       - name: Reconstruct results and enforce the frozen benefit target
         run: python3 scripts/audit-service-dispatch.py --input dispatch-comparison --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
       - name: Ordinary compiler costs and diagnostic agreement

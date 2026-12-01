@@ -971,8 +971,32 @@ fn wasi_tasks_release_captures_channels_stacks_and_scheduler() {
     );
     let dir = fwp::cgen::TempDir::new("wasi-task-owners").unwrap();
     let source = dir.join("tasks.fwp");
+    let stopping_fold = include_str!("fixtures/stopping_fold_values.fwp");
+    std::fs::write(
+        &source,
+        format!(
+            "{}\n{}",
+            include_str!("fixtures/stopping_fold_reference.fwp"),
+            stopping_fold.replace("SELECTED-FOLD", "reference-fold")
+        ),
+    )
+    .unwrap();
+    let stopping_oracle = checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .args(["run", "--interp"])
+            .env("FWP_NO_OPT", "1")
+            .arg(&source),
+    );
+    let stopping_expected = String::from_utf8(stopping_oracle.stdout).unwrap();
+    let stopping_fold = stopping_fold.replace("SELECTED-FOLD", "fold-until");
     let mut failures = Vec::new();
     for (fixture, program, expected, repetitions) in [
+        (
+            "stopping-fold",
+            stopping_fold.as_str(),
+            stopping_expected.as_str(),
+            1,
+        ),
         (
             "weak-channels",
             include_str!("fixtures/weak_channels.fwp"),
@@ -1067,7 +1091,23 @@ fn wasi_tasks_release_captures_channels_stacks_and_scheduler() {
             assert_eq!(measured.matches(weak_release).count(), 1);
             let missing_weak =
                 measured.replace(weak_release, "        /* omit weak metadata owner */");
+            let mut missing_step = measured.clone();
+            if fixture == "stopping-fold" {
+                let start = measured.find("static V fwp_loop_payload(").unwrap();
+                let end = start + measured[start..].find("\n}\n").unwrap() + 3;
+                let helper = &measured[start..end];
+                let marker = "if (duplicate) duplicate(value);";
+                assert_eq!(helper.matches(marker).count(), 1);
+                missing_step.replace_range(
+                    start..end,
+                    &helper.replace(
+                        marker,
+                        "if (duplicate) { duplicate(value); duplicate(value); }",
+                    ),
+                );
+            }
             let (retained_label, retained) = match fixture {
+                "stopping-fold" => ("missing-step-release", &missing_step),
                 "weak-channels" => ("missing-weak-metadata", &missing_weak),
                 "tasks" => ("missing-state", &missing_state),
                 "task-await-fields" => ("missing-result", &missing_result),

@@ -10,7 +10,8 @@ selected direct early-stopping traversal, semantic obligations and stop rules.
 Linux ARM64/AMD64, then measure the complete service under the frozen protocol.**
 Protocol and pending caller evidence were committed before production edits in
 `0e836a25`. The branch is `service-dispatch-costs`, based on merged #287,
-`f1e050e84844c8ae344c039a977178ad06e7cce1`. No new PR is open yet.
+`f1e050e84844c8ae344c039a977178ad06e7cce1`. The entire project is in [PR #288](https://github.com/e6qu/fun-with-pipes/pull/288),
+currently a draft while correctness and performance checks are completed.
 
 The first candidate adds internal `list._fold-until`, direct known callbacks,
 interpreter support and an explicit borrowed-input/owned-result contract. The
@@ -31,7 +32,8 @@ or retroactively passed. The one PR includes the previously saved caller evidenc
 
 Focused two-architecture check run `46569320304` was submitted at candidate
 `42d9f663`; both jobs remained queued while measurement tooling was prepared.
-The expanded candidate also tests unknown callbacks, suspension and cancellation,
+Run `46569320304` was superseded while still queued by `46570445594` at
+`563c53a3`. The expanded candidate also tests unknown callbacks, suspension and cancellation,
 and saves its native probe artifacts. Six service-decision controls and six
 compiler-cost controls pass locally under the guard. Combined formatting,
 controls and roadmap validation passed (1.83 s CPU/6.13 s elapsed).
@@ -46,6 +48,23 @@ To free runner capacity, duplicate post-merge run `46564451105` was cancelled
 after re-verifying identical merged/tested trees and all nine passing gates at
 `0e8ce15a`. The stale October run `38888712709` has no unfinished jobs; GitHub
 rejected its cancellation with HTTP 409 because it is not actually running.
+
+Native ARM compilation at `563c53a3` passes. The old implementation passes native
+O1/O2 comparison and the direct traversal passes O1, including the allocation
+ledger, before the deliberate-leak test fails because its text marker matched
+two helpers. The fix scopes the injection to `fwp_loop_payload`; it does not
+change production code. Full log: `/tmp/fwp-dispatch-first-arm.log`. Native
+artifact `15451055384`, 781,014 bytes, SHA256
+`13933636f1228700e49cace2ddbd65c106f3bd9f3d158199536efba9ce1eb404`, was downloaded
+under the guard (0.05 s CPU/2.04 s elapsed). The complete expanded suite still
+requires a passing run. The new cases observe weak seed lifetime and an unknown
+resource-bearing callback; WASI/browser ownership tests also compare this
+fixture against the original raw interpreter and inject a missing Step release.
+
+Standalone library documentation validation passed under the guard with no
+compiler build: `CARGO_MANIFEST_DIR="$PWD" rustc --edition=2021 --test
+tests/stdlib_doc.rs -o /tmp/fwp-dispatch-stdlib-doc`, then its single test
+(0.11 s CPU/0.37 s elapsed). The generated documentation is current.
 
 A later commit attempt was stopped by the unchanged local guard when external
 builds reduced free space below 64 GiB. Removed only regenerable golangci-lint,
@@ -126,7 +145,7 @@ After cleanup, `python3 scripts/local-guard.py python3 scripts/test-lookup-calle
 passes all nine tests (1.13 s CPU/2.21 s elapsed).
 `python3 scripts/local-guard.py python3 scripts/check-roadmap.py` passes 499 doc
 link sets, 106 immutable anchors and eight steps (0.37 s/2.87 s). The saved
-evidence and review tooling are committed in `0e836a25`; no new PR is open.
+evidence and review tooling are committed in `0e836a25` and included in PR #288.
 
 ## Previous delivery: #286
 
@@ -179,7 +198,7 @@ head and do not represent another optimization.
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; all gates | Four original RSS limits; attribute larger remaining lookup costs before further selection |
+| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; all gates | Four original RSS limits; validate the whole-service dispatch candidate against its 25% time target |
 
 The [416 corrected memory executions](measurements/charged-memory-2026-11-28/README.md)
 qualify coarse calibration but fail fine calibration. No service host/case

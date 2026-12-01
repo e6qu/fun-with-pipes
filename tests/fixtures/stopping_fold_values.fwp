@@ -20,6 +20,11 @@ choose-step = match
     True -> add | flip compose Stop
     False -> add | flip compose Again
 
+choose-resource-step : Bool -> List[String] -> String -> Step[List[String], List[String]]
+choose-resource-step = match
+    True -> fn state -> fn item -> Stop state
+    False -> fn state -> fn item -> Again (Cons item state)
+
 yield-step : List[String] -> String -> Step[List[String], List[String]] ! {Async}
 yield-step = fn state -> fn item ->
     let yielded = task.yield () in Again (Cons item state)
@@ -27,6 +32,16 @@ yield-step = fn state -> fn item ->
 sleep-step : List[String] -> String -> Step[List[String], List[String]] ! {Async}
 sleep-step = fn state -> fn item ->
     let waited = task.sleep 1s in Again (Cons item state)
+
+replace-owner : WeakChannel[I64] -> Channel[I64] -> I64 -> Step[Channel[I64], Channel[I64]] ! {Async, State[List[Bool]]}
+replace-owner = fn weak -> fn state -> fn item ->
+    let noted = channel.upgrade weak | option.is-some | Cons | modify
+    in Again (channel.make 1)
+
+seed-lifetime : Channel[I64] -> List[Bool] ! {Async}
+seed-lifetime = fn seed ->
+    let weak = channel.downgrade seed
+    in [1, 2, 3] | run-state [] (SELECTED-FOLD (replace-owner weak) seed) | .1
 
 main = [
     [] | list._test-ints | run-state [] (SELECTED-FOLD (sum-step 99) 9) | echo,
@@ -43,7 +58,9 @@ main = [
     (let seed = ["original"]
      in (SELECTED-FOLD (fn state -> fn item -> Again (Cons item state)) seed ["a", "b"], seed)) | echo,
     [1, 2, 3] | SELECTED-FOLD (choose-step (args () | length | gt 100)) 0 | echo,
+    ["a", "b"] | SELECTED-FOLD (choose-resource-step (args () | length | gt 100)) ["seed"] | echo,
     ["a", "b"] | SELECTED-FOLD yield-step ["seed"] | echo,
     task.within 10ms (const ["a", "b"] | SELECTED-FOLD sleep-step ["seed"]) | echo,
+    channel.make 1 | seed-lifetime | echo,
     range 0 20000 | SELECTED-FOLD (add | flip compose Again) 0 | echo,
 ] | ignore

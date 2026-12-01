@@ -107,11 +107,16 @@ fn stopping_fold_matches_the_original_library_and_releases_aliases() {
                 );
                 if name == "values" && traversal == "fold-until" {
                     let marker = "if (duplicate) duplicate(value);";
-                    assert_eq!(code.matches(marker).count(), 1);
-                    let broken = code.replace(
+                    let start = code.find("static V fwp_loop_payload(").unwrap();
+                    let end = start + code[start..].find("\n}\n").unwrap() + 3;
+                    let helper = &code[start..end];
+                    assert_eq!(helper.matches(marker).count(), 1);
+                    let altered = helper.replace(
                         marker,
                         "if (duplicate) { duplicate(value); duplicate(value); }",
                     );
+                    let mut broken = code.clone();
+                    broken.replace_range(start..end, &altered);
                     fwp::cgen::compile_c(&broken, &binary, opt).unwrap();
                     let output = Command::new(&binary).output().unwrap();
                     record_probe::save(
