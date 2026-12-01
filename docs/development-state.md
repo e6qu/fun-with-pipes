@@ -15,6 +15,15 @@ in run `46573039609` at `bcb272b8`. Corrected measurements run at `83e03db3` in
 hosts, and reference/candidate comparisons are running. WASI/browser ownership
 run `46573713148` is also in progress. No performance gain is established yet.
 
+The first WASI/browser run finds only the new instrumented long-list cases
+failing: 20,000 nodes exceed the physical observer's fixed 16,384 allocation
+slots; its exit runs the final live-allocation check before program completion.
+All ordinary variants pass. The probe now uses 4,096 items on WASI/browser with
+the same reference oracle; native long-list coverage remains 20,000. No runtime
+or observer resource limit is raised. Revalidate on both runner architectures.
+Complete native passing logs `142388607749` and `142388607807` confirm both new
+tests and library documentation pass without unexpected diagnostics.
+
 The implementation adds internal `list._fold-until`, direct known callbacks,
 interpreter support and an explicit borrowed-input/owned-result contract. The
 original callback, seed and list stay alive throughout traversal. Current state

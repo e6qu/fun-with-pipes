@@ -971,7 +971,11 @@ fn wasi_tasks_release_captures_channels_stacks_and_scheduler() {
     );
     let dir = fwp::cgen::TempDir::new("wasi-task-owners").unwrap();
     let source = dir.join("tasks.fwp");
-    let stopping_fold = include_str!("fixtures/stopping_fold_values.fwp");
+    // Two physical allocations per list node must fit the fixed 16,384-slot
+    // observer. Native tests retain the 20,000-item case; ordinary and measured
+    // WASI/browser programs share this bounded 4,096-item oracle.
+    let stopping_fold =
+        include_str!("fixtures/stopping_fold_values.fwp").replace("range 0 20000", "range 0 4096");
     std::fs::write(
         &source,
         format!(
