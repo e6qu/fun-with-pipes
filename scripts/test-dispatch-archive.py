@@ -5,7 +5,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from dispatch_archive import materialize, pack_artifact, safe_name, verify_members
+from dispatch_archive import join_archive, materialize, pack_artifact, safe_name, split_archive, verify_members
 
 
 class Archive(unittest.TestCase):
@@ -28,6 +28,20 @@ class Archive(unittest.TestCase):
             self.assertEqual((root / 'artifact/program').read_bytes(), b'\x7fELF\x00\xff\x80')
             self.assertEqual((root / 'artifact/copy/program').read_bytes(), b'\x7fELF\x00\xff\x80')
             self.assertEqual((root / 'artifact/stderr').read_bytes(), b'')
+
+    def test_parts_reconstruct_exact_zip_and_reject_corruption(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data = bytes(range(256)) * 3
+            (root / 'reports.zip').write_bytes(data)
+            metadata = split_archive(root / 'reports.zip', 100)
+            self.assertFalse((root / 'reports.zip').exists())
+            self.assertEqual(len(metadata['parts']), 8)
+            join_archive(root, metadata, root / 'restored.zip')
+            self.assertEqual((root / 'restored.zip').read_bytes(), data)
+            (root / metadata['parts'][2]['name']).write_bytes(b'x' * 100)
+            with self.assertRaises(AssertionError):
+                join_archive(root, metadata, root / 'corrupted.zip')
 
     def test_changed_binary_is_rejected(self):
         packed = io.BytesIO()

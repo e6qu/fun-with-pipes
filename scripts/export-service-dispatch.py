@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import zipfile
 
-from dispatch_archive import materialize, pack_artifact, verify_members
+from dispatch_archive import materialize, pack_artifact, split_archive, verify_members
 from service_dispatch_review import review
 
 
@@ -40,6 +40,12 @@ def main():
         for item in plan:
             run = str(item['run'])
             state = api('/actions/runs/' + run)
+            assert state['head_sha'] == item['source']
+            if state['status'] != 'completed':
+                print('Waiting for original run to finish:', run, flush=True)
+                subprocess.run(['gh', 'run', 'watch', run, '--interval', '30'],
+                               check=True, stdout=subprocess.DEVNULL)
+                state = api('/actions/runs/' + run)
             assert state['head_sha'] == item['source'] and state['status'] == 'completed'
             jobs = api(f'/actions/runs/{run}/jobs?per_page=100&page=1')
             page = 2
@@ -88,7 +94,7 @@ def main():
             shutil.rmtree(root)
             save()
             print('Reconstructed:', key, flush=True)
-    assert (output / 'reports.zip').stat().st_size < 95 * 1024**2
+    index['archive'] = split_archive(output / 'reports.zip')
     save()
 
 

@@ -63,3 +63,42 @@ def verify_members(archive, index):
     assert index['blobs'].keys() == used
     for digest, size in index['blobs'].items():
         assert archive.getinfo('blobs/' + digest).file_size == size
+
+
+def split_archive(path, chunk_bytes=64 * 1024**2):
+    """Keep a complete ZIP in bounded repository files without dropping bytes."""
+    assert 0 < chunk_bytes <= 64 * 1024**2
+    parts = []
+    digest = hashlib.sha256()
+    total = 0
+    with path.open('rb') as stream:
+        while data := stream.read(chunk_bytes):
+            part = path.with_name(f'{path.name}.part-{len(parts):03d}')
+            with part.open('xb') as destination:
+                destination.write(data)
+            digest.update(data)
+            total += len(data)
+            parts.append(dict(name=part.name, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
+    assert parts
+    path.unlink()
+    return dict(bytes=total, sha256=digest.hexdigest(), parts=parts)
+
+
+def join_archive(folder, metadata, destination):
+    digest = hashlib.sha256()
+    total = 0
+    with destination.open('xb') as output:
+        for number, row in enumerate(metadata['parts']):
+            assert row['name'] == f'reports.zip.part-{number:03d}'
+            part_digest = hashlib.sha256()
+            size = 0
+            with (folder / row['name']).open('rb') as source:
+                while data := source.read(1024 * 1024):
+                    size += len(data)
+                    digest.update(data)
+                    part_digest.update(data)
+                    output.write(data)
+            assert 0 < size == row['bytes'] <= 64 * 1024**2
+            assert part_digest.hexdigest() == row['sha256']
+            total += size
+    assert total == metadata['bytes'] and digest.hexdigest() == metadata['sha256']

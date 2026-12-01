@@ -28,5 +28,10 @@
     "run": 46573713148,
     "source": "83e03db33b328c74cd76062f6d975268ce2e20c9",
     "kind": "wasm"
+  },
+  {
+    "run": 46576052492,
+    "source": "49b50474ecf3d3dd9aefd1102d1c9936fd806388",
+    "kind": "wasm"
   }
 ]

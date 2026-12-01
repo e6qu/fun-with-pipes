@@ -198,6 +198,29 @@ fewer allocation per update without higher overall peak managed storage.
 [Runtime measurements](measurements/packed-pair-cleanup-time-2026-11-05/README.md)
 retain the missed timing targets; storage savings alone do not prove a speedup.
 
+### Early-stopping list traversal
+
+`fold-until` visits elements from left to right until the callback returns
+`Stop`, or returns its current state when the list is exhausted. The direct
+implementation borrows the original callback, seed and list for the entire
+call. Its current state has a separate owner, transferred to each callback;
+extracting a Step payload preserves aliases before releasing the Step box.
+The original seed therefore stays alive even after the current state changes,
+which matters when a weak channel observes that seed.
+
+Known callbacks use direct calls. Unknown callbacks keep the same lifetime
+contract through ordinary application. When both captures and elements require
+owners, argument preparation protects the entire span: a later failed duplicate
+releases the earlier copies. Callback failures, suspension and cancellation
+release the current state through the existing cleanup mechanism.
+
+[The dispatch report](measurements/service-dispatch-2026-12-01/README.md) records
+native raw/optimized-interpreter and O1/O2 comparisons with the original library,
+shared-payload cases, deliberate missing-release controls and repeated partial
+preparation failures. Both native hosts pass these focused checks. WASI/browser
+and final platform delivery are still being verified for this PR; this section
+does not claim completed cross-platform support for the new path.
+
 ### Array construction and sorting
 
 `array.from-list` takes one list owner. Nodes before the first shared node can

@@ -7,13 +7,24 @@ The [frozen protocol](measurements/service-dispatch.md) defines the reference,
 semantic obligations and stop rules. Everything is in draft [PR #288](https://github.com/e6qu/fun-with-pipes/pull/288),
 branch `service-dispatch-costs`, based on merged #287 (`f1e050e8`).
 
-**Next: inspect the service/HTTP comparison and WASI ownership results, preserve
-all original observations, then complete the final production gates.**
-The native semantic and partial-preparation tests pass on both Linux architectures
-in run `46573039609` at `bcb272b8`. Corrected measurements run at `83e03db3` in
-`46573575071`; contemporary C/Rust/Swift collection and its audits pass on both
-hosts, and reference/candidate comparisons are running. WASI/browser ownership
-run `46573713148` is also in progress. No performance gain is established yet.
+**Next: complete corrected WASI/browser checks, save the verified evidence, then
+run the final nine-job production matrix and complete-log/native-artifact audit.**
+Native semantic and partial-preparation tests pass on both Linux architectures
+in run `46573039609` at `bcb272b8`. Measurement run `46573575071` at `83e03db3`
+meets every large-service benefit target: 53–76% less time on ARM64 and 59–78%
+on AMD64. All forty RSS comparisons, managed-storage checks and all 64 compiler
+comparisons pass. One small AMD64 and four ARM64 HTTP time comparisons fail copy
+qualification, so combined performance acceptance remains open. Preserve these
+failures; do not rerun unchanged timing or claim HTTP non-regression on ARM64.
+The [readable result](measurements/service-dispatch-2026-12-01/README.md) also
+records fresh C/Rust/Swift ratios, workload differences and original failures.
+
+Export `46576801484` at `49b50474` successfully verifies all twelve original
+artifacts and reconstructs every saved decision. Its final single-file 95 MiB
+repository limit fails. Preserve all bytes by splitting the exact ZIP into
+hash-checked 64 MiB parts; five focused archive/corruption controls pass locally.
+The expanded plan also includes corrected WASI/browser run `46576052492` at
+`49b50474`, currently running. No performance observation is changed by export.
 
 The first WASI/browser run finds only the new instrumented long-list cases
 failing: 20,000 nodes exceed the physical observer's fixed 16,384 allocation

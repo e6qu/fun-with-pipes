@@ -3086,6 +3086,8 @@ impl Gen<'_> {
 
 /// Its definition: the runtime's generic loop (runtime/fwp_rt_prims.c),
 /// calling the function directly with the captured values first.
+// This formatter receives the independent typed operations selected above it.
+#[allow(clippy::too_many_arguments)]
 fn hof_def(
     i: usize,
     (sym, g, k): &(String, FuncId, usize),

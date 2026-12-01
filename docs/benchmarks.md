@@ -41,31 +41,34 @@ a complete iterative solve. [All #272 platform gates pass](measurements/structur
 ## Complete callback service
 
 Each call creates 4,096 messages containing 16 integers, delivers them and frees
-the service's data. The [current comparison](measurements/nested-resource-time-2026-11-10/README.md)
+the service's data. The [December 1 dispatch candidate](measurements/service-dispatch-2026-12-01/README.md)
 uses ordinary C owners, Rust `Rc`/`Weak`, Swift weak references and fwp channels.
-Full-delivery ratios qualify in both sessions per host:
+Full-delivery ratios qualify in both sessions per native Linux host:
 
 | Host | fwp / C time | fwp / Rust time | fwp / Swift time |
 |---|---:|---:|---:|
-| ARM64, Neoverse N2 | 16.70–16.78× | 14.35–14.41× | 4.32–4.34× |
-| AMD64, EPYC 7763 | 14.93–14.94× | 12.64–12.66× | 5.33–5.34× |
+| ARM64, Neoverse N2 | 6.46–6.47× | 5.55–5.57× | 1.64–1.67× |
+| AMD64, Xeon 6975P-C | 5.82–5.94× | 5.19–5.25× | 1.37–1.38× |
 
-The ratios include construction, delivery and cleanup; 4.32× means 332% extra
+The ratios include construction, delivery and cleanup; 1.64× means 64% extra
 time. Queue layouts and synchronization differ, so this is not an isolated ARC
 cost. It is a serial queued service, not network throughput or latency.
+The report names exact sources and settings; this candidate is still undergoing
+final platform validation in PR #288.
 
-Nested resource borrowing removes duplicate lifetime holds. Compared with the
-previous fwp compiler, 31/32 service comparisons qualify and meet their targets,
-using 16–21% less time. One cancellation comparison and one compiler-growth
-comparison are noisy. Heap requests and charged peak storage are unchanged;
-four ARM64 process-RSS comparisons miss the 5% limit. A [separate diagnostic](measurements/nested-resource-memory-2026-11-10/README.md)
-finds lower observed resident-page peaks but cannot explain the original misses.
-Snapshots do not replace whole-process high-water limits.
+Direct stopping traversal removes repeated loop-state and callback construction.
+Against merged #287, every large-service comparison meets the 25% benefit target,
+with 53–78% less total time across four modes and both architectures. One small
+AMD64 comparison and four ARM64 HTTP comparisons fail copy qualification; combined
+performance acceptance remains open. All observed memory limits and all 64
+compiler time/RSS comparisons pass. No HTTP speedup is claimed.
 
-[Earlier peer results](measurements/weak-callback-time-2026-11-09/README.md) and
-[CPU attribution](measurements/service-cpu-attribution-2026-11-10/README.md)
-retain their measured sources. CPU samples selected this optimization; they do
-not establish elapsed-time ratios. [How to read a CPU sample](terminology.md#cpu-samples-where-running-time-goes).
+[The previous nested-owner comparison](measurements/nested-resource-time-2026-11-10/README.md)
+and [earlier peer results](measurements/weak-callback-time-2026-11-09/README.md)
+retain their measured sources and original timing/RSS misses. Later results do
+not retroactively pass them. [CPU attribution](measurements/service-cpu-attribution-2026-11-10/README.md)
+selected the broader ownership work; samples do not establish elapsed-time ratios.
+[How to read a CPU sample](terminology.md#cpu-samples-where-running-time-goes).
 
 ## Sustained service load
 

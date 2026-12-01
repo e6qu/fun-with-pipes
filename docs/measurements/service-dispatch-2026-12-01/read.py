@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from dispatch_archive import materialize, verify_members
+from dispatch_archive import join_archive, materialize, verify_members
 from service_dispatch_review import review
 
 
@@ -51,17 +51,23 @@ def main():
             assert saved_artifact['kind'] == item['kind']
             assert saved_artifact['files']
     assert set(index['artifacts']) == expected_artifacts
-    with tempfile.TemporaryDirectory() as temporary, zipfile.ZipFile(here / 'reports.zip') as archive:
+    with tempfile.TemporaryDirectory() as temporary:
         scratch = Path(temporary)
-        verify_members(archive, index)
-        for key, artifact in index['artifacts'].items():
-            root = scratch / 'artifact'
-            materialize(archive, artifact['files'], root, scratch / 'blobs')
-            actual = review(root, artifact['source'], artifact['kind'], artifact['arch'])
-            assert actual == artifact['review'], key
-            shutil.rmtree(root)
-            print('Reconstructed:', key, flush=True)
+        join_archive(here, index['archive'], scratch / 'reports.zip')
+        with zipfile.ZipFile(scratch / 'reports.zip') as archive:
+            reconstruct(archive, index, scratch)
     print('All selected original bytes and saved decisions reconstruct; failures remain failures')
+
+
+def reconstruct(archive, index, scratch):
+    verify_members(archive, index)
+    for key, artifact in index['artifacts'].items():
+        root = scratch / 'artifact'
+        materialize(archive, artifact['files'], root, scratch / 'blobs')
+        actual = review(root, artifact['source'], artifact['kind'], artifact['arch'])
+        assert actual == artifact['review'], key
+        shutil.rmtree(root)
+        print('Reconstructed:', key, flush=True)
 
 
 if __name__ == '__main__':
