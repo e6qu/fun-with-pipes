@@ -35,7 +35,8 @@ sleep-step = fn state -> fn item ->
 
 replace-owner : WeakChannel[I64] -> Channel[I64] -> I64 -> Step[Channel[I64], Channel[I64]] ! {Async, State[List[Bool]]}
 replace-owner = fn weak -> fn state -> fn item ->
-    let noted = channel.upgrade weak | option.is-some | Cons | modify
+    let alive = channel.upgrade weak | option.is-some
+    in let noted = modify (Cons alive)
     in Again (channel.make 1)
 
 seed-lifetime : Channel[I64] -> List[Bool] ! {Async}

@@ -36,7 +36,7 @@ jobs:
         run: |
           mkdir dispatch-checks
           cargo fmt --check
-          cargo test --locked --test iteration_consumers stopping_fold -- --nocapture 2>&1 | tee dispatch-checks/stopping-fold.log
+          cargo test --locked --test iteration_consumers --test fold_unwind_ownership stopping_fold -- --nocapture 2>&1 | tee dispatch-checks/stopping-fold.log
       - name: Check library documentation and primitive ownership
         if: success() || failure()
         run: |

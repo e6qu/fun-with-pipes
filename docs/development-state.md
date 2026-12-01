@@ -6,8 +6,8 @@ explicitly requested one PR for implementation, tests, measurements and evidence
 The [frozen protocol](measurements/service-dispatch.md) defines the reference,
 selected direct early-stopping traversal, semantic obligations and stop rules.
 
-**Next: verify the direct traversal against the saved original library on native
-Linux ARM64/AMD64, then measure the complete service under the frozen protocol.**
+**Next: finish native correctness, including partial argument-preparation failure,
+and inspect the complete service comparison already running on both architectures.**
 Protocol and pending caller evidence were committed before production edits in
 `0e836a25`. The branch is `service-dispatch-costs`, based on merged #287,
 `f1e050e84844c8ae344c039a977178ad06e7cce1`. The entire project is in [PR #288](https://github.com/e6qu/fun-with-pipes/pull/288),
@@ -65,6 +65,20 @@ Standalone library documentation validation passed under the guard with no
 compiler build: `CARGO_MANIFEST_DIR="$PWD" rustc --edition=2021 --test
 tests/stdlib_doc.rs -o /tmp/fwp-dispatch-stdlib-doc`, then its single test
 (0.11 s CPU/0.37 s elapsed). The generated documentation is current.
+
+The scoped control repair and expanded tests were published at `cf8bfc39`, tagged
+`roadmap/service-dispatch-candidate-2026-12-01`. Correctness run `46571629725`
+finds a type error in the new weak-lifetime fixture before executing either
+implementation; use explicit `modify (Cons alive)` instead of its invalid pipe.
+Whole-service/peer/compiler run `46571634012` is building both exact compilers.
+
+Review also found that direct captured callbacks prepared captures and elements
+in separate spans. A later element-duplicate failure could leave earlier copied
+captures owned. The correction prepares the complete span atomically when both
+captures and elements need owners, then releases the former state owner. Integer
+captures keep their simpler path. A new native probe repeats normal and injected
+failure calls, checks original aliases and the exact live baseline, and requires
+a deliberately split preparation to fail. This repair is not yet runner-verified.
 
 A later commit attempt was stopped by the unchanged local guard when external
 builds reduced free space below 64 GiB. Removed only regenerable golangci-lint,

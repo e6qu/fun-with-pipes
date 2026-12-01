@@ -3094,6 +3094,7 @@ fn hof_def(
     fold_drop: Option<&str>,
     borrowed_step: bool,
     fresh_f64: bool,
+    complete_fold_arguments: bool,
 ) -> String {
     if sym == "array.fold" {
         // The selected callback has exactly two plain numeric parameters and
@@ -3200,7 +3201,24 @@ fn hof_def(
             .chain(["owner.value".to_string(), "OBJ(xs)->f[0]".to_string()])
             .collect::<Vec<_>>()
             .join(", ");
-        return format!("{} {{\n    /* Direct stopping fold: borrowed original inputs, owned current state. */\n{retain}    fwp_value_owner owner = {{z, {drop}}}; fwp_cleanup cleanup; fwp_value_protect(&owner, &cleanup);\n    for (;;) {{\n        FWP_TICK();\n        if (!xs) break;\n        V args[] = {{{args}}};\n        fwp_args{g}(args, 0, {k});\n        fwp_args{g}(args + {}, {}, 1);\n        owner.value = 0;\n        V step = fwp_owned_entry{g}(args);\n        int stop = fwp_tag(step) != 0;\n        owner.value = fwp_loop_payload(step, stop, {ops});\n        if (stop) break;\n        xs = OBJ(xs)->f[1];\n    }}\n    return fwp_value_finish(&owner, &cleanup);\n}}\n", hof_sig(i, sym, *k), k + 1, k + 1);
+        // A later element duplicate can fail after captures were duplicated.
+        // Prepare the whole span atomically when both need owners; only then
+        // release the old state owner. Plain captures need no such span.
+        let prepare = if complete_fold_arguments {
+            let release = if drop == "NULL" {
+                String::new()
+            } else {
+                format!("        {drop}(owner.value);\n")
+            };
+            format!("        fwp_args{g}(args, 0, {});\n{release}", k + 2)
+        } else {
+            format!(
+                "        fwp_args{g}(args, 0, {k});\n        fwp_args{g}(args + {}, {}, 1);\n",
+                k + 1,
+                k + 1
+            )
+        };
+        return format!("{} {{\n    /* Direct stopping fold: borrowed original inputs, owned current state. */\n{retain}    fwp_value_owner owner = {{z, {drop}}}; fwp_cleanup cleanup; fwp_value_protect(&owner, &cleanup);\n    for (;;) {{\n        FWP_TICK();\n        if (!xs) break;\n        V args[] = {{{args}}};\n{prepare}        owner.value = 0;\n        V step = fwp_owned_entry{g}(args);\n        int stop = fwp_tag(step) != 0;\n        owner.value = fwp_loop_payload(step, stop, {ops});\n        if (stop) break;\n        xs = OBJ(xs)->f[1];\n    }}\n    return fwp_value_finish(&owner, &cleanup);\n}}\n", hof_sig(i, sym, *k));
     }
     if sym == "fold" {
         let drop = fold_drop.expect("typed fold accumulator");
@@ -11152,6 +11170,15 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         };
         let fresh_f64 = hof.0 == "array.generate"
             && *prog.funcs[hof.1].ty.params(hof.2 + 1).1 == MT::con("std::F64");
+        let complete_fold_arguments = if hof.0 == "list._fold-until" {
+            let params = prog.funcs[hof.1].ty.params(hof.2 + 2).0;
+            params[..hof.2]
+                .iter()
+                .any(|ty| crate::rc::needs_rc(&prog.shapes, ty))
+                && crate::rc::needs_rc(&prog.shapes, params[hof.2 + 1])
+        } else {
+            false
+        };
         bodies.push_str(&hof_def(
             i,
             &hof,
@@ -11160,6 +11187,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
             fold_drop.as_deref(),
             borrowed_step.is_some(),
             fresh_f64,
+            complete_fold_arguments,
         ));
         bodies.push('\n');
         i += 1;
