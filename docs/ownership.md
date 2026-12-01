@@ -217,9 +217,10 @@ release the current state through the existing cleanup mechanism.
 [The dispatch report](measurements/service-dispatch-2026-12-01/README.md) records
 native raw/optimized-interpreter and O1/O2 comparisons with the original library,
 shared-payload cases, deliberate missing-release controls and repeated partial
-preparation failures. Both native hosts pass these focused checks. WASI/browser
-and final platform delivery are still being verified for this PR; this section
-does not claim completed cross-platform support for the new path.
+preparation failures. Both native hosts pass these focused checks. The fixed-size 4,096-item
+WASI/browser probe passes under Node with JSPI and Asyncify, at O1/O2 on both
+native hosts; native tests retain the 20,000-item case. Final platform delivery
+is still being verified for this PR; no other browser engine is implied.
 
 ### Array construction and sorting
 

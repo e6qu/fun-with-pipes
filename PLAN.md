@@ -63,10 +63,14 @@ performance milestone. Working-memory gains and runtime tradeoffs must be explic
 The user selected [one substantial service-dispatch project](docs/measurements/service-dispatch.md)
 with a 25% whole-service time target. Existing generated code shows repeated
 structural state and callback construction around early-stopping list traversal.
-Implement, verify and measure a direct traversal in one PR, including the pending
-lookup evidence. Stop an unsuccessful candidate rather than turn the work into
-another sequence of micro-optimization investigations. Historical acceptance
-below is preserved; it is not the next-action queue.
+The [measured direct traversal](docs/measurements/service-dispatch-2026-12-01/README.md)
+passes every large-service benefit comparison with 53–78% less total time.
+Five smaller/HTTP comparisons remain noisy; combined performance acceptance is
+open, with all original failures preserved. Complete the same PR's corrected
+WASI/browser checks, evidence export and final production gates. Do not turn
+those inconclusive comparisons into another sequence of micro-optimization
+investigations. Historical acceptance below is preserved; it is not the
+next-action queue.
 
 #270–272 deliver fresh-array stores, captured-map ownership and known callbacks;
 original noisy or unmet milestone 1–3 timing acceptance remains open. #273 and

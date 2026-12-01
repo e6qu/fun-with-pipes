@@ -82,6 +82,8 @@ jobs:
         run: python3 docs/measurements/runtime-helper-census-2026-11-30/read.py
       - name: Reconstruct native lookup caller census and ordinary assembly
         run: python3 docs/measurements/lookup-callers-2026-11-30/read.py
+      - name: Reconstruct complete dispatch results and preserve failed comparisons
+        run: python3 docs/measurements/service-dispatch-2026-12-01/read.py
       - name: Reconstruct remaining child-cleanup checks without running workloads
         run: python3 docs/measurements/child-cleanup-census-2026-11-30/read.py
       - name: Reconstruct rejected child-cleanup comparison and original failures

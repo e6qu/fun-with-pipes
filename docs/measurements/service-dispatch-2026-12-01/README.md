@@ -65,6 +65,23 @@ ratios range from 0.957–0.999 on ARM64 and 0.893–1.015 on AMD64 across servi
 cases; these observations are separate from managed storage. Peer allocation
 and live-storage counts are not measured by this fwp-specific observer.
 
+## Compiler and native-code costs
+
+The 64 accepted compiler comparisons time fwp's C emission separately from GCC.
+The following are single recorded GCC compile/link observations, not qualified
+speedup claims. Each cell shows previous → candidate.
+
+| Host / application | GCC compile + link | Peak GCC RSS (KiB) | Native text bytes | Largest reported function frame (bytes) |
+|---|---:|---:|---:|---:|
+| ARM64 service | 2.088 → 2.105 s | 119,452 → 115,344 | 92,851 → 85,979 | 2,784 → 960 |
+| AMD64 service | 1.692 → 1.698 s | 111,412 → 108,832 | 99,836 → 89,228 | 3,328 → 1,104 |
+| ARM64 HTTP | 30.750 → 31.080 s | 478,980 → 477,844 | 1,379,058 → 1,379,058 | 66,768 → 66,768 |
+| AMD64 HTTP | 22.839 → 22.755 s | 470,076 → 471,568 | 1,486,643 → 1,486,643 | 66,816 → 66,816 |
+
+Function frames come from GCC's stack-usage files; they are not total call-stack
+high-water measurements. Generated source, ordinary assembly and all raw resource
+records are saved. HTTP's unchanged text size does not override its noisy timings.
+
 ## C, Rust and Swift
 
 Fresh full-delivery comparisons use the same 4,096 messages and include
@@ -96,10 +113,22 @@ O1/O2, including shared payloads, aliases, effects, early stopping, eager traps,
 weak seed lifetime, suspension and cancellation. Deliberately broken cleanup
 must be detected. Initial WASI/browser ordinary programs pass; its instrumented
 20,000-item case exceeds the test observer's fixed 16,384 slots. The revised
-4,096-item probe is being checked; native 20,000-item coverage is preserved.
-Final production-platform delivery remains in progress in PR #288.
+4,096-item probe passes in both WASI and browser execution, with JSPI and
+Asyncify, at O1/O2 on both native runner architectures in
+[46576052492](https://github.com/e6qu/fun-with-pipes/actions/runs/46576052492).
+Native 20,000-item coverage is preserved. Both complete WASI ownership suites
+pass (32 tests per host); this establishes the tested Node-based execution,
+not untested browser engines. Final production-platform delivery remains in
+progress in PR #288.
 
 ## Saved observations
+
+[Export 46577597063](https://github.com/e6qu/fun-with-pipes/actions/runs/46577597063)
+verifies seven original runs and fourteen artifacts, including unsuccessful
+attempts, and reconstructs every saved decision. `export.json` records its
+source, complete log and original artifact digest. The initial export also
+reconstructed all measurements but exceeded the single-file repository limit;
+its log and receipt remain saved. Splitting the archive changes no observation.
 
 `runs.json` identifies every executed correctness, measurement and WebAssembly
 run selected for preservation, including unsuccessful attempts. The exporter

@@ -4,11 +4,11 @@ Updated 2026-12-01. **Current work: one substantial whole-service dispatch PR.**
 The user approved one project covering implementation, tests, measurements and
 saved evidence, with at least 25% less complete service time as the target.
 The [frozen protocol](measurements/service-dispatch.md) defines the reference,
-semantic obligations and stop rules. Everything is in draft [PR #288](https://github.com/e6qu/fun-with-pipes/pull/288),
+semantic obligations and stop rules. Everything is in [PR #288](https://github.com/e6qu/fun-with-pipes/pull/288),
 branch `service-dispatch-costs`, based on merged #287 (`f1e050e8`).
 
-**Next: complete corrected WASI/browser checks, save the verified evidence, then
-run the final nine-job production matrix and complete-log/native-artifact audit.**
+**Next: save the verified evidence and complete the final nine-job production
+matrix, documentation and complete-log/native-artifact audit in PR #288.**
 Native semantic and partial-preparation tests pass on both Linux architectures
 in run `46573039609` at `bcb272b8`. Measurement run `46573575071` at `83e03db3`
 meets every large-service benefit target: 53–76% less time on ARM64 and 59–78%
@@ -24,14 +24,27 @@ artifacts and reconstructs every saved decision. Its final single-file 95 MiB
 repository limit fails. Preserve all bytes by splitting the exact ZIP into
 hash-checked 64 MiB parts; five focused archive/corruption controls pass locally.
 The expanded plan also includes corrected WASI/browser run `46576052492` at
-`49b50474`, currently running. No performance observation is changed by export.
+`49b50474`, now passing on both architectures (32 tests per host). Export
+`46577597063` at `8af3a6f6` includes both failed and corrected WebAssembly runs.
+The final export passes: seven original runs and fourteen artifacts reconstruct.
+Artifact `15452938859` is 123,294,580 bytes, SHA256
+`604331ea6c250400d457fdf2c49cd29d0efac9db4e2d4f52e50f04b9e43d824f`.
+The saved ZIP contains 124,184,306 bytes in two hash-checked parts. Complete
+original and export logs, metadata and source identities accompany the files.
+Guarded download passed (0.64 s CPU/31.11 s elapsed); bounded retention/hash
+verification passed (0.24 s CPU/0.48 s elapsed). Full reconstruction passed on
+the runner; the documentation gate now repeats it from the committed parts.
+No performance observation is changed by export.
 
 The first WASI/browser run finds only the new instrumented long-list cases
 failing: 20,000 nodes exceed the physical observer's fixed 16,384 allocation
 slots; its exit runs the final live-allocation check before program completion.
 All ordinary variants pass. The probe now uses 4,096 items on WASI/browser with
 the same reference oracle; native long-list coverage remains 20,000. No runtime
-or observer resource limit is raised. Revalidate on both runner architectures.
+or observer resource limit is raised. Both corrected native-host runs pass,
+including ordinary/measured/omitted-shutdown/missing-Step variants at O1/O2,
+WASI/browser, JSPI/Asyncify. Complete logs `142398708587` and `142398708615`
+confirm the passing suites.
 Complete native passing logs `142388607749` and `142388607807` confirm both new
 tests and library documentation pass without unexpected diagnostics.
 
@@ -71,6 +84,12 @@ round-trip/corruption controls and compiler controls pass together with help
 and whitespace checks (0.16 s CPU/0.47 s elapsed). These checks do not substitute
 for native gates. Caller evidence reconstruction passes on documentation runners
 `46570585575` and `46571595008`.
+
+Final local inventory, roadmap, formatting and whitespace checks pass under the
+guard (1.33 s CPU/4.55 s elapsed). The first inventory invocation omitted its
+required baseline/output arguments and exited before doing work; the corrected
+command uses `tests/fixtures/primitive-inventory-baseline.json` and writes only
+`/tmp/fwp-dispatch-final-inventory.json`. No full local build or benchmark ran.
 
 Root-only ignore entries cover generated `dispatch-*` directories; source and
 permanent reports under `docs` remain trackable. A guarded commit was stopped
