@@ -1,103 +1,69 @@
 # Current work
 
 Updated 2026-12-01. **Current work: one substantial whole-service dispatch PR.**
-The user approved a project targeting at least 25% less whole-service time and
-explicitly requested one PR for implementation, tests, measurements and evidence.
+The user approved one project covering implementation, tests, measurements and
+saved evidence, with at least 25% less complete service time as the target.
 The [frozen protocol](measurements/service-dispatch.md) defines the reference,
-selected direct early-stopping traversal, semantic obligations and stop rules.
+semantic obligations and stop rules. Everything is in draft [PR #288](https://github.com/e6qu/fun-with-pipes/pull/288),
+branch `service-dispatch-costs`, based on merged #287 (`f1e050e8`).
 
-**Next: finish native correctness, including partial argument-preparation failure,
-and inspect the complete service comparison already running on both architectures.**
-Protocol and pending caller evidence were committed before production edits in
-`0e836a25`. The branch is `service-dispatch-costs`, based on merged #287,
-`f1e050e84844c8ae344c039a977178ad06e7cce1`. The entire project is in [PR #288](https://github.com/e6qu/fun-with-pipes/pull/288),
-currently a draft while correctness and performance checks are completed.
+**Next: inspect the service/HTTP comparison and WASI ownership results, preserve
+all original observations, then complete the final production gates.**
+The native semantic and partial-preparation tests pass on both Linux architectures
+in run `46573039609` at `bcb272b8`. Corrected measurements run at `83e03db3` in
+`46573575071`; contemporary C/Rust/Swift collection and its audits pass on both
+hosts, and reference/candidate comparisons are running. WASI/browser ownership
+run `46573713148` is also in progress. No performance gain is established yet.
 
-The first candidate adds internal `list._fold-until`, direct known callbacks,
+The implementation adds internal `list._fold-until`, direct known callbacks,
 interpreter support and an explicit borrowed-input/owned-result contract. The
 original callback, seed and list stay alive throughout traversal. Current state
 is separately owned and protected through failure/cancellation. Tests compare
 against the old library, including shared Steps, aliases, effects, early stop,
-eager failures, overflow and a deliberate missing release. These changes have
-not yet passed compiler or runtime checks; they are not verified support or a
-performance result. Full compilation, tests and measurements run on GitHub.
+eager failures, overflow, unknown callbacks, suspension, weak seed lifetime and
+cancellation. Deliberate missing releases and incomplete argument preparation
+must fail their allocation/alias checks. Captured resource arguments are prepared
+atomically so a later duplicate failure releases earlier copies.
 
-Local guarded checks passed: `cargo fmt --all` (1.04 s CPU/2.03 s elapsed),
-and whitespace, primitive inventory and roadmap checks together (0.42 s/3.33 s).
-The inventory verifies 398 declarations, 388 symbols and zero unreviewed runtime
-contracts. These checks do not establish native correctness.
+Original unsuccessful runs remain part of the evidence plan:
+- `46570445594` at `563c53a3`: a deliberate-fault text marker matched two helpers;
+  scope it to the Step payload helper. The production comparison had passed up
+  to that test error.
+- `46571629725` at `cf8bfc39`: the new weak-lifetime fixture had an invalid pipe;
+  corrected to explicit `modify (Cons alive)` before native execution.
+- `46571634012` at `cf8bfc39`: peer collection rejected the new tag prefix before
+  any service timing. Independent compiler sessions continued, including an
+  AMD64 session-1 `generic-128` comparison that did not meet acceptance. Keep
+  every original result; later measurements do not retroactively pass it.
+- `46569320304` was superseded while queued and established no support.
 
-Earlier acceptance results remain historical facts; no threshold has been relaxed
-or retroactively passed. The one PR includes the previously saved caller evidence.
+The evidence exporter preserves complete logs and exact native artifact files,
+including unsuccessful runs. Identical files share one stored copy; readers
+restore and hash-check the original bytes without executing saved binaries.
+Large export/reconstruction and all compiler builds run on GitHub runners.
 
-Focused two-architecture check run `46569320304` was submitted at candidate
-`42d9f663`; both jobs remained queued while measurement tooling was prepared.
-Run `46569320304` was superseded while still queued by `46570445594` at
-`563c53a3`. The expanded candidate also tests unknown callbacks, suspension and cancellation,
-and saves its native probe artifacts. Six service-decision controls and six
-compiler-cost controls pass locally under the guard. Combined formatting,
-controls and roadmap validation passed (1.83 s CPU/6.13 s elapsed).
+Focused local checks use `python3 scripts/local-guard.py`. Formatting, primitive
+inventory (398 declarations, 388 symbols, zero unreviewed contracts), roadmap,
+six service-decision controls, six compiler-cost controls and four existing
+timing controls pass. Standalone generated-library documentation validation
+passes without a compiler build (0.11 s CPU/0.37 s elapsed). Four archive
+round-trip/corruption controls and compiler controls pass together with help
+and whitespace checks (0.16 s CPU/0.47 s elapsed). These checks do not substitute
+for native gates. Caller evidence reconstruction passes on documentation runners
+`46570585575` and `46571595008`.
 
-The native measurement workflow now builds reference and candidate independently,
-checks unchanged application fixtures, records ordinary balanced service/HTTP
-sessions and separate ownership observations, and reconstructs decisions from
-saved raw outputs. It includes contemporary C/Rust/Swift peers and all sixteen
-compiler inputs. None of these performance measurements has run yet.
+Root-only ignore entries cover generated `dispatch-*` directories; source and
+permanent reports under `docs` remain trackable. A guarded commit was stopped
+when external builds reduced free disk below 64 GiB. Under existing cleanup
+authorization, only regenerable golangci-lint, Miri, pnpm, pre-commit and GitHub
+response caches were removed. Active external builds, source and all measurement
+evidence were preserved. Free space recovered to 66.39 GiB before retrying.
 
-To free runner capacity, duplicate post-merge run `46564451105` was cancelled
-after re-verifying identical merged/tested trees and all nine passing gates at
-`0e8ce15a`. The stale October run `38888712709` has no unfinished jobs; GitHub
-rejected its cancellation with HTTP 409 because it is not actually running.
-
-Native ARM compilation at `563c53a3` passes. The old implementation passes native
-O1/O2 comparison and the direct traversal passes O1, including the allocation
-ledger, before the deliberate-leak test fails because its text marker matched
-two helpers. The fix scopes the injection to `fwp_loop_payload`; it does not
-change production code. Full log: `/tmp/fwp-dispatch-first-arm.log`. Native
-artifact `15451055384`, 781,014 bytes, SHA256
-`13933636f1228700e49cace2ddbd65c106f3bd9f3d158199536efba9ce1eb404`, was downloaded
-under the guard (0.05 s CPU/2.04 s elapsed). The complete expanded suite still
-requires a passing run. The new cases observe weak seed lifetime and an unknown
-resource-bearing callback; WASI/browser ownership tests also compare this
-fixture against the original raw interpreter and inject a missing Step release.
-
-Standalone library documentation validation passed under the guard with no
-compiler build: `CARGO_MANIFEST_DIR="$PWD" rustc --edition=2021 --test
-tests/stdlib_doc.rs -o /tmp/fwp-dispatch-stdlib-doc`, then its single test
-(0.11 s CPU/0.37 s elapsed). The generated documentation is current.
-
-The scoped control repair and expanded tests were published at `cf8bfc39`, tagged
-`roadmap/service-dispatch-candidate-2026-12-01`. Correctness run `46571629725`
-finds a type error in the new weak-lifetime fixture before executing either
-implementation; use explicit `modify (Cons alive)` instead of its invalid pipe.
-Whole-service/peer/compiler run `46571634012` is building both exact compilers.
-
-Review also found that direct captured callbacks prepared captures and elements
-in separate spans. A later element-duplicate failure could leave earlier copied
-captures owned. The correction prepares the complete span atomically when both
-captures and elements need owners, then releases the former state owner. Integer
-captures keep their simpler path. A new native probe repeats normal and injected
-failure calls, checks original aliases and the exact live baseline, and requires
-a deliberately split preparation to fail. This repair is not yet runner-verified.
-
-The capture cleanup repair is committed at `bcb272b8`; correctness run
-`46573039609` includes both semantic comparisons and the new partial-preparation
-probe. Initial measurement run `46571634012` fails at peer collection and
-continues its independent compiler checks. The peer collector's tag whitelist
-omits this project's new prefix; extend it to `roadmap/service-dispatch-` while
-retaining exact tag/head equality. Its frozen timing and acceptance logic are
-unchanged. Four existing timing controls and six service-decision controls pass
-under the local guard (0.03 s CPU/0.25 s elapsed).
-
-Root-only ignore entries now cover the new generated `dispatch-*` measurement
-directories. `git check-ignore --no-index` verifies all eight output groups;
-source files and permanent reports under `docs` remain trackable.
-
-A later commit attempt was stopped by the unchanged local guard when external
-builds reduced free space below 64 GiB. Removed only regenerable golangci-lint,
-Miri, pnpm, pre-commit and GitHub response caches under the user's cleanup
-authorization. Active external builds, source and all measurement evidence were
-preserved. Free space recovered to 66.39 GiB before retrying guarded work.
+Earlier acceptance results remain historical facts; no threshold is relaxed or
+retroactively passed. The same PR includes pending caller evidence committed
+with the protocol in `0e836a25`, before production edits. The complete nine-job
+production matrix, documentation and complete-log/native-artifact audit remain
+required at the final head before delivery.
 
 ## Merged collector and remaining acceptance
 

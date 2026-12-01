@@ -65,6 +65,7 @@ jobs:
           python3 scripts/test-nested-resource-timing.py
           python3 scripts/test-compiler-build-comparison.py
           python3 scripts/test-service-dispatch.py
+          python3 scripts/test-dispatch-archive.py
       - name: Retained scalar Swift closure allocation reports
         run: |
           python3 scripts/test-swift-closure-records.py
