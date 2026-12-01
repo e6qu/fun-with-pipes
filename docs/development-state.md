@@ -1,111 +1,66 @@
 # Current work
 
-Updated 2026-11-30. **Current work: retain and deliver the bounded runtime-helper
-census.** Branch: `runtime-helper-census`. The [native result](measurements/runtime-helper-census-2026-11-30/README.md)
-passes on Linux ARM64/AMD64: sixty service/HTTP cases and sixteen fault controls.
-Each complete service case frees weak metadata once; HTTP never invokes this
-helper. No runtime optimization or elapsed-time benefit is claimed.
+Updated 2026-11-30. **Current work: attribute the larger remaining reference-count
+lookup costs before selecting another optimization.** Branch:
+`lookup-callsite-attribution`, based on merged #286, `061a61ef93b0d29368f0c86b8c97711d8f98d780`.
+Local main is synchronized. Production code remains unchanged.
 
-**Next: publish this batch and finish its exact-head gates.** Established
-read-only export [46472377562](https://github.com/e6qu/fun-with-pipes/actions/runs/46472377562),
-job `142037407798`, passes at `f615eb267b1b466daa2e3e7699b0e32ffd9c2aac`.
-It verifies both original native archives and the filtered text. The export is
-retained with ordinary assembly excerpts, original metadata and complete logs.
-The nine production jobs, documentation reconstruction and complete-log/native
-artifact audit remain required before merge. Standing authorization covers
-publication, fixes and squash merge.
+**Next: collect and independently reconstruct the frozen caller census on native
+Linux ARM64/AMD64.** Protocol commit `8f3599f2` precedes implementation. The
+observer inventories all twelve service and nineteen HTTP direct callers,
+classifies five returned-slot states, and reconciles every event with the global
+counter. Five caller controls complement the four existing global controls.
+Production compiler/runtime/library sources are unchanged. No native results or
+performance claim exists yet.
 
-## Current result and scope
+Focused checks passed serially under `python3 scripts/local-guard.py`:
+`python3 scripts/test-lookup-callers.py` (7 tests, 1.20 s CPU/2.40 s elapsed),
+`python3 scripts/test-runtime-helper-lookups.py` (5 tests, 0.12 s/0.25 s), and
+`python3 scripts/test-reference-count-lookups.py` (8 tests, 0.11 s/0.25 s).
+The first caller-test run caught a declaration-format mismatch in an assertion;
+that assertion was corrected and the full focused file passed. Whitespace checks
+pass. Native compilation, fault execution and evidence reconstruction are still
+required; local tests alone do not establish native support.
 
-The [protocol](measurements/runtime-helper-lookups.md) was frozen at `b4ed7d0d`
-before implementation. Collector `a6df5fe129888dfd387c4297a4e7437ace0d6b21`, tag
-`roadmap/count-lookups-runtime-helper-2026-11-30`, runs against merged #285,
-`cf9863c4710057011672f448417a7406c5112614`, with identical compiler, runtime,
-library and application source. [Run 46459949620](https://github.com/e6qu/fun-with-pipes/actions/runs/46459949620)
-passes ARM64 job `141993119895` and AMD64 job `141993120487`, including independent
-reconstruction. O1/O2 service counts agree on both hosts.
-Guarded complete-log review covers 755,462 ARM64 bytes and 756,000 AMD64 bytes
-(0.17 s CPU, 3.98 s elapsed). No unexpected diagnostics appear; each log's sole
-failure-pattern match is the printed dependency-retry script text.
+## Latest delivery
 
-The helper makes 12,289 calls in large delivery/cancellation/expiration cases,
-but only one final recheck; the error case makes 8,195 calls and one recheck.
-Final rechecks are 0.000119–0.000220% of large-service logical lookups. All HTTP
-helper counters are zero. Generated-parent counts do not establish helper-internal
-execution counts. A weak-metadata final-free optimization is not selected.
-Future investigation must address more substantial remaining lookup work from
-executed attribution and ordinary code; unchanged timing reruns are not new work.
+[PR #286](https://github.com/e6qu/fun-with-pipes/pull/286) is squash-merged.
+All nine exact-head production gates, documentation and complete-log/native
+artifact audit pass. [Delivery receipts](development-receipts-2026-11-30.md#pr-286-delivery)
+record the exact sources, equal trees, artifact hash and native coverage.
+The two interrupted macOS jobs reran successfully; original cancellation records
+and the Intel log remain preserved. No test or acceptance limit was relaxed.
 
-The observer counts entry/final lookup deltas, shared and final releases,
-live/expired targets and physical-release confirmation. Native controls cover
-null input, live/expired actual channels, wide counts, repeated reuse, extra
-lookups, omitted observer events and omitted physical release. New broken
-helper variants fail with status 82 before application execution; the known
-control restores storage and reproduces unperturbed application observations.
+The [helper census](measurements/runtime-helper-census-2026-11-30/README.md)
+passes sixty service/HTTP cases and sixteen controls on native Linux ARM64/AMD64.
+Each complete service case performs one final weak-metadata recheck; HTTP has
+none. That is only 0.000119–0.000220% of large-service logical lookups. The result
+does not justify a final-free optimization and establishes no elapsed-time gain.
+The permanent reader reconstructs observations and ordinary-assembly excerpts
+on GitHub. Compiler/runtime/library code remains identical to #284.
 
-The PR also adds a permanent evidence reader, ordinary-assembly excerpts checked
-against the retained full disassembly, a documentation gate and an
-ignore rule for `/resource-value-review/`. No production source changes are made.
+## Validation and local resources
 
-## Validation and resource handling
+The final audit is [46514065197](https://github.com/e6qu/fun-with-pipes/actions/runs/46514065197),
+job `142184808076`, at tested head `0905f4cf2e806e1817680adb182910147b13ff31`.
+It verifies all ten reports with `issues-all.json == []`. Guarded bounded
+artifact hash/CRC/source/coverage checks pass (0.18 s CPU, 3.29 s elapsed).
+All ten complete gate logs were reviewed: 3,599,165 bytes, no unexpected
+diagnostics. Full builds and artifact reconstruction ran on GitHub.
 
-Focused local checks run serially through `python3 scripts/local-guard.py`:
+The local guard stopped post-merge synchronization when external disk use took
+free space below 64 GiB. Workloads remained stopped; no limits were changed and
+no historical temporary evidence was deleted. GitHub independently confirmed
+tested/merged tree equality and the one-line, empty-body squash message. After
+free space recovered, the unchanged guard passed local verification and main
+synchronization (0.00 s CPU, 0.13 s elapsed). The fetch had passed earlier
+(1.09 s CPU, 3.00 s elapsed). Duplicate post-merge runs were cancelled only after
+tree equality was verified. Existing worktrees, stash and backup are preserved.
 
-- `python3 scripts/test-runtime-helper-lookups.py`: five controls pass
-  (0.10 s CPU, 0.25 s elapsed), including the new ordinary-assembly selector.
-- `python3 scripts/test-reference-count-lookups.py`: eight historical controls
-  pass (0.11 s CPU, 0.25 s elapsed).
-- `actionlint .github/workflows/numerics.yml .github/workflows/reference-count-lookups.yml .github/workflows/roadmap.yml`:
-  final workflow scope passes (3.39 s CPU, 6.83 s elapsed). The unused
-  write-enabled retention workflow is removed.
-- `python3 scripts/check-roadmap.py`: the prepared report passes 497 link sets,
-  106 immutable records and eight steps (0.41 s CPU, 3.14 s elapsed); retained
-  evidence still needs the final documentation audit after publication.
-- `git diff --check`: passes (0.00 s CPU, 0.13 s elapsed). Four changed Python
-  collector/reader files parse (0.00 s CPU, 0.13 s elapsed).
-- `git diff --exit-code cf9863c4 -- src runtime lib tests/fixtures/weak_callback_service.fwp examples/server/api.fwp`:
-  production/compiler/application equality passes (0.00 s CPU, 0.01 s elapsed).
-- Guarded equality against #285 for `numerics.yml`, `resource-value-review.yml`
-  and `export-resource-value-evidence.py` passes (0.00 s CPU, 0.13 s elapsed).
-  The final export dispatch uses that unchanged workflow path; queued export
-  `46470042455` from the earlier workflow graph was superseded without execution.
-- Guarded `git check-ignore --no-index` probes confirm generated export/census
-  outputs are ignored and retained reports/source are trackable (0.00 s CPU,
-  0.13 s elapsed).
-
-All builds, native collection and complete reconstruction stay on GitHub. Local
-free space temporarily fell below 64 GiB; checks and large downloads stopped.
-Only redundant #285 temporary archives were removed. When free space recovered,
-focused checks resumed under the unchanged guard. No limits were raised.
-The generated target directory contains no build output.
-
-HTTPS publication rejected workflow changes because its credential lacks workflow
-scope. Publication succeeds with the existing verified `e6qu` SSH identity,
-without credential/configuration changes. Earlier queued retention alternatives
-were cancelled before execution; the temporary write-enabled workflow and direct
-manual export trigger are removed. The established export subsequently passed,
-so retaining larger original archives was unnecessary. Direct export
-`46473776808` also passed; no census was rerun. Only the established export is
-retained. Cancellation of the already-completed export changed nothing.
-
-Guarded retention checks export artifact `15405667997` (14,304,540 bytes,
-SHA256 `71225440ff46264db118cfba25043506dde52090839c6ab552866d788267c7ce`)
-and selects ordinary assembly (1.16 s CPU, 8.20 s elapsed). Selected assembly
-inspection passes (0.00 s CPU, 0.13 s elapsed): both service binaries include
-a standalone helper and inlined helper scopes; neither HTTP binary includes
-a matching helper/wrapper/debug scope. These are code-presence observations,
-not execution counts or elapsed-time measurements. Full permanent reconstruction
-remains a final documentation CI gate.
-
-## Preceding delivery
-
-[PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) merged as `cf9863c4`.
-All nine exact-head production jobs, documentation and complete-log/native-artifact
-audit pass with identical tested/merged trees; [receipts](development-receipts-2026-11-30.md#pr-285-delivery)
-retain identities and preservation checks. Its structural optimization is
-rejected and removed: ARM64 HTTP frames grow and the cross-host benefit rule
-fails. Original setup failures, noisy comparisons and all saved evidence remain.
-Shipping compiler/runtime/library source still matches #284, `5d29fd7b`.
+The receipt-only handoff passes `python3 scripts/check-roadmap.py` under the
+local guard, including the newly retained interruption record. Whitespace checks
+also pass. These documentation changes are separate from the verified production
+head and do not represent another optimization.
 
 ## Roadmap status
 
@@ -118,7 +73,7 @@ Shipping compiler/runtime/library source still matches #284, `5d29fd7b`.
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 rejected-extension evidence and cleanup controls; all gates | Four original RSS limits; deliver the bounded weak-helper census before further selection |
+| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; all gates | Four original RSS limits; attribute larger remaining lookup costs before further selection |
 
 The [416 corrected memory executions](measurements/charged-memory-2026-11-28/README.md)
 qualify coarse calibration but fail fine calibration. No service host/case
@@ -127,7 +82,7 @@ Do not keep changing that observer to seek qualification.
 
 ## Historical receipts and preservation
 
-[The latest receipts](development-receipts-2026-11-30.md) preserve #283–285
+[The latest receipts](development-receipts-2026-11-30.md) preserve #283–286
 preparation and delivery. [Earlier receipts](development-receipts-2026-11-29.md)
 retain #281–282; [November 28 receipts](development-receipts-2026-11-28.md)
 retain #277–280. Old next actions are historical; this file is the live handoff.

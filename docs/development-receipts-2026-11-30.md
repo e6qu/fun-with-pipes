@@ -3,6 +3,52 @@
 This file preserves the preceding handoff as historical evidence. Its old next
 actions are superseded by [the live handoff](development-state.md).
 
+## PR 286 delivery
+
+[PR #286](https://github.com/e6qu/fun-with-pipes/pull/286) squash-merged at
+2026-11-30T21:23:31Z as `061a61ef93b0d29368f0c86b8c97711d8f98d780`.
+Tested head `0905f4cf2e806e1817680adb182910147b13ff31` and the merge have tree
+`8fba9c95d243c952e40702ef47398e9fc32b1db2`. The actual one-line subject is
+`Measure weak-metadata cleanup and retain native census evidence`, with no body.
+The [native census and retained evidence](measurements/runtime-helper-census-2026-11-30/README.md)
+rule out a weak-metadata final-free optimization for these workloads; no runtime
+change or elapsed-time benefit is claimed.
+
+All nine production jobs pass in [46480742014](https://github.com/e6qu/fun-with-pipes/actions/runs/46480742014),
+final attempt 2. Seven results carry forward from attempt 1. Regular Intel macOS
+`142135176862` and ARM macOS ownership `142135177341` reran successfully after
+the [original interruptions](measurements/runtime-helper-delivery-2026-11-30/README.md).
+No assertion failure was found in the cancelled Intel log; subsequent uploads
+had DNS errors. ARM ownership never acquired a runner. Original records remain
+retained; no skipped execution is counted as native support.
+
+[Documentation 46480741233](https://github.com/e6qu/fun-with-pipes/actions/runs/46480741233),
+job `142067046549`, passes at the exact head, including permanent reconstruction
+of all sixty census cases, sixteen controls and ordinary assembly excerpts.
+Before merge, [audit 46514065197](https://github.com/e6qu/fun-with-pipes/actions/runs/46514065197),
+job `142184808076`, verifies all ten reports with `issues-all.json == []`.
+Each Linux host has 257 retained target logs, regular macOS 131, ownership macOS
+126 and Windows 57; each Windows job's 155 started targets match successful
+retained results. Benchmark and documentation complete logs are included.
+
+Audit artifact `15424087829` is 1,205,388 bytes, SHA256
+`5fde382d6ffbbce707255d5438f5636506bc85b530a5299301bc3abeea14d204`.
+Guarded bounded size/hash/CRC, all ten source/log/coverage receipts and the empty
+issue list pass (0.18 s CPU, 3.29 s elapsed). Full artifact reconstruction ran on
+GitHub. Complete review of all ten job logs covers 3,599,165 bytes and finds no
+unexpected diagnostics (1.14/0.13/0.13 s CPU; 20.32/2.27/2.58 s elapsed).
+
+Guarded fetch passes (1.09 s CPU, 3.00 s elapsed). Synchronization then stopped
+when free disk fell below 64 GiB; GitHub independently verified tree equality
+and the actual one-line message. No limits changed and no historical temporary
+evidence was deleted. After free space recovered, the same guard passed local
+merge/preservation verification and main synchronization (0.00 s CPU, 0.13 s
+elapsed). Stash `451bbf713d451f2d62d80fd7676839404875846a`, backup
+`540b0682408d751afb6e439d58a3b887bdcba373` and other worktrees remain preserved.
+Duplicate post-merge runs `46516248092` and `46516247199` were cancelled only after
+tested/merged tree equality was established; they supply no gate evidence.
+The next work branch is `lookup-callsite-attribution`.
+
 ## PR 285 delivery
 
 The user merged [PR #285](https://github.com/e6qu/fun-with-pipes/pull/285) at

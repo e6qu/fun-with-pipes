@@ -10,6 +10,7 @@ from reference_count_lookups import (CHILD_CLEANUP_BASELINE, CONTROL, PROFILE_SO
                                      child_cleanup_candidates, decode, instrument, select,
                                      summarize, verify_control)
 import runtime_helper_lookups as helpers
+import lookup_callers as callers
 from weak_callback_service import CASES, replace_once, unique_fields
 from weak_callback_source import boundary
 from weak_callback_timing import decode_output
@@ -17,7 +18,7 @@ from weak_callback_timing import decode_output
 TEXT_SUFFIXES = {'.json', '.jsonl', '.c', '.h', '.txt', '.su', '.bin'}
 
 
-def check_generated_source(folder, row, helper_census=False):
+def check_generated_source(folder, row, helper_census=False, caller_census=False):
     """Reconstruct the exact source, including the deliberate fault controls."""
     app, variant = row['application'], row['variant']
     original = (folder / (app + '-original.c')).read_text()
@@ -33,6 +34,8 @@ def check_generated_source(folder, row, helper_census=False):
             expected = replace_once(expected, '    fwp_rc_free_obj(output);', '')
         if helper_census:
             expected = helpers.instrument(expected, app, variant)
+        if caller_census and variant in ('observed', *callers.VARIANTS):
+            expected = callers.instrument(expected, app, variant)
     binary = folder / row['path']
     source = binary.parent / 'factory.c' if app == 'service' else binary.with_suffix('.c')
     assert source.read_text() == expected, 'generated census source changed: ' + row['path']
@@ -158,8 +161,9 @@ def audit_records(folder, source, arch):
     manifest = json.loads((folder / 'manifest.json').read_text())
     report = json.loads((folder / 'report.json').read_text())
     assert report['source'] == source and report['arch'] == arch and not report['failures']
-    assert report['profileSource'] in (PROFILE_SOURCE, CHILD_CLEANUP_BASELINE, helpers.BASELINE)
+    assert report['profileSource'] in (PROFILE_SOURCE, CHILD_CLEANUP_BASELINE, helpers.BASELINE, callers.BASELINE)
     helper_census = report['profileSource'] == helpers.BASELINE
+    caller_census = report['profileSource'] == callers.BASELINE
     assert report['settings'].get('baseline', PROFILE_SOURCE) == report['profileSource']
     assert report['settings']['c_arch'] == {'aarch64': 'armv8-a', 'x86_64': 'x86-64'}[arch]
     assert report['settings']['source'] == source and report['settings']['arch'] == arch
@@ -170,10 +174,14 @@ def audit_records(folder, source, arch):
     expected_controls = {'extra-lookup', 'known-count', 'missing-event', 'missing-release'}
     if helper_census:
         expected_controls.update(helpers.VARIANTS)
+    if caller_census:
+        expected_controls.update(callers.VARIANTS)
     assert len(report['controls']) == len(expected_controls) and set(controls) == expected_controls
     allowed_failures = {controls['missing-event']['command']: 81, controls['missing-release']['command']: 79}
     if helper_census:
         allowed_failures.update({controls[key]['command']: 82 for key in helpers.VARIANTS[1:]})
+    if caller_census:
+        allowed_failures.update({controls[key]['command']: 83 for key in callers.VARIANTS[1:]})
     assert all(row['status'] == allowed_failures.get(row['index'], 0) for row in commands)
     expected_builds = {(app, variant, level) for app in ('service', 'http')
                        for variant, level in (('ordinary', 2), ('observed', 1), ('observed', 2))}
@@ -182,7 +190,7 @@ def audit_records(folder, source, arch):
     assert {(row['application'], row['variant'], row['level']) for row in report['builds']} == expected_builds
     builds = {}
     for row in report['builds']:
-        check_generated_source(folder, row, helper_census)
+        check_generated_source(folder, row, helper_census, caller_census)
         check_build_commands(commands, row, arch)
         assert manifest[row['path']] == row['sha256']
         linked = commands[row['command']]
@@ -198,6 +206,10 @@ def audit_records(folder, source, arch):
     for app in ('service', 'http'):
         assert select((folder / (app + '-original.c')).read_text()) == report['selected'][app]
         assert (folder / (app + '-ordinary.asm.txt')).stat().st_size > 0
+    if caller_census:
+        assert set(report['callers']) == {'service', 'http'}
+        for app in ('service', 'http'):
+            assert callers.inventory((folder / (app + '-original.c')).read_text(), app) == report['callers'][app]
     result = {}
     for key, row in report['cases'].items():
         app, variant, level, case = key.split('/')
@@ -211,7 +223,7 @@ def audit_records(folder, source, arch):
             decode_output(command['stdout'], population, mode, 1)
             text = command['stderr']
             if variant == 'observed':
-                assert len(text.splitlines()) == (3 if helper_census else 2), 'unexpected service diagnostic'
+                assert len(text.splitlines()) == (3 if helper_census or caller_census else 2), 'unexpected service diagnostic'
                 assert ownership_counts(text.splitlines()[0]) == row['ownership']
             else:
                 assert text == ''
@@ -237,12 +249,16 @@ def audit_records(folder, source, arch):
             result[key] = row['summary']
             if helper_census:
                 assert helpers.decode(text, actual) == row['helpers']
+            if caller_census:
+                assert callers.decode(text, report['callers'][app], actual) == row['callers']
     for population, mode in CASES:
         first = report['cases'][f'service/observed/O1/{population}-{mode}']
         second = report['cases'][f'service/observed/O2/{population}-{mode}']
         assert first['counts'] == second['counts'], 'service counts differ by optimization level'
         if helper_census:
             assert first['helpers'] == second['helpers'], 'helper counts differ by optimization level'
+        if caller_census:
+            assert first['callers'] == second['callers'], 'caller counts differ by optimization level'
     for variant, row in controls.items():
         command = commands[row['command']]
         assert command['command'][-3:] == ['64', '0', '1']
@@ -263,6 +279,16 @@ def audit_records(folder, source, arch):
             if helper_census:
                 actual_counts = decode(command['stderr'], report['selected']['service'])
                 assert helpers.decode(command['stderr'], actual_counts) == report['cases']['service/observed/O2/64-0']['helpers']
+        elif variant == 'caller-known':
+            decode_output(command['stdout'], 64, 0, 1)
+            text = command['stderr']
+            assert text.startswith('lookup caller exact-state control passed\n') and len(text.splitlines()) == 4
+            reference = report['cases']['service/observed/O2/64-0']
+            assert decode(text, report['selected']['service']) == reference['counts']
+            assert callers.decode(text, report['callers']['service'], reference['counts']) == reference['callers']
+            assert ownership_counts(text.splitlines()[1]) == reference['ownership']
+        elif variant in callers.VARIANTS[1:]:
+            assert command['stdout'] == '' and command['stderr'] == callers.ERROR
         elif variant == 'helper-known':
             decode_output(command['stdout'], 64, 0, 1)
             text = command['stderr']
@@ -281,6 +307,10 @@ def audit_records(folder, source, arch):
     if helper_census:
         answer['runtimeHelpers'] = {
             key: helpers.summarize(row['helpers'], row['counts'])
+            for key, row in report['cases'].items() if '/observed/' in key}
+    if caller_census:
+        answer['lookupCallers'] = {
+            key: callers.summarize(row['callers'], report['callers'][key.split('/')[0]], row['counts'])
             for key, row in report['cases'].items() if '/observed/' in key}
     if report['profileSource'] == CHILD_CLEANUP_BASELINE:
         answer['childCleanup'] = {

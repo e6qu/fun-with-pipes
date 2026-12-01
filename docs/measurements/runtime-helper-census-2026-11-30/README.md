@@ -96,7 +96,7 @@ allocation requests, 2,425,128 requested bytes, 1,016,280 peak charged bytes and
 320 initial/final live bytes. These are managed-storage observations, not RSS.
 Compiler flags and complete commands remain in the archive.
 
-Final production, documentation and complete-log gates remain required for
-delivery. Earlier timing and RSS misses, and the rejected structural cleanup
+[All final production, documentation and complete-log gates pass](../../development-receipts-2026-11-30.md#pr-286-delivery)
+in merged #286. Earlier timing and RSS misses, and the rejected structural cleanup
 extension, remain unchanged. This result rules out a weak-metadata final-free
 optimization for these workloads; it establishes no elapsed-time benefit.
