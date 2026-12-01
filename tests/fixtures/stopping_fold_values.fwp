@@ -1,0 +1,33 @@
+# The test substitutes both traversals into this program. State logs expose
+# callback order, and a shared Step forces extraction of an aliased payload.
+sum-step : I64 -> I64 -> I64 -> Step[I64, I64] ! {State[List[I64]]}
+sum-step = fn limit -> fn total -> fn item ->
+    let noted = modify (Cons item)
+    in total + item | if (ge limit) Stop Again
+
+fail-step : List[String] -> String -> Step[List[String], List[String]] ! {Error[String], State[List[String]]}
+fail-step = fn state -> fn item ->
+    let noted = modify (Cons item)
+    in item == "fail" | match
+        True -> fail "second"
+        False -> Again (Cons item state)
+
+shared-step : Step[List[String], List[String]] -> List[String] -> String -> Step[List[String], List[String]]
+shared-step = fn shared -> fn state -> fn item -> shared
+
+main = [
+    [] | list._test-ints | run-state [] (SELECTED-FOLD (sum-step 99) 9) | echo,
+    [1] | run-state [] (SELECTED-FOLD (sum-step 99) 9) | echo,
+    [1, 2, 3, 4] | run-state [] (SELECTED-FOLD (sum-step 1) 0) | echo,
+    [1, 2, 3, 4] | run-state [] (SELECTED-FOLD (sum-step 3) 0) | echo,
+    [1, 2, 3, 4] | run-state [] (SELECTED-FOLD (sum-step 10) 0) | echo,
+    [1, 2, 3, 4] | run-state [] (SELECTED-FOLD (sum-step 99) 0) | echo,
+    ["a", "fail", "after"] | run-state [] (attempt (SELECTED-FOLD fail-step ["seed"])) | echo,
+    (let box = Again ["kept", "alias"]
+     in (SELECTED-FOLD (shared-step box) ["seed"] ["a", "b"], box)) | echo,
+    (let box = Stop ["kept", "alias"]
+     in (SELECTED-FOLD (shared-step box) ["seed"] ["a", "b"], box)) | echo,
+    (let seed = ["original"]
+     in (SELECTED-FOLD (fn state -> fn item -> Again (Cons item state)) seed ["a", "b"], seed)) | echo,
+    range 0 20000 | SELECTED-FOLD (add | flip compose Again) 0 | echo,
+] | ignore

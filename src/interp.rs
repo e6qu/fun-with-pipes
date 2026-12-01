@@ -885,6 +885,25 @@ impl<'p> Interp<'p> {
                 }
                 Ok(acc)
             }
+            "list._fold-until" => {
+                let f = a[0].clone();
+                let mut acc = a[1].clone();
+                let mut rest = &a[2];
+                loop {
+                    if crate::sched::tick() {
+                        self.preempt()?;
+                    }
+                    let Value::Data(1, fields) = rest else {
+                        return Ok(acc);
+                    };
+                    match &self.apply(f.clone(), vec![acc, fields[0].clone()])? {
+                        Value::Data(0, values) => acc = values[0].clone(),
+                        Value::Data(1, values) => return Ok(values[0].clone()),
+                        _ => return trap("internal: fold-until callback is not a Step"),
+                    }
+                    rest = &fields[1];
+                }
+            }
             "sort" => {
                 let mut items = a[0].list_items();
                 items.sort();

@@ -1,0 +1,18 @@
+# Original library implementation at f1e050e8, kept as a semantic oracle.
+reference-fold : (s -> a -> Step[s, s] ! e) -> s -> List[a] -> s ! e where Dup[s], Dup[a]
+reference-fold = curry3 (both (both .0 .1) .2 | loop reference-step)
+
+reference-step : ((s -> a -> Step[s, s] ! e, s), List[a]) -> Step[((s -> a -> Step[s, s] ! e, s), List[a]), s] ! e where Dup[s], Dup[a]
+reference-step = match
+    (_, Nil) -> .1 | Stop
+    (_, Cons _ _) ->
+        curry3
+            (both
+                    (both
+                        (.0 | .0)
+                        (both (.0 | .0 | uncurry) (both (.0 | .1) .1)
+                            | uncurry (flip apply)))
+                    .2
+                | match
+                    ((_, Again _), _) -> curry3 (both (both .0 .1) .2 | Again)
+                    ((_, Stop _), _) -> curry3 (.1 | Stop))

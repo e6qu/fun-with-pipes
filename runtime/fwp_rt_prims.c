@@ -694,6 +694,28 @@ static V fwp_loop_payload(V step, int stop, void (*dup_state)(V),
     if (drop_step) drop_step(step);
     return value;
 }
+/* Borrow the original seed/list/callback for the complete call, matching the
+ * library's original resource frame. Only the current accumulator is consumed
+ * by each callback. The borrowed list protects both the cursor and its element. */
+static V fwp_p_fold_until(V f, V z, V xs, void (*dup_state)(V),
+                         void (*dup_result)(V), void (*drop_step)(V), void (*drop_state)(V)) {
+    if (dup_state) dup_state(z);
+    fwp_value_owner owner = {z, drop_state};
+    fwp_cleanup cleanup;
+    fwp_value_protect(&owner, &cleanup);
+    for (;;) {
+        FWP_TICK();
+        if (!xs) break;
+        V args[] = {owner.value, OBJ(xs)->f[0]};
+        owner.value = 0;
+        V step = fwp_apply_borrowed_prefix(f, 2, args, 1);
+        int stop = fwp_tag(step) != 0;
+        owner.value = fwp_loop_payload(step, stop, dup_state, dup_result, drop_step);
+        if (stop) break;
+        xs = OBJ(xs)->f[1];
+    }
+    return fwp_value_finish(&owner, &cleanup);
+}
 static V fwp_p_loop_own(V f, V s, void (*dup_state)(V),
                          void (*dup_result)(V), void (*drop_step)(V), void (*drop_state)(V)) {
     fwp_value_owner owner = {s, drop_state};

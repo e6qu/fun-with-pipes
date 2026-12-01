@@ -6,16 +6,28 @@ explicitly requested one PR for implementation, tests, measurements and evidence
 The [frozen protocol](measurements/service-dispatch.md) defines the reference,
 selected direct early-stopping traversal, semantic obligations and stop rules.
 
-**Next: commit the protocol before production edits, then implement and test the
-direct traversal against the original library behavior.** Existing generated C
-shows nested fold-until state records and per-step partial applications; remove
-that work as one application-level change. Do not select another lookup census.
-Include the already saved caller evidence in this PR. No new PR is open.
+**Next: verify the direct traversal against the saved original library on native
+Linux ARM64/AMD64, then measure the complete service under the frozen protocol.**
+Protocol and pending caller evidence were committed before production edits in
+`0e836a25`. The branch is `service-dispatch-costs`, based on merged #287,
+`f1e050e84844c8ae344c039a977178ad06e7cce1`. No new PR is open yet.
 
-Branch `lookup-caller-evidence` is based on merged #287,
-`f1e050e84844c8ae344c039a977178ad06e7cce1`; it will be renamed for this project.
-Production code is unchanged at protocol preparation. Earlier acceptance results
-remain historical facts; no threshold has been relaxed or retroactively passed.
+The first candidate adds internal `list._fold-until`, direct known callbacks,
+interpreter support and an explicit borrowed-input/owned-result contract. The
+original callback, seed and list stay alive throughout traversal. Current state
+is separately owned and protected through failure/cancellation. Tests compare
+against the old library, including shared Steps, aliases, effects, early stop,
+eager failures, overflow and a deliberate missing release. These changes have
+not yet passed compiler or runtime checks; they are not verified support or a
+performance result. Full compilation, tests and measurements run on GitHub.
+
+Local guarded checks passed: `cargo fmt --all` (1.04 s CPU/2.03 s elapsed),
+and whitespace, primitive inventory and roadmap checks together (0.42 s/3.33 s).
+The inventory verifies 398 declarations, 388 symbols and zero unreviewed runtime
+contracts. These checks do not establish native correctness.
+
+Earlier acceptance results remain historical facts; no threshold has been relaxed
+or retroactively passed. The one PR includes the previously saved caller evidence.
 
 ## Merged collector and remaining acceptance
 
@@ -62,10 +74,10 @@ Earlier local guard refusals below 64 GiB remain valid; no limits were changed.
 
 With the reserve restored, guarded fetch passed (0.62 s CPU/2.23 s elapsed),
 and branch synchronization preserved every pending working file (0.00 s/0.13 s).
-Local HEAD now equals merged main; the new evidence branch contains the pending
-review tooling, report, reader and documentation workflow step. Local main itself
-has not yet been advanced. Publish one coherent retention batch after focused
-checks; run its full reconstruction and final delivery gates on GitHub.
+The branch was synchronized to merged main before protocol preparation. Review
+tooling, report, reader and documentation workflow step are now committed in
+`0e836a25`. Local main itself has not yet been advanced. Full reconstruction
+and final delivery gates remain GitHub checks for the combined PR.
 
 Guarded download of artifact `15432403082` passed (0.14 s/5.15 s). Its exact
 14,737,505-byte export has SHA256
@@ -83,13 +95,14 @@ Original focused checks passed serially under `python3 scripts/local-guard.py`:
 `python3 scripts/test-reference-count-lookups.py` (8 tests, 0.11 s/0.25 s).
 The first caller-test run caught and fixed an assertion's declaration-format
 mismatch. The expanded nine-test caller suite passes on the export runner.
-Original timing/RSS misses remain open; no production optimization is selected.
+Original timing/RSS misses remain open; the selected production candidate is
+the direct service traversal described above.
 
 After cleanup, `python3 scripts/local-guard.py python3 scripts/test-lookup-callers.py`
 passes all nine tests (1.13 s CPU/2.21 s elapsed).
 `python3 scripts/local-guard.py python3 scripts/check-roadmap.py` passes 499 doc
 link sets, 106 immutable anchors and eight steps (0.37 s/2.87 s). The saved
-evidence and review-tooling follow-up is still uncommitted; no new PR is open.
+evidence and review tooling are committed in `0e836a25`; no new PR is open.
 
 ## Previous delivery: #286
 

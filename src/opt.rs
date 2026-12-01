@@ -1019,7 +1019,7 @@ pub fn hof_arity(sym: &str) -> Option<usize> {
         "map" | "filter" | "find" | "take-while" | "drop-while" | "loop" | "modify" | "sort-by" => {
             Some(1)
         }
-        "fold" | "fold-right" | "zip-with" => Some(2),
+        "fold" | "fold-right" | "list._fold-until" | "zip-with" => Some(2),
         _ => None,
     }
 }
