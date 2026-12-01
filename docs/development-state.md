@@ -1,28 +1,97 @@
 # Current work
 
-Updated 2026-11-30. **Current work: attribute the larger remaining reference-count
-lookup costs before selecting another optimization.** Branch:
-`lookup-callsite-attribution`, based on merged #286, `061a61ef93b0d29368f0c86b8c97711d8f98d780`.
-Local main is synchronized. Production code remains unchanged.
+Updated 2026-12-01. **Current work: one substantial whole-service dispatch PR.**
+The user approved a project targeting at least 25% less whole-service time and
+explicitly requested one PR for implementation, tests, measurements and evidence.
+The [frozen protocol](measurements/service-dispatch.md) defines the reference,
+selected direct early-stopping traversal, semantic obligations and stop rules.
 
-**Next: collect and independently reconstruct the frozen caller census on native
-Linux ARM64/AMD64.** Protocol commit `8f3599f2` precedes implementation. The
-observer inventories all twelve service and nineteen HTTP direct callers,
-classifies five returned-slot states, and reconciles every event with the global
-counter. Five caller controls complement the four existing global controls.
-Production compiler/runtime/library sources are unchanged. No native results or
-performance claim exists yet.
+**Next: commit the protocol before production edits, then implement and test the
+direct traversal against the original library behavior.** Existing generated C
+shows nested fold-until state records and per-step partial applications; remove
+that work as one application-level change. Do not select another lookup census.
+Include the already saved caller evidence in this PR. No new PR is open.
 
-Focused checks passed serially under `python3 scripts/local-guard.py`:
+Branch `lookup-caller-evidence` is based on merged #287,
+`f1e050e84844c8ae344c039a977178ad06e7cce1`; it will be renamed for this project.
+Production code is unchanged at protocol preparation. Earlier acceptance results
+remain historical facts; no threshold has been relaxed or retroactively passed.
+
+## Merged collector and remaining acceptance
+
+The user merged [PR #287](https://github.com/e6qu/fun-with-pipes/pull/287).
+All nine production jobs in `46527644001` and documentation `46527643710`
+pass at `0e8ce15ac51aa77ed48f4c41097e39965ec9d53b`. GitHub confirms the merged
+and tested trees both equal `252c738856a1cc05e59c85f2c165d90b3553d7ae`.
+The actual squash subject is one line with no body:
+`Attribute remaining reference-count lookups to every direct caller (#287)`.
+Complete-log/native-artifact audit `46564589961`, job `142360265588`, passes.
+All ten source/log/coverage receipts and `issues-all.json == []` are verified.
+Artifact `15447722008` is retained in the caller report as `delivery-audit.zip`
+with metadata in `delivery-audit.json`: 1,203,870 bytes, SHA256
+`8942f636d2171abb50d2d95879a26a285ecc1ab0a8cfc33ae1f9fa1b718f6e3b`.
+Guarded receipt verification passed (0.19 s CPU/3.48 s elapsed); the audit's
+complete log has no unexpected diagnostics. All merged-collector gates pass.
+
+Protocol `8f3599f2` precedes original collector `3398ffa9`. Review found its
+known-state payload store/read could be optimized away; corrected collector
+`0e8ce15a` uses volatile accesses. Native run `46527676669` passes sixty cases
+and eighteen controls and reproduces every original caller distribution on both
+hosts. Initial census `46520451999` and export `46522258074` preserve the original
+counts but do not establish observable payload reuse. Initial production
+`46522896187` was deliberately cancelled after publishing the correction.
+
+The bounded assembly selector and two additional focused tests are published
+at `b533744d48fc2ec008a4b6d7ba0d087544d8126f`, on `lookup-callsite-review`, tagged
+`roadmap/count-lookups-caller-review-2026-12-01`. Export `46532627424` passes all
+nine caller tests and native/text reconstruction against collector `0e8ce15a`.
+Complete census/export logs have no unexpected diagnostics. Ordinary service
+helpers retain slot calls; HTTP release-last inlines the metadata checks.
+Release/duplicate no-slot events account for 24.55% of all 256-request HTTP
+lookups. If this candidate is selected after the roadmap review, distinguish
+immediate, static-closure and other uncounted values before selecting compiler
+omissions. These counts are not evidence of a speedup.
+
+## Retained evidence and local resources
+
+The user authorized disk cleanup. Removed only Git-ignored emulator debug/release
+build outputs (no active build) and regenerable uv, Playwright, Go and Zig caches.
+Sources, worktrees, guest images, historical evidence, stash and backup remain.
+Free space increased from about 51.5 GiB to 66.2 GiB, recovering about 14.7 GiB.
+Earlier local guard refusals below 64 GiB remain valid; no limits were changed.
+
+With the reserve restored, guarded fetch passed (0.62 s CPU/2.23 s elapsed),
+and branch synchronization preserved every pending working file (0.00 s/0.13 s).
+Local HEAD now equals merged main; the new evidence branch contains the pending
+review tooling, report, reader and documentation workflow step. Local main itself
+has not yet been advanced. Publish one coherent retention batch after focused
+checks; run its full reconstruction and final delivery gates on GitHub.
+
+Guarded download of artifact `15432403082` passed (0.14 s/5.15 s). Its exact
+14,737,505-byte export has SHA256
+`b415c8bd36aa23d61793339c62676bf29c84ebb08653da782add46f020c08783`.
+`python3 scripts/local-guard.py python3 /tmp/retain-fwp-callers.py
+/tmp/fwp-lookup-callers-export.zip 14737505 <the SHA256 above>` passed
+(0.08 s CPU/0.24 s elapsed). The retained archive has 2,146 entries and
+108,299,600 expanded bytes. Bounded checks verify hash, metadata, caller/control
+coverage and ordinary C equality against the previous helper census. The saved
+reader's full reconstruction remains a runner check, not a local success claim.
+
+Original focused checks passed serially under `python3 scripts/local-guard.py`:
 `python3 scripts/test-lookup-callers.py` (7 tests, 1.20 s CPU/2.40 s elapsed),
 `python3 scripts/test-runtime-helper-lookups.py` (5 tests, 0.12 s/0.25 s), and
 `python3 scripts/test-reference-count-lookups.py` (8 tests, 0.11 s/0.25 s).
-The first caller-test run caught a declaration-format mismatch in an assertion;
-that assertion was corrected and the full focused file passed. Whitespace checks
-pass. Native compilation, fault execution and evidence reconstruction are still
-required; local tests alone do not establish native support.
+The first caller-test run caught and fixed an assertion's declaration-format
+mismatch. The expanded nine-test caller suite passes on the export runner.
+Original timing/RSS misses remain open; no production optimization is selected.
 
-## Latest delivery
+After cleanup, `python3 scripts/local-guard.py python3 scripts/test-lookup-callers.py`
+passes all nine tests (1.13 s CPU/2.21 s elapsed).
+`python3 scripts/local-guard.py python3 scripts/check-roadmap.py` passes 499 doc
+link sets, 106 immutable anchors and eight steps (0.37 s/2.87 s). The saved
+evidence and review-tooling follow-up is still uncommitted; no new PR is open.
+
+## Previous delivery: #286
 
 [PR #286](https://github.com/e6qu/fun-with-pipes/pull/286) is squash-merged.
 All nine exact-head production gates, documentation and complete-log/native
@@ -39,7 +108,7 @@ does not justify a final-free optimization and establishes no elapsed-time gain.
 The permanent reader reconstructs observations and ordinary-assembly excerpts
 on GitHub. Compiler/runtime/library code remains identical to #284.
 
-## Validation and local resources
+## Previous delivery checks
 
 The final audit is [46514065197](https://github.com/e6qu/fun-with-pipes/actions/runs/46514065197),
 job `142184808076`, at tested head `0905f4cf2e806e1817680adb182910147b13ff31`.

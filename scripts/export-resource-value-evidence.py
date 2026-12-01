@@ -13,6 +13,7 @@ import zipfile
 
 from resource_value_review import charged, charged_preparation, compiler, counts, executables, http, memory, runtime
 from reference_count_audit import export_text as export_lookups, review as count_lookups
+from lookup_callers import assembly_report
 from service_cpu_archive import extract_text as service_cpu_extract
 from service_cpu_text import review as service_cpu
 
@@ -25,6 +26,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
+    if args.kind == 'count-lookups':
+        subprocess.run(['python3', 'scripts/test-lookup-callers.py'], check=True)
     repository = 'repos/' + os.environ['GITHUB_REPOSITORY']
     args.output.mkdir()
 
@@ -52,7 +55,7 @@ def main():
               'service-cpu': 'service-cpu-', 'count-lookups': 'reference-count-lookups-'}[args.kind]
     artifacts = [row for row in listing['artifacts'] if row['name'].startswith(prefix)]
     assert len(artifacts) in (2, 4), [row['name'] for row in listing['artifacts']]
-    index = {}
+    index, assembly_reviews = {}, {}
     with zipfile.ZipFile(args.output / 'reports.zip', 'x', zipfile.ZIP_DEFLATED) as retained:
         for artifact in artifacts:
             assert not artifact['expired'] and artifact['workflow_run']['head_sha'] == args.source
@@ -99,6 +102,10 @@ def main():
                       'charged-memory': charged, 'charged-preparation': charged_preparation,
                       'service-cpu': service_cpu, 'count-lookups': count_lookups}[args.kind](root, args.source)
             (root / 'reconstructed.json').write_text(json.dumps(review, indent=2) + '\n')
+            if args.kind == 'count-lookups' and 'lookupCallers' in review['verification']:
+                assembly_reviews[arch] = assembly_report(arch, review['verification']['lookupCallers'], {
+                    app: (root / 'reference-count-lookups' / (app + '-ordinary.asm.txt')).read_text()
+                    for app in ('service', 'http')})
             kept = 0
             for path in sorted(root.rglob('*')):
                 suffixes = (
@@ -146,6 +153,12 @@ def main():
                                         f"{repository}/actions/jobs/{job['id']}/logs"])
         (args.output / f"job-{job['id']}.log.gz").write_bytes(gzip.compress(data, mtime=0))
     (args.output / 'files.json').write_text(json.dumps(index, indent=2) + '\n')
+    if assembly_reviews:
+        assert set(assembly_reviews) == {'aarch64', 'x86_64'}
+        text = ''.join(assembly_reviews[arch] for arch in sorted(assembly_reviews))
+        (args.output / 'assembly-review.json').write_text(json.dumps(dict(
+            source=args.source, exporterSource=os.environ['GITHUB_SHA'], text=text), indent=2) + '\n')
+        print(text, flush=True)
     assert (args.output / 'reports.zip').stat().st_size < 20 * 1024 * 1024
 
 

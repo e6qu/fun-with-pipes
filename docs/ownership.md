@@ -366,6 +366,17 @@ useful optimization target for these workloads. The runtime remains unchanged;
 [all final delivery gates pass](development-receipts-2026-11-30.md#pr-286-delivery)
 in merged #286.
 
+The [direct-caller census](measurements/lookup-callers-2026-11-30/README.md)
+subsequently covers every native slot caller, including callable frames, channels
+and generated fresh-tree checks. Both hosts pass thirty cases and nine controls.
+Release and duplicate calls dominate logical lookup counts, but their shared
+outcomes represent real lifetime work. Their no-slot outcomes identify a separate
+proof question: which values and call sites are statically known to need no count
+operation? That category includes more than immediate values. No runtime change
+or elapsed-time gain follows from the counts alone. PR #287 is merged; the
+complete-log/native-artifact audit passes. The retained evidence's delivery
+remains pending.
+
 ## Checked ARC delivery
 
 ### Native executables and services

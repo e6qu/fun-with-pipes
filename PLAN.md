@@ -58,7 +58,15 @@ Each milestone preserves earlier behavior and coverage. A smaller executable or
 fewer requested operations is evidence, but does not by itself finish a runtime
 performance milestone. Working-memory gains and runtime tradeoffs must be explicit.
 
-## Current work: attribute the larger remaining lookup costs
+## Current work: reduce complete service dispatch work
+
+The user selected [one substantial service-dispatch project](docs/measurements/service-dispatch.md)
+with a 25% whole-service time target. Existing generated code shows repeated
+structural state and callback construction around early-stopping list traversal.
+Implement, verify and measure a direct traversal in one PR, including the pending
+lookup evidence. Stop an unsuccessful candidate rather than turn the work into
+another sequence of micro-optimization investigations. Historical acceptance
+below is preserved; it is not the next-action queue.
 
 #270–272 deliver fresh-array stores, captured-map ownership and known callbacks;
 original noisy or unmet milestone 1–3 timing acceptance remains open. #273 and
@@ -162,9 +170,17 @@ weak-metadata final-free optimization. Existing parent-destructor counters did
 not establish helper-internal event counts. The negative result, ordinary
 assembly and source/fault controls are retained.
 [All final gates pass](docs/development-receipts-2026-11-30.md#pr-286-delivery).
-Next, freeze direct-caller attribution for remaining runtime lookups, reconcile
-executed categories with the global observer, and inspect ordinary code before
-selecting a substantial ownership improvement. No new optimization is selected.
+**In progress: [complete direct-caller attribution](docs/measurements/lookup-callers-2026-11-30/README.md).**
+The protocol was frozen before implementation. Sixty native cases and eighteen
+controls pass; all caller totals reconcile with the global observer. Release and
+duplicate calls account for 72.52–75.93% of large-service logical lookups and
+75.79% in the 256-request HTTP case. Their no-slot outcomes account for 5.41–7.41%
+and 24.55% of all lookups respectively. Ordinary O2 code retains actual slot calls
+in the service and inline metadata checks in HTTP. PR #287 is merged with all
+nine production jobs, documentation and complete-log/native-artifact audit
+passing; delivery of the retained evidence remains pending. The next proof must distinguish
+immediates, static values and storage without count metadata before selecting
+safe call-site omissions. No new optimization is selected.
 Unchanged timing reruns and relaxed limits are not new work.
 
 The pre-#284 4,096-message full-delivery service takes 13.26–15.73 times C's
