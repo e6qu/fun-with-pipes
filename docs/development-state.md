@@ -29,6 +29,30 @@ contracts. These checks do not establish native correctness.
 Earlier acceptance results remain historical facts; no threshold has been relaxed
 or retroactively passed. The one PR includes the previously saved caller evidence.
 
+Focused two-architecture check run `46569320304` was submitted at candidate
+`42d9f663`; both jobs remained queued while measurement tooling was prepared.
+The expanded candidate also tests unknown callbacks, suspension and cancellation,
+and saves its native probe artifacts. Six service-decision controls and six
+compiler-cost controls pass locally under the guard. Combined formatting,
+controls and roadmap validation passed (1.83 s CPU/6.13 s elapsed).
+
+The native measurement workflow now builds reference and candidate independently,
+checks unchanged application fixtures, records ordinary balanced service/HTTP
+sessions and separate ownership observations, and reconstructs decisions from
+saved raw outputs. It includes contemporary C/Rust/Swift peers and all sixteen
+compiler inputs. None of these performance measurements has run yet.
+
+To free runner capacity, duplicate post-merge run `46564451105` was cancelled
+after re-verifying identical merged/tested trees and all nine passing gates at
+`0e8ce15a`. The stale October run `38888712709` has no unfinished jobs; GitHub
+rejected its cancellation with HTTP 409 because it is not actually running.
+
+A later commit attempt was stopped by the unchanged local guard when external
+builds reduced free space below 64 GiB. Removed only regenerable golangci-lint,
+Miri, pnpm, pre-commit and GitHub response caches under the user's cleanup
+authorization. Active external builds, source and all measurement evidence were
+preserved. Free space recovered to 66.39 GiB before retrying guarded work.
+
 ## Merged collector and remaining acceptance
 
 The user merged [PR #287](https://github.com/e6qu/fun-with-pipes/pull/287).

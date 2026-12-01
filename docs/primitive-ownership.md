@@ -303,6 +303,7 @@ released explicitly. Scalar bits never select a reference destructor.
 | filter; take-while | Borrow predicate and list | Fresh spine retains selected elements; predicate borrows |
 | fold | Borrow callback/list, consume accumulator | Return owned accumulator; transfer callback argument0 |
 | fold-right | Borrow callback/list, consume accumulator | Return owned accumulator; transfer callback argument1 |
+| list._fold-until | Borrow callback, original seed and list | Own a separate current state, transfer it into callback argument0, retain the typed Step payload before dropping the Step |
 | drop-while | Borrow predicate/list | Retained input tail; stop predicate calls at first failure |
 | reverse; flatten; take | Borrow inputs | Copied fresh spine retaining selected elements |
 | sort; unique | Borrow list | Copied spine retaining typed selected elements; release owned scratch; stable comparisons/first occurrence |
@@ -315,6 +316,14 @@ released explicitly. Scalar bits never select a reference destructor.
 | drop | Borrow count/list | Retained tail of argument1 |
 | nth; last; find | Borrow arguments | Fresh Option retaining selected element; last walks to the final node without copying; find borrows predicate and stops at first match |
 | index-of | Borrow key/list | Fresh Option of scalar; comparison key is read-only |
+
+The direct stopping traversal is a candidate under the
+[whole-service protocol](measurements/service-dispatch.md); final delivery and
+performance acceptance are pending. It keeps the original callback, seed and
+list alive for the entire call, including callbacks that suspend or fail. Only
+the separate current state is consumed. A shared returned Step keeps its own
+payload owner while the traversal acquires another. Known callbacks use direct
+entries; unknown callbacks obey the same ownership contract through application.
 
 The [final-iteration group](measurements/final-iteration-storage.md) adds `last`
 and the internal history-free operation. Their

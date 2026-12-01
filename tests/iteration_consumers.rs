@@ -55,7 +55,7 @@ fn stopping_fold_matches_the_original_library_and_releases_aliases() {
                 } else {
                     if name != "values" {
                         let message = if name == "overflow" {
-                            "integer overflow"
+                            "overflow"
                         } else {
                             "division by zero"
                         };

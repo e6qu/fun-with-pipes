@@ -15,6 +15,19 @@ fail-step = fn state -> fn item ->
 shared-step : Step[List[String], List[String]] -> List[String] -> String -> Step[List[String], List[String]]
 shared-step = fn shared -> fn state -> fn item -> shared
 
+choose-step : Bool -> I64 -> I64 -> Step[I64, I64]
+choose-step = match
+    True -> add | flip compose Stop
+    False -> add | flip compose Again
+
+yield-step : List[String] -> String -> Step[List[String], List[String]] ! {Async}
+yield-step = fn state -> fn item ->
+    let yielded = task.yield () in Again (Cons item state)
+
+sleep-step : List[String] -> String -> Step[List[String], List[String]] ! {Async}
+sleep-step = fn state -> fn item ->
+    let waited = task.sleep 1s in Again (Cons item state)
+
 main = [
     [] | list._test-ints | run-state [] (SELECTED-FOLD (sum-step 99) 9) | echo,
     [1] | run-state [] (SELECTED-FOLD (sum-step 99) 9) | echo,
@@ -29,5 +42,8 @@ main = [
      in (SELECTED-FOLD (shared-step box) ["seed"] ["a", "b"], box)) | echo,
     (let seed = ["original"]
      in (SELECTED-FOLD (fn state -> fn item -> Again (Cons item state)) seed ["a", "b"], seed)) | echo,
+    [1, 2, 3] | SELECTED-FOLD (choose-step (args () | length | gt 100)) 0 | echo,
+    ["a", "b"] | SELECTED-FOLD yield-step ["seed"] | echo,
+    task.within 10ms (const ["a", "b"] | SELECTED-FOLD sleep-step ["seed"]) | echo,
     range 0 20000 | SELECTED-FOLD (add | flip compose Again) 0 | echo,
 ] | ignore
