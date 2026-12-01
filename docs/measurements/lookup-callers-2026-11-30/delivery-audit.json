@@ -1,0 +1,24 @@
+{
+  "run": 46564589961,
+  "job": 142360265588,
+  "artifact": {
+    "id": 15447722008,
+    "node_id": "MDg6QXJ0aWZhY3QxNTQ0NzcyMjAwOA==",
+    "name": "production-log-audit-all",
+    "size_in_bytes": 1203870,
+    "url": "https://api.github.com/repos/e6qu/fun-with-pipes/actions/artifacts/15447722008",
+    "archive_download_url": "https://api.github.com/repos/e6qu/fun-with-pipes/actions/artifacts/15447722008/zip",
+    "expired": false,
+    "digest": "sha256:8942f636d2171abb50d2d95879a26a285ecc1ab0a8cfc33ae1f9fa1b718f6e3b",
+    "created_at": "2026-12-01T02:58:28Z",
+    "updated_at": "2026-12-01T02:58:28Z",
+    "expires_at": "2027-03-01T02:54:33Z",
+    "workflow_run": {
+      "id": 46564589961,
+      "repository_id": 1400763332,
+      "head_repository_id": 1400763332,
+      "head_branch": "main",
+      "head_sha": "f1e050e84844c8ae344c039a977178ad06e7cce1"
+    }
+  }
+}

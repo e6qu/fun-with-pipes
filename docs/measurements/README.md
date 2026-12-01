@@ -9,6 +9,20 @@ identities. Do not edit observations to make an old experiment describe new code
 
 ## Current diagnosis
 
+The [complete service dispatch comparison](service-dispatch-2026-12-01/README.md)
+meets its 25% large-service target in all sixteen comparisons: 53–78% less total
+time. Five smaller/HTTP comparisons remain noisy, so combined performance
+acceptance is open. The implementation and evidence are in one PR; final native
+platform validation is in progress. This is the current project, not another
+lookup census.
+
+Native observation passed and collector merged; retained-evidence delivery in progress:
+[direct lookup callers](lookup-callers-2026-11-30/README.md). Sixty cases and
+eighteen controls reconcile all caller/outcome totals with the global observer.
+Release and duplicate operations dominate; their no-slot outcomes warrant
+separating immediate, static and other uncounted values before selecting a
+compiler proof. Counts establish no elapsed-time gain.
+
 Completed native observation: [weak-metadata runtime-helper checks](runtime-helper-census-2026-11-30/README.md).
 Both hosts observe one final metadata recheck per complete service case and no
 helper calls in HTTP. All sixty cases and sixteen controls pass. The observation

@@ -113,21 +113,8 @@ product = fold mul one
 # exhaustion returns the current state, including the seed for an empty list.
 # Later callbacks are skipped, but the input list is evaluated eagerly.
 fold-until : (s -> a -> Step[s, s] ! e) -> s -> List[a] -> s ! e where Dup[s], Dup[a]
-fold-until = curry3 (both (both .0 .1) .2 | loop list._fold-until-step)
-list._fold-until-step : ((s -> a -> Step[s, s] ! e, s), List[a]) -> Step[((s -> a -> Step[s, s] ! e, s), List[a]), s] ! e where Dup[s], Dup[a]
-list._fold-until-step = match
-    (_, Nil) -> .1 | Stop
-    (_, Cons _ _) ->
-        curry3
-            (both
-                    (both
-                        (.0 | .0)
-                        (both (.0 | .0 | uncurry) (both (.0 | .1) .1)
-                            | uncurry (flip apply)))
-                    .2
-                | match
-                    ((_, Again _), _) -> curry3 (both (both .0 .1) .2 | Again)
-                    ((_, Stop _), _) -> curry3 (.1 | Stop))
+fold-until = list._fold-until
+foreign "fwp" list._fold-until : (s -> a -> Step[s, s] ! e) -> s -> List[a] -> s ! e where Dup[s], Dup[a]
 
 # Map left to right while threading explicit state. The callback takes state
 # then element and returns (mapped value, next state). The result is

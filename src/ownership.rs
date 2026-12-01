@@ -493,6 +493,14 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             Some(Callback::Borrowed(0)),
             &[0, 1, 2],
         ),
+        // The original library loop keeps its callback, seed and list alive
+        // until traversal returns. The runtime owns a separate current state.
+        "list._fold-until" => (
+            &[B, B, B],
+            ResultOwnership::OwnedTree,
+            Some(Callback::Borrowed(0)),
+            &[0, 1, 2],
+        ),
         "filter" => (
             &[B, B],
             ResultOwnership::FreshSpine,

@@ -18,7 +18,7 @@ from compiler_build_comparison import comparison
 
 class CompilerComparisonTests(unittest.TestCase):
     def test_all_inputs_and_diagnostics_continue_after_changed_c(self):
-        for contract, changed in (('compiler-types', False), ('compiler-types', True), ('nested-resources', True)):
+        for contract, changed in (('compiler-types', False), ('compiler-types', True), ('nested-resources', True), ('service-dispatch', True)):
             with self.subTest(contract=contract, changed=changed), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 for role in ('reference', 'candidate'):
@@ -86,6 +86,12 @@ class CompilerComparisonTests(unittest.TestCase):
             self.assertTrue(comparison(self.samples(1010, 1000), name, 'nested-resources')['acceptance'])
             self.assertFalse(comparison(self.samples(1021, 1000), name, 'nested-resources')['acceptance'])
             self.assertFalse(comparison(self.samples(1000, 1051), name, 'nested-resources')['acceptance'])
+
+    def test_service_dispatch_uses_frozen_five_percent_compiler_limit(self):
+        for name in ('words', 'callbacks', 'http', 'generic-512'):
+            self.assertTrue(comparison(self.samples(1050, 1050), name, 'service-dispatch')['acceptance'])
+            self.assertFalse(comparison(self.samples(1051, 1000), name, 'service-dispatch')['acceptance'])
+            self.assertFalse(comparison(self.samples(1000, 1051), name, 'service-dispatch')['acceptance'])
 
     def test_missing_duplicate_or_invalid_measurements_fail(self):
         valid = self.samples(900, 900)

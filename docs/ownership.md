@@ -198,6 +198,30 @@ fewer allocation per update without higher overall peak managed storage.
 [Runtime measurements](measurements/packed-pair-cleanup-time-2026-11-05/README.md)
 retain the missed timing targets; storage savings alone do not prove a speedup.
 
+### Early-stopping list traversal
+
+`fold-until` visits elements from left to right until the callback returns
+`Stop`, or returns its current state when the list is exhausted. The direct
+implementation borrows the original callback, seed and list for the entire
+call. Its current state has a separate owner, transferred to each callback;
+extracting a Step payload preserves aliases before releasing the Step box.
+The original seed therefore stays alive even after the current state changes,
+which matters when a weak channel observes that seed.
+
+Known callbacks use direct calls. Unknown callbacks keep the same lifetime
+contract through ordinary application. When both captures and elements require
+owners, argument preparation protects the entire span: a later failed duplicate
+releases the earlier copies. Callback failures, suspension and cancellation
+release the current state through the existing cleanup mechanism.
+
+[The dispatch report](measurements/service-dispatch-2026-12-01/README.md) records
+native raw/optimized-interpreter and O1/O2 comparisons with the original library,
+shared-payload cases, deliberate missing-release controls and repeated partial
+preparation failures. Both native hosts pass these focused checks. The fixed-size 4,096-item
+WASI/browser probe passes under Node with JSPI and Asyncify, at O1/O2 on both
+native hosts; native tests retain the 20,000-item case. Final platform delivery
+is still being verified for this PR; no other browser engine is implied.
+
 ### Array construction and sorting
 
 `array.from-list` takes one list owner. Nodes before the first shared node can
@@ -365,6 +389,17 @@ each release the metadata allocation. Omitting the final helper check is not a
 useful optimization target for these workloads. The runtime remains unchanged;
 [all final delivery gates pass](development-receipts-2026-11-30.md#pr-286-delivery)
 in merged #286.
+
+The [direct-caller census](measurements/lookup-callers-2026-11-30/README.md)
+subsequently covers every native slot caller, including callable frames, channels
+and generated fresh-tree checks. Both hosts pass thirty cases and nine controls.
+Release and duplicate calls dominate logical lookup counts, but their shared
+outcomes represent real lifetime work. Their no-slot outcomes identify a separate
+proof question: which values and call sites are statically known to need no count
+operation? That category includes more than immediate values. No runtime change
+or elapsed-time gain follows from the counts alone. PR #287 is merged; the
+complete-log/native-artifact audit passes. The retained evidence's delivery
+remains pending.
 
 ## Checked ARC delivery
 

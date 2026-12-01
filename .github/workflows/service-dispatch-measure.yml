@@ -1,0 +1,140 @@
+name: Complete service dispatch measurements
+on:
+  workflow_call:
+    inputs:
+      source_tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  measurements:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+            c_arch: x86-64
+            rust_cpu: x86-64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            c_arch: armv8-a
+            rust_cpu: generic
+    runs-on: ${{ matrix.runner }}
+    container: swift:6.4.2-noble
+    timeout-minutes: 120
+    env:
+      CC: gcc
+      CXX: g++
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_RELEASE_DEBUG: 'false'
+      FWP_LTO: '0'
+      REFERENCE_SOURCE: f1e050e84844c8ae344c039a977178ad06e7cce1
+    steps:
+      - name: Explicit native toolchains and measurement tools
+        run: apt-get update && apt-get install -y git gcc g++ python3 binutils curl libssl-dev pkg-config time llvm
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@master
+        env:
+          RUSTUP_INIT_SKIP_SUDO_CHECK: 'yes'
+        with:
+          toolchain: 1.99.1
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cargo/registry
+          key: cargo-registry-swift-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Verify source and both timing readers
+        env:
+          SOURCE_TAG: ${{ inputs.source_tag }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "$SOURCE_TAG")" = "$GITHUB_SHA"
+          python3 scripts/test-weak-callback-timing.py
+          python3 scripts/test-nested-resource-timing.py
+          python3 scripts/test-service-dispatch.py
+          python3 scripts/test-compiler-build-comparison.py
+          python3 scripts/check-measurement-clocks.py --cc gcc
+      - name: Build ordinary production compilers at both exact revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir dispatch-setup
+          cargo fetch --locked 2>&1 | tee dispatch-setup/fetch.log
+          cargo build --release --locked --offline --bin fwp 2>&1 | tee dispatch-setup/candidate.log
+          git worktree add --detach ../dispatch-reference-checkout "$REFERENCE_SOURCE"
+          mkdir dispatch-reference
+          git -C ../dispatch-reference-checkout rev-parse HEAD > dispatch-reference/source.txt
+          test "$(cat dispatch-reference/source.txt)" = "$REFERENCE_SOURCE"
+          cargo build --release --locked --offline --bin fwp \
+            --manifest-path ../dispatch-reference-checkout/Cargo.toml \
+            --target-dir ../dispatch-reference-target 2>&1 | tee dispatch-setup/reference.log
+          cp ../dispatch-reference-target/release/fwp dispatch-reference/fwp
+          git -C ../dispatch-reference-checkout diff --exit-code HEAD
+          sha256sum target/release/fwp dispatch-reference/fwp > dispatch-reference/compilers.sha256
+      - name: Verify real timing callers and wrong-result, release and clock controls
+        run: >-
+          python3 scripts/check-weak-callback-timing.py --cc gcc --ar ar --rustc rustc --swiftc swiftc
+          --compiler target/release/fwp --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+          --c-arch "${{ matrix.c_arch }}" --rust-cpu "${{ matrix.rust_cpu }}"
+          --target "${{ matrix.arch }}-unknown-linux-gnu" --output dispatch-checks
+      - name: Contemporary C, Rust and Swift peers in two balanced sessions
+        env:
+          SOURCE_TAG: ${{ inputs.source_tag }}
+        run: >-
+          python3 scripts/measure-weak-callback-service.py collect
+          --compiler target/release/fwp --source "$GITHUB_SHA" --tag "$SOURCE_TAG"
+          --arch "${{ matrix.arch }}" --cc gcc --ar ar --rustc rustc --swiftc swiftc
+          --c-arch "${{ matrix.c_arch }}" --rust-cpu "${{ matrix.rust_cpu }}"
+          --target "${{ matrix.arch }}-unknown-linux-gnu" --time /usr/bin/time
+          --objdump llvm-objdump --readelf readelf --output dispatch-peers
+      - name: Verify peer evidence and reject altered observations
+        run: |
+          python3 scripts/measure-weak-callback-service.py audit --input dispatch-peers --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+          python3 scripts/check-weak-callback-timing-audit.py --input dispatch-peers --source "$GITHUB_SHA" --arch "${{ matrix.arch }}" --output dispatch-peer-audit-controls
+      - name: Whole-service and HTTP comparisons under the frozen dispatch protocol
+        run: >-
+          python3 scripts/measure-service-dispatch.py --reference dispatch-reference/fwp
+          --candidate target/release/fwp --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+          --cc gcc --c-arch "${{ matrix.c_arch }}" --output dispatch-comparison
+      - name: Require rejection of damaged raw observations and false conclusions
+        run: python3 scripts/check-service-dispatch-audit.py --input dispatch-comparison --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+      - name: Reconstruct results and enforce the frozen benefit target
+        run: python3 scripts/audit-service-dispatch.py --input dispatch-comparison --source "$GITHUB_SHA" --arch "${{ matrix.arch }}"
+      - name: Ordinary compiler costs and diagnostic agreement
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          compiler_cpu="$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')"
+          python3 scripts/compiler_build_comparison.py --contract service-dispatch \
+            --reference dispatch-reference/fwp --candidate target/release/fwp \
+            --reference-source "$REFERENCE_SOURCE" --phase check --session 0 --time /usr/bin/time \
+            --cc gcc --cpu "$compiler_cpu" --deadline 120 --output dispatch-compiler-checks
+          for session in 1 2; do
+            python3 scripts/compiler_build_comparison.py --contract service-dispatch \
+              --reference dispatch-reference/fwp --candidate target/release/fwp \
+              --reference-source "$REFERENCE_SOURCE" --phase measure --session "$session" --time /usr/bin/time \
+              --cc gcc --cpu "$compiler_cpu" --deadline 120 --output "dispatch-compiler-session-$session"
+          done
+      - name: Retain all observations, including incomplete or failed cases
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: service-dispatch-${{ matrix.arch }}
+          path: |
+            dispatch-setup/
+            dispatch-reference/*.txt
+            dispatch-reference/*.sha256
+            dispatch-checks/
+            dispatch-peers/
+            dispatch-peer-audit-controls/
+            dispatch-comparison/
+            dispatch-compiler-checks/
+            dispatch-compiler-session-*/
+          if-no-files-found: error

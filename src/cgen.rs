@@ -2660,7 +2660,7 @@ impl LoopGen {
 fn hof_sig(i: usize, sym: &str, k: usize) -> String {
     let mut parameters: Vec<String> = (0..k).map(|j| format!("V c{}", j)).collect();
     let rest = match sym {
-        "fold" | "fold-right" | "array.fold" => "V z, V xs",
+        "fold" | "fold-right" | "list._fold-until" | "array.fold" => "V z, V xs",
         "zip-with" => "V ys, V xs",
         "loop" => "V s",
         "array.generate" => "V count",
@@ -3086,6 +3086,8 @@ impl Gen<'_> {
 
 /// Its definition: the runtime's generic loop (runtime/fwp_rt_prims.c),
 /// calling the function directly with the captured values first.
+// This formatter receives the independent typed operations selected above it.
+#[allow(clippy::too_many_arguments)]
 fn hof_def(
     i: usize,
     (sym, g, k): &(String, FuncId, usize),
@@ -3094,6 +3096,7 @@ fn hof_def(
     fold_drop: Option<&str>,
     borrowed_step: bool,
     fresh_f64: bool,
+    complete_fold_arguments: bool,
 ) -> String {
     if sym == "array.fold" {
         // The selected callback has exactly two plain numeric parameters and
@@ -3185,6 +3188,39 @@ fn hof_def(
             .collect::<Vec<_>>()
             .join(", ");
         return format!("{} {{\n    V source = xs, result = FWP_NONE;\n    while (xs) {{\n        V element = OBJ(xs)->f[0];\n        V args[] = {{{args}}};\n        fwp_args{g}(args, 0, {});\n        if (fwp_owned_entry{g}(args) == FWP_TRUE) {{\n            fwp_args{g}(&element, {k}, 1);\n            result = fwp_rc_fresh(fwp_some(element));\n            break;\n        }}\n        xs = OBJ(xs)->f[1];\n    }}\n        return result;\n}}\n", hof_sig(i, sym, *k), k + 1);
+    }
+    if sym == "list._fold-until" {
+        let drop = fold_drop.expect("typed stopping fold accumulator");
+        let ops = loop_ops.expect("typed stopping fold Step");
+        let duplicate = result_ops.expect("typed stopping fold seed");
+        let retain = if duplicate == "NULL" {
+            String::new()
+        } else {
+            format!("    {duplicate}(z);\n")
+        };
+        let args = (0..*k)
+            .map(|j| format!("c{j}"))
+            .chain(["owner.value".to_string(), "OBJ(xs)->f[0]".to_string()])
+            .collect::<Vec<_>>()
+            .join(", ");
+        // A later element duplicate can fail after captures were duplicated.
+        // Prepare the whole span atomically when both need owners; only then
+        // release the old state owner. Plain captures need no such span.
+        let prepare = if complete_fold_arguments {
+            let release = if drop == "NULL" {
+                String::new()
+            } else {
+                format!("        {drop}(owner.value);\n")
+            };
+            format!("        fwp_args{g}(args, 0, {});\n{release}", k + 2)
+        } else {
+            format!(
+                "        fwp_args{g}(args, 0, {k});\n        fwp_args{g}(args + {}, {}, 1);\n",
+                k + 1,
+                k + 1
+            )
+        };
+        return format!("{} {{\n    /* Direct stopping fold: borrowed original inputs, owned current state. */\n{retain}    fwp_value_owner owner = {{z, {drop}}}; fwp_cleanup cleanup; fwp_value_protect(&owner, &cleanup);\n    for (;;) {{\n        FWP_TICK();\n        if (!xs) break;\n        V args[] = {{{args}}};\n{prepare}        owner.value = 0;\n        V step = fwp_owned_entry{g}(args);\n        int stop = fwp_tag(step) != 0;\n        owner.value = fwp_loop_payload(step, stop, {ops});\n        if (stop) break;\n        xs = OBJ(xs)->f[1];\n    }}\n    return fwp_value_finish(&owner, &cleanup);\n}}\n", hof_sig(i, sym, *k));
     }
     if sym == "fold" {
         let drop = fold_drop.expect("typed fold accumulator");
@@ -6170,6 +6206,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                         | "filter"
                         | "fold"
                         | "fold-right"
+                        | "list._fold-until"
                         | "zip-with"
                         | "take-while"
                         | "drop-while"
@@ -6190,7 +6227,10 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         }
         let (g, n) = self.callback_origin(args.first()?)?;
         if self.g.prog.funcs[g].arity as usize
-            != n + if matches!(sym.as_str(), "fold" | "fold-right" | "zip-with") {
+            != n + if matches!(
+                sym.as_str(),
+                "fold" | "fold-right" | "list._fold-until" | "zip-with"
+            ) {
                 2
             } else {
                 1
@@ -6424,7 +6464,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                 format!("fwp_k_loop_owned(fwp_owned_entry{g}, {s}, {ops})"),
             ));
         }
-        if n == 0 {
+        if n == 0 && sym != "list._fold-until" {
             if sym == "fold-right" {
                 if !self.g.owned_right_fold_callbacks.contains(&g) {
                     self.g.owned_right_fold_callbacks.push(g);
@@ -6490,6 +6530,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             return Some(self.bind_call(call_key, call));
         }
         let mut caps = match &args[0] {
+            Expr::Func(_) if n == 0 => Vec::new(),
             Expr::Local(l) => match self.callback_captures.get(l) {
                 Some(values) => values.clone(),
                 None => (0..n).map(|j| format!("CLO(l{l})->a[{j}]")).collect(),
@@ -7740,6 +7781,11 @@ impl<'p> Gen<'p> {
                 let step = MT::Con("std::Step".into(), vec![p(1), result.clone()]);
                 let ops = self.loop_owned_ops(&step)?;
                 format!("return fwp_p_loop(l0, l1, {ops});")
+            }
+            "list._fold-until" => {
+                let step = MT::Con("std::Step".into(), vec![p(1), result.clone()]);
+                let ops = self.loop_owned_ops(&step)?;
+                format!("return fwp_p_fold_until(l0, l1, l2, {ops});")
             }
             "list._iterate-last" => {
                 let state = p(2);
@@ -11066,7 +11112,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         if let Some(body) = &borrowed_step {
             bodies.push_str(body);
         }
-        let loop_ops = if hof.0 == "loop" {
+        let loop_ops = if matches!(hof.0.as_str(), "loop" | "list._fold-until") {
             let step = prog.funcs[hof.1]
                 .ty
                 .params(prog.funcs[hof.1].arity as usize)
@@ -11076,7 +11122,14 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         } else {
             None
         };
-        let result_ops = if hof.0 == "array.generate" {
+        let result_ops = if hof.0 == "list._fold-until" {
+            let state = prog.funcs[hof.1].ty.params(hof.2 + 2).0[hof.2];
+            Some(if crate::rc::needs_rc(&prog.shapes, state) {
+                g.value_dup(state).to_string()
+            } else {
+                "NULL".to_string()
+            })
+        } else if hof.0 == "array.generate" {
             let ty = prog.funcs[hof.1].ty.params(hof.2 + 1).1.clone();
             Some(g.desc(&ty))
         } else if hof.0 == "array.fold" {
@@ -11095,13 +11148,16 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         } else {
             None
         };
-        let fold_drop = if matches!(hof.0.as_str(), "fold" | "fold-right" | "loop") {
+        let fold_drop = if matches!(
+            hof.0.as_str(),
+            "fold" | "fold-right" | "list._fold-until" | "loop"
+        ) {
             let ty = prog.funcs[hof.1]
                 .ty
                 .params(prog.funcs[hof.1].arity as usize)
                 .1
                 .clone();
-            let ty = if hof.0 == "loop" {
+            let ty = if matches!(hof.0.as_str(), "loop" | "list._fold-until") {
                 prog.funcs[hof.1]
                     .ty
                     .params(prog.funcs[hof.1].arity as usize)
@@ -11116,6 +11172,15 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         };
         let fresh_f64 = hof.0 == "array.generate"
             && *prog.funcs[hof.1].ty.params(hof.2 + 1).1 == MT::con("std::F64");
+        let complete_fold_arguments = if hof.0 == "list._fold-until" {
+            let params = prog.funcs[hof.1].ty.params(hof.2 + 2).0;
+            params[..hof.2]
+                .iter()
+                .any(|ty| crate::rc::needs_rc(&prog.shapes, ty))
+                && crate::rc::needs_rc(&prog.shapes, params[hof.2 + 1])
+        } else {
+            false
+        };
         bodies.push_str(&hof_def(
             i,
             &hof,
@@ -11124,6 +11189,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
             fold_drop.as_deref(),
             borrowed_step.is_some(),
             fresh_f64,
+            complete_fold_arguments,
         ));
         bodies.push('\n');
         i += 1;

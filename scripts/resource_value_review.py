@@ -183,15 +183,16 @@ def counts(root, source):
     return comparisons
 
 
-def compiler(root, source):
+def compiler(root, source, *, prefix='nested-compiler',
+             reference='5a9047178b88c801f37a279dfeca55b0e190bf07', contract='nested-resources'):
     result = []
     for session in (1, 2):
-        folder = root / f'nested-compiler-session-{session}'
+        folder = root / f'{prefix}-session-{session}'
         report = json.loads((folder / 'summary.json').read_text())
         identity = report['identity']
         assert identity['source'] == source and identity['session'] == session
-        assert identity['referenceSource'] == '5a9047178b88c801f37a279dfeca55b0e190bf07'
-        assert identity['contract'] == 'nested-resources'
+        assert identity['referenceSource'] == reference
+        assert identity['contract'] == contract
         assert not report['failures'] and len(report['cases']) == 16
         commands = [json.loads(line) for line in (folder / 'commands.jsonl').read_text().splitlines()]
         assert len(commands) == 16 * 36
@@ -201,19 +202,19 @@ def compiler(root, source):
             assert hashlib.sha256((folder / name / 'input.fwp').read_bytes()).hexdigest() == case['sourceSha256']
             hashes = {}
             for sample in case['samples']:
-                prefix = folder / name / f'round-{sample["round"]}-{sample["role"]}'
+                sample_prefix = folder / name / f'round-{sample["round"]}-{sample["role"]}'
                 raw = commands[len(observed)]
                 assert {key: sample[key] for key in raw} == raw, 'compiler sample differs from raw command'
                 assert raw['status'] == 0 and not raw['timedOut']
-                measured = resources(prefix.with_suffix('.resources').read_text())
+                measured = resources(sample_prefix.with_suffix('.resources').read_text())
                 assert all(sample[key] == value for key, value in measured.items())
-                assert not prefix.with_suffix('.stdout').read_bytes()
-                assert not prefix.with_suffix('.stderr').read_bytes()
+                assert not sample_prefix.with_suffix('.stdout').read_bytes()
+                assert not sample_prefix.with_suffix('.stderr').read_bytes()
                 role = sample['role'].removesuffix('-copy')
                 hashes.setdefault(role, (sample['cSha256'], sample['cBytes']))
                 assert hashes[role] == (sample['cSha256'], sample['cBytes'])
                 observed.append(raw)
-            actual = comparison(case['samples'], name, 'nested-resources')
+            actual = comparison(case['samples'], name, contract)
             assert all(case[key] == value for key, value in actual.items())
             result.append(dict(session=session, case=name, **actual))
         assert observed == commands

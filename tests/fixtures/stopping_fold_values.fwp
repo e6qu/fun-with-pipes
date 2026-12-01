@@ -1,0 +1,67 @@
+# The test substitutes both traversals into this program. State logs expose
+# callback order, and a shared Step forces extraction of an aliased payload.
+sum-step : I64 -> I64 -> I64 -> Step[I64, I64] ! {State[List[I64]]}
+sum-step = fn limit -> fn total -> fn item ->
+    let noted = modify (Cons item)
+    in total + item | if (ge limit) Stop Again
+
+fail-step : List[String] -> String -> Step[List[String], List[String]] ! {Error[String], State[List[String]]}
+fail-step = fn state -> fn item ->
+    let noted = modify (Cons item)
+    in item == "fail" | match
+        True -> fail "second"
+        False -> Again (Cons item state)
+
+shared-step : Step[List[String], List[String]] -> List[String] -> String -> Step[List[String], List[String]]
+shared-step = fn shared -> fn state -> fn item -> shared
+
+choose-step : Bool -> I64 -> I64 -> Step[I64, I64]
+choose-step = match
+    True -> add | flip compose Stop
+    False -> add | flip compose Again
+
+choose-resource-step : Bool -> List[String] -> String -> Step[List[String], List[String]]
+choose-resource-step = match
+    True -> fn state -> fn item -> Stop state
+    False -> fn state -> fn item -> Again (Cons item state)
+
+yield-step : List[String] -> String -> Step[List[String], List[String]] ! {Async}
+yield-step = fn state -> fn item ->
+    let yielded = task.yield () in Again (Cons item state)
+
+sleep-step : List[String] -> String -> Step[List[String], List[String]] ! {Async}
+sleep-step = fn state -> fn item ->
+    let waited = task.sleep 1s in Again (Cons item state)
+
+replace-owner : WeakChannel[I64] -> Channel[I64] -> I64 -> Step[Channel[I64], Channel[I64]] ! {Async, State[List[Bool]]}
+replace-owner = fn weak -> fn state -> fn item ->
+    let alive = channel.upgrade weak | option.is-some
+    in let noted = modify (Cons alive)
+    in Again (channel.make 1)
+
+seed-lifetime : Channel[I64] -> List[Bool] ! {Async}
+seed-lifetime = fn seed ->
+    let weak = channel.downgrade seed
+    in [1, 2, 3] | run-state [] (SELECTED-FOLD (replace-owner weak) seed) | .1
+
+main = [
+    [] | list._test-ints | run-state [] (SELECTED-FOLD (sum-step 99) 9) | echo,
+    [1] | run-state [] (SELECTED-FOLD (sum-step 99) 9) | echo,
+    [1, 2, 3, 4] | run-state [] (SELECTED-FOLD (sum-step 1) 0) | echo,
+    [1, 2, 3, 4] | run-state [] (SELECTED-FOLD (sum-step 3) 0) | echo,
+    [1, 2, 3, 4] | run-state [] (SELECTED-FOLD (sum-step 10) 0) | echo,
+    [1, 2, 3, 4] | run-state [] (SELECTED-FOLD (sum-step 99) 0) | echo,
+    ["a", "fail", "after"] | run-state [] (attempt (SELECTED-FOLD fail-step ["seed"])) | echo,
+    (let box = Again ["kept", "alias"]
+     in (SELECTED-FOLD (shared-step box) ["seed"] ["a", "b"], box)) | echo,
+    (let box = Stop ["kept", "alias"]
+     in (SELECTED-FOLD (shared-step box) ["seed"] ["a", "b"], box)) | echo,
+    (let seed = ["original"]
+     in (SELECTED-FOLD (fn state -> fn item -> Again (Cons item state)) seed ["a", "b"], seed)) | echo,
+    [1, 2, 3] | SELECTED-FOLD (choose-step (args () | length | gt 100)) 0 | echo,
+    ["a", "b"] | SELECTED-FOLD (choose-resource-step (args () | length | gt 100)) ["seed"] | echo,
+    ["a", "b"] | SELECTED-FOLD yield-step ["seed"] | echo,
+    task.within 10ms (const ["a", "b"] | SELECTED-FOLD sleep-step ["seed"]) | echo,
+    channel.make 1 | seed-lifetime | echo,
+    range 0 20000 | SELECTED-FOLD (add | flip compose Again) 0 | echo,
+] | ignore

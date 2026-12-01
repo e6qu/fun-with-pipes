@@ -14,6 +14,134 @@ mod ownership_ledger;
 mod record_probe;
 
 #[test]
+fn stopping_fold_matches_the_original_library_and_releases_aliases() {
+    let dir = fwp::cgen::TempDir::new("fwp-stopping-fold").unwrap();
+    let reference = include_str!("fixtures/stopping_fold_reference.fwp");
+    let values = include_str!("fixtures/stopping_fold_values.fwp");
+    let cases = [
+        ("values", values.to_string()),
+        ("eager-callback", "make-step : I64 -> I64 -> I64 -> Step[I64, I64]\nmake-step = fn n -> let amount = 1 / n in fn state -> fn item -> Stop (state + amount)\nmain = SELECTED-FOLD (make-step 0) 0 [] | echo\n".to_string()),
+        ("eager-seed", "main = SELECTED-FOLD (add | flip compose Stop) (1 / 0) [] | echo\n".to_string()),
+        ("eager-list", "main = SELECTED-FOLD (add | flip compose Stop) 0 [1, 1 / 0] | echo\n".to_string()),
+        ("overflow", "main = SELECTED-FOLD (add | flip compose Again) 9223372036854775807 [1] | echo\n".to_string()),
+    ];
+    for (name, body) in cases {
+        let mut oracle = None;
+        for traversal in ["reference-fold", "fold-until"] {
+            let source = dir.join(format!("{name}-{traversal}.fwp"));
+            std::fs::write(
+                &source,
+                format!("{reference}\n{}", body.replace("SELECTED-FOLD", traversal)),
+            )
+            .unwrap();
+            for raw in [true, false] {
+                let mut command = Command::new(env!("CARGO_BIN_EXE_fwp"));
+                command.args(["run", "--interp"]).arg(&source);
+                if raw {
+                    command.env("FWP_NO_OPT", "1");
+                } else {
+                    command.env_remove("FWP_NO_OPT");
+                }
+                let output = command.output().unwrap();
+                let expected_status = if name == "values" { 0 } else { 101 };
+                assert_eq!(
+                    output.status.code(),
+                    Some(expected_status),
+                    "{name}/{traversal}/{raw}: {output:?}"
+                );
+                let observation = (output.status.code(), output.stdout, output.stderr);
+                if let Some(expected) = &oracle {
+                    assert_eq!(&observation, expected, "{name}/{traversal}/{raw}");
+                } else {
+                    if name != "values" {
+                        let message = if name == "overflow" {
+                            "overflow"
+                        } else {
+                            "division by zero"
+                        };
+                        assert!(
+                            String::from_utf8_lossy(&observation.2).contains(message),
+                            "{observation:?}"
+                        );
+                    }
+                    oracle = Some(observation);
+                }
+            }
+            let cfile = dir.join(format!("{name}-{traversal}.c"));
+            let built = Command::new(env!("CARGO_BIN_EXE_fwp"))
+                .env_remove("FWP_NO_OPT")
+                .args(["build", "--memory", "dynamic", "--emit-c", "-O2"])
+                .arg(&source)
+                .arg("-o")
+                .arg(&cfile)
+                .output()
+                .unwrap();
+            assert!(built.status.success(), "{name}/{traversal}: {built:?}");
+            let code = std::fs::read_to_string(cfile).unwrap();
+            if name == "values" && traversal == "fold-until" {
+                assert!(
+                    code.contains("/* Direct stopping fold:"),
+                    "known callbacks did not use direct traversal"
+                );
+            }
+            let code = if name == "values" {
+                ownership_ledger::instrument_native(&code, 131072)
+            } else {
+                code
+            };
+            for opt in ["-O1", "-O2"] {
+                let binary = dir.join("fold.exe");
+                fwp::cgen::compile_c(&code, &binary, opt).unwrap();
+                let output = Command::new(&binary).output().unwrap();
+                record_probe::save(
+                    "iteration_consumers",
+                    &format!("stopping-{name}-{traversal}{opt}"),
+                    &code,
+                    &binary,
+                    &output,
+                );
+                assert_eq!(
+                    &(output.status.code(), output.stdout, output.stderr),
+                    oracle.as_ref().unwrap(),
+                    "{name}/{traversal}/{opt}"
+                );
+                if name == "values" && traversal == "fold-until" {
+                    let marker = "if (duplicate) duplicate(value);";
+                    let start = code.find("static V fwp_loop_payload(").unwrap();
+                    let end = start + code[start..].find("\n}\n").unwrap() + 3;
+                    let helper = &code[start..end];
+                    assert_eq!(helper.matches(marker).count(), 1);
+                    let altered = helper.replace(
+                        marker,
+                        "if (duplicate) { duplicate(value); duplicate(value); }",
+                    );
+                    let mut broken = code.clone();
+                    broken.replace_range(start..end, &altered);
+                    fwp::cgen::compile_c(&broken, &binary, opt).unwrap();
+                    let output = Command::new(&binary).output().unwrap();
+                    record_probe::save(
+                        "iteration_consumers",
+                        &format!("stopping-missing-release{opt}"),
+                        &broken,
+                        &binary,
+                        &output,
+                    );
+                    assert_eq!(
+                        output.status.code(),
+                        Some(205),
+                        "missing release was not detected: {output:?}"
+                    );
+                    assert_eq!(
+                        output.stderr,
+                        b"ownership ledger: live allocations remain after ownership cleanup\n"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn final_iteration_releases_numeric_states_and_removes_only_unused_history() {
     let directory = fwp::cgen::TempDir::new("fwp-final-iteration-owners").unwrap();
     let scalar = MT::con("std::F64");

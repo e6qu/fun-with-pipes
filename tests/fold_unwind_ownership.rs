@@ -93,6 +93,127 @@ fn function_id<'a>(emitted: &'a str, name: &str) -> &'a str {
         .next()
         .unwrap()
 }
+
+#[test]
+fn stopping_fold_preparation_releases_captures_after_later_duplicate_failure() {
+    let dir = Scratch::new("stopping-preparation");
+    let source = r#"
+step-cap : String -> String -> String -> Step[String, String] ! {Error[String]}
+step-cap = fn prefix -> fn state -> fn item -> prefix == "" | match
+    True -> fail "empty capture"
+    False -> Again (concat prefix (concat state item))
+export stopping : String -> String -> List[String] -> String ! {Error[String]}
+stopping = step-cap | fold-until
+main = task.yield ()
+"#;
+    let emitted = fwp::driver::with_big_stack(|| {
+        let (_, program) = fwp::driver::compile_source(
+            "stopping-preparation.fwp",
+            source,
+            fwp::mono::Roots {
+                main: true,
+                exports: true,
+                ..Default::default()
+            },
+        )
+        .map_err(|error| error.rendered)
+        .unwrap();
+        fwp::cgen::generate(&program).unwrap()
+    });
+    let start = emitted.find("/* Direct stopping fold:").unwrap();
+    let end = start + emitted[start..].find("\n}\n").unwrap() + 3;
+    let traversal = &emitted[start..end];
+    let callback = traversal
+        .split("fwp_args")
+        .nth(1)
+        .unwrap()
+        .split('(')
+        .next()
+        .unwrap();
+    let preparation = format!("fwp_args{callback}(args, 0, 3);");
+    assert_eq!(traversal.matches(&preparation).count(), 1);
+    let marker = format!("static void fwp_args{callback}(V *a, uint32_t start, uint32_t n) {{");
+    let start = emitted.find(&marker).unwrap();
+    let end = start + emitted[start..].find("\n}\n").unwrap() + 3;
+    let helper = &emitted[start..end];
+    let element = "fwp_rc_dup(a[2 - start]);";
+    assert_eq!(helper.matches(element).count(), 1);
+    let injected = helper.replace(element, "if (fold_prepare_failure) fwp_trap(\"stopping element preparation failed\"); fwp_rc_dup(a[2 - start]);");
+    let code = emitted
+        .replace(helper, &injected)
+        .replace(
+            "typedef uint64_t V;",
+            "typedef uint64_t V;\nstatic int fold_prepare_failure;",
+        )
+        .replace(
+            "int main(int argc, char **argv)",
+            "int original_main(int argc, char **argv)",
+        );
+    let probe = r#"
+static jmp_buf stopping_jump;
+static int stopping_recover(void) { return 1; }
+static volatile V stopping_alias;
+int main(void) {
+    fwp_heap_start(); fwp_fns = fwp_fn_table; fwp_init_consts(); fwp_budget = 1000000;
+    size_t baseline = fwp_heap.live;
+    for (int round = 0; round < 32; round++) {
+        for (fold_prepare_failure = 0; fold_prepare_failure <= 1; fold_prepare_failure++) {
+            V capture = fwp_rc_fresh(fwp_str_new("cap", 3));
+            V seed = fwp_rc_fresh(fwp_str_new("seed", 4));
+            V element = fwp_rc_fresh(fwp_str_new("item", 4));
+            V items = fwp_rc_fresh(fwp_data(1, 2, (V[]){element, 0}));
+            stopping_alias = capture; fwp_rc_dup(capture);
+            fwp_trap_recover = stopping_recover; fwp_trap_jb = &stopping_jump; fwp_trap_cleanup = fwp_cleanups;
+            if (!setjmp(stopping_jump)) {
+                V result = STOPPING(capture, seed, items);
+                if (fold_prepare_failure) return 1;
+                if (STR(result)->len != 11 || memcmp(STR(result)->d, "itemseedcap", 11)) return 3;
+                fwp_rc_free_obj(result);
+            } else {
+                if (!fold_prepare_failure || strcmp(fwp_trap_msg, "stopping element preparation failed")) return 4;
+            }
+            fwp_trap_recover = NULL; fwp_trap_jb = NULL;
+            if (fwp_cleanups || *fwp_rc_slot(stopping_alias) != 1) return 2;
+            fwp_rc_free_obj(stopping_alias);
+            if (fwp_heap.live != baseline || fwp_heap.rc_wide_len) return 90;
+        }
+    }
+    return 0;
+}
+"#.replace("STOPPING", &format!("f{}", function_id(&emitted, "stopping")));
+    let broken = code.replace(
+        &preparation,
+        &format!("fwp_args{callback}(args, 0, 1); fwp_args{callback}(args + 1, 1, 2);"),
+    );
+    assert_ne!(broken, code);
+    for opt in ["-O1", "-O2"] {
+        for (label, generated, status) in
+            [("complete", &code, 0), ("unprotected-captures", &broken, 2)]
+        {
+            let generated = format!("{generated}\n{probe}");
+            let binary = dir.0.join("stopping.exe");
+            fwp::cgen::compile_c(&generated, &binary, opt).unwrap();
+            let output = Command::new(&binary).output().unwrap();
+            record_probe::save(
+                "fold_unwind_ownership",
+                &format!("stopping-preparation-{label}{opt}"),
+                &generated,
+                &binary,
+                &output,
+            );
+            assert_eq!(
+                output.status.code(),
+                Some(status),
+                "{label}/{opt}: {output:?}"
+            );
+            assert!(
+                output.stdout.is_empty() && output.stderr.is_empty(),
+                "{label}/{opt}: {output:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn numeric_record_fold_releases_owners_on_trap_box_failure_and_cancellation() {
     let dir = Scratch::new("numeric-records");

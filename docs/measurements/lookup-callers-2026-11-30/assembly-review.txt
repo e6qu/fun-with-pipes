@@ -1,0 +1,2079 @@
+
+=== aarch64 service: ordinary O2; fwp_rc_release_last, fwp_rc_dup, fwp_rc_last ===
+
+fwp_rc_dup: 1 standalone variants; 4 matching debug scopes in other symbols.
+00000000000041c4 <fwp_rc_dup>:
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1369
+    41c4:	a9bf7bfd 	stp	x29, x30, [sp, #-16]!
+    41c8:	910003fd 	mov	x29, sp
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1370
+    41cc:	97fffa55 	bl	2b20 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1371
+    41d0:	b40000e0 	cbz	x0, 41ec <fwp_rc_dup+0x28>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1371 (discriminator 1)
+    41d4:	39400002 	ldrb	w2, [x0]
+    41d8:	340000a2 	cbz	w2, 41ec <fwp_rc_dup+0x28>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+    41dc:	7103f45f 	cmp	w2, #0xfd
+    41e0:	540000a8 	b.hi	41f4 <fwp_rc_dup+0x30>  // b.pmore
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1373
+    41e4:	11000442 	add	w2, w2, #0x1
+    41e8:	39000002 	strb	w2, [x0]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1375
+    41ec:	a8c17bfd 	ldp	x29, x30, [sp], #16
+    41f0:	d65f03c0 	ret
+    41f4:	a8c17bfd 	ldp	x29, x30, [sp], #16
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+    41f8:	17ffffae 	b	40b0 <fwp_rc_wide_dup>
+    41fc:	d503201f 	nop
+
+000000000000eff0 <fwp_hof0>: [scope excerpt at symbol line 103]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1352
+    f0e4:	8b020000 	add	x0, x0, x2
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1371 (discriminator 1)
+    f0e8:	39400002 	ldrb	w2, [x0]
+    f0ec:	340000a2 	cbz	w2, f100 <fwp_hof0+0x110>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+    f0f0:	7103f45f 	cmp	w2, #0xfd
+    f0f4:	54001408 	b.hi	f374 <fwp_hof0+0x384>  // b.pmore
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1373
+    f0f8:	11000442 	add	w2, w2, #0x1
+    f0fc:	39000002 	strb	w2, [x0]
+fwp_owned_entry99():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:17887
+    f100:	aa1603e0 	mov	x0, x22
+    f104:	97fffec3 	bl	ec10 <f99>
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19769 (discriminator 1)
+    f108:	f8347b20 	str	x0, [x25, x20, lsl #3]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19766 (discriminator 3)
+    f10c:	91000680 	add	x0, x20, #0x1
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19770
+    f110:	f9401fe2 	ldr	x2, [sp, #56]
+    f114:	91000442 	add	x2, x2, #0x1
+    f118:	f9001fe2 	str	x2, [sp, #56]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19766 (discriminator 1)
+    f11c:	eb1402ff 	cmp	x23, x20
+    f120:	540002a0 	b.eq	f174 <fwp_hof0+0x184>  // b.none
+    f124:	aa0003f4 	mov	x20, x0
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1342
+    f128:	f949db02 	ldr	x2, [x24, #5040]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1343
+    f12c:	f949ef00 	ldr	x0, [x24, #5080]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1342
+    f130:	cb0202c2 	sub	x2, x22, x2
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19767
+    f134:	f8747b21 	ldr	x1, [x25, x20, lsl #3]
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1343
+    f138:	eb00405f 	cmp	x2, x0, lsl #16
+    f13c:	54fffe22 	b.cs	f100 <fwp_hof0+0x110>  // b.hs, b.nlast
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1344
+    f140:	d350fc43 	lsr	x3, x2, #16
+    f144:	f949ff05 	ldr	x5, [x24, #5112]
+    f148:	8b030863 	add	x3, x3, x3, lsl #2
+    f14c:	d37df063 	lsl	x3, x3, #3
+    f150:	8b0300a4 	add	x4, x5, x3
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1345
+    f154:	f9401080 	ldr	x0, [x4, #32]
+    f158:	b4fffd40 	cbz	x0, f100 <fwp_hof0+0x110>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1346
+    f15c:	386368a3 	ldrb	w3, [x5, x3]
+    f160:	7100087f 	cmp	w3, #0x2
+    f164:	54fffb01 	b.ne	f0c4 <fwp_hof0+0xd4>  // b.any
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1346 (discriminator 1)
+    f168:	72003c5f 	tst	w2, #0xffff
+    f16c:	54fffca1 	b.ne	f100 <fwp_hof0+0x110>  // b.any
+    f170:	17ffffde 	b	f0e8 <fwp_hof0+0xf8>
+fwp_map_finish_protected():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3495
+    f174:	f9401bf9 	ldr	x25, [sp, #48]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3488
+    f178:	f94023f8 	ldr	x24, [sp, #64]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3495
+    f17c:	aa1903e1 	mov	x1, x25
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3482
+    f180:	b40012e2 	cbz	x2, f3dc <fwp_hof0+0x3ec>
+fwp_alloc_init():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1268
+    f184:	9113c273 	add	x19, x19, #0x4f0
+fwp_data():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:145
+    f188:	90000020 	adrp	x0, 13000 <_IO_stdin_used+0x880>
+    f18c:	fd005be8 	str	d8, [sp, #176]
+fwp_map_finish_protected():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3483
+    f190:	8b020c22 	add	x2, x1, x2, lsl #3
+fwp_data():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:145
+    f194:	fd40b008 	ldr	d8, [x0, #352]
+fwp_rc_fresh():
+000000000000eff0 <fwp_hof0>: [scope excerpt at symbol line 376]
+    f370:	d65f03c0 	ret
+    f374:	f90007e1 	str	x1, [sp, #8]
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+    f378:	97ffd34e 	bl	40b0 <fwp_rc_wide_dup>
+    f37c:	f94007e1 	ldr	x1, [sp, #8]
+    f380:	17ffff60 	b	f100 <fwp_hof0+0x110>
+fwp_alloc():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1265
+    f384:	52800041 	mov	w1, #0x2                   	// #2
+    f388:	d2800100 	mov	x0, #0x8                   	// #8
+    f38c:	97ffdc4d 	bl	64c0 <fwp_heap_alloc>
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:424
+    f390:	910063f5 	add	x21, sp, #0x18
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:421
+    f394:	b0000104 	adrp	x4, 30000 <__data_start>
+fwp_alloc():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1265
+    f398:	aa0003f9 	mov	x25, x0
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:423
+    f39c:	9100c3e2 	add	x2, sp, #0x30
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19764
+    f3a0:	90ffffc1 	adrp	x1, 7000 <fwp_hof3.constprop.0+0x50>
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:421
+    f3a4:	f9402085 	ldr	x5, [x4, #64]
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19764
+    f3a8:	912ec021 	add	x1, x1, #0xbb0
+    f3ac:	90ffffc0 	adrp	x0, 7000 <fwp_hof3.constprop.0+0x50>
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:422
+    f3b0:	d0ffffa3 	adrp	x3, 5000 <fwp_write+0xc50>
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19764
+    f3b4:	91335000 	add	x0, x0, #0xcd4
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:422
+    f3b8:	9120c063 	add	x3, x3, #0x830
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:424
+    f3bc:	d2800018 	mov	x24, #0x0                   	// #0
+    f3c0:	f9002095 	str	x21, [x4, #64]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:422
+    f3c4:	a9018fe5 	stp	x5, x3, [sp, #24]
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19764
+    f3c8:	a902e7e2 	stp	x2, x25, [sp, #40]
+    f3cc:	a903ffff 	stp	xzr, xzr, [sp, #56]
+    f3d0:	a90483e1 	stp	x1, x0, [sp, #72]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19766 (discriminator 1)
+    f3d4:	17ffffd6 	b	f32c <fwp_hof0+0x33c>
+fwp_heap_charge():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1175 (discriminator 1)
+    f3d8:	97ffce92 	bl	2e20 <fwp_heap_oom>
+    f3dc:	a94753f3 	ldp	x19, x20, [sp, #112]
+    f3e0:	17ffffd3 	b	f32c <fwp_hof0+0x33c>
+fwp_map_items():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3416 (discriminator 1)
+    f3e4:	f0000000 	adrp	x0, 12000 <callable_phase_clock+0x40>
+    f3e8:	91300000 	add	x0, x0, #0xc00
+    f3ec:	fd005be8 	str	d8, [sp, #176]
+    f3f0:	97ffcfbd 	bl	32e4 <fwp_trap>
+    f3f4:	a90753f3 	stp	x19, x20, [sp, #112]
+    f3f8:	fd005be8 	str	d8, [sp, #176]
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19774
+    f3fc:	97ffcc55 	bl	2550 <__stack_chk_fail@plt>
+
+[2 further matching scopes remain in full assembly]
+
+fwp_rc_last: 0 standalone variants; 7 matching debug scopes in other symbols.
+0000000000005754 <fwp_rc_free_arr>: [scope excerpt at symbol line 7]
+    5758:	aa0003e5 	mov	x5, x0
+    575c:	910003fd 	mov	x29, sp
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1428
+    5760:	97fff4f0 	bl	2b20 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1429
+    5764:	b4000080 	cbz	x0, 5774 <fwp_rc_free_arr+0x20>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1429 (discriminator 1)
+    5768:	39400000 	ldrb	w0, [x0]
+    576c:	7100041f 	cmp	w0, #0x1
+    5770:	54000060 	b.eq	577c <fwp_rc_free_arr+0x28>  // b.none
+fwp_rc_free_obj():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1435
+    5774:	a8c17bfd 	ldp	x29, x30, [sp], #16
+    5778:	d65f03c0 	ret
+    577c:	a8c17bfd 	ldp	x29, x30, [sp], #16
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1434 (discriminator 1)
+    5780:	aa0503e0 	mov	x0, x5
+    5784:	17ffff7b 	b	5570 <fwp_mem_free>
+    5788:	d503201f 	nop
+    578c:	d503201f 	nop
+
+000000000000c1c0 <fwp_apply_owned>: [scope excerpt at symbol line 206]
+    c3a8:	910003e0 	mov	x0, sp
+    c3ac:	f81683a0 	stur	x0, [x29, #-152]
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1428
+    c3b0:	aa1c03e0 	mov	x0, x28
+    c3b4:	f81703a3 	stur	x3, [x29, #-144]
+    c3b8:	97ffd9da 	bl	2b20 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1429
+    c3bc:	f85703a3 	ldur	x3, [x29, #-144]
+    c3c0:	b4000080 	cbz	x0, c3d0 <fwp_apply_owned+0x210>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1429 (discriminator 1)
+    c3c4:	39400000 	ldrb	w0, [x0]
+    c3c8:	7100041f 	cmp	w0, #0x1
+    c3cc:	54000ac0 	b.eq	c524 <fwp_apply_owned+0x364>  // b.none
+fwp_apply_owned():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1817
+    c3d0:	f9400522 	ldr	x2, [x9, #8]
+    c3d4:	aa1c03e0 	mov	x0, x28
+    c3d8:	52800021 	mov	w1, #0x1                   	// #1
+    c3dc:	f81703a3 	stur	x3, [x29, #-144]
+    c3e0:	d63f0040 	blr	x2
+    c3e4:	f85703a3 	ldur	x3, [x29, #-144]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1821
+    c3e8:	aa1503e0 	mov	x0, x21
+    c3ec:	f9400c61 	ldr	x1, [x3, #24]
+    c3f0:	f9400021 	ldr	x1, [x1]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1819
+    c3f4:	b81e03b6 	stur	w22, [x29, #-32]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1821
+    c3f8:	d63f0020 	blr	x1
+    c3fc:	aa0003f5 	mov	x21, x0
+    c400:	f85683a0 	ldur	x0, [x29, #-152]
+    c404:	9100001f 	mov	sp, x0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1824
+    c408:	b858c3a0 	ldur	w0, [x29, #-116]
+    c40c:	34fff480 	cbz	w0, c29c <fwp_apply_owned+0xdc>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1824 (discriminator 1)
+    c410:	d101a3a0 	sub	x0, x29, #0x68
+    c414:	97ffda67 	bl	2db0 <fwp_cleanup_pop>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1828
+    c418:	aa1c03e0 	mov	x0, x28
+    c41c:	97fff461 	bl	95a0 <fwp_closure_drop>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1829
+    c420:	6b16027f 	cmp	w19, w22
+    c424:	54fff441 	b.ne	c2ac <fwp_apply_owned+0xec>  // b.any
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1834
+    c428:	f0000100 	adrp	x0, 2f000 <fwp_fn_table+0x230>
+    c42c:	f947f400 	ldr	x0, [x0, #4072]
+    c430:	f85f83a2 	ldur	x2, [x29, #-8]
+    c434:	f9400001 	ldr	x1, [x0]
+    c438:	eb010042 	subs	x2, x2, x1
+    c43c:	d2800001 	mov	x1, #0x0                   	// #0
+    c440:	54001ac1 	b.ne	c798 <fwp_apply_owned+0x5d8>  // b.any
+    c444:	910003bf 	mov	sp, x29
+    c448:	aa1503e0 	mov	x0, x21
+    c44c:	a94153f3 	ldp	x19, x20, [sp, #16]
+    c450:	a9425bf5 	ldp	x21, x22, [sp, #32]
+    c454:	a94363f7 	ldp	x23, x24, [sp, #48]
+    c458:	a9446bf9 	ldp	x25, x26, [sp, #64]
+    c45c:	a94573fb 	ldp	x27, x28, [sp, #80]
+    c460:	a8c67bfd 	ldp	x29, x30, [sp], #96
+    c464:	d65f03c0 	ret
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1346 (discriminator 1)
+    c468:	72003c3f 	tst	w1, #0xffff
+    c46c:	54fff720 	b.eq	c350 <fwp_apply_owned+0x190>  // b.none
+fwp_apply_owned():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1768 (discriminator 4)
+    c470:	f9400d20 	ldr	x0, [x9, #24]
+    c474:	b5fff760 	cbnz	x0, c360 <fwp_apply_owned+0x1a0>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1768 (discriminator 5)
+    c478:	b818c3bf 	stur	wzr, [x29, #-116]
+    c47c:	17ffff7a 	b	c264 <fwp_apply_owned+0xa4>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1809
+    c480:	910003e0 	mov	x0, sp
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1810 (discriminator 4)
+    c484:	7100029f 	cmp	w20, #0x0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1809
+    c488:	f81683a0 	stur	x0, [x29, #-152]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1810 (discriminator 4)
+    c48c:	1a9f1680 	csinc	w0, w20, wzr, ne	// ne = any
+    c490:	d37df000 	lsl	x0, x0, #3
+    c494:	91003c00 	add	x0, x0, #0xf
+[5 further matching scopes remain in full assembly]
+
+fwp_rc_release_last: 1 standalone variants; 71 matching debug scopes in other symbols.
+0000000000005930 <fwp_rc_release_last>:
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1382
+    5930:	a9be7bfd 	stp	x29, x30, [sp, #-32]!
+    5934:	910003fd 	mov	x29, sp
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1383
+    5938:	97fff47a 	bl	2b20 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384
+    593c:	b4000120 	cbz	x0, 5960 <fwp_rc_release_last+0x30>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384 (discriminator 2)
+    5940:	39400001 	ldrb	w1, [x0]
+    5944:	340000e1 	cbz	w1, 5960 <fwp_rc_release_last+0x30>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1385
+    5948:	7100043f 	cmp	w1, #0x1
+    594c:	54000100 	b.eq	596c <fwp_rc_release_last+0x3c>  // b.none
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1049 (discriminator 1)
+    5950:	7103fc3f 	cmp	w1, #0xff
+    5954:	54000120 	b.eq	5978 <fwp_rc_release_last+0x48>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1050 (discriminator 1)
+    5958:	51000421 	sub	w1, w1, #0x1
+    595c:	39000001 	strb	w1, [x0]
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384 (discriminator 3)
+    5960:	52800000 	mov	w0, #0x0                   	// #0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1388
+    5964:	a8c27bfd 	ldp	x29, x30, [sp], #32
+    5968:	d65f03c0 	ret
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1385 (discriminator 1)
+    596c:	2a0103e0 	mov	w0, w1
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1388
+    5970:	a8c27bfd 	ldp	x29, x30, [sp], #32
+    5974:	d65f03c0 	ret
+fwp_rc_wide_link():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:985
+    5978:	ca404401 	eor	x1, x0, x0, lsr #17
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    597c:	900001e2 	adrp	x2, 41000 <fwp_root_context+0xcf0>
+    5980:	9113c042 	add	x2, x2, #0x4f0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:986
+    5984:	ca412421 	eor	x1, x1, x1, lsr #9
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    5988:	8b210c41 	add	x1, x2, w1, uxtb #3
+    598c:	f94a2421 	ldr	x1, [x1, #5192]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    5990:	b5000081 	cbnz	x1, 59a0 <fwp_rc_release_last+0x70>
+    5994:	14000011 	b	59d8 <fwp_rc_release_last+0xa8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 3)
+    5998:	f9400821 	ldr	x1, [x1, #16]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    599c:	b40001e1 	cbz	x1, 59d8 <fwp_rc_release_last+0xa8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 2)
+    59a0:	f9400022 	ldr	x2, [x1]
+    59a4:	eb02001f 	cmp	x0, x2
+    59a8:	54ffff81 	b.ne	5998 <fwp_rc_release_last+0x68>  // b.any
+fwp_rc_wide_drop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1043
+    59ac:	f9400422 	ldr	x2, [x1, #8]
+    59b0:	d1000442 	sub	x2, x2, #0x1
+    59b4:	f9000422 	str	x2, [x1, #8]
+    59b8:	f103f85f 	cmp	x2, #0xfe
+    59bc:	54fffd21 	b.ne	5960 <fwp_rc_release_last+0x30>  // b.any
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1044
+    59c0:	f9000fe0 	str	x0, [sp, #24]
+    59c4:	97fffe4b 	bl	52f0 <fwp_rc_forget_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1045
+    59c8:	f9400fe0 	ldr	x0, [sp, #24]
+    59cc:	12800021 	mov	w1, #0xfffffffe            	// #-2
+    59d0:	39000001 	strb	w1, [x0]
+    59d4:	17ffffe3 	b	5960 <fwp_rc_release_last+0x30>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1042 (discriminator 1)
+    59d8:	b0000060 	adrp	x0, 12000 <callable_phase_clock+0x40>
+    59dc:	91268000 	add	x0, x0, #0x9a0
+    59e0:	97fff641 	bl	32e4 <fwp_trap>
+
+0000000000007624 <fwp_drop1>: [scope excerpt at symbol line 8]
+    762c:	f9000bf3 	str	x19, [sp, #16]
+    7630:	aa0003f3 	mov	x19, x0
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1383
+    7634:	aa1303e0 	mov	x0, x19
+    7638:	97ffed3a 	bl	2b20 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384
+    763c:	b4000120 	cbz	x0, 7660 <fwp_drop1+0x3c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384 (discriminator 2)
+    7640:	39400001 	ldrb	w1, [x0]
+    7644:	340000e1 	cbz	w1, 7660 <fwp_drop1+0x3c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1385
+    7648:	7100043f 	cmp	w1, #0x1
+    764c:	54000100 	b.eq	766c <fwp_drop1+0x48>  // b.none
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1049 (discriminator 1)
+    7650:	7103fc3f 	cmp	w1, #0xff
+    7654:	54000140 	b.eq	767c <fwp_drop1+0x58>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1050 (discriminator 1)
+    7658:	51000421 	sub	w1, w1, #0x1
+    765c:	39000001 	strb	w1, [x0]
+fwp_drop1():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16950
+    7660:	f9400bf3 	ldr	x19, [sp, #16]
+    7664:	a8c37bfd 	ldp	x29, x30, [sp], #48
+    7668:	d65f03c0 	ret
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16945
+    766c:	aa1303e0 	mov	x0, x19
+    7670:	f9400a73 	ldr	x19, [x19, #16]
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1443
+    7674:	97fff7bf 	bl	5570 <fwp_mem_free>
+fwp_drop1():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16943
+    7678:	17ffffef 	b	7634 <fwp_drop1+0x10>
+fwp_rc_wide_link():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:985
+    767c:	ca404401 	eor	x1, x0, x0, lsr #17
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    7680:	d00001c2 	adrp	x2, 41000 <fwp_root_context+0xcf0>
+    7684:	9113c042 	add	x2, x2, #0x4f0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:986
+    7688:	ca412421 	eor	x1, x1, x1, lsr #9
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    768c:	8b210c41 	add	x1, x2, w1, uxtb #3
+    7690:	f94a2421 	ldr	x1, [x1, #5192]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    7694:	b5000081 	cbnz	x1, 76a4 <fwp_drop1+0x80>
+    7698:	14000011 	b	76dc <fwp_drop1+0xb8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 3)
+    769c:	f9400821 	ldr	x1, [x1, #16]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    76a0:	b40001e1 	cbz	x1, 76dc <fwp_drop1+0xb8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 2)
+    76a4:	f9400022 	ldr	x2, [x1]
+    76a8:	eb02001f 	cmp	x0, x2
+    76ac:	54ffff81 	b.ne	769c <fwp_drop1+0x78>  // b.any
+fwp_rc_wide_drop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1043
+    76b0:	f9400422 	ldr	x2, [x1, #8]
+    76b4:	d1000442 	sub	x2, x2, #0x1
+    76b8:	f9000422 	str	x2, [x1, #8]
+    76bc:	f103f85f 	cmp	x2, #0xfe
+    76c0:	54fffd01 	b.ne	7660 <fwp_drop1+0x3c>  // b.any
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1044
+    76c4:	f90017e0 	str	x0, [sp, #40]
+    76c8:	97fff70a 	bl	52f0 <fwp_rc_forget_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1045
+    76cc:	f94017e0 	ldr	x0, [sp, #40]
+    76d0:	12800021 	mov	w1, #0xfffffffe            	// #-2
+    76d4:	39000001 	strb	w1, [x0]
+    76d8:	17ffffe2 	b	7660 <fwp_drop1+0x3c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1042 (discriminator 1)
+    76dc:	f0000040 	adrp	x0, 12000 <callable_phase_clock+0x40>
+    76e0:	91268000 	add	x0, x0, #0x9a0
+    76e4:	97ffef00 	bl	32e4 <fwp_trap>
+fwp_drop1():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1042 (discriminator 1)
+    76e8:	d503201f 	nop
+    76ec:	d503201f 	nop
+
+00000000000076f0 <fwp_drop5>: [scope excerpt at symbol line 8]
+    76f8:	f9000bf3 	str	x19, [sp, #16]
+    76fc:	aa0003f3 	mov	x19, x0
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1383
+    7700:	aa1303e0 	mov	x0, x19
+    7704:	97ffed07 	bl	2b20 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384
+    7708:	b4000120 	cbz	x0, 772c <fwp_drop5+0x3c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384 (discriminator 2)
+    770c:	39400001 	ldrb	w1, [x0]
+    7710:	340000e1 	cbz	w1, 772c <fwp_drop5+0x3c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1385
+    7714:	7100043f 	cmp	w1, #0x1
+    7718:	54000100 	b.eq	7738 <fwp_drop5+0x48>  // b.none
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1049 (discriminator 1)
+    771c:	7103fc3f 	cmp	w1, #0xff
+    7720:	540001e0 	b.eq	775c <fwp_drop5+0x6c>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1050 (discriminator 1)
+    7724:	51000421 	sub	w1, w1, #0x1
+    7728:	39000001 	strb	w1, [x0]
+fwp_drop5():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16985
+    772c:	f9400bf3 	ldr	x19, [sp, #16]
+    7730:	a8c37bfd 	ldp	x29, x30, [sp], #48
+    7734:	d65f03c0 	ret
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16981 (discriminator 1)
+    7738:	f9400261 	ldr	x1, [x19]
+fwp_array_header():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:309
+    773c:	aa1303e0 	mov	x0, x19
+fwp_drop5():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16981 (discriminator 1)
+    7740:	b7f80081 	tbnz	x1, #63, 7750 <fwp_drop5+0x60>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16985
+    7744:	f9400bf3 	ldr	x19, [sp, #16]
+    7748:	a8c37bfd 	ldp	x29, x30, [sp], #48
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1443
+    774c:	17fff789 	b	5570 <fwp_mem_free>
+memcpy():
+/usr/include/aarch64-linux-gnu/bits/string_fortified.h:29 (discriminator 1)
+    7750:	f9400673 	ldr	x19, [x19, #8]
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1443
+    7754:	97fff787 	bl	5570 <fwp_mem_free>
+fwp_drop5():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16980
+    7758:	17ffffea 	b	7700 <fwp_drop5+0x10>
+fwp_rc_wide_link():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:985
+    775c:	ca404401 	eor	x1, x0, x0, lsr #17
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    7760:	d00001c2 	adrp	x2, 41000 <fwp_root_context+0xcf0>
+    7764:	9113c042 	add	x2, x2, #0x4f0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:986
+    7768:	ca412421 	eor	x1, x1, x1, lsr #9
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    776c:	8b210c41 	add	x1, x2, w1, uxtb #3
+    7770:	f94a2421 	ldr	x1, [x1, #5192]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    7774:	b5000081 	cbnz	x1, 7784 <fwp_drop5+0x94>
+    7778:	14000011 	b	77bc <fwp_drop5+0xcc>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 3)
+    777c:	f9400821 	ldr	x1, [x1, #16]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    7780:	b40001e1 	cbz	x1, 77bc <fwp_drop5+0xcc>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 2)
+    7784:	f9400022 	ldr	x2, [x1]
+    7788:	eb02001f 	cmp	x0, x2
+    778c:	54ffff81 	b.ne	777c <fwp_drop5+0x8c>  // b.any
+fwp_rc_wide_drop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1043
+    7790:	f9400422 	ldr	x2, [x1, #8]
+    7794:	d1000442 	sub	x2, x2, #0x1
+    7798:	f9000422 	str	x2, [x1, #8]
+    779c:	f103f85f 	cmp	x2, #0xfe
+    77a0:	54fffc61 	b.ne	772c <fwp_drop5+0x3c>  // b.any
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1044
+    77a4:	f90017e0 	str	x0, [sp, #40]
+    77a8:	97fff6d2 	bl	52f0 <fwp_rc_forget_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1045
+    77ac:	f94017e0 	ldr	x0, [sp, #40]
+[69 further matching scopes remain in full assembly]
+
+=== aarch64 http: ordinary O2; fwp_rc_release_last, fwp_rc_dup, fwp_rc_last ===
+
+fwp_rc_dup: 1 standalone variants; 865 matching debug scopes in other symbols.
+0000000000022570 <fwp_rc_dup>:
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   22570:	d0000b82 	adrp	x2, 194000 <fwp_root_context+0x570>
+   22574:	91318042 	add	x2, x2, #0xc60
+   22578:	f949d841 	ldr	x1, [x2, #5040]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   2257c:	f949ec43 	ldr	x3, [x2, #5080]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   22580:	cb010001 	sub	x1, x0, x1
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   22584:	eb03403f 	cmp	x1, x3, lsl #16
+   22588:	54000342 	b.cs	225f0 <fwp_rc_dup+0x80>  // b.hs, b.nlast
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1345
+   2258c:	d350fc20 	lsr	x0, x1, #16
+   22590:	f949fc44 	ldr	x4, [x2, #5112]
+   22594:	8b000800 	add	x0, x0, x0, lsl #2
+   22598:	d37df002 	lsl	x2, x0, #3
+   2259c:	8b020083 	add	x3, x4, x2
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1346
+   225a0:	f9401060 	ldr	x0, [x3, #32]
+   225a4:	b4000260 	cbz	x0, 225f0 <fwp_rc_dup+0x80>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347
+   225a8:	38626882 	ldrb	w2, [x4, x2]
+   225ac:	7100085f 	cmp	w2, #0x2
+   225b0:	54000220 	b.eq	225f4 <fwp_rc_dup+0x84>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1348
+   225b4:	7100045f 	cmp	w2, #0x1
+   225b8:	540001c1 	b.ne	225f0 <fwp_rc_dup+0x80>  // b.any
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   225bc:	29430864 	ldp	w4, w2, [x3, #24]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   225c0:	92403c21 	and	x1, x1, #0xffff
+   225c4:	9b047c21 	mul	x1, x1, x4
+   225c8:	d360fc21 	lsr	x1, x1, #32
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   225cc:	eb02003f 	cmp	x1, x2
+   225d0:	54000102 	b.cs	225f0 <fwp_rc_dup+0x80>  // b.hs, b.nlast
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   225d4:	8b010000 	add	x0, x0, x1
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1372 (discriminator 1)
+   225d8:	39400001 	ldrb	w1, [x0]
+   225dc:	340000a1 	cbz	w1, 225f0 <fwp_rc_dup+0x80>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   225e0:	7103f43f 	cmp	w1, #0xfd
+   225e4:	540000e8 	b.hi	22600 <fwp_rc_dup+0x90>  // b.pmore
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1374
+   225e8:	11000421 	add	w1, w1, #0x1
+   225ec:	39000001 	strb	w1, [x0]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1376
+   225f0:	d65f03c0 	ret
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   225f4:	72003c3f 	tst	w1, #0xffff
+   225f8:	54ffff00 	b.eq	225d8 <fwp_rc_dup+0x68>  // b.none
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1376
+   225fc:	d65f03c0 	ret
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   22600:	17fff324 	b	1f290 <fwp_rc_wide_dup>
+
+00000000000235d0 <fwp_args1882.part.0>: [scope excerpt at symbol line 42]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   23638:	8b010000 	add	x0, x0, x1
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1372 (discriminator 1)
+   2363c:	39400001 	ldrb	w1, [x0]
+   23640:	340000a1 	cbz	w1, 23654 <fwp_args1882.part.0+0x84>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   23644:	7103f43f 	cmp	w1, #0xfd
+   23648:	540000e8 	b.hi	23664 <fwp_args1882.part.0+0x94>  // b.pmore
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1374
+   2364c:	11000421 	add	w1, w1, #0x1
+   23650:	39000001 	strb	w1, [x0]
+fwp_args1894():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:44759
+   23654:	d65f03c0 	ret
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   23658:	72003c3f 	tst	w1, #0xffff
+   2365c:	54ffff00 	b.eq	2363c <fwp_args1882.part.0+0x6c>  // b.none
+fwp_args1894():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:44759
+   23660:	d65f03c0 	ret
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   23664:	17ffef0b 	b	1f290 <fwp_rc_wide_dup>
+fwp_args1894.part.0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   23668:	d503201f 	nop
+   2366c:	d503201f 	nop
+
+00000000000235d0 <fwp_args1882.part.0>: [scope excerpt at symbol line 62]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:44759
+   23660:	d65f03c0 	ret
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   23664:	17ffef0b 	b	1f290 <fwp_rc_wide_dup>
+fwp_args1894.part.0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   23668:	d503201f 	nop
+   2366c:	d503201f 	nop
+
+[863 further matching scopes remain in full assembly]
+
+fwp_rc_last: 1 standalone variants; 50 matching debug scopes in other symbols.
+00000000000218c0 <fwp_rc_last>:
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   218c0:	f0000b82 	adrp	x2, 194000 <fwp_root_context+0x570>
+   218c4:	91318042 	add	x2, x2, #0xc60
+   218c8:	f949d843 	ldr	x3, [x2, #5040]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   218cc:	f949ec41 	ldr	x1, [x2, #5080]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   218d0:	cb030000 	sub	x0, x0, x3
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   218d4:	eb01401f 	cmp	x0, x1, lsl #16
+   218d8:	54000342 	b.cs	21940 <fwp_rc_last+0x80>  // b.hs, b.nlast
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1345
+   218dc:	d350fc01 	lsr	x1, x0, #16
+   218e0:	f949fc44 	ldr	x4, [x2, #5112]
+   218e4:	8b010821 	add	x1, x1, x1, lsl #2
+   218e8:	d37df021 	lsl	x1, x1, #3
+   218ec:	8b010083 	add	x3, x4, x1
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1346
+   218f0:	f9401062 	ldr	x2, [x3, #32]
+   218f4:	b4000262 	cbz	x2, 21940 <fwp_rc_last+0x80>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347
+   218f8:	38616881 	ldrb	w1, [x4, x1]
+   218fc:	7100083f 	cmp	w1, #0x2
+   21900:	540001c0 	b.eq	21938 <fwp_rc_last+0x78>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1348
+   21904:	7100043f 	cmp	w1, #0x1
+   21908:	540001c1 	b.ne	21940 <fwp_rc_last+0x80>  // b.any
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   2190c:	29430464 	ldp	w4, w1, [x3, #24]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   21910:	92403c00 	and	x0, x0, #0xffff
+   21914:	9b047c00 	mul	x0, x0, x4
+   21918:	d360fc00 	lsr	x0, x0, #32
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   2191c:	eb01001f 	cmp	x0, x1
+   21920:	54000102 	b.cs	21940 <fwp_rc_last+0x80>  // b.hs, b.nlast
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   21924:	8b000042 	add	x2, x2, x0
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1430 (discriminator 1)
+   21928:	39400040 	ldrb	w0, [x2]
+   2192c:	7100041f 	cmp	w0, #0x1
+   21930:	1a9f17e0 	cset	w0, eq	// eq = none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1431
+   21934:	d65f03c0 	ret
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   21938:	72003c1f 	tst	w0, #0xffff
+   2193c:	54ffff60 	b.eq	21928 <fwp_rc_last+0x68>  // b.none
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1430 (discriminator 4)
+   21940:	52800000 	mov	w0, #0x0                   	// #0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1431
+   21944:	d65f03c0 	ret
+   21948:	d503201f 	nop
+   2194c:	d503201f 	nop
+
+0000000000021c00 <fwp_rc_free_arr>: [scope excerpt at symbol line 41]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   21c64:	8b010063 	add	x3, x3, x1
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1430 (discriminator 1)
+   21c68:	39400061 	ldrb	w1, [x3]
+   21c6c:	7100043f 	cmp	w1, #0x1
+   21c70:	54000081 	b.ne	21c80 <fwp_rc_free_arr+0x80>  // b.any
+fwp_rc_free_obj():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1435 (discriminator 1)
+   21c74:	17fff137 	b	1e150 <fwp_mem_free>
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   21c78:	72003c3f 	tst	w1, #0xffff
+   21c7c:	54ffff60 	b.eq	21c68 <fwp_rc_free_arr+0x68>  // b.none
+fwp_rc_free_obj():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1436
+   21c80:	d65f03c0 	ret
+
+0000000000065f10 <f101>: [scope excerpt at symbol line 112]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   65ff0:	8b010000 	add	x0, x0, x1
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1430 (discriminator 1)
+   65ff4:	39400000 	ldrb	w0, [x0]
+   65ff8:	7100041f 	cmp	w0, #0x1
+   65ffc:	540000e1 	b.ne	66018 <f101+0x108>  // b.any
+f101():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50092 (discriminator 1)
+   66000:	a900fedf 	stp	xzr, xzr, [x22, #8]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50092 (discriminator 8)
+   66004:	a90153f7 	stp	x23, x20, [sp, #16]
+   66008:	1400000e 	b	66040 <f101+0x130>
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   6600c:	72003c3f 	tst	w1, #0xffff
+   66010:	54ffff20 	b.eq	65ff4 <f101+0xe4>  // b.none
+   66014:	d503201f 	nop
+f101():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50092 (discriminator 2)
+   66018:	aa1703e0 	mov	x0, x23
+   6601c:	97fef155 	bl	22570 <fwp_rc_dup>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50092 (discriminator 6)
+   66020:	aa1403e0 	mov	x0, x20
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50092 (discriminator 4)
+   66024:	f9000bf7 	str	x23, [sp, #16]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50092 (discriminator 6)
+   66028:	97fef152 	bl	22570 <fwp_rc_dup>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50092 (discriminator 8)
+   6602c:	f9000ff4 	str	x20, [sp, #24]
+fwp_cleanup_pop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:429
+   66030:	911d0260 	add	x0, x19, #0x740
+   66034:	f9421000 	ldr	x0, [x0, #1056]
+   66038:	eb18001f 	cmp	x0, x24
+   6603c:	54000621 	b.ne	66100 <f101+0x1f0>  // b.any
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:425
+   66040:	911d0278 	add	x24, x19, #0x740
+   66044:	910183f9 	add	x25, sp, #0x60
+fwp_cleanup_pop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:430
+   66048:	f94027e3 	ldr	x3, [sp, #72]
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:424
+   6604c:	910083e1 	add	x1, sp, #0x20
+w101():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50086
+   66050:	b9446700 	ldr	w0, [x24, #1124]
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:423
+   66054:	90fffe02 	adrp	x2, 26000 <fwp_owner_release3475+0x10>
+   66058:	9125c042 	add	x2, x2, #0x970
+w101():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50083
+   6605c:	a90253f7 	stp	x23, x20, [sp, #32]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50086
+   66060:	51000400 	sub	w0, w0, #0x1
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:423
+   66064:	a9060be3 	stp	x3, x2, [sp, #96]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:424
+   66068:	f9003be1 	str	x1, [sp, #112]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:425
+   6606c:	f9021319 	str	x25, [x24, #1056]
+w101():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50086
+   66070:	b9046700 	str	w0, [x24, #1124]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50086 (discriminator 1)
+   66074:	7100001f 	cmp	w0, #0x0
+   66078:	5400036d 	b.le	660e4 <f101+0x1d4>
+fwp_cleanup_pop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:430
+   6607c:	911d0273 	add	x19, x19, #0x740
+w101():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50089
+   66080:	aa1703e0 	mov	x0, x23
+fwp_cleanup_pop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:430
+   66084:	f9021263 	str	x3, [x19, #1056]
+w101():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:50089
+   66088:	97fefd62 	bl	25610 <fwp_drop1>
+[48 further matching scopes remain in full assembly]
+
+fwp_rc_release_last: 1 standalone variants; 580 matching debug scopes in other symbols.
+0000000000025470 <fwp_rc_release_last>:
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   25470:	f0000b62 	adrp	x2, 194000 <fwp_root_context+0x570>
+   25474:	91318042 	add	x2, x2, #0xc60
+   25478:	f949d841 	ldr	x1, [x2, #5040]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   2547c:	f949ec43 	ldr	x3, [x2, #5080]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   25480:	cb010001 	sub	x1, x0, x1
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   25484:	eb03403f 	cmp	x1, x3, lsl #16
+   25488:	540003a2 	b.cs	254fc <fwp_rc_release_last+0x8c>  // b.hs, b.nlast
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1345
+   2548c:	d350fc20 	lsr	x0, x1, #16
+   25490:	f949fc44 	ldr	x4, [x2, #5112]
+   25494:	8b000800 	add	x0, x0, x0, lsl #2
+   25498:	d37df002 	lsl	x2, x0, #3
+   2549c:	8b020080 	add	x0, x4, x2
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1346
+   254a0:	f9401003 	ldr	x3, [x0, #32]
+   254a4:	b40002c3 	cbz	x3, 254fc <fwp_rc_release_last+0x8c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347
+   254a8:	38626882 	ldrb	w2, [x4, x2]
+   254ac:	7100085f 	cmp	w2, #0x2
+   254b0:	540002a0 	b.eq	25504 <fwp_rc_release_last+0x94>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1348
+   254b4:	7100045f 	cmp	w2, #0x1
+   254b8:	54000221 	b.ne	254fc <fwp_rc_release_last+0x8c>  // b.any
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   254bc:	29430002 	ldp	w2, w0, [x0, #24]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   254c0:	92403c21 	and	x1, x1, #0xffff
+   254c4:	9b027c21 	mul	x1, x1, x2
+   254c8:	d360fc21 	lsr	x1, x1, #32
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   254cc:	eb00003f 	cmp	x1, x0
+   254d0:	54000162 	b.cs	254fc <fwp_rc_release_last+0x8c>  // b.hs, b.nlast
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   254d4:	8b010063 	add	x3, x3, x1
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 2)
+   254d8:	39400061 	ldrb	w1, [x3]
+   254dc:	34000101 	cbz	w1, 254fc <fwp_rc_release_last+0x8c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1386 (discriminator 1)
+   254e0:	52800020 	mov	w0, #0x1                   	// #1
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1386
+   254e4:	6b00003f 	cmp	w1, w0
+   254e8:	540000c0 	b.eq	25500 <fwp_rc_release_last+0x90>  // b.none
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   254ec:	7103fc3f 	cmp	w1, #0xff
+   254f0:	54000120 	b.eq	25514 <fwp_rc_release_last+0xa4>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1051 (discriminator 1)
+   254f4:	51000421 	sub	w1, w1, #0x1
+   254f8:	39000061 	strb	w1, [x3]
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 3)
+   254fc:	52800000 	mov	w0, #0x0                   	// #0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1389
+   25500:	d65f03c0 	ret
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   25504:	72003c3f 	tst	w1, #0xffff
+   25508:	54fffe80 	b.eq	254d8 <fwp_rc_release_last+0x68>  // b.none
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 3)
+   2550c:	52800000 	mov	w0, #0x0                   	// #0
+   25510:	d65f03c0 	ret
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1383
+   25514:	a9bf7bfd 	stp	x29, x30, [sp, #-16]!
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   25518:	aa0303e0 	mov	x0, x3
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1383
+   2551c:	910003fd 	mov	x29, sp
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   25520:	97ffe6a8 	bl	1efc0 <fwp_rc_wide_drop>
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 3)
+   25524:	52800000 	mov	w0, #0x0                   	// #0
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1389
+   25528:	a8c17bfd 	ldp	x29, x30, [sp], #16
+   2552c:	d65f03c0 	ret
+
+0000000000021f70 <fwp_drop233>: [scope excerpt at symbol line 50]
+   21fe4:	eb02003f 	cmp	x1, x2
+   21fe8:	54000122 	b.cs	2200c <fwp_drop233+0x9c>  // b.hs, b.nlast
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 2)
+   21fec:	39400001 	ldrb	w1, [x0]
+   21ff0:	340000e1 	cbz	w1, 2200c <fwp_drop233+0x9c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1386
+   21ff4:	7100043f 	cmp	w1, #0x1
+   21ff8:	54000120 	b.eq	2201c <fwp_drop233+0xac>  // b.none
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   21ffc:	7103fc3f 	cmp	w1, #0xff
+   22000:	540002e0 	b.eq	2205c <fwp_drop233+0xec>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1051 (discriminator 1)
+   22004:	51000421 	sub	w1, w1, #0x1
+   22008:	39000001 	strb	w1, [x0]
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24202
+   2200c:	a94153f3 	ldp	x19, x20, [sp, #16]
+   22010:	f94013f5 	ldr	x21, [sp, #32]
+   22014:	a8c37bfd 	ldp	x29, x30, [sp], #48
+   22018:	d65f03c0 	ret
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24197
+   2201c:	aa1303e0 	mov	x0, x19
+   22020:	f9400a73 	ldr	x19, [x19, #16]
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1444
+   22024:	97fff04b 	bl	1e150 <fwp_mem_free>
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   22028:	913182a0 	add	x0, x21, #0xc60
+   2202c:	f949d802 	ldr	x2, [x0, #5040]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   22030:	f949ec00 	ldr	x0, [x0, #5080]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   22034:	cb020262 	sub	x2, x19, x2
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   22038:	eb00405f 	cmp	x2, x0, lsl #16
+   2203c:	54fffb23 	b.cc	21fa0 <fwp_drop233+0x30>  // b.lo, b.ul, b.last
+   22040:	17fffff3 	b	2200c <fwp_drop233+0x9c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   22044:	72003c5f 	tst	w2, #0xffff
+   22048:	54fffd20 	b.eq	21fec <fwp_drop233+0x7c>  // b.none
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24202
+   2204c:	a94153f3 	ldp	x19, x20, [sp, #16]
+   22050:	f94013f5 	ldr	x21, [sp, #32]
+   22054:	a8c37bfd 	ldp	x29, x30, [sp], #48
+   22058:	d65f03c0 	ret
+   2205c:	a94153f3 	ldp	x19, x20, [sp, #16]
+   22060:	f94013f5 	ldr	x21, [sp, #32]
+   22064:	a8c37bfd 	ldp	x29, x30, [sp], #48
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   22068:	17fff3d6 	b	1efc0 <fwp_rc_wide_drop>
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   2206c:	d503201f 	nop
+
+0000000000022070 <fwp_owner_release358>: [scope excerpt at symbol line 50]
+   220e4:	eb02003f 	cmp	x1, x2
+   220e8:	54000122 	b.cs	2210c <fwp_owner_release358+0x9c>  // b.hs, b.nlast
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 2)
+   220ec:	39400001 	ldrb	w1, [x0]
+   220f0:	340000e1 	cbz	w1, 2210c <fwp_owner_release358+0x9c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1386
+   220f4:	7100043f 	cmp	w1, #0x1
+   220f8:	54000120 	b.eq	2211c <fwp_owner_release358+0xac>  // b.none
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   220fc:	7103fc3f 	cmp	w1, #0xff
+   22100:	540002e0 	b.eq	2215c <fwp_owner_release358+0xec>  // b.none
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1051 (discriminator 1)
+   22104:	51000421 	sub	w1, w1, #0x1
+   22108:	39000001 	strb	w1, [x0]
+fwp_owner_release358():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:26918
+   2210c:	a94153f3 	ldp	x19, x20, [sp, #16]
+   22110:	f94013f5 	ldr	x21, [sp, #32]
+   22114:	a8c37bfd 	ldp	x29, x30, [sp], #48
+   22118:	d65f03c0 	ret
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24197
+   2211c:	aa1403e0 	mov	x0, x20
+   22120:	f9400a94 	ldr	x20, [x20, #16]
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1444
+   22124:	97fff00b 	bl	1e150 <fwp_mem_free>
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   22128:	913182a0 	add	x0, x21, #0xc60
+   2212c:	f949d802 	ldr	x2, [x0, #5040]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   22130:	f949ec00 	ldr	x0, [x0, #5080]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   22134:	cb020282 	sub	x2, x20, x2
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   22138:	eb00405f 	cmp	x2, x0, lsl #16
+   2213c:	54fffb23 	b.cc	220a0 <fwp_owner_release358+0x30>  // b.lo, b.ul, b.last
+   22140:	17fffff3 	b	2210c <fwp_owner_release358+0x9c>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   22144:	72003c5f 	tst	w2, #0xffff
+   22148:	54fffd20 	b.eq	220ec <fwp_owner_release358+0x7c>  // b.none
+fwp_owner_release358():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:26918
+   2214c:	a94153f3 	ldp	x19, x20, [sp, #16]
+   22150:	f94013f5 	ldr	x21, [sp, #32]
+   22154:	a8c37bfd 	ldp	x29, x30, [sp], #48
+   22158:	d65f03c0 	ret
+   2215c:	a94153f3 	ldp	x19, x20, [sp, #16]
+   22160:	f94013f5 	ldr	x21, [sp, #32]
+   22164:	a8c37bfd 	ldp	x29, x30, [sp], #48
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   22168:	17fff396 	b	1efc0 <fwp_rc_wide_drop>
+fwp_owner_release358():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   2216c:	d503201f 	nop
+
+[578 further matching scopes remain in full assembly]
+
+=== x86_64 service: ordinary O2; fwp_rc_release_last, fwp_rc_dup, fwp_rc_last ===
+
+fwp_rc_dup: 1 standalone variants; 4 matching debug scopes in other symbols.
+00000000000051d0 <fwp_rc_dup>:
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1369
+    51d0:	f3 0f 1e fa          	endbr64
+    51d4:	48 83 ec 08          	sub    $0x8,%rsp
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1370
+    51d8:	e8 33 e9 ff ff       	call   3b10 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1371
+    51dd:	48 85 c0             	test   %rax,%rax
+    51e0:	74 11                	je     51f3 <fwp_rc_dup+0x23>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1371 (discriminator 1)
+    51e2:	0f b6 10             	movzbl (%rax),%edx
+    51e5:	84 d2                	test   %dl,%dl
+    51e7:	74 0a                	je     51f3 <fwp_rc_dup+0x23>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+    51e9:	80 fa fd             	cmp    $0xfd,%dl
+    51ec:	77 12                	ja     5200 <fwp_rc_dup+0x30>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1373
+    51ee:	83 c2 01             	add    $0x1,%edx
+    51f1:	88 10                	mov    %dl,(%rax)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1375
+    51f3:	48 83 c4 08          	add    $0x8,%rsp
+    51f7:	c3                   	ret
+    51f8:	0f 1f 84 00 00 00 00 	nopl   0x0(%rax,%rax,1)
+    51ff:	00 
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+    5200:	48 89 c7             	mov    %rax,%rdi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1375
+    5203:	48 83 c4 08          	add    $0x8,%rsp
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+    5207:	e9 c4 fe ff ff       	jmp    50d0 <fwp_rc_wide_dup>
+    520c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000011570 <fwp_hof0>: [scope excerpt at symbol line 115]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1352
+   1168b:	48 01 c7             	add    %rax,%rdi
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1371 (discriminator 1)
+   1168e:	0f b6 07             	movzbl (%rdi),%eax
+   11691:	84 c0                	test   %al,%al
+   11693:	74 0d                	je     116a2 <fwp_hof0+0x132>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+   11695:	3c fd                	cmp    $0xfd,%al
+   11697:	0f 87 9b 02 00 00    	ja     11938 <fwp_hof0+0x3c8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1373
+   1169d:	83 c0 01             	add    $0x1,%eax
+   116a0:	88 07                	mov    %al,(%rdi)
+fwp_owned_entry99():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:17887
+   116a2:	48 89 ef             	mov    %rbp,%rdi
+   116a5:	e8 c6 f9 ff ff       	call   11070 <f99>
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19766 (discriminator 3)
+   116aa:	48 8d 53 01          	lea    0x1(%rbx),%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19769 (discriminator 1)
+   116ae:	49 89 04 df          	mov    %rax,(%r15,%rbx,8)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19770
+   116b2:	48 8b 44 24 38       	mov    0x38(%rsp),%rax
+   116b7:	48 83 c0 01          	add    $0x1,%rax
+   116bb:	48 89 44 24 38       	mov    %rax,0x38(%rsp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19766 (discriminator 1)
+   116c0:	49 39 dd             	cmp    %rbx,%r13
+   116c3:	0f 84 97 00 00 00    	je     11760 <fwp_hof0+0x1f0>
+   116c9:	48 89 d3             	mov    %rdx,%rbx
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1343
+   116cc:	48 8b 15 e5 c3 01 00 	mov    0x1c3e5(%rip),%rdx        # 2dab8 <fwp_heap+0x13d8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1342
+   116d3:	48 89 e8             	mov    %rbp,%rax
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19767
+   116d6:	49 8b 34 df          	mov    (%r15,%rbx,8),%rsi
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1342
+   116da:	48 2b 05 af c3 01 00 	sub    0x1c3af(%rip),%rax        # 2da90 <fwp_heap+0x13b0>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1343
+   116e1:	48 c1 e2 10          	shl    $0x10,%rdx
+   116e5:	48 39 d0             	cmp    %rdx,%rax
+   116e8:	73 b8                	jae    116a2 <fwp_hof0+0x132>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1344
+   116ea:	48 89 c2             	mov    %rax,%rdx
+   116ed:	48 c1 ea 10          	shr    $0x10,%rdx
+   116f1:	48 8d 0c 92          	lea    (%rdx,%rdx,4),%rcx
+   116f5:	48 8b 15 dc c3 01 00 	mov    0x1c3dc(%rip),%rdx        # 2dad8 <fwp_heap+0x13f8>
+   116fc:	48 8d 14 ca          	lea    (%rdx,%rcx,8),%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1345
+   11700:	48 8b 7a 20          	mov    0x20(%rdx),%rdi
+   11704:	48 85 ff             	test   %rdi,%rdi
+   11707:	74 99                	je     116a2 <fwp_hof0+0x132>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1346
+   11709:	0f b6 0a             	movzbl (%rdx),%ecx
+   1170c:	80 f9 02             	cmp    $0x2,%cl
+   1170f:	0f 85 5b ff ff ff    	jne    11670 <fwp_hof0+0x100>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1346 (discriminator 1)
+   11715:	66 85 c0             	test   %ax,%ax
+   11718:	75 88                	jne    116a2 <fwp_hof0+0x132>
+   1171a:	e9 6f ff ff ff       	jmp    1168e <fwp_hof0+0x11e>
+   1171f:	90                   	nop
+fwp_map_finish_protected():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3495
+   11720:	4c 8b 7c 24 30       	mov    0x30(%rsp),%r15
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3490
+   11725:	4c 89 e7             	mov    %r12,%rdi
+   11728:	e8 a3 26 ff ff       	call   3dd0 <fwp_cleanup_pop>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3495
+   1172d:	4c 89 ff             	mov    %r15,%rdi
+   11730:	e8 fb 4d ff ff       	call   6530 <fwp_mem_free>
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19774
+   11735:	48 8b 44 24 58       	mov    0x58(%rsp),%rax
+   1173a:	64 48 2b 04 25 28 00 	sub    %fs:0x28,%rax
+   11741:	00 00 
+   11743:	0f 85 65 02 00 00    	jne    119ae <fwp_hof0+0x43e>
+   11749:	48 83 c4 68          	add    $0x68,%rsp
+   1174d:	4c 89 f0             	mov    %r14,%rax
+   11750:	5b                   	pop    %rbx
+   11751:	5d                   	pop    %rbp
+0000000000011570 <fwp_hof0>: [scope excerpt at symbol line 379]
+   11933:	e9 3a ff ff ff       	jmp    11872 <fwp_hof0+0x302>
+   11938:	48 89 34 24          	mov    %rsi,(%rsp)
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1372 (discriminator 1)
+   1193c:	e8 8f 37 ff ff       	call   50d0 <fwp_rc_wide_dup>
+   11941:	48 8b 34 24          	mov    (%rsp),%rsi
+   11945:	e9 58 fd ff ff       	jmp    116a2 <fwp_hof0+0x132>
+fwp_alloc():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1265
+   1194a:	be 02 00 00 00       	mov    $0x2,%esi
+   1194f:	bf 08 00 00 00       	mov    $0x8,%edi
+   11954:	0f 29 04 24          	movaps %xmm0,(%rsp)
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:424
+   11958:	45 31 f6             	xor    %r14d,%r14d
+fwp_alloc():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1265
+   1195b:	e8 70 5c ff ff       	call   75d0 <fwp_heap_alloc>
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19764
+   11960:	66 0f 6f 04 24       	movdqa (%rsp),%xmm0
+   11965:	66 0f ef c9          	pxor   %xmm1,%xmm1
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:424
+   11969:	4c 8d 64 24 10       	lea    0x10(%rsp),%r12
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19764
+   1196e:	48 89 44 24 30       	mov    %rax,0x30(%rsp)
+fwp_alloc():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1265
+   11973:	49 89 c7             	mov    %rax,%r15
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:421
+   11976:	48 8b 05 fb c9 01 00 	mov    0x1c9fb(%rip),%rax        # 2e378 <fwp_cleanups>
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19764
+   1197d:	0f 11 4c 24 38       	movups %xmm1,0x38(%rsp)
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:421
+   11982:	48 89 44 24 10       	mov    %rax,0x10(%rsp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:422
+   11987:	48 8d 05 b2 4e ff ff 	lea    -0xb14e(%rip),%rax        # 6840 <fwp_map_release>
+   1198e:	48 89 44 24 18       	mov    %rax,0x18(%rsp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:423
+   11993:	48 8d 44 24 30       	lea    0x30(%rsp),%rax
+   11998:	48 89 44 24 20       	mov    %rax,0x20(%rsp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:424
+   1199d:	4c 89 25 d4 c9 01 00 	mov    %r12,0x1c9d4(%rip)        # 2e378 <fwp_cleanups>
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19764
+   119a4:	0f 11 44 24 48       	movups %xmm0,0x48(%rsp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19766 (discriminator 1)
+   119a9:	e9 77 fd ff ff       	jmp    11725 <fwp_hof0+0x1b5>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:19774
+   119ae:	e8 1d 1b ff ff       	call   34d0 <__stack_chk_fail@plt>
+fwp_map_items():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:3416 (discriminator 1)
+   119b3:	48 8d 3d d8 47 00 00 	lea    0x47d8(%rip),%rdi        # 16192 <_IO_stdin_used+0x192>
+   119ba:	e8 a1 28 ff ff       	call   4260 <fwp_trap>
+fwp_heap_charge():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1175 (discriminator 1)
+   119bf:	e8 6c 24 ff ff       	call   3e30 <fwp_heap_oom>
+fwp_hof0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1175 (discriminator 1)
+   119c4:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+   119cb:	00 00 00 00 
+   119cf:	90                   	nop
+
+[2 further matching scopes remain in full assembly]
+
+fwp_rc_last: 0 standalone variants; 7 matching debug scopes in other symbols.
+0000000000006760 <fwp_rc_free_arr>: [scope excerpt at symbol line 6]
+    6760:	48 83 ec 08          	sub    $0x8,%rsp
+    6764:	48 89 fe             	mov    %rdi,%rsi
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1428
+    6767:	e8 a4 d3 ff ff       	call   3b10 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1429
+    676c:	48 85 c0             	test   %rax,%rax
+    676f:	74 05                	je     6776 <fwp_rc_free_arr+0x16>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1429 (discriminator 1)
+    6771:	80 38 01             	cmpb   $0x1,(%rax)
+    6774:	74 0a                	je     6780 <fwp_rc_free_arr+0x20>
+fwp_rc_free_obj():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1435
+    6776:	48 83 c4 08          	add    $0x8,%rsp
+    677a:	c3                   	ret
+    677b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1434 (discriminator 1)
+    6780:	48 89 f7             	mov    %rsi,%rdi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1435
+    6783:	48 83 c4 08          	add    $0x8,%rsp
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1434 (discriminator 1)
+    6787:	e9 a4 fd ff ff       	jmp    6530 <fwp_mem_free>
+    678c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+000000000000d390 <fwp_apply_owned>: [scope excerpt at symbol line 299]
+    d703:	75 eb                	jne    d6f0 <fwp_apply_owned+0x360>
+    d705:	48 8b b5 30 ff ff ff 	mov    -0xd0(%rbp),%rsi
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1428
+    d70c:	4c 89 cf             	mov    %r9,%rdi
+    d70f:	e8 fc 63 ff ff       	call   3b10 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1429
+    d714:	48 85 c0             	test   %rax,%rax
+    d717:	74 05                	je     d71e <fwp_apply_owned+0x38e>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1429 (discriminator 1)
+    d719:	80 38 01             	cmpb   $0x1,(%rax)
+    d71c:	74 52                	je     d770 <fwp_apply_owned+0x3e0>
+    d71e:	4c 89 85 20 ff ff ff 	mov    %r8,-0xe0(%rbp)
+fwp_apply_owned():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1817
+    d725:	4c 89 cf             	mov    %r9,%rdi
+    d728:	be 01 00 00 00       	mov    $0x1,%esi
+    d72d:	4c 89 8d 30 ff ff ff 	mov    %r9,-0xd0(%rbp)
+    d734:	41 ff 52 08          	call   *0x8(%r10)
+    d738:	4c 8b 8d 30 ff ff ff 	mov    -0xd0(%rbp),%r9
+    d73f:	4c 8b 85 20 ff ff ff 	mov    -0xe0(%rbp),%r8
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1821
+    d746:	49 8b 40 18          	mov    0x18(%r8),%rax
+    d74a:	4c 89 8d 30 ff ff ff 	mov    %r9,-0xd0(%rbp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1819
+    d751:	89 5d a8             	mov    %ebx,-0x58(%rbp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1821
+    d754:	48 8b bd 18 ff ff ff 	mov    -0xe8(%rbp),%rdi
+    d75b:	ff 10                	call   *(%rax)
+    d75d:	48 8b a5 28 ff ff ff 	mov    -0xd8(%rbp),%rsp
+    d764:	4c 8b 8d 30 ff ff ff 	mov    -0xd0(%rbp),%r9
+    d76b:	e9 fb fc ff ff       	jmp    d46b <fwp_apply_owned+0xdb>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1816 (discriminator 1)
+    d770:	c7 46 04 00 00 00 00 	movl   $0x0,0x4(%rsi)
+    d777:	eb cd                	jmp    d746 <fwp_apply_owned+0x3b6>
+    d779:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:421
+    d780:	48 8b 05 f1 0b 02 00 	mov    0x20bf1(%rip),%rax        # 2e378 <fwp_cleanups>
+    d787:	4c 89 bd 30 ff ff ff 	mov    %r15,-0xd0(%rbp)
+fwp_apply_owned():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1772
+    d78e:	44 89 e3             	mov    %r12d,%ebx
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:421
+    d791:	45 89 f7             	mov    %r14d,%r15d
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:424
+    d794:	c7 85 38 ff ff ff 01 	movl   $0x1,-0xc8(%rbp)
+    d79b:	00 00 00 
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:421
+    d79e:	49 89 f6             	mov    %rsi,%r14
+    d7a1:	48 89 85 50 ff ff ff 	mov    %rax,-0xb0(%rbp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:422
+    d7a8:	48 8d 05 71 d0 ff ff 	lea    -0x2f8f(%rip),%rax        # a820 <fwp_apply_release>
+    d7af:	48 89 85 58 ff ff ff 	mov    %rax,-0xa8(%rbp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:423
+    d7b6:	48 8d 45 90          	lea    -0x70(%rbp),%rax
+    d7ba:	48 89 85 60 ff ff ff 	mov    %rax,-0xa0(%rbp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:424
+    d7c1:	48 8d 85 50 ff ff ff 	lea    -0xb0(%rbp),%rax
+    d7c8:	48 89 05 a9 0b 02 00 	mov    %rax,0x20ba9(%rip)        # 2e378 <fwp_cleanups>
+fwp_alloc_init():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1268 (discriminator 1)
+    d7cf:	8b 35 af 02 02 00    	mov    0x202af(%rip),%esi        # 2da84 <fwp_heap+0x13a4>
+fwp_apply_owned():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1773
+    d7d5:	8d 7b 01             	lea    0x1(%rbx),%edi
+fwp_alloc_init():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1268
+    d7d8:	48 8d 15 01 ef 01 00 	lea    0x1ef01(%rip),%rdx        # 2c6e0 <fwp_heap>
+fwp_apply_owned():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1773
+    d7df:	48 c1 e7 03          	shl    $0x3,%rdi
+fwp_alloc_init():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1268 (discriminator 1)
+    d7e3:	85 f6                	test   %esi,%esi
+    d7e5:	0f 84 ed 02 00 00    	je     dad8 <fwp_apply_owned+0x748>
+    d7eb:	48 81 ff 00 40 00 00 	cmp    $0x4000,%rdi
+    d7f2:	0f 87 e0 02 00 00    	ja     dad8 <fwp_apply_owned+0x748>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1269
+    d7f8:	48 8d 47 0f          	lea    0xf(%rdi),%rax
+    d7fc:	48 c1 e8 04          	shr    $0x4,%rax
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1270
+[5 further matching scopes remain in full assembly]
+
+fwp_rc_release_last: 1 standalone variants; 71 matching debug scopes in other symbols.
+0000000000006930 <fwp_rc_release_last>:
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1382
+    6930:	48 83 ec 18          	sub    $0x18,%rsp
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1383
+    6934:	e8 d7 d1 ff ff       	call   3b10 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384
+    6939:	48 85 c0             	test   %rax,%rax
+    693c:	74 16                	je     6954 <fwp_rc_release_last+0x24>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384 (discriminator 2)
+    693e:	0f b6 10             	movzbl (%rax),%edx
+    6941:	84 d2                	test   %dl,%dl
+    6943:	74 0f                	je     6954 <fwp_rc_release_last+0x24>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1385
+    6945:	80 fa 01             	cmp    $0x1,%dl
+    6948:	74 16                	je     6960 <fwp_rc_release_last+0x30>
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1049 (discriminator 1)
+    694a:	80 fa ff             	cmp    $0xff,%dl
+    694d:	74 21                	je     6970 <fwp_rc_release_last+0x40>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1050 (discriminator 1)
+    694f:	83 ea 01             	sub    $0x1,%edx
+    6952:	88 10                	mov    %dl,(%rax)
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384 (discriminator 3)
+    6954:	31 c0                	xor    %eax,%eax
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1388
+    6956:	48 83 c4 18          	add    $0x18,%rsp
+    695a:	c3                   	ret
+    695b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1385 (discriminator 1)
+    6960:	b8 01 00 00 00       	mov    $0x1,%eax
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1388
+    6965:	48 83 c4 18          	add    $0x18,%rsp
+    6969:	c3                   	ret
+    696a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+fwp_rc_wide_link():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:985
+    6970:	48 89 c2             	mov    %rax,%rdx
+    6973:	48 c1 ea 11          	shr    $0x11,%rdx
+    6977:	48 31 c2             	xor    %rax,%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:986
+    697a:	48 89 d1             	mov    %rdx,%rcx
+    697d:	48 c1 e9 09          	shr    $0x9,%rcx
+    6981:	48 31 ca             	xor    %rcx,%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    6984:	48 8d 0d 55 5d 02 00 	lea    0x25d55(%rip),%rcx        # 2c6e0 <fwp_heap>
+    698b:	0f b6 d2             	movzbl %dl,%edx
+    698e:	48 8b 94 d1 48 14 00 	mov    0x1448(%rcx,%rdx,8),%rdx
+    6995:	00 
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    6996:	48 85 d2             	test   %rdx,%rdx
+    6999:	75 0e                	jne    69a9 <fwp_rc_release_last+0x79>
+    699b:	eb 40                	jmp    69dd <fwp_rc_release_last+0xad>
+    699d:	0f 1f 00             	nopl   (%rax)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 3)
+    69a0:	48 8b 52 10          	mov    0x10(%rdx),%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    69a4:	48 85 d2             	test   %rdx,%rdx
+    69a7:	74 34                	je     69dd <fwp_rc_release_last+0xad>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 2)
+    69a9:	48 3b 02             	cmp    (%rdx),%rax
+    69ac:	75 f2                	jne    69a0 <fwp_rc_release_last+0x70>
+fwp_rc_wide_drop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1043
+    69ae:	48 8b 72 08          	mov    0x8(%rdx),%rsi
+    69b2:	48 8d 4e ff          	lea    -0x1(%rsi),%rcx
+    69b6:	48 89 4a 08          	mov    %rcx,0x8(%rdx)
+    69ba:	48 81 f9 fe 00 00 00 	cmp    $0xfe,%rcx
+    69c1:	75 91                	jne    6954 <fwp_rc_release_last+0x24>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1044
+    69c3:	48 89 c7             	mov    %rax,%rdi
+    69c6:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    69cb:	e8 40 f9 ff ff       	call   6310 <fwp_rc_forget_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1045
+    69d0:	48 8b 44 24 08       	mov    0x8(%rsp),%rax
+    69d5:	c6 00 fe             	movb   $0xfe,(%rax)
+    69d8:	e9 77 ff ff ff       	jmp    6954 <fwp_rc_release_last+0x24>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1042 (discriminator 1)
+    69dd:	48 8d 3d 1c fb 00 00 	lea    0xfb1c(%rip),%rdi        # 16500 <_IO_stdin_used+0x500>
+    69e4:	e8 77 d8 ff ff       	call   4260 <fwp_trap>
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1042 (discriminator 1)
+    69e9:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+
+00000000000087b0 <fwp_drop1>: [scope excerpt at symbol line 8]
+    87b5:	48 89 fb             	mov    %rdi,%rbx
+    87b8:	48 83 ec 10          	sub    $0x10,%rsp
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1383
+    87bc:	48 89 df             	mov    %rbx,%rdi
+    87bf:	e8 4c b3 ff ff       	call   3b10 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384
+    87c4:	48 85 c0             	test   %rax,%rax
+    87c7:	74 16                	je     87df <fwp_drop1+0x2f>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384 (discriminator 2)
+    87c9:	0f b6 10             	movzbl (%rax),%edx
+    87cc:	84 d2                	test   %dl,%dl
+    87ce:	74 0f                	je     87df <fwp_drop1+0x2f>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1385
+    87d0:	80 fa 01             	cmp    $0x1,%dl
+    87d3:	74 13                	je     87e8 <fwp_drop1+0x38>
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1049 (discriminator 1)
+    87d5:	80 fa ff             	cmp    $0xff,%dl
+    87d8:	74 26                	je     8800 <fwp_drop1+0x50>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1050 (discriminator 1)
+    87da:	83 ea 01             	sub    $0x1,%edx
+    87dd:	88 10                	mov    %dl,(%rax)
+fwp_drop1():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16950
+    87df:	48 83 c4 10          	add    $0x10,%rsp
+    87e3:	5b                   	pop    %rbx
+    87e4:	c3                   	ret
+    87e5:	0f 1f 00             	nopl   (%rax)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16945
+    87e8:	48 89 df             	mov    %rbx,%rdi
+    87eb:	48 8b 5b 10          	mov    0x10(%rbx),%rbx
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1443
+    87ef:	e8 3c dd ff ff       	call   6530 <fwp_mem_free>
+fwp_drop1():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16943
+    87f4:	eb c6                	jmp    87bc <fwp_drop1+0xc>
+    87f6:	66 2e 0f 1f 84 00 00 	cs nopw 0x0(%rax,%rax,1)
+    87fd:	00 00 00 
+fwp_rc_wide_link():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:985
+    8800:	48 89 c2             	mov    %rax,%rdx
+    8803:	48 c1 ea 11          	shr    $0x11,%rdx
+    8807:	48 31 c2             	xor    %rax,%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:986
+    880a:	48 89 d1             	mov    %rdx,%rcx
+    880d:	48 c1 e9 09          	shr    $0x9,%rcx
+    8811:	48 31 ca             	xor    %rcx,%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    8814:	48 8d 0d c5 3e 02 00 	lea    0x23ec5(%rip),%rcx        # 2c6e0 <fwp_heap>
+    881b:	0f b6 d2             	movzbl %dl,%edx
+    881e:	48 8b 94 d1 48 14 00 	mov    0x1448(%rcx,%rdx,8),%rdx
+    8825:	00 
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    8826:	48 85 d2             	test   %rdx,%rdx
+    8829:	75 0e                	jne    8839 <fwp_drop1+0x89>
+    882b:	eb 40                	jmp    886d <fwp_drop1+0xbd>
+    882d:	0f 1f 00             	nopl   (%rax)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 3)
+    8830:	48 8b 52 10          	mov    0x10(%rdx),%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    8834:	48 85 d2             	test   %rdx,%rdx
+    8837:	74 34                	je     886d <fwp_drop1+0xbd>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 2)
+    8839:	48 3b 02             	cmp    (%rdx),%rax
+    883c:	75 f2                	jne    8830 <fwp_drop1+0x80>
+fwp_rc_wide_drop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1043
+    883e:	48 8b 72 08          	mov    0x8(%rdx),%rsi
+    8842:	48 8d 4e ff          	lea    -0x1(%rsi),%rcx
+    8846:	48 89 4a 08          	mov    %rcx,0x8(%rdx)
+    884a:	48 81 f9 fe 00 00 00 	cmp    $0xfe,%rcx
+    8851:	75 8c                	jne    87df <fwp_drop1+0x2f>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1044
+    8853:	48 89 c7             	mov    %rax,%rdi
+    8856:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+    885b:	e8 b0 da ff ff       	call   6310 <fwp_rc_forget_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1045
+    8860:	48 8b 44 24 08       	mov    0x8(%rsp),%rax
+    8865:	c6 00 fe             	movb   $0xfe,(%rax)
+    8868:	e9 72 ff ff ff       	jmp    87df <fwp_drop1+0x2f>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1042 (discriminator 1)
+0000000000008880 <fwp_drop5>: [scope excerpt at symbol line 8]
+    8885:	48 89 fb             	mov    %rdi,%rbx
+    8888:	48 83 ec 10          	sub    $0x10,%rsp
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1383
+    888c:	48 89 df             	mov    %rbx,%rdi
+    888f:	e8 7c b2 ff ff       	call   3b10 <fwp_rc_slot>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384
+    8894:	48 85 c0             	test   %rax,%rax
+    8897:	74 16                	je     88af <fwp_drop5+0x2f>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1384 (discriminator 2)
+    8899:	0f b6 10             	movzbl (%rax),%edx
+    889c:	84 d2                	test   %dl,%dl
+    889e:	74 0f                	je     88af <fwp_drop5+0x2f>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1385
+    88a0:	80 fa 01             	cmp    $0x1,%dl
+    88a3:	74 13                	je     88b8 <fwp_drop5+0x38>
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1049 (discriminator 1)
+    88a5:	80 fa ff             	cmp    $0xff,%dl
+    88a8:	74 36                	je     88e0 <fwp_drop5+0x60>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1050 (discriminator 1)
+    88aa:	83 ea 01             	sub    $0x1,%edx
+    88ad:	88 10                	mov    %dl,(%rax)
+fwp_drop5():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16985
+    88af:	48 83 c4 10          	add    $0x10,%rsp
+    88b3:	5b                   	pop    %rbx
+    88b4:	c3                   	ret
+    88b5:	0f 1f 00             	nopl   (%rax)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16981 (discriminator 1)
+    88b8:	48 83 3b 00          	cmpq   $0x0,(%rbx)
+fwp_array_header():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:309
+    88bc:	48 89 df             	mov    %rbx,%rdi
+fwp_drop5():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16981 (discriminator 1)
+    88bf:	78 0f                	js     88d0 <fwp_drop5+0x50>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16985
+    88c1:	48 83 c4 10          	add    $0x10,%rsp
+    88c5:	5b                   	pop    %rbx
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1443
+    88c6:	e9 65 dc ff ff       	jmp    6530 <fwp_mem_free>
+    88cb:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+memcpy():
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:29 (discriminator 1)
+    88d0:	48 8b 5b 08          	mov    0x8(%rbx),%rbx
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1443
+    88d4:	e8 57 dc ff ff       	call   6530 <fwp_mem_free>
+fwp_drop5():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:16980
+    88d9:	eb b1                	jmp    888c <fwp_drop5+0xc>
+    88db:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+fwp_rc_wide_link():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:985
+    88e0:	48 89 c2             	mov    %rax,%rdx
+    88e3:	48 c1 ea 11          	shr    $0x11,%rdx
+    88e7:	48 31 c2             	xor    %rax,%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:986
+    88ea:	48 89 d1             	mov    %rdx,%rcx
+    88ed:	48 c1 e9 09          	shr    $0x9,%rcx
+    88f1:	48 31 ca             	xor    %rcx,%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:987
+    88f4:	48 8d 0d e5 3d 02 00 	lea    0x23de5(%rip),%rcx        # 2c6e0 <fwp_heap>
+    88fb:	0f b6 d2             	movzbl %dl,%edx
+    88fe:	48 8b 94 d1 48 14 00 	mov    0x1448(%rcx,%rdx,8),%rdx
+    8905:	00 
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    8906:	48 85 d2             	test   %rdx,%rdx
+    8909:	75 0e                	jne    8919 <fwp_drop5+0x99>
+    890b:	eb 44                	jmp    8951 <fwp_drop5+0xd1>
+    890d:	0f 1f 00             	nopl   (%rax)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 3)
+    8910:	48 8b 52 10          	mov    0x10(%rdx),%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 1)
+    8914:	48 85 d2             	test   %rdx,%rdx
+    8917:	74 38                	je     8951 <fwp_drop5+0xd1>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:988 (discriminator 2)
+    8919:	48 3b 02             	cmp    (%rdx),%rax
+    891c:	75 f2                	jne    8910 <fwp_drop5+0x90>
+fwp_rc_wide_drop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/fwp-ordinary-2-plain/factory.c:1043
+[69 further matching scopes remain in full assembly]
+
+=== x86_64 http: ordinary O2; fwp_rc_release_last, fwp_rc_dup, fwp_rc_last ===
+
+fwp_rc_dup: 1 standalone variants; 858 matching debug scopes in other symbols.
+00000000000238f0 <fwp_rc_dup>:
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1370
+   238f0:	f3 0f 1e fa          	endbr64
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   238f4:	48 8b 05 bd 17 17 00 	mov    0x1717bd(%rip),%rax        # 1950b8 <fwp_heap+0x13d8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   238fb:	48 2b 3d 8e 17 17 00 	sub    0x17178e(%rip),%rdi        # 195090 <fwp_heap+0x13b0>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   23902:	48 c1 e0 10          	shl    $0x10,%rax
+   23906:	48 39 c7             	cmp    %rax,%rdi
+   23909:	73 56                	jae    23961 <fwp_rc_dup+0x71>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1345
+   2390b:	48 89 f8             	mov    %rdi,%rax
+   2390e:	48 c1 e8 10          	shr    $0x10,%rax
+   23912:	48 8d 14 80          	lea    (%rax,%rax,4),%rdx
+   23916:	48 8b 05 bb 17 17 00 	mov    0x1717bb(%rip),%rax        # 1950d8 <fwp_heap+0x13f8>
+   2391d:	48 8d 14 d0          	lea    (%rax,%rdx,8),%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1346
+   23921:	48 8b 42 20          	mov    0x20(%rdx),%rax
+   23925:	48 85 c0             	test   %rax,%rax
+   23928:	74 37                	je     23961 <fwp_rc_dup+0x71>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347
+   2392a:	0f b6 0a             	movzbl (%rdx),%ecx
+   2392d:	80 f9 02             	cmp    $0x2,%cl
+   23930:	74 36                	je     23968 <fwp_rc_dup+0x78>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1348
+   23932:	80 f9 01             	cmp    $0x1,%cl
+   23935:	75 2a                	jne    23961 <fwp_rc_dup+0x71>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   23937:	8b 4a 18             	mov    0x18(%rdx),%ecx
+   2393a:	0f b7 ff             	movzwl %di,%edi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   2393d:	8b 52 1c             	mov    0x1c(%rdx),%edx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   23940:	48 0f af f9          	imul   %rcx,%rdi
+   23944:	48 c1 ef 20          	shr    $0x20,%rdi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   23948:	48 39 d7             	cmp    %rdx,%rdi
+   2394b:	73 14                	jae    23961 <fwp_rc_dup+0x71>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   2394d:	48 01 f8             	add    %rdi,%rax
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1372 (discriminator 1)
+   23950:	0f b6 10             	movzbl (%rax),%edx
+   23953:	84 d2                	test   %dl,%dl
+   23955:	74 0a                	je     23961 <fwp_rc_dup+0x71>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   23957:	80 fa fd             	cmp    $0xfd,%dl
+   2395a:	77 14                	ja     23970 <fwp_rc_dup+0x80>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1374
+   2395c:	83 c2 01             	add    $0x1,%edx
+   2395f:	88 10                	mov    %dl,(%rax)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1376
+   23961:	c3                   	ret
+   23962:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   23968:	66 85 ff             	test   %di,%di
+   2396b:	74 e3                	je     23950 <fwp_rc_dup+0x60>
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1376
+   2396d:	c3                   	ret
+   2396e:	66 90                	xchg   %ax,%ax
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   23970:	48 89 c7             	mov    %rax,%rdi
+   23973:	e9 b8 cc ff ff       	jmp    20630 <fwp_rc_wide_dup>
+   23978:	0f 1f 84 00 00 00 00 	nopl   0x0(%rax,%rax,1)
+   2397f:	00 
+
+0000000000024940 <fwp_args1882.part.0>: [scope excerpt at symbol line 42]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   2499c:	48 01 c7             	add    %rax,%rdi
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1372 (discriminator 1)
+   2499f:	0f b6 07             	movzbl (%rdi),%eax
+   249a2:	84 c0                	test   %al,%al
+   249a4:	74 09                	je     249af <fwp_args1882.part.0+0x6f>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   249a6:	3c fd                	cmp    $0xfd,%al
+   249a8:	77 16                	ja     249c0 <fwp_args1882.part.0+0x80>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1374
+   249aa:	83 c0 01             	add    $0x1,%eax
+   249ad:	88 07                	mov    %al,(%rdi)
+fwp_args1894():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:44759
+   249af:	c3                   	ret
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   249b0:	66 85 c0             	test   %ax,%ax
+   249b3:	74 ea                	je     2499f <fwp_args1882.part.0+0x5f>
+fwp_args1894():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:44759
+   249b5:	c3                   	ret
+   249b6:	66 2e 0f 1f 84 00 00 	cs nopw 0x0(%rax,%rax,1)
+   249bd:	00 00 00 
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   249c0:	e9 6b bc ff ff       	jmp    20630 <fwp_rc_wide_dup>
+fwp_args1894.part.0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   249c5:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+   249cc:	00 00 00 00 
+
+0000000000024940 <fwp_args1882.part.0>: [scope excerpt at symbol line 65]
+   249b6:	66 2e 0f 1f 84 00 00 	cs nopw 0x0(%rax,%rax,1)
+   249bd:	00 00 00 
+fwp_rc_dup():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   249c0:	e9 6b bc ff ff       	jmp    20630 <fwp_rc_wide_dup>
+fwp_args1894.part.0():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1373 (discriminator 1)
+   249c5:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+   249cc:	00 00 00 00 
+
+[856 further matching scopes remain in full assembly]
+
+fwp_rc_last: 1 standalone variants; 50 matching debug scopes in other symbols.
+0000000000022df0 <fwp_rc_last>:
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   22df0:	48 8b 05 c1 22 17 00 	mov    0x1722c1(%rip),%rax        # 1950b8 <fwp_heap+0x13d8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   22df7:	48 2b 3d 92 22 17 00 	sub    0x172292(%rip),%rdi        # 195090 <fwp_heap+0x13b0>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   22dfe:	48 c1 e0 10          	shl    $0x10,%rax
+   22e02:	48 39 c7             	cmp    %rax,%rdi
+   22e05:	73 56                	jae    22e5d <fwp_rc_last+0x6d>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1345
+   22e07:	48 89 f8             	mov    %rdi,%rax
+   22e0a:	48 c1 e8 10          	shr    $0x10,%rax
+   22e0e:	48 8d 14 80          	lea    (%rax,%rax,4),%rdx
+   22e12:	48 8b 05 bf 22 17 00 	mov    0x1722bf(%rip),%rax        # 1950d8 <fwp_heap+0x13f8>
+   22e19:	48 8d 04 d0          	lea    (%rax,%rdx,8),%rax
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1346
+   22e1d:	48 8b 50 20          	mov    0x20(%rax),%rdx
+   22e21:	48 85 d2             	test   %rdx,%rdx
+   22e24:	74 37                	je     22e5d <fwp_rc_last+0x6d>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347
+   22e26:	0f b6 08             	movzbl (%rax),%ecx
+   22e29:	80 f9 02             	cmp    $0x2,%cl
+   22e2c:	74 2a                	je     22e58 <fwp_rc_last+0x68>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1348
+   22e2e:	80 f9 01             	cmp    $0x1,%cl
+   22e31:	75 2a                	jne    22e5d <fwp_rc_last+0x6d>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   22e33:	8b 48 18             	mov    0x18(%rax),%ecx
+   22e36:	0f b7 ff             	movzwl %di,%edi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   22e39:	8b 40 1c             	mov    0x1c(%rax),%eax
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   22e3c:	48 0f af f9          	imul   %rcx,%rdi
+   22e40:	48 c1 ef 20          	shr    $0x20,%rdi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   22e44:	48 39 c7             	cmp    %rax,%rdi
+   22e47:	73 14                	jae    22e5d <fwp_rc_last+0x6d>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   22e49:	48 01 fa             	add    %rdi,%rdx
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1430 (discriminator 1)
+   22e4c:	31 c0                	xor    %eax,%eax
+   22e4e:	80 3a 01             	cmpb   $0x1,(%rdx)
+   22e51:	0f 94 c0             	sete   %al
+   22e54:	c3                   	ret
+   22e55:	0f 1f 00             	nopl   (%rax)
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   22e58:	66 85 ff             	test   %di,%di
+   22e5b:	74 ef                	je     22e4c <fwp_rc_last+0x5c>
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1430 (discriminator 4)
+   22e5d:	31 c0                	xor    %eax,%eax
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1431
+   22e5f:	c3                   	ret
+
+00000000000230a0 <fwp_rc_free_arr>: [scope excerpt at symbol line 45]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   23102:	48 01 c1             	add    %rax,%rcx
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1430 (discriminator 1)
+   23105:	80 39 01             	cmpb   $0x1,(%rcx)
+   23108:	75 0b                	jne    23115 <fwp_rc_free_arr+0x75>
+fwp_rc_free_obj():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1435 (discriminator 1)
+   2310a:	e9 11 c4 ff ff       	jmp    1f520 <fwp_mem_free>
+   2310f:	90                   	nop
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   23110:	66 85 c0             	test   %ax,%ax
+   23113:	74 f0                	je     23105 <fwp_rc_free_arr+0x65>
+fwp_rc_free_obj():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1436
+   23115:	c3                   	ret
+   23116:	66 2e 0f 1f 84 00 00 	cs nopw 0x0(%rax,%rax,1)
+   2311d:	00 00 00 
+
+000000000005e820 <f1858>: [scope excerpt at symbol line 102]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   5e911:	48 01 c1             	add    %rax,%rcx
+fwp_rc_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1430 (discriminator 1)
+   5e914:	80 39 01             	cmpb   $0x1,(%rcx)
+   5e917:	75 1f                	jne    5e938 <f1858+0x118>
+f1858():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 1)
+   5e919:	66 0f ef c9          	pxor   %xmm1,%xmm1
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 4)
+   5e91d:	4c 89 6c 24 20       	mov    %r13,0x20(%rsp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 8)
+   5e922:	48 89 6c 24 28       	mov    %rbp,0x28(%rsp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 1)
+   5e927:	0f 11 4b 08          	movups %xmm1,0x8(%rbx)
+fwp_cleanup_pop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:429
+   5e92b:	eb 3b                	jmp    5e968 <f1858+0x148>
+   5e92d:	0f 1f 00             	nopl   (%rax)
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   5e930:	66 85 c0             	test   %ax,%ax
+   5e933:	74 df                	je     5e914 <f1858+0xf4>
+   5e935:	0f 1f 00             	nopl   (%rax)
+f1858():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 2)
+   5e938:	4c 89 ef             	mov    %r13,%rdi
+   5e93b:	0f 29 04 24          	movaps %xmm0,(%rsp)
+   5e93f:	e8 ac 4f fc ff       	call   238f0 <fwp_rc_dup>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 6)
+   5e944:	48 89 ef             	mov    %rbp,%rdi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 4)
+   5e947:	4c 89 6c 24 20       	mov    %r13,0x20(%rsp)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 6)
+   5e94c:	e8 9f 4f fc ff       	call   238f0 <fwp_rc_dup>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84819 (discriminator 8)
+   5e951:	48 89 6c 24 28       	mov    %rbp,0x28(%rsp)
+fwp_cleanup_pop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:429
+   5e956:	66 0f 6f 04 24       	movdqa (%rsp),%xmm0
+   5e95b:	4c 39 35 16 74 13 00 	cmp    %r14,0x137416(%rip)        # 195d78 <fwp_cleanups>
+   5e962:	0f 85 c9 00 00 00    	jne    5ea31 <f1858+0x211>
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:423
+   5e968:	48 8d 05 e1 59 ff ff 	lea    -0xa61f(%rip),%rax        # 54350 <fwp_owner_release3431>
+fwp_cleanup_pop():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:430
+   5e96f:	48 8b 54 24 60       	mov    0x60(%rsp),%rdx
+w1858():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84810
+   5e974:	0f 29 44 24 30       	movaps %xmm0,0x30(%rsp)
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:425
+   5e979:	4c 8d b4 24 80 00 00 	lea    0x80(%rsp),%r14
+   5e980:	00 
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:423
+   5e981:	48 89 84 24 88 00 00 	mov    %rax,0x88(%rsp)
+   5e988:	00 
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:424
+   5e989:	48 8d 44 24 30       	lea    0x30(%rsp),%rax
+   5e98e:	48 89 84 24 90 00 00 	mov    %rax,0x90(%rsp)
+   5e995:	00 
+w1858():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84813
+   5e996:	8b 05 e4 73 13 00    	mov    0x1373e4(%rip),%eax        # 195d80 <fwp_budget>
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:422
+   5e99c:	48 89 94 24 80 00 00 	mov    %rdx,0x80(%rsp)
+   5e9a3:	00 
+w1858():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84813
+   5e9a4:	83 e8 01             	sub    $0x1,%eax
+fwp_cleanup_push():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:425
+   5e9a7:	4c 89 35 ca 73 13 00 	mov    %r14,0x1373ca(%rip)        # 195d78 <fwp_cleanups>
+w1858():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84813
+   5e9ae:	89 05 cc 73 13 00    	mov    %eax,0x1373cc(%rip)        # 195d80 <fwp_budget>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84813 (discriminator 1)
+   5e9b4:	85 c0                	test   %eax,%eax
+   5e9b6:	7e 58                	jle    5ea10 <f1858+0x1f0>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:84816
+   5e9b8:	4c 89 ef             	mov    %r13,%rdi
+[48 further matching scopes remain in full assembly]
+
+fwp_rc_release_last: 1 standalone variants; 580 matching debug scopes in other symbols.
+00000000000264d0 <fwp_rc_release_last>:
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   264d0:	48 8b 05 e1 eb 16 00 	mov    0x16ebe1(%rip),%rax        # 1950b8 <fwp_heap+0x13d8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   264d7:	48 2b 3d b2 eb 16 00 	sub    0x16ebb2(%rip),%rdi        # 195090 <fwp_heap+0x13b0>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   264de:	48 c1 e0 10          	shl    $0x10,%rax
+   264e2:	48 39 c7             	cmp    %rax,%rdi
+   264e5:	73 60                	jae    26547 <fwp_rc_release_last+0x77>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1345
+   264e7:	48 89 f8             	mov    %rdi,%rax
+   264ea:	48 c1 e8 10          	shr    $0x10,%rax
+   264ee:	48 8d 14 80          	lea    (%rax,%rax,4),%rdx
+   264f2:	48 8b 05 df eb 16 00 	mov    0x16ebdf(%rip),%rax        # 1950d8 <fwp_heap+0x13f8>
+   264f9:	48 8d 14 d0          	lea    (%rax,%rdx,8),%rdx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1346
+   264fd:	48 8b 42 20          	mov    0x20(%rdx),%rax
+   26501:	48 85 c0             	test   %rax,%rax
+   26504:	74 41                	je     26547 <fwp_rc_release_last+0x77>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347
+   26506:	0f b6 0a             	movzbl (%rdx),%ecx
+   26509:	80 f9 02             	cmp    $0x2,%cl
+   2650c:	74 42                	je     26550 <fwp_rc_release_last+0x80>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1348
+   2650e:	80 f9 01             	cmp    $0x1,%cl
+   26511:	75 34                	jne    26547 <fwp_rc_release_last+0x77>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   26513:	8b 4a 18             	mov    0x18(%rdx),%ecx
+   26516:	0f b7 ff             	movzwl %di,%edi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   26519:	8b 52 1c             	mov    0x1c(%rdx),%edx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1351
+   2651c:	48 0f af f9          	imul   %rcx,%rdi
+   26520:	48 c1 ef 20          	shr    $0x20,%rdi
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1352
+   26524:	48 39 d7             	cmp    %rdx,%rdi
+   26527:	73 1e                	jae    26547 <fwp_rc_release_last+0x77>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   26529:	48 01 f8             	add    %rdi,%rax
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 2)
+   2652c:	0f b6 10             	movzbl (%rax),%edx
+   2652f:	84 d2                	test   %dl,%dl
+   26531:	74 14                	je     26547 <fwp_rc_release_last+0x77>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1386 (discriminator 1)
+   26533:	b9 01 00 00 00       	mov    $0x1,%ecx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1386
+   26538:	80 fa 01             	cmp    $0x1,%dl
+   2653b:	74 0c                	je     26549 <fwp_rc_release_last+0x79>
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   2653d:	80 fa ff             	cmp    $0xff,%dl
+   26540:	74 1e                	je     26560 <fwp_rc_release_last+0x90>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1051 (discriminator 1)
+   26542:	83 ea 01             	sub    $0x1,%edx
+   26545:	88 10                	mov    %dl,(%rax)
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 3)
+   26547:	31 c9                	xor    %ecx,%ecx
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1389
+   26549:	89 c8                	mov    %ecx,%eax
+   2654b:	c3                   	ret
+   2654c:	0f 1f 40 00          	nopl   0x0(%rax)
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   26550:	66 85 ff             	test   %di,%di
+   26553:	74 d7                	je     2652c <fwp_rc_release_last+0x5c>
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 3)
+   26555:	31 c9                	xor    %ecx,%ecx
+   26557:	eb f0                	jmp    26549 <fwp_rc_release_last+0x79>
+   26559:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1383
+   26560:	48 83 ec 08          	sub    $0x8,%rsp
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   26564:	48 89 c7             	mov    %rax,%rdi
+   26567:	e8 44 9e ff ff       	call   203b0 <fwp_rc_wide_drop>
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1389
+   2656c:	31 c0                	xor    %eax,%eax
+   2656e:	48 83 c4 08          	add    $0x8,%rsp
+   26572:	c3                   	ret
+   26573:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+   2657a:	00 00 00 00 
+   2657e:	66 90                	xchg   %ax,%ax
+
+00000000000234b0 <fwp_drop233>: [scope excerpt at symbol line 50]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   23518:	48 01 c7             	add    %rax,%rdi
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 2)
+   2351b:	0f b6 07             	movzbl (%rdi),%eax
+   2351e:	84 c0                	test   %al,%al
+   23520:	74 0d                	je     2352f <fwp_drop233+0x7f>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1386
+   23522:	3c 01                	cmp    $0x1,%al
+   23524:	74 1a                	je     23540 <fwp_drop233+0x90>
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   23526:	3c ff                	cmp    $0xff,%al
+   23528:	74 4e                	je     23578 <fwp_drop233+0xc8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1051 (discriminator 1)
+   2352a:	83 e8 01             	sub    $0x1,%eax
+   2352d:	88 07                	mov    %al,(%rdi)
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24202
+   2352f:	5b                   	pop    %rbx
+   23530:	c3                   	ret
+   23531:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   23538:	66 85 c0             	test   %ax,%ax
+   2353b:	74 de                	je     2351b <fwp_drop233+0x6b>
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24202
+   2353d:	5b                   	pop    %rbx
+   2353e:	c3                   	ret
+   2353f:	90                   	nop
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24197
+   23540:	48 89 df             	mov    %rbx,%rdi
+   23543:	48 8b 5b 10          	mov    0x10(%rbx),%rbx
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1444
+   23547:	e8 d4 bf ff ff       	call   1f520 <fwp_mem_free>
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   2354c:	48 8b 15 65 1b 17 00 	mov    0x171b65(%rip),%rdx        # 1950b8 <fwp_heap+0x13d8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   23553:	48 89 d8             	mov    %rbx,%rax
+   23556:	48 2b 05 33 1b 17 00 	sub    0x171b33(%rip),%rax        # 195090 <fwp_heap+0x13b0>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1344
+   2355d:	48 c1 e2 10          	shl    $0x10,%rdx
+   23561:	48 39 d0             	cmp    %rdx,%rax
+   23564:	0f 82 6c ff ff ff    	jb     234d6 <fwp_drop233+0x26>
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24202
+   2356a:	5b                   	pop    %rbx
+   2356b:	c3                   	ret
+   2356c:	0f 1f 40 00          	nopl   0x0(%rax)
+   23570:	c3                   	ret
+   23571:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+   23578:	5b                   	pop    %rbx
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   23579:	e9 32 ce ff ff       	jmp    203b0 <fwp_rc_wide_drop>
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   2357e:	66 90                	xchg   %ax,%ax
+
+0000000000023580 <fwp_owner_release351>: [scope excerpt at symbol line 47]
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1353
+   235e4:	48 01 c7             	add    %rax,%rdi
+fwp_rc_release_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1385 (discriminator 2)
+   235e7:	0f b6 07             	movzbl (%rdi),%eax
+   235ea:	84 c0                	test   %al,%al
+   235ec:	74 0d                	je     235fb <fwp_owner_release351+0x7b>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1386
+   235ee:	3c 01                	cmp    $0x1,%al
+   235f0:	74 1e                	je     23610 <fwp_owner_release351+0x90>
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   235f2:	3c ff                	cmp    $0xff,%al
+   235f4:	74 32                	je     23628 <fwp_owner_release351+0xa8>
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1051 (discriminator 1)
+   235f6:	83 e8 01             	sub    $0x1,%eax
+   235f9:	88 07                	mov    %al,(%rdi)
+fwp_owner_release351():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:26897
+   235fb:	5b                   	pop    %rbx
+   235fc:	c3                   	ret
+   235fd:	0f 1f 00             	nopl   (%rax)
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1347 (discriminator 1)
+   23600:	66 85 c0             	test   %ax,%ax
+   23603:	74 e2                	je     235e7 <fwp_owner_release351+0x67>
+fwp_owner_release351():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:26897
+   23605:	5b                   	pop    %rbx
+   23606:	c3                   	ret
+   23607:	66 0f 1f 84 00 00 00 	nopw   0x0(%rax,%rax,1)
+   2360e:	00 00 
+fwp_drop49():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:24197
+   23610:	48 89 df             	mov    %rbx,%rdi
+   23613:	48 8b 5b 10          	mov    0x10(%rbx),%rbx
+fwp_rc_free_last():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1444
+   23617:	e8 04 bf ff ff       	call   1f520 <fwp_mem_free>
+fwp_rc_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1343
+   2361c:	e9 67 ff ff ff       	jmp    23588 <fwp_owner_release351+0x8>
+   23621:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+fwp_owner_release351():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:26897
+   23628:	5b                   	pop    %rbx
+fwp_rc_drop_slot():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   23629:	e9 82 cd ff ff       	jmp    203b0 <fwp_rc_wide_drop>
+fwp_owner_release351():
+/home/runner/work/fun-with-pipes/fun-with-pipes/reference-count-lookups/http-ordinary-O2.c:1050 (discriminator 1)
+   2362e:	66 90                	xchg   %ax,%ax
+
+[578 further matching scopes remain in full assembly]

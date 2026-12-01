@@ -16,7 +16,7 @@ from process_wait import run_capture
 
 
 def comparison(samples, name, contract):
-    assert contract in ('compiler-types', 'nested-resources')
+    assert contract in ('compiler-types', 'nested-resources', 'service-dispatch')
     roles = ('reference', 'reference-copy', 'candidate', 'candidate-copy')
     assert len(samples) == 36 and {row['role'] for row in samples} == set(roles)
     for role in roles:
@@ -32,7 +32,7 @@ def comparison(samples, name, contract):
     rss_ratio = peaks['candidate']/peaks['reference']
     return dict(medianEmitNs=medians, identicalCopyRatios=controls, timingQualified=qualified,
         candidateRatio=ratio, peakRssKiB=peaks, peakRssRatio=rss_ratio,
-        acceptance=qualified and ratio <= (.95 if contract == 'compiler-types' and name in ('words', 'callbacks') else 1.02) and rss_ratio <= 1.05)
+        acceptance=qualified and ratio <= (.95 if contract == 'compiler-types' and name in ('words', 'callbacks') else 1.05 if contract == 'service-dispatch' else 1.02) and rss_ratio <= 1.05)
 
 
 def main():
@@ -40,7 +40,7 @@ def main():
     parser.add_argument('--reference', type=Path, required=True)
     parser.add_argument('--candidate', type=Path, required=True)
     parser.add_argument('--reference-source', required=True)
-    parser.add_argument('--contract', choices=('compiler-types', 'nested-resources'), required=True)
+    parser.add_argument('--contract', choices=('compiler-types', 'nested-resources', 'service-dispatch'), required=True)
     parser.add_argument('--phase', choices=('check', 'measure'), required=True)
     parser.add_argument('--session', type=int, choices=(0, 1, 2), required=True)
     parser.add_argument('--time', type=Path, required=True)
