@@ -219,8 +219,9 @@ native raw/optimized-interpreter and O1/O2 comparisons with the original library
 shared-payload cases, deliberate missing-release controls and repeated partial
 preparation failures. Both native hosts pass these focused checks. The fixed-size 4,096-item
 WASI/browser probe passes under Node with JSPI and Asyncify, at O1/O2 on both
-native hosts; native tests retain the 20,000-item case. Final platform delivery
-is still being verified for this PR; no other browser engine is implied.
+native hosts; native tests retain the 20,000-item case. [All final platform
+gates pass](development-receipts-2026-12-01.md#pr-288-delivery) in merged #288;
+no other browser engine is implied.
 
 ### Array construction and sorting
 
@@ -398,8 +399,8 @@ outcomes represent real lifetime work. Their no-slot outcomes identify a separat
 proof question: which values and call sites are statically known to need no count
 operation? That category includes more than immediate values. No runtime change
 or elapsed-time gain follows from the counts alone. PR #287 is merged; the
-complete-log/native-artifact audit passes. The retained evidence's delivery
-remains pending.
+complete-log/native-artifact audit passes. Merged #288 delivers the retained
+evidence.
 
 ## Checked ARC delivery
 

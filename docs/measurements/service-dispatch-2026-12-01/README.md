@@ -118,8 +118,8 @@ Asyncify, at O1/O2 on both native runner architectures in
 [46576052492](https://github.com/e6qu/fun-with-pipes/actions/runs/46576052492).
 Native 20,000-item coverage is preserved. Both complete WASI ownership suites
 pass (32 tests per host); this establishes the tested Node-based execution,
-not untested browser engines. Final production-platform delivery remains in
-progress in PR #288.
+not untested browser engines. Merged PR #288 delivers this work;
+[all final production-platform gates pass](../../development-receipts-2026-12-01.md#pr-288-delivery).
 
 ## Saved observations
 

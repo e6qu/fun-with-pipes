@@ -7,6 +7,10 @@ excluded. The [design limits](docs/design-limits.md) define what we do not promi
 
 ## Where we are
 
+- #288 delivers direct stopping folds for service dispatch with all final gates
+  passing. Every 4,096-message service comparison takes 53–78% less time; five
+  smaller/HTTP comparisons fail qualification, so
+  [combined acceptance stays open](docs/measurements/service-dispatch-2026-12-01/README.md).
 - #271 delivers runtime scalar-capture map reuse with all native gates passing.
   Both largest applications use 84–94% less computation; noisy controls leave the
   [combined timing target open](docs/measurements/captured-map-repaired-2026-11-08/README.md).
@@ -58,19 +62,24 @@ Each milestone preserves earlier behavior and coverage. A smaller executable or
 fewer requested operations is evidence, but does not by itself finish a runtime
 performance milestone. Working-memory gains and runtime tradeoffs must be explicit.
 
-## Current work: reduce complete service dispatch work
+## Current work: select the next project
 
-The user selected [one substantial service-dispatch project](docs/measurements/service-dispatch.md)
-with a 25% whole-service time target. Existing generated code shows repeated
-structural state and callback construction around early-stopping list traversal.
+No implementation project is active and no optimization is selected. Choose the
+next substantial project with the user from representative costs, then freeze
+its reference, targets and stop rules before implementation. Historical
+acceptance below is preserved; it is not the next-action queue.
+
+**Delivered in #288: [direct stopping traversal for service dispatch](docs/measurements/service-dispatch.md).**
+The user selected one substantial project with a 25% whole-service time target.
+Generated code showed repeated structural state and callback construction around
+early-stopping list traversal.
 The [measured direct traversal](docs/measurements/service-dispatch-2026-12-01/README.md)
 passes every large-service benefit comparison with 53–78% less total time.
 Five smaller/HTTP comparisons remain noisy; combined performance acceptance is
-open, with all original failures preserved. Complete the same PR's corrected
-WASI/browser checks, evidence export and final production gates. Do not turn
-those inconclusive comparisons into another sequence of micro-optimization
-investigations. Historical acceptance below is preserved; it is not the
-next-action queue.
+open, with all original failures preserved. Corrected WASI/browser checks, the
+evidence export and [all final gates pass](docs/development-receipts-2026-12-01.md#pr-288-delivery).
+Do not turn those inconclusive comparisons into another sequence of
+micro-optimization investigations.
 
 #270–272 deliver fresh-array stores, captured-map ownership and known callbacks;
 original noisy or unmet milestone 1–3 timing acceptance remains open. #273 and
@@ -174,7 +183,8 @@ weak-metadata final-free optimization. Existing parent-destructor counters did
 not establish helper-internal event counts. The negative result, ordinary
 assembly and source/fault controls are retained.
 [All final gates pass](docs/development-receipts-2026-11-30.md#pr-286-delivery).
-**In progress: [complete direct-caller attribution](docs/measurements/lookup-callers-2026-11-30/README.md).**
+
+**Delivered in #287 and #288: [complete direct-caller attribution](docs/measurements/lookup-callers-2026-11-30/README.md).**
 The protocol was frozen before implementation. Sixty native cases and eighteen
 controls pass; all caller totals reconcile with the global observer. Release and
 duplicate calls account for 72.52–75.93% of large-service logical lookups and
@@ -182,13 +192,14 @@ duplicate calls account for 72.52–75.93% of large-service logical lookups and
 and 24.55% of all lookups respectively. Ordinary O2 code retains actual slot calls
 in the service and inline metadata checks in HTTP. PR #287 is merged with all
 nine production jobs, documentation and complete-log/native-artifact audit
-passing; delivery of the retained evidence remains pending. The next proof must distinguish
+passing; #288 delivers the retained evidence. A later proof must distinguish
 immediates, static values and storage without count metadata before selecting
 safe call-site omissions. No new optimization is selected.
 Unchanged timing reruns and relaxed limits are not new work.
 
 The pre-#284 4,096-message full-delivery service takes 13.26–15.73 times C's
-time and 4.00–4.78 times Swift's. Different representations and synchronization matter;
+time and 4.00–4.78 times Swift's; after #288 it takes 5.82–6.47 times C's and
+1.37–1.67 times Swift's. Different representations and synchronization matter;
 the entire gap is not an ARC cost. Preserve explicit profile limitations and do
 not repeat unchanged timings to obtain qualification. Keep the experimental
 local-pair helper and public gradient API unchanged without representative evidence.
