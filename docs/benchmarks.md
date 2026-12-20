@@ -53,8 +53,8 @@ Full-delivery ratios qualify in both sessions per native Linux host:
 The ratios include construction, delivery and cleanup; 1.64× means 64% extra
 time. Queue layouts and synchronization differ, so this is not an isolated ARC
 cost. It is a serial queued service, not network throughput or latency.
-The report names exact sources and settings; this candidate is still undergoing
-final platform validation in PR #288.
+The report names exact sources and settings. Merged PR #288 delivers this
+candidate with [all final platform gates passing](development-receipts-2026-12-01.md#pr-288-delivery).
 
 Direct stopping traversal removes repeated loop-state and callback construction.
 Against merged #287, every large-service comparison meets the 25% benefit target,

@@ -1309,8 +1309,10 @@ General strong-cycle reclamation by ordinary ARC is not a goal.
 [PLAN.md](../PLAN.md) selects further proofs from measured costs.
 JIT compilation is excluded, not deferred. The interpreter prepares foreign-call
 bridges before language execution; CPU kernel interpretation generates no machine
-code. GPU execution, a replacement backend and distributed execution are outside
-this roadmap.
+code. A replacement backend and distributed execution are outside this roadmap.
+GPU execution is not implemented. [Milestone 19](../PLAN.md#milestones) plans
+WebGL/WebGPU rendering and WebGPU compute for the browser target, with shader
+source produced at compile time.
 
 Darwin cross-compilation and Clang profile-guided optimization are unsupported.
 WebAssembly hosts have explicit capability limits. HTTP/3 and WebSocket over

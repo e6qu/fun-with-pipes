@@ -168,7 +168,8 @@ The saved archive contains 2,146 entries, 15,277,649 compressed bytes and
 108,299,600 expanded bytes. Bounded local checks verify the export hash, metadata
 and byte-identical ordinary C against the preceding helper census. The saved
 reader reconstructs the complete observations and 125,761-byte assembly review
-on a GitHub runner; its documentation gate remains pending publication.
+on a GitHub runner; the [#288 documentation gate](../../development-receipts-2026-12-01.md#pr-288-delivery)
+passes with that reconstruction.
 
 For 4,096-item delivery, both hosts report 73,750 allocation requests totaling
 2,425,128 bytes, 320 initial/final managed live bytes and 1,016,280 peak charged
@@ -183,5 +184,5 @@ also passes; all ten receipts and the empty issue list are retained in
 [delivery-audit.zip](delivery-audit.zip), with [artifact metadata](delivery-audit.json).
 Its 1,203,870-byte archive has SHA256
 `8942f636d2171abb50d2d95879a26a285ecc1ab0a8cfc33ae1f9fa1b718f6e3b`.
-Delivery of this retained evidence remains a separate pending check.
+Merged PR #288 delivers this retained evidence.
 Original timing/RSS misses and previously rejected optimizations remain open.

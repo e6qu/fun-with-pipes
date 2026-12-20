@@ -11,6 +11,46 @@ records. This index explains what changed and which claims remain unproved.
 Historical milestone codes refer to their original contracts, not current tasks.
 [The current milestones](../PLAN.md#milestones) supersede those old queues.
 
+## Direct stopping folds for service dispatch (PR #288)
+
+[PR #288](https://github.com/e6qu/fun-with-pipes/pull/288) compiles early-stopping
+list traversal directly instead of rebuilding general loop state and partial
+callbacks at every step. Internal `list._fold-until` borrows the original
+callback, seed and list for the whole call and gives the current state its own
+owner, protected through failure and cancellation. Public types and pipe usage
+are unchanged; unknown callbacks keep the same lifetime contract.
+
+Against merged #287, every 4,096-message service comparison passes the frozen
+25% target with [53–78% less total time](measurements/service-dispatch-2026-12-01/README.md).
+One delivery makes 38.9% fewer allocation requests and 50.8% fewer cleanup
+registrations with an unchanged managed peak. All RSS, managed-storage and
+compiler comparisons pass. One small AMD64 and four ARM64 HTTP comparisons fail
+copy qualification, so combined performance acceptance remains open and no HTTP
+gain is claimed. Full delivery still takes 5.82–6.47× C time and 1.37–1.67×
+Swift time; the peers use different queue layouts and synchronization.
+
+All nine production jobs, documentation and the complete-log/native-artifact
+audit pass before squash merge, and both post-merge runs on main pass.
+[The delivery receipt](development-receipts-2026-12-01.md#pr-288-delivery)
+records equal tested/merged trees and every run identity. The PR also delivers
+the retained caller evidence from #287.
+
+## Direct-caller lookup attribution (PR #287)
+
+[PR #287](https://github.com/e6qu/fun-with-pipes/pull/287) attributes every
+executed reference-count lookup to its direct caller. Sixty native service/HTTP
+cases and eighteen controls pass, and all caller totals reconcile with the
+global observer. Release and duplicate calls dominate; their no-slot outcomes
+are 5.41–7.41% of large-service lookups and 24.55% in the 256-request HTTP case.
+[The census](measurements/lookup-callers-2026-11-30/README.md) selects no
+optimization, and its counts establish no elapsed-time gain.
+
+All nine production jobs, documentation and the complete-log/native-artifact
+audit pass; the tested and merged trees are equal.
+[The preserved handoff](development-receipts-2026-12-01.md#merged-collector-and-remaining-acceptance)
+records the run identities and the volatile-access correction to the collector.
+Publication of the retained evidence followed in #288.
+
 ## Weak-metadata helper census (PR #286)
 
 [PR #286](https://github.com/e6qu/fun-with-pipes/pull/286) separates helper-internal
