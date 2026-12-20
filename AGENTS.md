@@ -93,7 +93,7 @@ Introduce concepts before examples; show inputs, calculations and outputs.
 Prefer short prose, flow/lifetime diagrams, comparison tables and parallel bullets.
 Keep `let … in …` one clearly taught expression. Remove repetition and stale status;
 update generated library docs through comments/generators. Preserve historical evidence.
-Distinguish implementation, verified support and goals. Compare Swift and C/Rust;
+Distinguish implementation, verified support and goals. Compare C, Rust, Swift and Go;
 prioritize time and working memory over file size. Identify inputs, equivalent work,
 timing scope, ratios, differences, hardware, compilers and flags. Record allocations,
 live memory, elapsed time, code and stack costs; count savings alone prove no speedup.

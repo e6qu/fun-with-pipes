@@ -3,19 +3,29 @@
 Updated 2026-12-20. **No implementation project is active.** The last project,
 direct stopping traversal for service dispatch, is delivered in merged
 [PR #288](https://github.com/e6qu/fun-with-pipes/pull/288). The only open change
-is this documentation refresh on branch `claude/gracious-rubin-9f0jyv`, based on
-main `69e01f81`: it records the #288 delivery and removes status text that still
-described that PR as in progress. It changes no compiler, runtime, library, test
-or measurement file.
+is [PR #289](https://github.com/e6qu/fun-with-pipes/pull/289) on branch
+`claude/gracious-rubin-9f0jyv`, based on main `69e01f81`. It records the #288
+delivery, removes status text that still described that PR as in progress, and
+adds milestones 9–20 with the [expansion survey](expansion-survey.md) behind
+them. It changes no compiler, runtime, library, test or measurement file.
 
-**Next: choose the next substantial project with the user.** No optimization is
-selected. Start from representative costs, freeze the reference, targets and
-stop rules before implementation, and keep one active PR. The one recorded
-candidate separates immediates, static closures and other values without count
-metadata before omitting any call-site lookup; the
-[caller counts](measurements/lookup-callers-2026-11-30/README.md) behind it do
-not predict a speedup. Do not continue the five inconclusive #288 comparisons as
-another micro-optimization sequence, and do not rerun unchanged timings.
+**Next: after #289's gates pass, freeze the milestone 9 contract** in a new
+protocol document before any implementation. Milestone 9 is science
+foundations: seeded random generators as values, distributions, special
+functions and descriptive statistics. The contract must fix the generator
+algorithm and stream-splitting rule, the function list, accuracy limits with
+their reference sources, fixed-seed statistical checks, C/Rust/Swift/Go peer
+programs, and the compile-cost measurement for programs that do not import the
+new modules.
+
+The user chose this order on 2026-12-20, together with two scope decisions:
+fwp's own numerical kernels with no BLAS/LAPACK binding, and WebGL/WebGPU
+rendering plus WebGPU compute, which replaces the earlier GPU exclusion. Go
+joins C, Rust and Swift as a peer. The earlier candidate, omitting count lookups
+for values without count metadata, now belongs to milestone 12; its
+[caller counts](measurements/lookup-callers-2026-11-30/README.md) do not predict
+a speedup. Do not continue the five inconclusive #288 comparisons as another
+micro-optimization sequence, and do not rerun unchanged timings.
 
 ## Delivered: service dispatch (#288)
 
@@ -93,6 +103,18 @@ outcomes and do not require repeating old experiments.
 | 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
 | 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
+| 9 | Pending | Nothing | Contract, then generators, distributions, special functions and statistics |
+| 10 | Pending | Nothing | Eigenvalues, SVD, least squares, FFT and sparse matrices |
+| 11 | Pending | Nothing | Interpolation, quadrature, ODE solvers, root finding and optimizers |
+| 12 | Pending | Nothing | Wider benchmark coverage, then one structural ownership-cost change |
+| 13 | Pending | Nothing | Hash collections, text, encodings, dates and exact numbers |
+| 14 | Pending | Nothing | Parallel user computation with worker-independent results |
+| 15 | Pending | Nothing | Bayesian models, samplers, filters and diagnostics |
+| 16 | Pending | Nothing | Tree search, nearest-neighbor indexes and statistical learning |
+| 17 | Pending | Nothing | Astronomy and finance kits |
+| 18 | Pending | Nothing | Charts as data with SVG, PNG and canvas output |
+| 19 | Pending | Nothing | WebGL/WebGPU rendering and GPU tensor kernels |
+| 20 | Pending | Nothing | Language and tooling changes demonstrated by milestones 9–19 |
 
 ## Historical receipts and preservation
 

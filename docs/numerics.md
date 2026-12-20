@@ -465,8 +465,10 @@ Contraction is disabled.
 
 Just-in-time compilation (JIT) is excluded. The CPU runtime evaluates the kernel's
 instruction array using already compiled arithmetic routines; it generates no
-machine code during execution. GPU execution and distributed tensors are outside
-the CPU roadmap. Native matrix multiplication has its own CPU implementation.
+machine code during execution. GPU execution is not implemented;
+[milestone 19](../PLAN.md#milestones) plans WebGPU compute with shader source
+produced at compile time. Distributed tensors are outside the roadmap. Native
+matrix multiplication has its own CPU implementation.
 
 ## Scoped-gradient allocation validation
 

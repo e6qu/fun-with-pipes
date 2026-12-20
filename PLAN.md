@@ -5,6 +5,12 @@ inference. Compile ahead of time through C. Prefer direct values, moves, borrows
 and storage reuse; count necessary sharing. JIT and backward compatibility are
 excluded. The [design limits](docs/design-limits.md) define what we do not promise.
 
+Milestones 1–8 reduce ownership and compiler cost. Milestones 9–20 make fwp a
+language for numerical, statistical and scientific work, with charts and GPU
+execution, while continuing the measured performance work. They follow the
+[2026-12-20 expansion survey](docs/expansion-survey.md) and the user's scope
+decisions recorded there. Peers for comparison are C, Rust, Swift and Go.
+
 ## Where we are
 
 - #288 delivers direct stopping folds for service dispatch with all final gates
@@ -57,17 +63,47 @@ implementation; do not invent a universal language-overhead target.
 | 6 | Reduce repeated compiler type-copy work | Borrow inputs while finding unresolved variables and substituting resolved types, under the [frozen contract](docs/measurements/compiler-type-walks.md). Preserve inference, diagnostics, effects and exact C; verify copy reductions on four applications and compiler growth. Require qualified ordinary-build timing and memory results, then all final delivery gates. |
 | 7 | Reduce measured queued-service costs | Deliver [nested resource-owner borrowing](docs/measurements/nested-resource-owners.md), selected from verified CPU attribution, under its frozen correctness and measurement contract. Preserve delivery/cancellation/expiration/error results, verify whole-service time and working memory on both architectures, check the same mechanism in HTTP, and pass all final delivery gates. |
 | 8 | Remove remaining unnecessary resource-lifetime holds | Follow the [field-cost investigation](docs/measurements/resource-field-costs.md): identify exact original holders, count executed extra holds in the service and HTTP, freeze a worthwhile improvement, prove lifetime boundaries and measure ordinary time/memory/compiler cost. Deliver the coherent change with all final gates. |
+| 9 | Science foundations | Add random generators as values with explicit seeds and independent streams; ranges, shuffling and sampling; continuous and discrete distributions with density, cumulative, quantile and sampling functions; special functions; descriptive statistics with stable summation. Freeze accuracy limits against high-precision references, and statistical checks with fixed seeds, before implementation. Require identical interpreter/native streams on every native platform and WebAssembly. Compare sampling and summary time and memory with C, Rust, Swift and Go, adding the first Go peers. Measure the compile cost the new modules add to programs that do not import them. Deliver a Monte Carlo tutorial. |
+| 10 | Linear algebra and transforms | With fwp's own kernels, add symmetric and general eigenvalues, SVD, least squares, pivoted factorizations and rank/condition estimates; FFT for arbitrary lengths; sparse matrices with iterative solvers. Cover F32 and F64 and state F128 coverage per routine. Freeze residual and orthogonality limits on standard test matrices. State which routines differentiate. Report cache, SIMD and `CpuParallel` scaling; compare with handwritten peers and cite one established library as a reference, not a parity promise. |
+| 11 | Numerical methods | Add interpolation and splines, quadrature, adaptive and stiff ODE solvers, root finding, and optimizers that use autodiff (quasi-Newton, nonlinear least squares, derivative-free). Tolerances and iteration limits are explicit parameters; results carry error estimates and stop reasons. Verify on problems with known solutions, compare with peers, and deliver orbit-integration and curve-fitting tutorials. |
+| 12 | Runtime ownership cost | First extend benchmark coverage: Go peers for existing programs, an allocation-heavy tree, string building, JSON and isolated startup. Then select one structural change from the count-lookup evidence and freeze a whole-program target: candidates are count storage reached without a metadata walk, omitted work for values proved uncounted, and cheaper cleanup registration. Preserve failure/cancellation, exact owner and physical-free checks. Verify on the service, HTTP, parser and word-frequency programs on both architectures. |
+| 13 | Core collections, text and exact numbers | Add hash maps and sets, a deque and a priority queue; give arrays, maps, sets, bytes and iterators the operations lists already have. Add string views and builders, regular expressions, Unicode case mapping and normalization, and format specifiers checked at compile time. Add public base64/hex, SHA-2, HMAC and a secure random source; calendar dates and time zones; big integers, decimals and rationals. State and measure each operation's complexity; record primitive ownership contracts; remeasure the word-frequency and parser gaps. |
+| 14 | Multi-core execution | Run user computation on several cores with results independent of worker count: parallel collection operations and task-level parallelism. Define how values cross threads without tracing or unproved sharing, keeping counts non-atomic where ownership is proved thread-local. Preserve cancellation and failure cleanup. Report scaling from one core to all cores against Go, Rust, Swift and C, and reproduce a seeded Monte Carlo result across worker counts. |
+| 15 | Bayesian models and inference | Express models as log densities over milestone 9 distributions with autodiff. Add conjugate updates, Markov chain Monte Carlo (random-walk and Hamiltonian with adaptation), variational approximation, Kalman and particle filters, and convergence diagnostics. Verify posterior recovery on models with analytic posteriors and published reference results under fixed seeds. Compare time and memory with handwritten peers; deliver a tutorial. |
+| 16 | Search, embeddings and statistical learning | Add Monte Carlo tree search over a user-supplied state type with parallel rollouts; dense embedding storage, similarity kernels, and exact and approximate nearest-neighbor indexes with measured recall; principal components, clustering, and linear and generalized regression. Verify against reference results, compare with peers, and deliver a game-search and a similarity-search example. |
+| 17 | Astronomy and finance kits | Astronomy: time scales and Julian dates, coordinate transformations, orbital elements and propagation. Finance: day-count conventions and business calendars, cash flows and curve construction, closed-form and Monte Carlo option pricing, and risk measures, using decimals where money requires exactness. Verify against published reference values. State precision and uncovered cases explicitly. |
+| 18 | Charts and graphics | Describe charts as immutable data: marks, scales, axes and layout. Render deterministic SVG and PNG on every native target and canvas in the browser; display charts in the notebook and playground. Test with golden images. Measure rendering time and memory on large series. Chart the results of milestones 9–17 in their tutorials. |
+| 19 | WebGL/WebGPU rendering and GPU compute | In the browser target, render interactive 2D and 3D scenes through WebGPU and WebGL as explicitly selected peers. Give tensor kernels an explicit GPU device with no silent CPU substitution. Produce shader source at compile time; JIT stays excluded. Freeze tolerances against CPU results before implementation, since GPU arithmetic cannot keep the CPU's rounding and reduction order. Prove ownership and failure cleanup for GPU resources. Compare with the CPU kernels and a handwritten JavaScript/WGSL peer; name the browsers actually tested. |
+| 20 | Language and tooling from demonstrated needs | From the survey's [candidate list](docs/expansion-survey.md#language-and-tooling-limits), deliver the changes that programs in milestones 9–19 demonstrate. Expected first: library checking separate from user code, packages with optional modules, string interpolation, diagnostics with codes and secondary locations, test and benchmark helpers, and an editor grammar. Each addition needs a failing or awkward program first, unchanged pipe semantics, and measured edit-run time. |
 
 Each milestone preserves earlier behavior and coverage. A smaller executable or
 fewer requested operations is evidence, but does not by itself finish a runtime
 performance milestone. Working-memory gains and runtime tradeoffs must be explicit.
 
-## Current work: select the next project
+Rules for the library milestones:
 
-No implementation project is active and no optimization is selected. Choose the
-next substantial project with the user from representative costs, then freeze
-its reference, targets and stop rules before implementation. Historical
-acceptance below is preserved; it is not the next-action queue.
+- **Contract first.** Freeze each milestone's scope, accuracy limits, peers and
+  measurements in a protocol document before implementation, as for step 8.
+- **Same language rules.** New functions are curried and data-last, track their
+  effects, take tolerances, seeds and devices as explicit parameters, and agree
+  between interpreter and native execution.
+- **Measured against four peers.** Report time and working memory against C,
+  Rust, Swift and Go for equivalent work, and name any difference in algorithm.
+- **No cost for non-users.** If a new module slows compilation or enlarges
+  programs that do not import it, fix that in the same PR or bring forward the
+  library separation from milestone 20.
+- **Order follows dependencies.** A later milestone may move earlier only by an
+  explicit decision recorded in the handoff.
+
+## Current work: science foundations (milestone 9)
+
+The user selected milestone 9 as the next project. No implementation has
+started. First freeze its contract: the generator algorithm and stream-splitting
+rule, the distribution and special-function list, accuracy limits and reference
+sources, the statistical checks, the peer programs including Go, and the
+compile-cost measurement. Historical acceptance below is preserved; it is not
+the next-action queue. The earlier count-lookup candidate now belongs to
+milestone 12.
 
 **Delivered in #288: [direct stopping traversal for service dispatch](docs/measurements/service-dispatch.md).**
 The user selected one substantial project with a 25% whole-service time target.

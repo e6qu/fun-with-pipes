@@ -75,7 +75,9 @@ restrictions; strict arithmetic does not prevent every form of vectorization.
 - Preserve F128's arithmetic without promising F64 speed or exact real arithmetic.
   A branch derivative does not create a derivative at a discontinuity.
 - Improve serial/parallel CPU kernels while preserving rounding and reduction
-  order. GPU execution is outside this roadmap; JIT is excluded.
+  order. JIT is excluded. GPU execution is planned, not implemented; GPU
+  arithmetic cannot keep the CPU's rounding and reduction order, so
+  [milestone 19](../PLAN.md#milestones) must freeze explicit tolerances.
 
 See [implemented numerical contracts](numerics.md#reverse-mode) and the
 [AD survey](https://www.jmlr.org/papers/v18/17-468.html).

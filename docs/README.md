@@ -39,6 +39,7 @@ performance. [Design limits](design-limits.md) explain those boundaries.
 |---|---|
 | Build, test and contribute | [Contributing](../CONTRIBUTING.md) |
 | Find the next milestone | [PLAN.md](../PLAN.md) |
+| See measured gaps, missing libraries and scope decisions | [Expansion survey](expansion-survey.md) |
 | Resume the current task and checks | [Development state](development-state.md) |
 | Understand parsing, macros, desugaring and compilation order | [Compiler pipeline](compiler-pipeline.md) |
 | Find implementation responsibilities and invariants | [Architecture](design.md) |
