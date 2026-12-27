@@ -95,26 +95,22 @@ Rules for the library milestones:
 - **Order follows dependencies.** A later milestone may move earlier only by an
   explicit decision recorded in the handoff.
 
-## Current work: zero-cost foundations, before milestone 9
+## Current work: science foundations (milestone 9)
 
-The user put one consolidation PR ahead of milestone 9. It removes duplicated
-code and hidden intermediate lists that milestones 9–11 would otherwise build on:
+The [frozen contract](docs/measurements/science-foundations.md) fixes the generator,
+function list, accuracy limits, statistical checks, peers and compile-cost limits.
+Three PRs deliver it:
 
-- `array.zip-with` combines two arrays directly. Vector and matrix functions use
-  it instead of converting to lists; a fold over it builds no array.
-- `maximum` and `minimum` take one pass instead of sorting.
-- Distinct `FWP_SEED` values start distinct streams in both engines.
-- Unused array runtime functions and second base64 encoders are deleted.
+- **A:** modules loaded only on import, float bit access and generators (`rng`).
+- **B:** special functions and distributions (`special`, `dist`).
+- **C:** statistics (`stats`), peer measurements and the Monte Carlo tutorial.
 
-## Next: science foundations (milestone 9)
+The earlier count-lookup candidate belongs to milestone 12.
 
-The user selected milestone 9 as the next project. No implementation has
-started. First freeze its contract: the generator algorithm and stream-splitting
-rule, the distribution and special-function list, accuracy limits and reference
-sources, the statistical checks, the peer programs including Go, and the
-compile-cost measurement. Historical acceptance below is preserved; it is not
-the next-action queue. The earlier count-lookup candidate now belongs to
-milestone 12.
+**Delivered in #290: zero-cost foundations.** Vector and matrix functions use
+`array.zip-with` without lists; `maximum` and `minimum` take one pass; every seed
+starts its own stream; duplicate array and base64 code is gone; native programs
+can use random numbers. No timing was measured.
 
 **Delivered in #288: [direct stopping traversal for service dispatch](docs/measurements/service-dispatch.md).**
 The user selected one substantial project with a 25% whole-service time target.

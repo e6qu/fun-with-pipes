@@ -1,18 +1,23 @@
 # Current work
 
-Updated 2026-12-27. **Active project: zero-cost foundations**, on branch
-`zero-cost-foundations` from main `54ad1be9`. The user placed this one PR ahead
-of milestone 9. [PR #289](https://github.com/e6qu/fun-with-pipes/pull/289) merged
-on 2026-12-20 with its gates passing; it recorded the #288 delivery and added
-milestones 9–20 with the [expansion survey](expansion-survey.md) behind them.
+Updated 2026-12-27. **Active project: science foundations (milestone 9)**, on
+branch `science-foundations` from main `875585be`.
 
-**Next: pass the focused suites and all final gates for this PR, then merge it.**
-After that, freeze the milestone 9 contract before implementing it: the generator
-algorithm and stream-splitting rule, the function list, accuracy limits with
-their reference sources, fixed-seed statistical checks, C/Rust/Swift/Go peer
-programs, and the compile cost for programs that do not import the new modules.
+**Next: implement PR A of the [frozen contract](measurements/science-foundations.md):**
+load bundled modules only when imported, add `float.to-bits` and `float.from-bits`,
+then `rng` with its exact and statistical checks. No implementation has started.
 
-## Zero-cost foundations
+The Philox4x32-10 rules were checked with a separate Python version: it reproduces
+all three published Random123 vectors, and 20,000 children of one parent differ.
+
+## Delivered: zero-cost foundations (#290)
+
+[PR #290](https://github.com/e6qu/fun-with-pipes/pull/290) squash-merged on
+2026-12-27 as `875585be`. Tested head `2b624c3e` and the merge have the same tree.
+All nine production jobs (run 52148774562) and the documentation audit
+(52148774430) passed, and the complete logs were searched. On main, the audit
+passed; in CI run 52167427055 GitHub never started the ARM64 macOS ownership job
+for lack of runners, so that job must be rerun.
 
 | Change | Before | After |
 |---|---|---|
@@ -60,8 +65,7 @@ already did.
 
 The new seed test then showed that no native program could use `random.u64` or
 `random.f64`: they had no ownership contract, and no test built one. Both now have
-one, and the inventory rejects any primitive without a contract. The final
-production matrix must still pass.
+one, and the inventory rejects any primitive without a contract.
 No timing was measured and no speed claim is made.
 
 The user chose this order on 2026-12-20, together with two scope decisions:
@@ -134,7 +138,7 @@ no further work on them is planned.
 | 6 | Implemented | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | Implemented | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
 | 8 | Implemented | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
-| 9 | Pending | Nothing | Contract, then generators, distributions, special functions and statistics |
+| 9 | In progress | Frozen contract | Generators, special functions, distributions, statistics, peers and tutorial |
 | 10 | Pending | Nothing | Eigenvalues, SVD, least squares, FFT and sparse matrices |
 | 11 | Pending | Nothing | Interpolation, quadrature, ODE solvers, root finding and optimizers |
 | 12 | Pending | Nothing | Wider benchmark coverage, then one structural ownership-cost change |
