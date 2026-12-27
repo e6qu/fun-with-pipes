@@ -1,0 +1,166 @@
+# Fixed-seed statistics of rng, judged by tests/generators.rs. Names that start
+# with `biased` are deliberate faults that the same tests must reject.
+import rng
+
+Draw = rng.Rng -> (U64, rng.Rng)
+
+index : U64 -> I64
+index = int.convert | option.unwrap-or -1
+
+at : I64 -> Array[a] -> a
+at = fn i -> array.get i | match
+    Some x -> x
+    None -> prim.trap "index out of range"
+
+put : I64 -> a -> Array[a] -> Array[a]
+put = fn i -> fn x -> array.set i x | match
+    Some xs -> xs
+    None -> prim.trap "index out of range"
+
+tally : I64 -> I64 -> Draw -> rng.Rng -> List[I64]
+tally = fn bins -> fn count -> fn draw -> fn generator ->
+    (count, array.make bins 0, generator)
+    | loop (fn (left, counts, before) ->
+        left == 0 | match
+            True -> Stop counts
+            False ->
+                let (value, after) = draw before
+                in let bin = index value
+                in let seen = at bin counts
+                in Again (
+                    left - 1,
+                    put bin (seen + 1) counts,
+                    after,
+                ))
+    | array.to-list
+
+# The high half of `3 * 2^62 * x`, as a remainder of three.
+without-redraw : U64 -> U64
+without-redraw = fn x -> (x - x / 4 - min 1 (x % 4)) % 3
+
+# A shuffle of five elements as a number from 0 to 119.
+order : (Array[I64], rng.Rng) -> (U64, rng.Rng)
+order = first (fn items ->
+    let xs = array.to-list items
+    in range 0 5
+    | fold
+        (fn code -> fn i ->
+            let x = xs | drop i | head | option.unwrap-or 0
+            in code * (5 - i) + (xs | drop (i + 1) | filter (gt x | not) | length))
+        0
+    | int.convert
+    | option.unwrap-or 120)
+
+five : () -> Array[I64]
+five = const (range 0 5) | array.from-list
+
+# Exchange every position with any position: a well-known biased shuffle.
+careless : rng.Rng -> (Array[I64], rng.Rng)
+careless = fn generator ->
+    range 0 5
+    | fold
+        (fn (items, before) -> fn i ->
+            let (pick, after) = rng.below 5 before
+            in let j = index pick
+            in let x = at i items
+            in let y = at j items
+            in (items | put i y | put j x, after))
+        (() | five, generator)
+
+# The greatest distance between sorted values and the uniform distribution,
+# times the square root of their number.
+distance : Array[F64] -> F64
+distance = fn values ->
+    let n = array.length values | int.to-float
+    in values
+    | array.sort
+    | array.fold
+        (fn (i, worst) -> fn x ->
+            (i + 1.0, worst | max ((i + 1.0) / n - x) | max (x - i / n)))
+        (0.0, 0.0)
+    | .1
+    | mul (sqrt n)
+
+# Correlation of uniform values times the square root of their number.
+correlation : Array[F64] -> Array[F64] -> F64
+correlation = fn xs -> fn ys ->
+    let n = array.length xs | int.to-float
+    in xs
+    | array.zip-with (fn y -> fn x -> (x - 0.5) * (y - 0.5)) ys
+    | array.fold add 0.0
+    | mul (12.0 / sqrt n)
+
+siblings : rng.Rng -> List[Array[F64]]
+siblings = fn generator ->
+    range 0 64
+    | map (fn i ->
+        generator
+        | rng.child (i | int.convert | option.unwrap-or 0)
+        | rng.f64s 100000
+        | .0)
+
+worst-pair : List[Array[F64]] -> F64
+worst-pair = fn streams ->
+    range 0 64
+    | fold
+        (fn worst -> fn i ->
+            let xs = streams | drop i | head | option.unwrap-or (array.make 0 0.0)
+            in streams
+            | drop (i + 1)
+            | fold (fn most -> fn ys -> correlation xs ys | abs | max most) worst)
+        0.0
+
+line : U64 -> String -> String -> () ! {IO}
+line = fn seed -> fn name -> fn value ->
+    (seed, name, value) | format "{} {} {}" | echo
+
+report : U64 -> () ! {IO}
+report = fn seed ->
+    let g = rng.seed seed
+    in let streams = siblings g
+    in let first-stream = streams | head | option.unwrap-or (array.make 0 0.0)
+    in [
+        tally 3 1000000 (rng.below 3) g | show | line seed "below-3",
+        tally 6 1000000 (rng.below 6) g | show | line seed "below-6",
+        tally 1000 1000000 (rng.below 1000) g | show | line seed "below-1000",
+        tally 32 1000000 (rng.below 9223372036854775809 | first (bit.shr 58)) g
+        | show
+        | line seed "below-wide",
+        # Three quarters of 2^64: without redrawing, one remainder is twice as
+        # likely as each of the others.
+        tally 3 1000000 (rng.below 13835058055282163712 | first (rem 3)) g
+        | show
+        | line seed "below-remainder",
+        tally 3 1000000 (rng.u64 | first without-redraw) g
+        | show
+        | line seed "biased-remainder",
+        tally 6 1000000 (rng.below 7 | first (min 5)) g
+        | show
+        | line seed "biased-6",
+        tally 120 1200000 (rng.shuffle (() | five) | order) g
+        | show
+        | line seed "shuffle",
+        tally 120 1200000 (careless | order) g
+        | show
+        | line seed "biased-shuffle",
+        g | rng.f64s 1000000 | .0 | distance | show | line seed "distance-f64",
+        streams
+        | fold (fn all -> fn xs -> array.append xs all) (array.make 0 0.0)
+        | distance
+        | show
+        | line seed "distance-siblings",
+        g
+        | rng.f64s 1000000
+        | .0
+        | array.map (fn x -> x * x)
+        | distance
+        | show
+        | line seed "biased-distance",
+        worst-pair streams | show | line seed "correlation",
+        correlation first-stream (array.map (add 0.01) first-stream)
+        | show
+        | line seed "biased-correlation",
+    ]
+    | ignore
+
+main = [20261227, 9] | each report

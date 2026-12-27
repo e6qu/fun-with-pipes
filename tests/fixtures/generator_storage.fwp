@@ -1,0 +1,21 @@
+# Storage of generator loops; tests/generators.rs replaces SIZE.
+import rng
+
+fill : I64 -> F64
+fill = fn n -> 7 | rng.seed | rng.f64s n | .0 | array.fold add 0.0
+
+shuffle : I64 -> I64
+shuffle = fn n ->
+    7 | rng.seed | rng.shuffle (array.generate n id) | .0 | array.fold bit.xor 0
+
+draw : I64 -> F64
+draw = fn n ->
+    (0, 0.0, rng.seed 7)
+    | loop (fn (i, total, before) ->
+        i < n | match
+            False -> Stop total
+            True ->
+                let (value, after) = rng.f64 before
+                in Again (i + 1, total + value, after))
+
+main = SELECTED SIZE | echo

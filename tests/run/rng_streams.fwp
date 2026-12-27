@@ -6,8 +6,7 @@ draws = fn count -> fn draw -> fn generator ->
     range 0 count
     | fold
         (fn (values, before) -> fn _ ->
-            let (value, after) = draw before
-            in (values | append [value], after))
+            let (value, after) = draw before in (values | append [value], after))
         ([], generator)
     | .0
 

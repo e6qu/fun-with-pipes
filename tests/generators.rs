@@ -1,0 +1,125 @@
+//! Fixed-seed statistics and storage of the `rng` library module. The limits
+//! come from docs/measurements/science-foundations.md; a failure needs an
+//! explanation, not another seed.
+use std::collections::HashMap;
+use std::path::Path;
+use std::process::{Command, Output};
+
+#[path = "support/allocation_report.rs"]
+mod allocation_report;
+
+fn checked(command: &mut Command) -> Output {
+    let out = command.output().unwrap();
+    assert!(
+        out.status.success(),
+        "{command:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    out
+}
+
+fn build(source: &Path, executable: &Path) {
+    checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .args(["build", "-O2"])
+            .arg(source)
+            .arg("-o")
+            .arg(executable),
+    );
+}
+
+/// Pearson's statistic for equally likely outcomes.
+fn chi_squared(counts: &[f64]) -> f64 {
+    let expected = counts.iter().sum::<f64>() / counts.len() as f64;
+    counts
+        .iter()
+        .map(|count| (count - expected).powi(2) / expected)
+        .sum()
+}
+
+#[test]
+fn fixed_seeds_pass_the_frozen_statistical_limits() {
+    let directory = fwp::cgen::TempDir::new("generators").unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/generators.fwp");
+    let executable = directory.join("generators.exe");
+    build(&source, &executable);
+    let output = String::from_utf8(checked(&mut Command::new(&executable)).stdout).unwrap();
+    if let Some(root) = std::env::var_os("FWP_GENERATOR_ARTIFACTS") {
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(Path::new(&root).join("statistics.txt"), &output).unwrap();
+    }
+    let mut results = HashMap::new();
+    for line in output.lines() {
+        let mut fields = line.splitn(3, ' ');
+        let mut next = || fields.next().unwrap();
+        let (seed, name, value) = (next(), next(), next());
+        let previous = results.insert((seed, name), value);
+        assert!(previous.is_none(), "repeated result: {line}");
+    }
+    assert_eq!(results.len(), 28);
+    // Chi-squared values exceeded with probability 1e-6.
+    let tables = [
+        ("below-3", 3, 27.63),
+        ("below-6", 6, 35.89),
+        ("below-1000", 1000, 1226.05),
+        ("below-wide", 32, 83.64),
+        ("below-remainder", 3, 27.63),
+        ("biased-remainder", 3, 27.63),
+        ("biased-6", 6, 35.89),
+        ("shuffle", 120, 207.20),
+        ("biased-shuffle", 120, 207.20),
+    ];
+    let numbers = [
+        ("distance-f64", 2.69),
+        ("distance-siblings", 2.69),
+        ("biased-distance", 2.69),
+        ("correlation", 6.0),
+        ("biased-correlation", 6.0),
+    ];
+    let mut failures = Vec::new();
+    for seed in ["20261227", "9"] {
+        let mut judge = |name: &str, value: f64, limit: f64| {
+            println!("{seed} {name}: {value} (limit {limit})");
+            if (value < limit) == name.starts_with("biased") {
+                failures.push(format!("{seed} {name}: {value} against {limit}"));
+            }
+        };
+        for (name, bins, limit) in tables {
+            let counts: Vec<f64> = results[&(seed, name)]
+                .trim_matches(['[', ']'])
+                .split(", ")
+                .map(|count| count.parse().unwrap())
+                .collect();
+            assert_eq!(counts.len(), bins, "{name}");
+            let draws = if bins == 120 { 1.2e6 } else { 1e6 };
+            assert_eq!(counts.iter().sum::<f64>(), draws, "{name}");
+            judge(name, chi_squared(&counts), limit);
+        }
+        for (name, limit) in numbers {
+            judge(name, results[&(seed, name)].parse().unwrap(), limit);
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn generator_loops_allocate_only_their_result_arrays() {
+    const SIZE: u128 = 100_000;
+    let directory = fwp::cgen::TempDir::new("generator-storage").unwrap();
+    // Whole F64/I64 buffers each program may request; a box per element would
+    // add at least two more.
+    for (name, quarters) in [("draw", 0), ("fill", 5), ("shuffle", 9)] {
+        let source = directory.join(format!("{name}.fwp"));
+        let text = include_str!("fixtures/generator_storage.fwp")
+            .replace("SELECTED SIZE", &format!("{name} {SIZE}"));
+        std::fs::write(&source, text).unwrap();
+        let executable = directory.join(format!("{name}.exe"));
+        build(&source, &executable);
+        let output = checked(Command::new(&executable).env("FWP_ALLOC_STATS", "1"));
+        let report = allocation_report::parse(&String::from_utf8_lossy(&output.stderr)).unwrap();
+        println!("{name}: {report:?}");
+        let limit = 65_536 + SIZE * 8 * quarters / 4;
+        assert!(report.allocated <= limit, "{name}: {report:?} over {limit}");
+        assert_eq!(report.live, 0, "{name}: {report:?}");
+    }
+}

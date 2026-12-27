@@ -19,6 +19,7 @@
     "float_formats",
     "array_text",
     "golden_check",
+    "generators",
     "services",
     "hash_ownership",
     "integer_output",

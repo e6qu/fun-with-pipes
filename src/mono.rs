@@ -818,10 +818,7 @@ impl<'a> Mono<'a> {
         self.value_bindings = roots.values.iter().cloned().collect();
         self.remote = roots.remote.clone();
         for (m, _) in &roots.remote {
-            if !env.modules.contains_key(m)
-                || m == "main"
-                || crate::driver::is_library_module(m)
-            {
+            if !env.modules.contains_key(m) || m == "main" || crate::driver::is_library_module(m) {
                 return Err(Diagnostic::error(
                     Span::default(),
                     format!("`{}` is not an imported module", m),

@@ -3,11 +3,14 @@
 Updated 2026-12-27. **Active project: science foundations (milestone 9)**, on
 branch `science-foundations` from main `875585be`.
 
-**Next: get PR A of the [frozen contract](measurements/science-foundations.md)
-passing `suite=science-foundations`,** then add its statistical and compile-cost
-checks. Written but not yet compiled: library modules read only when imported,
-bit access for F64/F32, `lib/rng.fwp`, and `tests/run/rng_streams.fwp` with
-expected values from separate Python code.
+**Next: finish PR A of the [frozen contract](measurements/science-foundations.md):**
+pass `suite=science-foundations` with the statistical and storage checks in
+`tests/generators.rs`, then run `suite=science-compile-cost` with
+`source_revision=875585bef710d5b15f3ef3436d1fb6205b11c913`, then open the PR.
+
+At `9850dd2b`, run 52175302370 passes on Linux ARM64 and AMD64: library modules read
+only when imported, F64/F32 bit access, and `lib/rng.fwp`. Its golden output matches
+values from separate Python code in the interpreter and native O1.
 
 The Philox4x32-10 rules were checked with a separate Python version: it reproduces
 all three published Random123 vectors, and 20,000 children of one parent differ.

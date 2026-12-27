@@ -61,8 +61,7 @@ _block = fn key -> fn stream -> fn index ->
     | _step key 7
     | _step key 8
     | _step key 9
-    | (fn { a, b, c, d } ->
-        (bit.or a (bit.shl 32 b), bit.or c (bit.shl 32 d)))
+    | (fn { a, b, c, d } -> (bit.or a (bit.shl 32 b), bit.or c (bit.shl 32 d)))
 
 # Stream 0 of a seed. Different seeds never share a stream.
 seed : U64 -> Rng
@@ -76,39 +75,47 @@ from-entropy = random.u64 | seed
 # how many numbers were drawn, and different `n` always give different streams.
 child : U64 -> Rng -> Rng
 child = fn n -> fn { key, stream } ->
-    n < 0x8000000000000000 | match {
-        False -> prim.trap "rng.child: the number must be below 2^63",
+    n < 0x8000000000000000 | match
+        False -> prim.trap "rng.child: the number must be below 2^63"
         True ->
             _block key stream (bit.or 0x8000000000000000 n)
             | (fn (key, stream) ->
-                Rng { key = key, stream = stream, position = 0, spare = 0 }),
-    }
+                Rng { key = key, stream = stream, position = 0, spare = 0 })
 
 # The generator after `n` more `rng.u64` draws, without computing them.
 skip : U64 -> Rng -> Rng
 skip = fn n -> fn { key, stream, position } ->
     let target = position + n
-    in bit.and 1 target == 0 | match {
-        True -> Rng { key = key, stream = stream, position = target, spare = 0 },
+    in bit.and 1 target == 0 | match
+        True -> Rng { key = key, stream = stream, position = target, spare = 0 }
         False -> Rng {
             key = key,
             stream = stream,
             position = target,
             spare = _block key stream (bit.shr 1 target) | .1,
-        },
-    }
+        }
 
 # Any U64, each equally likely.
 u64 : Rng -> (U64, Rng)
 u64 = fn { key, stream, position, spare } ->
     let after = position + 1
-    in bit.and 1 position == 0 | match {
-        False -> (spare, Rng { key = key, stream = stream, position = after, spare = 0 }),
+    in bit.and 1 position == 0 | match
+        False -> (
+            spare,
+            Rng { key = key, stream = stream, position = after, spare = 0 },
+        )
         True ->
             _block key stream (bit.shr 1 position)
             | (fn (value, spare) ->
-                (value, Rng { key = key, stream = stream, position = after, spare = spare })),
-    }
+                (
+                    value,
+                    Rng {
+                        key = key,
+                        stream = stream,
+                        position = after,
+                        spare = spare,
+                    },
+                ))
 
 _unit : U64 -> F64
 _unit = bit.shr 11 | int.to-float | mul 1.1102230246251565e-16
@@ -119,25 +126,25 @@ f64 = u64 | first _unit
 
 # Strictly between 0 and 1, for logarithms and quantiles.
 open-f64 : Rng -> (F64, Rng)
-open-f64 = u64 | first (bit.shr 12 | int.to-float | add 0.5 | mul 2.220446049250313e-16)
+open-f64 =
+    u64
+    | first (bit.shr 12 | int.to-float | add 0.5 | mul 2.220446049250313e-16)
 
 # The next `n` results of `rng.f64`.
 f64s : I64 -> Rng -> (Array[F64], Rng)
 f64s = fn n -> fn generator ->
-    let after = generator | skip (_count n)
-    in (array.generate n (fn i -> _at (_count i) generator | _unit), after)
+    (0, array.make n 0.0, generator)
+    | loop (fn (i, values, before) ->
+        i < n | match
+            False -> Stop (values, before)
+            True ->
+                let (value, after) = f64 before
+                in Again (i + 1, _put i value values, after))
 
 _count : I64 -> U64
-_count = int.convert | match {
-    Some n -> n,
-    None -> prim.trap "rng: a count is negative",
-}
-
-_at : U64 -> Rng -> U64
-_at = fn n -> fn { key, stream, position } ->
-    let target = position + n
-    in _block key stream (bit.shr 1 target)
-    | (fn (even, odd) -> bit.and 1 target == 0 | match { True -> even, False -> odd })
+_count = int.convert | match
+    Some n -> n
+    None -> prim.trap "rng: a count is negative"
 
 # The high and low halves of a 128-bit product.
 _wide-mul : U64 -> U64 -> (U64, U64)
@@ -148,7 +155,10 @@ _wide-mul = fn x -> fn y ->
     in let y-high = bit.shr 32 y
     in let middle = x-high * y-low + bit.shr 32 (x-low * y-low)
     in let carry = x-low * y-high + _low middle
-    in (x-high * y-high + bit.shr 32 middle + bit.shr 32 carry, wrapping.mul x y)
+    in (
+        x-high * y-high + bit.shr 32 middle + bit.shr 32 carry,
+        wrapping.mul x y,
+    )
 
 # From 0 up to but excluding `n`, each equally likely. Zero is a trap.
 below : U64 -> Rng -> (U64, Rng)
@@ -172,49 +182,48 @@ below = fn n -> fn generator ->
 
 # I64 values as U64 in the same order: the smallest becomes 0.
 _ordered : I64 -> U64
-_ordered = fn x -> x < 0 | match {
-    True -> bit.xor 0x7fffffffffffffff (_count (bit.not x)),
-    False -> bit.or 0x8000000000000000 (_count x),
-}
+_ordered = fn x ->
+    x < 0 | match
+        True -> bit.xor 0x7fffffffffffffff (_count (bit.not x))
+        False -> bit.or 0x8000000000000000 (_count x)
 
 _from-ordered : U64 -> I64
-_from-ordered = fn x -> x < 0x8000000000000000 | match {
-    True -> bit.xor 0x7fffffffffffffff x | _signed | bit.not,
-    False -> bit.and 0x7fffffffffffffff x | _signed,
-}
+_from-ordered = fn x ->
+    x < 0x8000000000000000 | match
+        True -> bit.xor 0x7fffffffffffffff x | _signed | bit.not
+        False -> bit.and 0x7fffffffffffffff x | _signed
 
 _signed : U64 -> I64
-_signed = int.convert | match {
-    Some n -> n,
-    None -> prim.trap "rng: a value is out of range",
-}
+_signed = int.convert | match
+    Some n -> n
+    None -> prim.trap "rng: a value is out of range"
 
 # Between `low` and `high`, including both: `g | rng.between 1 6` rolls a die.
 between : I64 -> I64 -> Rng -> (I64, Rng)
 between = fn low -> fn high -> fn generator ->
-    low > high | match {
-        True -> prim.trap "rng.between: the lower limit is above the upper one",
+    low > high | match
+        True -> prim.trap "rng.between: the lower limit is above the upper one"
         False ->
             let start = _ordered low
             in let span = _ordered high - start
-            in span == 0xffffffffffffffff | match {
-                True -> u64 generator,
-                False -> below (span + 1) generator,
-            }
-            | first (add start | _from-ordered),
-    }
+            in
+                span == 0xffffffffffffffff
+                | (match
+                    True -> u64 generator
+                    False -> below (span + 1) generator)
+                | first (add start | _from-ordered)
 
 _item : I64 -> Array[a] -> a
-_item = fn i -> array.get i | match {
-    Some x -> x,
-    None -> prim.trap "rng: an index is out of range",
-}
+_item = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "rng: an index is out of range"
 
 _put : I64 -> a -> Array[a] -> Array[a]
-_put = fn i -> fn x -> array.set i x | match {
-    Some items -> items,
-    None -> prim.trap "rng: an index is out of range",
-}
+_put = fn i -> fn x ->
+    array.set i x | match
+        Some items -> items
+        None -> prim.trap "rng: an index is out of range"
 
 # Exchange each position from the last down to `stop` with a random one at or
 # below it.
@@ -222,15 +231,14 @@ _exchange : I64 -> Array[a] -> Rng -> (Array[a], Rng) where Dup[a]
 _exchange = fn stop -> fn items -> fn generator ->
     (array.length items - 1, items, generator)
     | loop (fn (last, items, before) ->
-        last < stop | match {
-            True -> Stop (items, before),
+        last < stop | match
+            True -> Stop (items, before)
             False ->
                 let (pick, after) = below (_count last + 1) before
                 in let i = _signed pick
                 in let x = _item i items
                 in let y = _item last items
-                in Again (last - 1, items | _put i y | _put last x, after),
-        })
+                in Again (last - 1, items | _put i y | _put last x, after))
 
 # All elements in a random order, each order equally likely.
 shuffle : Array[a] -> Rng -> (Array[a], Rng) where Dup[a]
@@ -240,13 +248,12 @@ shuffle = _exchange 1
 sample : I64 -> Array[a] -> Rng -> (Array[a], Rng) where Dup[a]
 sample = fn count -> fn items ->
     let length = array.length items
-    in count < 0 | or (count > length) | match {
-        True -> prim.trap "rng.sample: the count must be from 0 to the length",
+    in count < 0 | or (count > length) | match
+        True -> prim.trap "rng.sample: the count must be from 0 to the length"
         False ->
             _exchange (length - count) items
             | first (fn picked ->
-                array.generate count (fn i -> _item (length - 1 - i) picked)),
-    }
+                array.generate count (fn i -> _item (length - 1 - i) picked))
 
 # The first two are published Random123 test vectors.
 test "rng block" = _block 0 0 0 | eq (0xe169c58d6627e8d5, 0x9b00dbd8bc57ac4c)
@@ -259,5 +266,10 @@ test "rng child ignores the position" =
     7 | seed | skip 5 | child 2 | eq (7 | seed | child 2)
 test "rng between one value" = 7 | seed | between -4 -4 | .0 | eq -4
 test "rng shuffle keeps every element" =
-    7 | seed | shuffle (range 0 50 | array.from-list) | .0 | array.sort | array.to-list
+    7
+    | seed
+    | shuffle (range 0 50 | array.from-list)
+    | .0
+    | array.sort
+    | array.to-list
     | eq (range 0 50)

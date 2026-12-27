@@ -186,7 +186,11 @@ or through `scripts/local-guard.py` when local limits permit.
     }
     for (file, title) in MODULES.iter().chain(IMPORTED) {
         let imported = IMPORTED.iter().any(|(name, _)| name == file);
-        let prefix = if imported { format!("{file}.") } else { String::new() };
+        let prefix = if imported {
+            format!("{file}.")
+        } else {
+            String::new()
+        };
         let text = std::fs::read_to_string(root.join("lib").join(format!("{}.fwp", file))).unwrap();
         let (intro, body) = module_doc(&text, &prefix);
         out.push_str(&format!("\n## {}\n\n", title));
