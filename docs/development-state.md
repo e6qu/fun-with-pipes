@@ -47,7 +47,10 @@ Focused checks at `d3b0fbee`, on Linux ARM64 and AMD64 unless noted:
 The two failures were source layout in `lib/numeric.fwp` and a wrongly written
 expected output for `tests/run/array_zip.fwp`; both engines printed the same
 text. Both are repaired. The `source-format` suite had formatted only Rust; it
-now formats fwp source as well. The final production matrix must still pass.
+now formats fwp source as well. The documentation audit then found two outdated
+test counts, one per run, because it stopped at its first failure. It now runs
+every check and still fails if any does; trial run 52136591785 passes all 81
+steps. The final production matrix must still pass.
 No timing was measured and no speed claim is made.
 
 The user chose this order on 2026-12-20, together with two scope decisions:
