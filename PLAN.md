@@ -99,9 +99,10 @@ Rules for the library milestones:
 
 The [frozen contract](docs/measurements/science-foundations.md) fixes the generator,
 function list, accuracy limits, statistical checks, peers and compile-cost limits.
-Three PRs deliver it:
+Four PRs deliver it:
 
 - **A:** modules loaded only on import, float bit access and generators (`rng`).
+- **A2:** loops and returned pairs without heap storage, which samplers need.
 - **B:** special functions and distributions (`special`, `dist`).
 - **C:** statistics (`stats`), peer measurements and the Monte Carlo tutorial.
 

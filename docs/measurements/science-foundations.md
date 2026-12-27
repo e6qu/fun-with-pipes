@@ -200,11 +200,26 @@ no starting point has been measured. Two structural requirements do apply:
 - filling, and shuffling a uniquely owned array, allocate one result buffer at
   most.
 
+## Results so far
+
+- **Compile cost: met** for all four applications.
+  [Four-session report](science-compile-cost-2026-12-28/README.md).
+- **Generator statistics: met.** Both seeds pass every `rng` check, and every biased
+  control fails, on Linux ARM64 and AMD64 with identical output (`81b35aa2`).
+- **Storage of generator loops: not met.** At `81b35aa2`, summing draws requests 96
+  bytes per draw, filling an array 112 beyond its result, and shuffling 208 beyond
+  its input. All of it is released. Generated code shows three compiler limits:
+  a record inside a returned record is allocated; a loop step too large to inline
+  stays a call; and a step that uses an outside value runs in the generic loop.
+  PR A2 addresses them for all programs before any sampler is written. Until then
+  `tests/generators.rs` only prevents these costs from growing.
+
 ## Delivery
 
 | PR | Contents |
 |---|---|
 | A | This contract, modules loaded on import, bit primitives, `rng`, its checks and compile-cost measurement |
+| A2 | Returned pairs, large loop steps and loop captures without heap storage, checked by the storage requirements above |
 | B | `special` and `dist`, reference data, accuracy and sampler checks |
 | C | `stats`, peer programs and measurements, Monte Carlo tutorial |
 

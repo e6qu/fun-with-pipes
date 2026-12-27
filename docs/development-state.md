@@ -3,14 +3,19 @@
 Updated 2026-12-27. **Active project: science foundations (milestone 9)**, on
 branch `science-foundations` from main `875585be`.
 
-**Next: finish PR A of the [frozen contract](measurements/science-foundations.md):**
-pass `suite=science-foundations` with the statistical and storage checks in
-`tests/generators.rs`, then run `suite=science-compile-cost` with
-`source_revision=875585bef710d5b15f3ef3436d1fb6205b11c913`, then open the PR.
+**Next: pass all final gates for PR A of the
+[frozen contract](measurements/science-foundations.md), then merge it.** PR A
+delivers library modules read only when imported, F64/F32 bit access and
+`lib/rng.fwp`. After it, PR A2 removes the heap storage that generator loops still
+use; the [contract records](measurements/science-foundations.md#results-so-far)
+that requirement as not met and names the three compiler limits behind it.
 
-At `9850dd2b`, run 52175302370 passes on Linux ARM64 and AMD64: library modules read
-only when imported, F64/F32 bit access, and `lib/rng.fwp`. Its golden output matches
-values from separate Python code in the interpreter and native O1.
+| Check | Run | Result |
+|---|---|---|
+| Golden values, library tests, inventory | 52175302370 at `9850dd2b` | pass on Linux ARM64/AMD64 |
+| Fixed-seed statistics and biased controls | 52178767935 at `81b35aa2` | pass; identical output on both |
+| Compile cost, four sessions | 52176866359 at `7229abe3` | [met](measurements/science-compile-cost-2026-12-28/README.md) |
+| Storage of generator loops | 52178767935 | **not met**: 96–208 extra bytes per element |
 
 The Philox4x32-10 rules were checked with a separate Python version: it reproduces
 all three published Random123 vectors, and 20,000 children of one parent differ.
