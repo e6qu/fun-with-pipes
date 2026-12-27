@@ -20,6 +20,8 @@ main = [
     ["pear", "apple", "zebra"] | both minimum maximum | echo,
     [[2, 1], [2], [1, 9]] | both minimum maximum | echo,
     [0.0, -0.0] | both minimum maximum | echo,
+    # abs clears the sign that x86 sets on 0.0 / 0.0, so NaN is the largest.
     [1.0, 0.0 / 0.0 | abs, 2.0] | maximum | echo,
+    [1.0f32, 0.0f32 / 0.0f32 | abs, 2.0f32] | maximum | echo,
     [] | map (add 1) | both minimum maximum | echo,
 ] | ignore

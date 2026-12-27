@@ -50,7 +50,13 @@ text. Both are repaired. The `source-format` suite had formatted only Rust; it
 now formats fwp source as well. The documentation audit then found two outdated
 test counts, one per run, because it stopped at its first failure. It now runs
 every check and still fails if any does; trial run 52136591785 passes all 81
-steps. The final production matrix must still pass.
+steps.
+
+Those focused golden runs used `FWP_NO_OPT=1`. The first optimized run, on Linux
+AMD64 at `960e1d8a`, exposed an older bug: GCC removed `fabs` after `0.0 / 0.0`,
+so native F32/F64 `abs` kept the NaN's sign bit and `maximum` skipped it, unlike
+the interpreter. `abs` now clears the bit directly, as the other float formats
+already did. The final production matrix must still pass.
 No timing was measured and no speed claim is made.
 
 The user chose this order on 2026-12-20, together with two scope decisions:

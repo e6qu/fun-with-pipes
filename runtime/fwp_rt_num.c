@@ -613,8 +613,11 @@ static V fwp_abs(int k, V v, const char *name) {
     if (k == K_F16 || k == K_BF16) return v & UINT64_C(0x7fff);
     if (k == K_F128) { float128_t x = fwp_f128(v); x.v[1] &= UINT64_C(0x7fffffffffffffff); return fwp_box_f128(x); }
 #endif
-    if (k == K_F32) return fwp_from_f32(fabsf(fwp_f32(v)));
-    if (k == K_F64) return fwp_from_f64(fabs(fwp_f64(v)));
+    /* Clear the sign bit directly. GCC removes fabs after a division it thinks
+     * is nonnegative, but x86 makes 0.0 / 0.0 a NaN with its sign bit set, and
+     * the total order puts that NaN below every number. */
+    if (k == K_F32) return v & UINT64_C(0x7fffffff);
+    if (k == K_F64) return v & UINT64_C(0x7fffffffffffffff);
     i128 x = k == K_U128 ? 0 : fwp_as_i128(k, v);
     if (x < 0) return fwp_neg(k, v, name, 0);
     return v;
