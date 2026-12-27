@@ -574,7 +574,11 @@ fn a_fold_of_two_zipped_arrays_builds_no_array_or_list() {
         let source = std::fs::read_to_string(&generated).unwrap();
         // The program after the runtime: no zip wrapper and no array builder.
         let program = &source[source.find(&format!("/* {name} :")).unwrap()..];
-        for absent in ["fwp_p_array_zip_with_typed(", "fwp_array_typed_new(", "fwp_cons("] {
+        for absent in [
+            "fwp_p_array_zip_with_typed(",
+            "fwp_array_typed_new(",
+            "fwp_cons(",
+        ] {
             assert!(!program.contains(absent), "{name} still calls {absent}");
         }
     }

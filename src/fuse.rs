@@ -460,11 +460,10 @@ impl Fuser<'_> {
         // and the original producer is no longer visible to that proof.
         if let Expr::Let(local, value, body) = &e {
             if matches!(&**value, Expr::Call(id, args)
-                if matches!(
-                    (prim_sym(self.funcs, *id), args.len()),
-                    (Some("array.generate" | "range"), 2) | (Some("array.zip-with"), 3)
-                ))
-                && crate::opt::uses(body, *local) == 1
+            if matches!(
+                (prim_sym(self.funcs, *id), args.len()),
+                (Some("array.generate" | "range"), 2) | (Some("array.zip-with"), 3)
+            )) && crate::opt::uses(body, *local) == 1
             {
                 let mut joined = (**body).clone();
                 if self.join_collection_input(first_evaluated(&mut joined), *local, value) {
@@ -2033,10 +2032,7 @@ impl Fuser<'_> {
                 }
                 let ys = bind(self, &left.0, &left.1);
                 let xs = bind(self, &right.0, &right.1);
-                (
-                    Expr::Record(vec![Expr::Const(Value::I64(0)), xs, ys]),
-                    None,
-                )
+                (Expr::Record(vec![Expr::Const(Value::I64(0)), xs, ys]), None)
             }
             Producer::Array(e) => {
                 let input = bind(self, e, &prod_ty);
