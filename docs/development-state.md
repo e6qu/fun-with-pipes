@@ -56,7 +56,12 @@ Those focused golden runs used `FWP_NO_OPT=1`. The first optimized run, on Linux
 AMD64 at `960e1d8a`, exposed an older bug: GCC removed `fabs` after `0.0 / 0.0`,
 so native F32/F64 `abs` kept the NaN's sign bit and `maximum` skipped it, unlike
 the interpreter. `abs` now clears the bit directly, as the other float formats
-already did. The final production matrix must still pass.
+already did.
+
+The new seed test then showed that no native program could use `random.u64` or
+`random.f64`: they had no ownership contract, and no test built one. Both now have
+one, and the inventory rejects any primitive without a contract. The final
+production matrix must still pass.
 No timing was measured and no speed claim is made.
 
 The user chose this order on 2026-12-20, together with two scope decisions:

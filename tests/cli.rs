@@ -1306,6 +1306,7 @@ fn child_signal_status_matches_the_shell_in_both_engines() {
 }
 
 /// Seeds 2 and 3 once started the same stream: the state was `seed | 1`.
+/// Native builds once refused both primitives for want of an ownership contract.
 #[test]
 fn every_seed_starts_its_own_stream_in_both_engines() {
     if !have_cc() {
@@ -1313,7 +1314,7 @@ fn every_seed_starts_its_own_stream_in_both_engines() {
     }
     let dir = scratch("seeds");
     let source = dir.join("seeds.fwp");
-    std::fs::write(&source, "main = () | random.u64 | echo\n").unwrap();
+    std::fs::write(&source, "main = () | both random.u64 random.f64 | echo\n").unwrap();
     let exe = dir.join("seeds.exe");
     let built = Command::new(fwp())
         .arg("build")

@@ -199,7 +199,7 @@ for symbol in ['time.monotonic', 'time.unix']:
 bundle_contracts['file.info'] = (1, 'OwnedTree', [])
 bundle_contracts['process.run-input'] = (2, 'OwnedTree', [])
 bundle_contracts['process.call'] = (1, 'Shared', [])
-for symbol in ['term.is-tty', 'term.width']:
+for symbol in ['term.is-tty', 'term.width', 'random.u64', 'random.f64']:
     bundle_contracts[symbol] = (1, 'Shared', [])
 bundle_contracts['term.read-secret'] = (1, 'OwnedTree', [])
 bundle_contracts['list.transpose'] = (1, 'CopiedStructure', [0])
@@ -425,6 +425,8 @@ for before in promoted:
 assert all(count >= 0 for count in expected_counts.values()), expected_counts
 expected_counts = {bucket: count for bucket, count in expected_counts.items() if count}
 assert counts == expected_counts, (counts, expected_counts)
+# Native builds refuse a primitive without a contract, so none may be missing.
+assert set(counts) == {'contract', 'ir_template'}, counts
 review = [row for row in rows if row['bucket'] == 'runtime_or_specialization_review']
 review_symbols = len({row['symbol'] for row in review})
 assert review_symbols == baseline['reviewSymbols'] - len(raw_symbols) - 22 - sum(baseline_rows[key]['bucket'] == 'runtime_or_specialization_review' for key in removed_keys) - len({x['symbol'] for x in promoted if x['bucket'] == 'runtime_or_specialization_review'})

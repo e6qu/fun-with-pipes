@@ -406,7 +406,9 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         "file.info" => (&[B], ResultOwnership::OwnedTree, None, &[]),
         "process.run-input" => (&[B, B], ResultOwnership::OwnedTree, None, &[]),
         // These observations return immediate scalars and allocate no managed values.
-        "process.call" | "term.is-tty" | "term.width" => (&[B], R, None, &[]),
+        "process.call" | "term.is-tty" | "term.width" | "random.u64" | "random.f64" => {
+            (&[B], R, None, &[])
+        }
         "lines" | "read-line" | "read-lines" | "read-all" | "args" | "env.get" | "env.vars"
         | "dir.list" | "term.read-secret" => (&[B], ResultOwnership::OwnedTree, None, &[]),
         "string.chars"
