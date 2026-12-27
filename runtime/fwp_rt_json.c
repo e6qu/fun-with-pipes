@@ -426,8 +426,6 @@ static int fwp_jt_is_enum(const fwp_desc *d) {
     return 1;
 }
 
-static const char fwp_b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
 static void fwp_jt_float(fwp_buf *b, double x, const char *text) {
     if (isnan(x)) buf_puts(b, "\"NaN\"");
     else if (isinf(x)) buf_puts(b, x > 0 ? "\"Infinity\"" : "\"-Infinity\"");
@@ -460,9 +458,9 @@ static void fwp_jt_write(fwp_buf *b, V v, const fwp_desc *d) {
         uint64_t n = STR(v)->len;
         buf_putc(b, '"');
         for (uint64_t i = 0; i < n; i += 3) {
-            uint32_t x = (uint32_t)s[i] << 16 | (i + 1 < n ? (uint32_t)s[i + 1] << 8 : 0) | (i + 2 < n ? s[i + 2] : 0);
-            uint64_t have = n - i < 3 ? n - i : 3;
-            for (uint64_t k = 0; k < 4; k++) buf_putc(b, k <= have ? fwp_b64[(x >> (18 - 6 * k)) & 63] : '=');
+            char group[4];
+            fwp_base64_group(s + i, n - i < 3 ? (size_t)(n - i) : 3, group);
+            for (size_t k = 0; k < 4; k++) buf_putc(b, group[k]);
         }
         buf_putc(b, '"');
         return;

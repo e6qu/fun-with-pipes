@@ -75,9 +75,9 @@ weak_channels = {
     'channel.downgrade': 'Channel[a] -> WeakChannel[a] ! {Async}',
     'channel.upgrade': 'WeakChannel[a] -> Option[Channel[a]] ! {Async}',
 }
-assert len(rows) == len(baseline['rows']) + 5 + len(scalar_math) + len(weak_channels) + 4 - len(removed_symbols)
+assert len(rows) == len(baseline['rows']) + 5 + len(scalar_math) + len(weak_channels) + 5 - len(removed_symbols)
 assert len({(row['file'], row['declared']) for row in rows}) == len(rows)
-assert len({row['symbol'] for row in rows}) == baseline['distinctSymbols'] + 5 + len(scalar_math) + len(weak_channels) + 4 - len(removed_symbols)
+assert len({row['symbol'] for row in rows}) == baseline['distinctSymbols'] + 5 + len(scalar_math) + len(weak_channels) + 5 - len(removed_symbols)
 assert sum(row['aliased'] for row in rows) == 40
 raw_symbols = {'mem.alloc', 'mem.free', 'mem.string', 'ptr.cast', 'ptr.at',
                'ptr.read', 'ptr.write', 'ptr.read-string', 'ptr.address'}
@@ -101,6 +101,7 @@ new_keys = {('lib/prelude.fwp', name) for name in scalar_math} | scope_keys | {(
 new_keys |= {('lib/task.fwp', name) for name in weak_channels}
 new_keys.add(('lib/list.fwp', 'last'))
 new_keys.add(('lib/list.fwp', 'list._fold-until'))
+new_keys.add(('lib/collections.fwp', 'array.zip-with'))
 leaf_symbols = {'json.encode', 'json.write', 'url.encode', 'int.to-hex', 'cli.help', 'zlib.gzip', 'zlib.gzip-chunk', 'zlib.deflate', 'ws.accept', 'ws.deflate', 'ws.key', 'zlib.gzip-end', 'ws.close-payload', 'ws.frame'}
 removed_keys = {('lib/tensor.fwp', symbol) for symbol in removed_symbols}
 assert removed_keys <= set(baseline_rows)
@@ -198,7 +199,7 @@ for symbol in ['time.monotonic', 'time.unix']:
 bundle_contracts['file.info'] = (1, 'OwnedTree', [])
 bundle_contracts['process.run-input'] = (2, 'OwnedTree', [])
 bundle_contracts['process.call'] = (1, 'Shared', [])
-for symbol in ['term.is-tty', 'term.width']:
+for symbol in ['term.is-tty', 'term.width', 'random.u64', 'random.f64']:
     bundle_contracts[symbol] = (1, 'Shared', [])
 bundle_contracts['term.read-secret'] = (1, 'OwnedTree', [])
 bundle_contracts['list.transpose'] = (1, 'CopiedStructure', [0])
@@ -221,6 +222,12 @@ for row in rows:
             aliased=False, bucket='contract',
             signature='(s -> a -> Step[s, s] ! e) -> s -> List[a] -> s ! e where Dup[s], Dup[a]',
             contract='Some(Contract { arguments: [Borrow, Borrow, Borrow], result: OwnedTree, callback: Some(Borrowed(0)), aliases: [0, 1, 2] })')
+        continue
+    if row['symbol'] == 'array.zip-with':
+        assert row == dict(file='lib/collections.fwp', declared='array.zip-with', symbol='array.zip-with',
+            aliased=False, bucket='contract',
+            signature='(b -> a -> c ! e) -> Array[b] -> Array[a] -> Array[c] ! e',
+            contract='Some(Contract { arguments: [Borrow, Borrow, Borrow], result: ArrayOperation { consumed: None }, callback: Some(Borrowed(0)), aliases: [0, 1, 2] })')
         continue
     if row['symbol'] == 'last':
         assert row == dict(file='lib/list.fwp', declared='last', symbol='last',
@@ -407,7 +414,7 @@ for row in rows:
     changed_symbols.add(row['symbol'])
 assert changed_symbols == raw_symbols | leaf_symbols | set(bundle_contracts) | set(service_scopes) | {'trim', 'trim-start', 'trim-end', 'lower', 'upper', 'replace', 'task.spawn', 'task.within', 'channel.send', 'http2.serve', 'grpc._force', 'map.empty', 'set.empty', 'ad.tape', 'ad.push', 'ad.backward', 'list.ap', 'list.flat-map', 'get', 'put', 'modify', 'run-state', 'fail', 'parse-int', 'parse-float', 'array.sort', 'array.from-list'}
 expected_counts = dict(baseline['counts'])
-expected_counts['contract'] += len(raw_symbols) + 27 + len(owned_tapes) + len(scalar_math) + len(weak_channels)
+expected_counts['contract'] += len(raw_symbols) + 28 + len(owned_tapes) + len(scalar_math) + len(weak_channels)
 expected_counts['runtime_or_specialization_review'] -= len(raw_symbols) + 22
 for key in removed_keys:
     expected_counts[baseline_rows[key]['bucket']] -= 1
@@ -418,6 +425,8 @@ for before in promoted:
 assert all(count >= 0 for count in expected_counts.values()), expected_counts
 expected_counts = {bucket: count for bucket, count in expected_counts.items() if count}
 assert counts == expected_counts, (counts, expected_counts)
+# Native builds refuse a primitive without a contract, so none may be missing.
+assert set(counts) == {'contract', 'ir_template'}, counts
 review = [row for row in rows if row['bucket'] == 'runtime_or_specialization_review']
 review_symbols = len({row['symbol'] for row in review})
 assert review_symbols == baseline['reviewSymbols'] - len(raw_symbols) - 22 - sum(baseline_rows[key]['bucket'] == 'runtime_or_specialization_review' for key in removed_keys) - len({x['symbol'] for x in promoted if x['bucket'] == 'runtime_or_specialization_review'})

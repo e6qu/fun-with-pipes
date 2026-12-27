@@ -6114,6 +6114,55 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             self.end_call(owner_cleanup);
             return Some(result);
         }
+        if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.zip-with") {
+            let [Expr::Func(callback), left, right] = args else {
+                return None;
+            };
+            let function = &self.g.prog.funcs[*callback];
+            let (parameters, result) = function.ty.params(2);
+            if function.arity != 2
+                || parameters.len() != 2
+                || parameters.iter().any(|ty| scalar(ty).is_none())
+                || scalar(result).is_none()
+            {
+                return None;
+            }
+            let inputs = [parameters[0].clone(), parameters[1].clone()];
+            let result_type = result.clone();
+            let descriptors = inputs.map(|ty| self.g.desc(&ty));
+            let result_descriptor = self.g.desc(&result_type);
+            // Bind both inputs in argument order before allocating.
+            let left = self.expr(left);
+            let left = self.bind(left);
+            let right = self.expr(right);
+            let right = self.bind(right);
+            self.tail_tokens(tail);
+            let owner_cleanup = self.begin_call(call_key);
+            let count = self.fresh();
+            let builder = self.fresh();
+            let cleanup = self.fresh();
+            let index = self.fresh();
+            self.line("/* direct known scalar array zip; inputs stay borrowed */");
+            self.line(&format!("size_t {count} = fwp_array_len({right});"));
+            self.line(&format!(
+                "if (fwp_array_len({left}) < {count}) {count} = fwp_array_len({left});"
+            ));
+            self.line(&format!("fwp_array_builder {builder} = {{fwp_array_typed_new({count}, {result_descriptor}), 0, {result_descriptor}}};"));
+            self.line(&format!(
+                "fwp_cleanup {cleanup}; fwp_array_builder_protect(&{builder}, &{cleanup});"
+            ));
+            self.line(&format!(
+                "for (size_t {index} = 0; {index} < {count}; {index}++) {{"
+            ));
+            self.indent += 1;
+            self.line(&format!("fwp_array_store_owned({builder}.value, {index}, f{callback}(fwp_array_load({left}, {index}, {}), fwp_array_load({right}, {index}, {})), {result_descriptor});", descriptors[0], descriptors[1]));
+            self.line(&format!("{builder}.filled++;"));
+            self.indent -= 1;
+            self.line("}");
+            let result = self.bind(format!("fwp_array_builder_finish(&{builder}, &{cleanup})"));
+            self.end_call(owner_cleanup);
+            return Some(result);
+        }
         if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.fold") {
             let [Expr::Func(callback), initial, input] = args else {
                 return None;
@@ -7381,49 +7430,6 @@ impl<'p> Gen<'p> {
             };
             return Ok(format!("return {helper}(l0, l1, l2, {descriptor});"));
         }
-        if matches!(
-            sym,
-            "array.from-list"
-                | "array.to-list"
-                | "array.get"
-                | "array.set"
-                | "array.push"
-                | "array.make"
-                | "array.generate"
-                | "array.map"
-                | "array.fold"
-                | "array.slice"
-                | "array.append"
-                | "array.sort"
-        ) {
-            let array = if matches!(
-                sym,
-                "array.from-list" | "array.make" | "array.generate" | "array.map"
-            ) {
-                &result
-            } else {
-                params.last().expect("array primitive input")
-            };
-            let MT::Con(_, types) = array else {
-                return Err(format!("array primitive `{sym}` has no element type"));
-            };
-            let element = types
-                .first()
-                .ok_or_else(|| format!("array primitive `{sym}` has no element type"))?;
-            let mut args: Vec<_> = (0..func.arity).map(|i| format!("l{i}")).collect();
-            args.push(self.desc(element));
-            if sym == "array.map" {
-                let MT::Con(_, input) = &params[1] else {
-                    return Err("array.map input has no element type".into());
-                };
-                args.push(self.desc(&input[0]));
-            }
-            return Ok(format!(
-                "return fwp_p_{}_with_elem({});",
-                sym.replace(['.', '-'], "_"),
-                args.join(", ")
-            ));
-        }
         let s = match sym {
             "prim.add" | "prim.sub" | "prim.mul" | "prim.div" | "prim.rem" if sc.is_some() => {
                 sc.unwrap().arith(sym, &Self::cstr(&rname))
@@ -7818,10 +7824,6 @@ impl<'p> Gen<'p> {
             }
             "index-of" => format!("return fwp_p_index_of(l0, l1, {});", self.desc(&p(0))),
             "unique" => format!("return fwp_p_unique(l0, {});", self.desc(&elem(&p(0), 0))),
-            "array.sort" => format!(
-                "return fwp_p_array_sort(l0, {});",
-                self.desc(&elem(&p(0), 0))
-            ),
             "range" => {
                 let (k, _, _) = nk(&p(0));
                 format!("return fwp_p_range({}, l0, l1);", k)
@@ -8089,18 +8091,6 @@ impl<'p> Gen<'p> {
                     ("string.from-codepoints", "fwp_p_from_codepoints(l0)"),
                     ("string.to-bytes", "l0"),
                     ("string.from-bytes", "fwp_p_from_bytes(l0)"),
-                    ("array.from-list", "fwp_p_array_from_list(l0)"),
-                    ("array.to-list", "fwp_p_array_to_list(l0)"),
-                    ("array.length", "(V)(int64_t)ARR(l0)->len"),
-                    ("array.get", "fwp_p_array_get(l0, l1)"),
-                    ("array.set", "fwp_p_array_set(l0, l1, l2)"),
-                    ("array.push", "fwp_p_array_push(l0, l1)"),
-                    ("array.make", "fwp_p_array_make(l0, l1)"),
-                    ("array.generate", "fwp_p_array_generate(l0, l1)"),
-                    ("array.map", "fwp_p_array_map(l0, l1)"),
-                    ("array.fold", "fwp_p_array_fold(l0, l1, l2)"),
-                    ("array.slice", "fwp_p_array_slice(l0, l1, l2)"),
-                    ("array.append", "fwp_p_array_append(l0, l1)"),
                     ("map.empty", "FWP_EMPTY_MAP"),
                     ("set.empty", "FWP_EMPTY_MAP"),
                     ("map.size", "fwp_p_map_size(l0)"),
@@ -8919,7 +8909,16 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
             Body::Prim(sym) => {
                 let sym = sym.clone();
                 let func = f.clone();
-                let mut s = self.prim(&func, &sym)?;
+                // Array operations are written whole from their ownership
+                // contract below; every other primitive starts as its call.
+                let mut s = if matches!(
+                    crate::ownership::primitive(&sym).map(|c| c.result),
+                    Some(ResultOwnership::ArrayOperation { .. })
+                ) {
+                    String::new()
+                } else {
+                    self.prim(&func, &sym)?
+                };
                 {
                     if let Some(crate::ownership::Callback::Retained(i)) =
                         crate::ownership::primitive(&sym).and_then(|c| c.callback)
@@ -9319,7 +9318,10 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                 let mut element = None;
                                 if !matches!(
                                     sym.as_str(),
-                                    "array.generate" | "array.map" | "array.fold"
+                                    "array.generate"
+                                        | "array.map"
+                                        | "array.zip-with"
+                                        | "array.fold"
                                 ) {
                                     let ty = if sym == "array.make" {
                                         func.locals[1].clone()
@@ -9371,7 +9373,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                     } else {
                                         let array = if matches!(
                                             sym.as_str(),
-                                            "array.generate" | "array.map"
+                                            "array.generate" | "array.map" | "array.zip-with"
                                         ) {
                                             func.ty.params(func.arity as usize).1
                                         } else {
@@ -9389,6 +9391,14 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                         return Err("typed array.map input missing".into());
                                     };
                                     args.push(self.desc(&input[0]));
+                                }
+                                if sym == "array.zip-with" {
+                                    for input in &func.locals[1..3] {
+                                        let MT::Con(_, types) = input else {
+                                            return Err("typed array.zip-with input missing".into());
+                                        };
+                                        args.push(self.desc(&types[0]));
+                                    }
                                 }
                                 if sym == "array.to-list" {
                                     args.push(

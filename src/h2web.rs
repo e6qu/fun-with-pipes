@@ -17,6 +17,7 @@
 use std::cell::Cell;
 
 use super::*;
+use crate::jsontype::base64;
 use crate::sched::Baton;
 
 /// Streams open at once on a server connection
@@ -691,24 +692,6 @@ pub fn sha1(data: &[u8]) -> [u8; 20] {
     let mut out = [0u8; 20];
     for (i, x) in h.iter().enumerate() {
         out[4 * i..4 * i + 4].copy_from_slice(&x.to_be_bytes());
-    }
-    out
-}
-
-pub fn base64(d: &[u8]) -> String {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    for c in d.chunks(3) {
-        let n = (c[0] as u32) << 16
-            | (*c.get(1).unwrap_or(&0) as u32) << 8
-            | *c.get(2).unwrap_or(&0) as u32;
-        for k in 0..4 {
-            if k <= c.len() {
-                out.push(A[(n >> (18 - 6 * k) & 63) as usize] as char);
-            } else {
-                out.push('=');
-            }
-        }
     }
     out
 }

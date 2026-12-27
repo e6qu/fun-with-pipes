@@ -144,10 +144,9 @@ vector.map = array.map | vector.via
 # `f y x` (the subject last, like zip-with): `a | vector.sub b` is a - b
 vector.zip-with : (b -> a -> c) -> Vector[b, n] -> Vector[a, n] -> Vector[c, n]
 vector.zip-with = curry3 (both
-        (both .0 (.1 | vector.to-list) | uncurry zip-with)
-        (.2 | vector.to-list)
+        (both .0 (.1 | .data) | uncurry array.zip-with)
+        (.2 | .data)
     | uncurry id
-    | array.from-list
     | vector.wrap)
 
 vector.add : Vector[t, n] -> Vector[t, n] -> Vector[t, n] where Add[t]
@@ -159,12 +158,8 @@ vector.sub = vector.zip-with sub
 vector.scale : t -> Vector[t, n] -> Vector[t, n] where Mul[t]
 vector.scale = mul | vector.map
 
-# dot product of two lists
-matrix.dot-list : List[t] -> List[t] -> t where Ring[t]
-matrix.dot-list = zip-with mul | flip compose sum
-
 dot : Vector[t, n] -> Vector[t, n] -> t where Ring[t]
-dot = vector.zip-with mul | flip compose (vector.to-list | sum)
+dot = vector.zip-with mul | flip compose (.data | array.fold add zero)
 
 norm : Vector[a, n] -> a where Ring[a], Floating[a], Dup[a]
 norm = fork dot id id | sqrt
@@ -318,38 +313,63 @@ matrix.in-bounds =
         (fork and (.1 | ge 0) (fork lt (.2 | .cols) .1))
 
 transpose : Matrix[t, m, n] -> Matrix[t, n, m]
-transpose = make Matrix {
-    rows = .cols,
-    cols = .rows,
-    data = matrix.rows-of | list.transpose | flatten | array.from-list,
-}
+transpose = fn m ->
+    let rows = m | .rows
+    in let cols = m | .cols
+    in let data = m | .data
+    in Matrix {
+        rows = cols,
+        cols = rows,
+        data =
+            array.generate
+                (rows * cols)
+                (fn i -> matrix._at (i % rows * cols + i / rows) data),
+    }
 
-# each row of the subject times every column in `cols`
-matrix.row-products : List[List[t]] -> List[t] -> List[t] where Ring[t]
-matrix.row-products = flip map | compose (flip matrix.dot-list)
+# internal
+matrix._at : I64 -> Array[t] -> t
+matrix._at = then2 array.get (match
+    Some -> id
+    None -> prim.trap "matrix: the data is shorter than rows times columns")
 
 # `a | matmul b` is the matrix product a·b
 matmul : Matrix[t, k, n] -> Matrix[t, m, k] -> Matrix[t, m, n] where Ring[t]
-matmul = curry (make Matrix {
-    rows = .1 | .rows,
-    cols = .0 | .cols,
-    data =
-        both
-            (.0 | transpose | matrix.rows-of | matrix.row-products)
-            (.1 | matrix.rows-of)
-        | uncurry map
-        | flatten
-        | array.from-list,
-})
+matmul = curry (fn (b, a) ->
+    let columns = b | transpose | .data
+    in let depth = b | .rows
+    in let width = b | .cols
+    in let shared = a | .cols
+    in let data = a | .data
+    in Matrix {
+        rows = a | .rows,
+        cols = width,
+        data =
+            array.generate
+                ((a | .rows) * width)
+                (fn i ->
+                    data
+                    | array.slice (i / width * shared) shared
+                    | array.zip-with
+                        mul
+                        (columns | array.slice (i % width * depth) depth)
+                    | array.fold add zero),
+    })
 
 # `m | matrix.apply v` is the product m·v
 matrix.apply : Vector[t, n] -> Matrix[t, m, n] -> Vector[t, m] where Ring[t]
-matrix.apply = curry (both
-        (.0 | vector.to-list | matrix.dot-list)
-        (.1 | matrix.rows-of)
-    | uncurry map
-    | array.from-list
-    | vector.wrap)
+matrix.apply = curry (fn (v, m) ->
+    let cols = m | .cols
+    in let data = m | .data
+    in let weights = v | .data
+    in
+        array.generate
+            (m | .rows)
+            (fn i ->
+                data
+                | array.slice (i * cols) cols
+                | array.zip-with mul weights
+                | array.fold add zero)
+        | vector.wrap)
 
 bool.to-num : Bool -> t where Zero[t], One[t]
 bool.to-num = match
@@ -537,6 +557,11 @@ test "vector.zip-with order" =
     | vector.zip-with (curry id) (vector ["a", "b"])
     | vector.to-list
     | eq [("a", 1), ("b", 2)]
+test "vector.zip-with stops at the shorter vector" =
+    vector [10, 20, 30]
+    | vector.zip-with sub ([1, 2] | array.from-list | vector.wrap)
+    | vector.to-list
+    | eq [9, 18]
 test "vector.scale" =
     vector [1, 2] | vector.scale 4 | vector.to-list | eq [4, 8]
 test "vector.from-list" = [1, 2, 3] | vector.from-list | vector.length | eq 3
@@ -578,6 +603,11 @@ test "matmul shapes" =
     | matmul (matrix [[1], [1], [1]])
     | matrix.rows-of
     | eq [[6], [15]]
+test "matmul wide" =
+    matrix [[1, 2]]
+    | matmul (matrix [[3, 4, 5], [6, 7, 8]])
+    | matrix.rows-of
+    | eq [[15, 18, 21]]
 test "matrix.apply" =
     matrix [[1, 2], [3, 4]]
     | matrix.apply (vector [1, 1])

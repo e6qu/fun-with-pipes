@@ -103,6 +103,21 @@ pub struct Interp<'p> {
     pub(crate) grpc: crate::grpc::TaskCtx,
 }
 
+/// SplitMix64 is a bijection, so distinct seeds start distinct streams. Only
+/// the one seed that maps to zero, which xorshift cannot leave, is replaced.
+/// `fwp_seed_state` in the C runtime is the same function.
+fn seed_state(seed: u64) -> u64 {
+    let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    if z == 0 {
+        0x9E37_79B9_7F4A_7C15
+    } else {
+        z
+    }
+}
+
 impl<'p> Interp<'p> {
     /// Prepare foreign C bridges before evaluating any language expression.
     pub fn new(prog: &'p Program, out: Box<dyn Write + Send + 'p>) -> R<Self> {
@@ -119,6 +134,8 @@ impl<'p> Interp<'p> {
         };
         let seed = std::env::var("FWP_SEED")
             .ok()
+            // Digits only, as the C runtime reads it: `parse` also accepts `+5`.
+            .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
             .and_then(|s| s.parse().ok())
             .unwrap_or_else(|| {
                 std::time::SystemTime::now()
@@ -134,7 +151,7 @@ impl<'p> Interp<'p> {
             debugger: None,
             cafs: Rc::new(RefCell::new(vec![None; prog.funcs.len()])),
             state: Vec::new(),
-            rng: seed | 1,
+            rng: seed_state(seed),
             out: Arc::new(Mutex::new(out)),
             err: Arc::new(Mutex::new(Box::new(std::io::stderr()))),
             args: Vec::new(),

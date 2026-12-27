@@ -54,7 +54,7 @@ loss = loss-of | flip map samples | sum | div 5.0
 
 loss-of : List[t] -> (List[F64], F64) -> t where Field[t], Floating[t], FromFloat[t], Dup[t]
 loss-of = curry (both
-        (both (.1 | .0 | map from-float) .0 | uncurry matrix.dot-list)
+        (both (.1 | .0 | map from-float) .0 | uncurry (zip-with mul) | sum)
         (.1 | .1 | neg | from-float)
     | uncurry mul
     | exp

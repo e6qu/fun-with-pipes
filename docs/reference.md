@@ -1045,7 +1045,7 @@ The WebAssembly build has no threads, sockets, processes or `dlopen`:
 
 | Variable | Effect |
 |---|---|
-| `FWP_SEED` | fixes the seed of `random.*` |
+| `FWP_SEED` | fixes the seed of `random.*`: decimal digits that fit U64, each a different stream; any other text uses the clock |
 | `FWP_OUT=bin` | makes executable functions write the binary protocol |
 | `FWP_PREEMPT=n` | the slice of a task: the safe points (function entries, `loop` iterations) after which it lets other tasks run and notices cancellation (default 10000; `0`: never; see [preemption](concurrency.md#preemption)) |
 | `FWP_TRANSPORT` | the transport an executable reading the binary protocol asks its producer for: `shm` (the default), `uds`, or `stdio`, which keeps the stream on the pipe and makes producers not offer any (see [transports](protocol.md#transports)) |

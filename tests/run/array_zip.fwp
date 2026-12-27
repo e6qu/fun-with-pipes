@@ -1,0 +1,27 @@
+# array.zip-with over boxed, wide and mixed elements, and list extremes.
+Pair = { left: String, right: F128 }
+
+pair : F128 -> String -> Pair
+pair = fn right -> fn left -> Pair { left = left, right = right }
+
+names : () -> Array[String]
+names = const ["a", "b", "c"] | array.from-list
+
+wide : () -> Array[F128]
+wide = const [0.5f128, 0.25f128] | array.from-list
+
+main = [
+    () | names | array.zip-with concat (() | names) | echo,
+    () | names | array.zip-with pair (() | wide) | echo,
+    () | wide | array.zip-with (flip pair) (() | names) | echo,
+    () | wide | array.zip-with sub (() | wide) | echo,
+    () | wide | array.zip-with const ([1, 2, 3] | array.from-list) | echo,
+    [] | array.from-list | array.zip-with concat (() | names) | echo,
+    ["pear", "apple", "zebra"] | both minimum maximum | echo,
+    [[2, 1], [2], [1, 9]] | both minimum maximum | echo,
+    [0.0, -0.0] | both minimum maximum | echo,
+    # abs clears the sign that x86 sets on 0.0 / 0.0, so NaN is the largest.
+    [1.0, 0.0 / 0.0 | abs, 2.0] | maximum | echo,
+    [1.0f32, 0.0f32 / 0.0f32 | abs, 2.0f32] | maximum | echo,
+    [] | map (add 1) | both minimum maximum | echo,
+] | ignore

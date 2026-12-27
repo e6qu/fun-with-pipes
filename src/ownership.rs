@@ -406,7 +406,9 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         "file.info" => (&[B], ResultOwnership::OwnedTree, None, &[]),
         "process.run-input" => (&[B, B], ResultOwnership::OwnedTree, None, &[]),
         // These observations return immediate scalars and allocate no managed values.
-        "process.call" | "term.is-tty" | "term.width" => (&[B], R, None, &[]),
+        "process.call" | "term.is-tty" | "term.width" | "random.u64" | "random.f64" => {
+            (&[B], R, None, &[])
+        }
         "lines" | "read-line" | "read-lines" | "read-all" | "args" | "env.get" | "env.vars"
         | "dir.list" | "term.read-secret" => (&[B], ResultOwnership::OwnedTree, None, &[]),
         "string.chars"
@@ -671,6 +673,12 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             ResultOwnership::ArrayOperation { consumed: None },
             Some(Callback::Borrowed(0)),
             &[0, 1],
+        ),
+        "array.zip-with" => (
+            &[B, B, B],
+            ResultOwnership::ArrayOperation { consumed: None },
+            Some(Callback::Borrowed(0)),
+            &[0, 1, 2],
         ),
         // Compiler-only numeric map/list materialization. Callback results are
         // inline numbers; only the returned array owns managed storage.
@@ -1034,6 +1042,7 @@ mod tests {
         assert_eq!(last.result, ResultOwnership::FreshOuter);
         assert_eq!(last.aliases, &[0]);
         assert!(primitive("array.map").unwrap().borrows_callback());
+        assert!(primitive("array.zip-with").unwrap().borrows_callback());
         assert!(primitive("map.map-values").unwrap().borrows_callback());
         assert!(primitive("unknown").is_none());
     }
