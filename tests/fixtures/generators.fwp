@@ -8,14 +8,16 @@ index : U64 -> I64
 index = int.convert | option.unwrap-or -1
 
 at : I64 -> Array[a] -> a
-at = fn i -> array.get i | match
-    Some x -> x
-    None -> prim.trap "index out of range"
+at = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "index out of range"
 
 put : I64 -> a -> Array[a] -> Array[a]
-put = fn i -> fn x -> array.set i x | match
-    Some xs -> xs
-    None -> prim.trap "index out of range"
+put = fn i -> fn x ->
+    array.set i x | match
+        Some xs -> xs
+        None -> prim.trap "index out of range"
 
 tally : I64 -> I64 -> Draw -> rng.Rng -> List[I64]
 tally = fn bins -> fn count -> fn draw -> fn generator ->
@@ -27,11 +29,7 @@ tally = fn bins -> fn count -> fn draw -> fn generator ->
                 let (value, after) = draw before
                 in let bin = index value
                 in let seen = at bin counts
-                in Again (
-                    left - 1,
-                    put bin (seen + 1) counts,
-                    after,
-                ))
+                in Again (left - 1, put bin (seen + 1) counts, after))
     | array.to-list
 
 # The high half of `3 * 2^62 * x`, as a remainder of three.
@@ -42,14 +40,16 @@ without-redraw = fn x -> (x - x / 4 - min 1 (x % 4)) % 3
 order : (Array[I64], rng.Rng) -> (U64, rng.Rng)
 order = first (fn items ->
     let xs = array.to-list items
-    in range 0 5
-    | fold
-        (fn code -> fn i ->
-            let x = xs | drop i | head | option.unwrap-or 0
-            in code * (5 - i) + (xs | drop (i + 1) | filter (gt x | not) | length))
-        0
-    | int.convert
-    | option.unwrap-or 120)
+    in
+        range 0 5
+        | fold
+            (fn code -> fn i ->
+                let x = xs | drop i | head | option.unwrap-or 0
+                in
+                    (code * (5 - i) + (xs | drop (i + 1) | filter (gt x | not) | length)))
+            0
+        | int.convert
+        | option.unwrap-or 120)
 
 five : () -> Array[I64]
 five = const (range 0 5) | array.from-list
@@ -72,23 +72,25 @@ careless = fn generator ->
 distance : Array[F64] -> F64
 distance = fn values ->
     let n = array.length values | int.to-float
-    in values
-    | array.sort
-    | array.fold
-        (fn (i, worst) -> fn x ->
-            (i + 1.0, worst | max ((i + 1.0) / n - x) | max (x - i / n)))
-        (0.0, 0.0)
-    | .1
-    | mul (sqrt n)
+    in
+        values
+        | array.sort
+        | array.fold
+            (fn (i, worst) -> fn x ->
+                (i + 1.0, worst | max ((i + 1.0) / n - x) | max (x - i / n)))
+            (0.0, 0.0)
+        | .1
+        | mul (sqrt n)
 
 # Correlation of uniform values times the square root of their number.
 correlation : Array[F64] -> Array[F64] -> F64
 correlation = fn xs -> fn ys ->
     let n = array.length xs | int.to-float
-    in xs
-    | array.zip-with (fn y -> fn x -> (x - 0.5) * (y - 0.5)) ys
-    | array.fold add 0.0
-    | mul (12.0 / sqrt n)
+    in
+        xs
+        | array.zip-with (fn y -> fn x -> (x - 0.5) * (y - 0.5)) ys
+        | array.fold add 0.0
+        | mul (12.0 / sqrt n)
 
 siblings : rng.Rng -> List[Array[F64]]
 siblings = fn generator ->
@@ -104,10 +106,14 @@ worst-pair = fn streams ->
     range 0 64
     | fold
         (fn worst -> fn i ->
-            let xs = streams | drop i | head | option.unwrap-or (array.make 0 0.0)
-            in streams
-            | drop (i + 1)
-            | fold (fn most -> fn ys -> correlation xs ys | abs | max most) worst)
+            let xs =
+                streams | drop i | head | option.unwrap-or (array.make 0 0.0)
+            in
+                streams
+                | drop (i + 1)
+                | fold
+                    (fn most -> fn ys -> correlation xs ys | abs | max most)
+                    worst)
         0.0
 
 line : U64 -> String -> String -> () ! {IO}

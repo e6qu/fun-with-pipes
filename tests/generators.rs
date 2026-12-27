@@ -106,6 +106,7 @@ fn fixed_seeds_pass_the_frozen_statistical_limits() {
 fn generator_loops_allocate_only_their_result_arrays() {
     const SIZE: u128 = 100_000;
     let directory = fwp::cgen::TempDir::new("generator-storage").unwrap();
+    let mut failures = Vec::new();
     // Whole F64/I64 buffers each program may request; a box per element would
     // add at least two more.
     for (name, quarters) in [("draw", 0), ("fill", 5), ("shuffle", 9)] {
@@ -118,8 +119,23 @@ fn generator_loops_allocate_only_their_result_arrays() {
         let output = checked(Command::new(&executable).env("FWP_ALLOC_STATS", "1"));
         let report = allocation_report::parse(&String::from_utf8_lossy(&output.stderr)).unwrap();
         println!("{name}: {report:?}");
+        if let Some(root) = std::env::var_os("FWP_GENERATOR_ARTIFACTS") {
+            let root = Path::new(&root);
+            std::fs::create_dir_all(root).unwrap();
+            let emitted = checked(
+                Command::new(env!("CARGO_BIN_EXE_fwp"))
+                    .env("FWP_DUMP_IR", "all")
+                    .args(["build", "-O2", "--emit-c"])
+                    .arg(&source)
+                    .arg("-o")
+                    .arg(root.join(format!("{name}.c"))),
+            );
+            std::fs::write(root.join(format!("{name}.ir")), emitted.stderr).unwrap();
+        }
         let limit = 65_536 + SIZE * 8 * quarters / 4;
-        assert!(report.allocated <= limit, "{name}: {report:?} over {limit}");
-        assert_eq!(report.live, 0, "{name}: {report:?}");
+        if report.allocated > limit || report.live != 0 {
+            failures.push(format!("{name}: {report:?} over {limit}"));
+        }
     }
+    assert!(failures.is_empty(), "{failures:#?}");
 }

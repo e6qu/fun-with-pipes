@@ -40,6 +40,18 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
+        part: [lint-and-unit, generators, golden, library, tools]
+        include:
+          - part: lint-and-unit
+            tests: --lib
+          - part: generators
+            tests: --test generators
+          - part: golden
+            tests: --test golden_check --test golden_run
+          - part: library
+            tests: --test std_tests
+          - part: tools
+            tests: --test lint --test lsp --test repl
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
@@ -52,15 +64,16 @@ jobs:
         with:
           components: clippy
       - run: cargo clippy --keep-going --all-targets -- -D warnings
+        if: matrix.part == 'lint-and-unit'
       - name: Library modules, generators and existing programs
         if: ${{ !cancelled() }}
-        run: cargo test --no-fail-fast --lib --test generators --test std_tests --test golden_check --test golden_run --test lint --test lsp --test repl
+        run: cargo test --no-fail-fast ${{ matrix.tests }}
       - name: Primitive ownership inventory
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'library' }}
         run: python3 scripts/check-primitive-inventory.py --baseline tests/fixtures/primitive-inventory-baseline.json --output science-evidence/inventory.json
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: science-checks-${{ matrix.runner }}
+          name: science-checks-${{ matrix.runner }}-${{ matrix.part }}
           path: science-evidence/
           if-no-files-found: ignore
