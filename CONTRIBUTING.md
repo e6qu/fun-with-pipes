@@ -62,10 +62,11 @@ Its fixed limits are 1 GiB sampled aggregate RSS, 2 GiB generated target data,
 Full builds, suites, benchmarks and large regeneration belong on runners.
 
 If local limits prevent formatting, dispatch `numerics.yml` with
-`suite=source-format` and an explicit branch ref. It only runs Rust formatting;
+`suite=source-format` and an explicit branch ref. It formats Rust and fwp source;
 download its `source-format` artifact, verify `source.txt` against the dispatched
-commit and apply `format.patch`. It does not build or test the code. Keep workflow
-files below GitHub's 512,000-byte limit; large groups can use reusable workflows.
+commit and apply `format.patch`. It builds the compiler for `fwp fmt` but tests
+nothing. Keep workflow files below GitHub's 512,000-byte limit; large groups can
+use reusable workflows.
 
 Run `python3 scripts/local-guard.py python3 scripts/check-roadmap.py` for Markdown
 links, plan/handoff agreement and preparation identities. A clean clone needs

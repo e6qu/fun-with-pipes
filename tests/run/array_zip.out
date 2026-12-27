@@ -1,11 +1,11 @@
 array["aa", "bb", "cc"]
-array[Pair {left = "a", right = 0.5}, Pair {left = "b", right = 0.25}]
-array[Pair {left = "a", right = 0.5}, Pair {left = "b", right = 0.25}]
+array[Pair {left = "a", right = 5e-1}, Pair {left = "b", right = 2.5e-1}]
+array[Pair {left = "a", right = 5e-1}, Pair {left = "b", right = 2.5e-1}]
 array[0.0, 0.0]
 array[1, 2]
 array[]
 (Some "apple", Some "zebra")
 (Some [1, 9], Some [2, 1])
-(Some -0.0, Some 0.0)
+(Some (-0.0), Some 0.0)
 Some NaN
 (None, None)

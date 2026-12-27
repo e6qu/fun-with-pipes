@@ -139,12 +139,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: Format Rust source without building or testing
+      - name: Format Rust and fwp source without testing
         run: |
           mkdir source-format
           git rev-parse HEAD > source-format/source.txt
           rustfmt --version > source-format/toolchain.txt
           cargo fmt --all
+          cargo run --locked --bin fwp -- fmt lib examples docs/tutorials bench
           git diff --binary > source-format/format.patch
       - name: Retain source identity and exact formatting patch
         if: always()
