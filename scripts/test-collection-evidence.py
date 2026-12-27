@@ -127,7 +127,7 @@ class CollectionEvidence(unittest.TestCase):
     def test_interleaved_streams_and_windows_paths(self):
         for log in [LOG, LOG.replace("tests/", "tests\\").replace(
                 "Running", "\x1b[1;32mRunning\x1b[0m")]:
-            self.assertEqual(sum(REPORT.audit_tests(log).values()), 60)
+            self.assertEqual(sum(REPORT.audit_tests(log).values()), 61)
 
     def test_expected_counts_cover_the_current_test_sources(self):
         for name, count in REPORT.audit_tests(LOG).items():

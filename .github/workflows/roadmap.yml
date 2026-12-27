@@ -24,7 +24,10 @@ jobs:
           filter: blob:limit=1m
       - name: Retain review heads for preparation references
         run: git fetch --filter=blob:limit=1m origin "+refs/pull/*/head:refs/remotes/origin/review/*"
+      # Each check runs even after an earlier one fails, so one run shows every
+      # failure. The job still fails when any check does.
       - name: Documentation audit controls
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/test-roadmap.py
           python3 scripts/test-loop-array-diagnosis.py
@@ -67,57 +70,78 @@ jobs:
           python3 scripts/test-service-dispatch.py
           python3 scripts/test-dispatch-archive.py
       - name: Retained scalar Swift closure allocation reports
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/test-swift-closure-records.py
           python3 scripts/check-swift-closure-report.py --directory docs/measurements/swift-scalar-closures-2026-11-09
       - name: Retained resource frame attribution
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/resource-frame-attribution-2026-11-27/read.py
       - name: Retained original service CPU attribution
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/service-cpu-attribution-2026-11-10/read.py
       - name: Reconstruct current service CPU attribution without running workloads
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/service-cpu-current-2026-11-29/read.py
       - name: Reconstruct native count-lookup census without running workloads
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/reference-count-lookups-2026-11-29/read.py
       - name: Reconstruct native runtime-helper census without running workloads
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/runtime-helper-census-2026-11-30/read.py
       - name: Reconstruct native lookup caller census and ordinary assembly
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/lookup-callers-2026-11-30/read.py
       - name: Reconstruct complete dispatch results and preserve failed comparisons
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/service-dispatch-2026-12-01/read.py
       - name: Reconstruct remaining child-cleanup checks without running workloads
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/child-cleanup-census-2026-11-30/read.py
       - name: Reconstruct rejected child-cleanup comparison and original failures
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/child-cleanup-rejected-2026-11-30/read.py
       - name: Reconstruct last-owner comparison including its failed acceptance
+        if: ${{ !cancelled() }}
         run: >-
           python3 scripts/read-proved-last-owner-free.py
           --input docs/measurements/proved-last-owner-free-2026-11-29
           --source 5e6b78c7f9878ff453ffdba389e70ca8e2cb9fca
       - name: Reconstruct repaired last-owner comparison and counterfactual
+        if: ${{ !cancelled() }}
         run: >-
           python3 scripts/read-proved-last-owner-free.py
           --input docs/measurements/proved-last-owner-repaired-2026-11-29
           --source 0f021149c821e3294c2ffac65a511656c1897920
       - name: Retained resource value compiler and application evidence
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/resource-value-costs-2026-11-27/read.py
       - name: Retained same-process executable memory evidence
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/executable-rss-2026-11-28/read.py
       - name: Retained initial charged-memory calibration and failures
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/charged-memory-first-2026-11-28/read.py
       - name: Retained corrected charged-memory qualification
+        if: ${{ !cancelled() }}
         run: python3 docs/measurements/charged-memory-2026-11-28/read.py
       - name: Retained structured callback timing and storage reports
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-structured-callback-report.py --directory docs/measurements/structured-array-callbacks-2026-11-08
       - name: Exact-source production log audit controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-production-log-audit.py
       - name: Documentation, immutable tags and commit messages
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-roadmap.py
       - uses: dtolnay/rust-toolchain@stable
       - name: Tutorial code and output copies
+        if: ${{ !cancelled() }}
         run: |
           CARGO_MANIFEST_DIR="$PWD" CARGO_BIN_EXE_fwp="$PWD/target/debug/fwp" rustc --edition=2021 --test tests/examples.rs -o "$RUNNER_TEMP/fwp-tutorial-doc-check"
           "$RUNNER_TEMP/fwp-tutorial-doc-check" --exact tutorial_readmes_match_their_programs
       - name: Saved recording source and compiler diagnostic controls
+        if: ${{ !cancelled() }}
         run: |
           python3 docs/measurements/recording-call-review-2026-11-06/verify-source.py
           python3 scripts/test-recording-calls.py
@@ -127,23 +151,32 @@ jobs:
           python3 scripts/test-tape-records-reference.py
           python3 scripts/test-measurement-safety.py
       - name: Measured child deadlines and polling control
+        if: ${{ !cancelled() }}
         timeout-minutes: 2
         run: python3 scripts/test-process-wait.py -v
       - name: Local guard sampling integration checks
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-local-guard.py
       - name: Native test coverage and failure propagation
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-native-test-runner.py
       - name: Evidence archive integrity and read-failure controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-package-evidence.py
       - name: Collection evidence completeness and memory controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-collection-evidence.py
       - name: Ownership operation evidence controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-ownership-profile.py
       - name: Derivative phase and source accounting controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-derivative-ownership-profile.py
       - name: Constructor attribution and allocation controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-constructor-profile.py
       - name: Collection storage reference isolation and allocation budgets
+        if: ${{ !cancelled() }}
         run: |
           status=0
           python3 scripts/test-scalar-map-zip-reference.py || status=1
@@ -165,14 +198,19 @@ jobs:
           python3 scripts/test-gradient-array-budgets.py || status=1
           exit "$status"
       - name: Sorting-time evidence controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-sort-time-evidence.py
       - name: Parser measurement evidence controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-parser-workspace-evidence.py
       - name: Recursion measurement evidence controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-mutual-recursion.py
       - name: Measurement clock success and failure controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-measurement-clocks.py --cc gcc
       - name: Buffer comparison schedule and compiler-report controls
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/test-unique-buffer-baselines.py
           python3 scripts/test-buffer-program-records.py
@@ -189,19 +227,25 @@ jobs:
           python3 scripts/test-state-range-size.py
           python3 scripts/test-state-range-evidence.py
       - name: Kernel result oracle and scheduling controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-numerical-baselines.py
       - name: Timing diagnostic observation and output controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-timing-diagnostic.py
       - name: Child CPU and scheduling observation controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-timing-resources.py
       - name: Retained executable-name diagnostic and damaged-evidence controls
+        if: ${{ !cancelled() }}
         run: >-
           python3 scripts/test-timing-names.py
           --retained-index docs/measurements/timing-names-artifacts-2026-10-30.json
           --source 0c61ca76f043cb5a48cf9c65611f785eee27879a
       - name: Word-frequency failure-output controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-current-wordfreq.py
       - name: Retained word-frequency observations and rejection controls
+        if: ${{ !cancelled() }}
         run: |
           for machine in aarch64 x86_64; do
             for session in 1 2; do
@@ -212,6 +256,7 @@ jobs:
             done
           done
       - name: Rejected direct-string observations and evidence controls
+        if: ${{ !cancelled() }}
         run: |
           for machine in aarch64 x86_64; do
             for session in 1 2; do
@@ -222,6 +267,7 @@ jobs:
             done
           done
       - name: Rejected unique-string observations and evidence controls
+        if: ${{ !cancelled() }}
         run: |
           for machine in aarch64 x86_64; do
             for session in 1 2; do
@@ -235,6 +281,7 @@ jobs:
             done
           done
       - name: Qualified byte-search measurements and allocation budgets
+        if: ${{ !cancelled() }}
         run: |
           for machine in aarch64 x86_64; do
             for session in 1 2; do
@@ -252,14 +299,19 @@ jobs:
             done
           done
       - name: Kernel baseline archive and altered-evidence controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-kernel-baseline-evidence.py
       - name: Derivative process scheduling and host qualification controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-descent-schedule.py
       - name: Derivative baseline completeness controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-descent-baselines.py
       - name: Retained derivative baseline reports
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-descent-baselines.py --archive docs/measurements/descent-baseline-artifacts-2026-10-29.json
       - name: Derivative comparison limits and exact capture reference
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/test-descent-budgets.py
           python3 scripts/test-capture-reference.py
@@ -269,6 +321,7 @@ jobs:
           python3 scripts/test-numeric-input-reference.py
           python3 scripts/test-numeric-input-analysis.py
       - name: Current kernel comparison reference, schedule and evidence controls
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/test-loop-state-reference.py
           python3 scripts/test-current-kernel-costs.py
@@ -290,44 +343,61 @@ jobs:
           python3 scripts/report-current-kernels.py --directory docs/measurements/current-kernels-2026-11-02 --comparison loop-state --mode check
           python3 scripts/report-current-kernels.py --directory docs/measurements/matrix-columns-2026-11-02 --comparison matrix-columns --mode check
       - name: Matched-host evidence rejection controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-descent-groups.py
       - name: Numeric array comparison evidence controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-array-list-evidence.py
       - name: Derivative evidence downloads and host-rejection controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-retain-derivative-evidence.py
       - name: Exact reconstruction of omitted scalar-map reference evidence
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-recover-scalar-map-reference.py
       - name: Packed temporary records and retained timing decisions
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/test-packed-record-reports.py
           python3 scripts/report-packed-records.py --directory docs/measurements/derivative-temporary-storage-2026-11-02 --source a4f3200c9b97b955c3f3603788eacbfac19fde4e --mode check
       - name: Matched grouped-process baselines and noisy controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-descent-groups.py --archive docs/measurements/descent-groups-artifacts-2026-10-29.json --protocol grouped
       - name: Repeated-solve baselines and fixed noise qualification
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-descent-groups.py --archive docs/measurements/descent-repeated-artifacts-2026-10-29.json --protocol repeated
       - name: Preserve rejected scalar recording results
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-descent-groups.py --archive docs/measurements/descent-recording-artifacts-2026-10-29.json --protocol recording
       - name: Audit accepted eager capture comparisons
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/check-descent-groups.py --archive docs/measurements/eager-captures-artifacts-2026-10-29.json --protocol eager-captures
           python3 scripts/check-descent-groups.py --archive docs/measurements/eager-captures-recheck-artifacts-2026-10-29.json --protocol eager-captures
       - name: Derivative depth evidence rejection controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-ad-depth.py
       - name: Retained derivative depth costs before and after stack recording
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/check-ad-depth.py --archive docs/measurements/ad-depth-artifacts-2026-10-29.json
           python3 scripts/check-ad-depth.py --archive docs/measurements/ad-depth-recording-artifacts-2026-10-29.json
       - name: Derivative output comparison controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-descent-output-baselines.py
       - name: Retained output comparisons and inconclusive decisions
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-descent-output-baselines.py --archive docs/measurements/descent-output-current-artifacts-2026-10-29.json
       - name: CPU baseline completeness and budget controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-cpu-baselines.py
       - name: Decimal-count proof and timing controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-decimal-count.py
       - name: Preserve rejected decimal-count measurements
+        if: ${{ !cancelled() }}
         run: python3 scripts/check-decimal-records.py
       - name: Preserve longer decimal sessions and their original decisions
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/check-decimal-repeat.py --protocol long --expected-decision not-accepted \
             --archive docs/measurements/decimal-long-artifacts-2026-10-29.json \
@@ -335,6 +405,7 @@ jobs:
             --table docs/measurements/cpu-budgets-2026-10-28.json \
             --source 0c904dc859439a8a6e31e7bdf30c87ca69821de7
       - name: Preserve the position-rotated experiment and its schedule limitation
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/check-decimal-repeat.py --protocol interleaved --expected-decision not-accepted \
             --archive docs/measurements/decimal-interleaved-artifacts-2026-10-29.json \
@@ -342,6 +413,7 @@ jobs:
             --table docs/measurements/cpu-budgets-2026-10-28.json \
             --source e8a8cb8fefceaa8e955823f3c1d6edb737bf789e
       - name: Verify accepted balanced decimal comparisons
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/check-decimal-repeat.py --protocol balanced --expected-decision accepted \
             --archive docs/measurements/decimal-balanced-artifacts-2026-10-29.json \
@@ -349,8 +421,10 @@ jobs:
             --table docs/measurements/cpu-budgets-2026-10-28.json \
             --source 0c84afe98baec2b771fd416aced35eb4d6c11a24
       - name: CPU execution-phase evidence controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-cpu-phases.py
       - name: Verify retained CPU execution diagnostics
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/cpu-phases.py verify \
             --reports docs/measurements/cpu-phases-2026-10-29-arm.json docs/measurements/cpu-phases-2026-10-29-amd.json \
@@ -358,13 +432,16 @@ jobs:
             --artifacts docs/measurements/cpu-phases-artifacts-2026-10-29.json \
             --table docs/measurements/cpu-budgets-2026-10-28.json
       - name: Scalar candidate comparison controls
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-scalar-bounds.py
       - name: Verify frozen CPU limits against all original sessions
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/cpu-baselines.py verify \
             --reports docs/measurements/cpu-baseline-2026-10-28-*.json \
             --table docs/measurements/cpu-budgets-2026-10-28.json
       - name: Verify rejected scalar-bound experiments and source variants
+        if: ${{ !cancelled() }}
         run: |
           python3 scripts/scalar-bounds.py \
             --reports docs/measurements/scalar-bounds-2026-10-29-arm.json docs/measurements/scalar-bounds-2026-10-29-amd.json \
