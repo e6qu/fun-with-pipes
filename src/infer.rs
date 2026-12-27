@@ -114,7 +114,7 @@ pub fn check_program(env: &mut Env, out: &mut Typed) {
     for group in order {
         let library = group
             .iter()
-            .filter(|&&i| env.bindings[i].module == "std")
+            .filter(|&&i| crate::driver::is_library_module(&env.bindings[i].module))
             .count();
         let phase = crate::compile_profile::phase(if library == 0 {
             "type-check-user-group"
@@ -1451,7 +1451,7 @@ impl<'a> Infer<'a> {
                     return Ok(t.clone());
                 }
                 let t = self.lookup_var(e, name)?;
-                let user = self.scope.module != "std";
+                let user = !crate::driver::is_library_module(&self.scope.module);
                 match self.env.resolve_value(&self.scope, name).as_deref() {
                     _ if !user => {}
                     Some("std::vector") => self.size_uses.push((e.id, e.span, "vector")),

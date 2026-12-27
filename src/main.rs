@@ -441,7 +441,10 @@ fn test(args: &[String]) -> ExitCode {
     let code = fwp::driver::with_big_stack(move || {
         let compiled = match &path {
             Some(p) => fwp::driver::compile_input(p, roots),
-            None => fwp::driver::compile_source("<empty>", "", roots),
+            None => {
+                let source = fwp::driver::import_library_modules();
+                fwp::driver::compile_source("<empty>", &source, roots)
+            }
         };
         match compiled {
             Ok((c, prog)) => {
@@ -1353,7 +1356,7 @@ fn proto(args: &[String]) -> ExitCode {
                 .iter()
                 .filter(|b| {
                     b.module != "main"
-                        && b.module != "std"
+                        && !fwp::driver::is_library_module(&b.module)
                         && b.test_name.is_none()
                         && c.env.globals[&b.name].exported
                 })

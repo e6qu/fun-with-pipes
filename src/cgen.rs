@@ -7677,6 +7677,10 @@ impl<'p> Gen<'p> {
                 let (kt, _, _) = nk(&elem(&result, 0));
                 format!("return fwp_float_to_int({}, {}, l0);", ks, kt)
             }
+            // Unboxed words already hold a float as its IEEE 754 encoding.
+            "f64.to-bits" | "f64.from-bits" | "f32.to-bits" | "f32.from-bits" => {
+                "return l0;".into()
+            }
             "float.convert" => {
                 let (ks, _, _) = nk(&p(0));
                 format!("return fwp_float_convert({}, {}, l0);", ks, rk)

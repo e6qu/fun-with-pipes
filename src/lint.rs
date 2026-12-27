@@ -84,7 +84,11 @@ pub fn lint_source(text: &str, file: u32) -> Result<Vec<Warning>, Vec<Diagnostic
         return Err(errors);
     }
     // the standard library's own files define its names
-    let is_std = crate::driver::STD_SOURCES.iter().any(|(_, s)| *s == text);
+    let is_std = crate::driver::STD_SOURCES
+        .iter()
+        .map(|(_, s)| s)
+        .chain(crate::driver::LIBRARY_MODULES.iter().map(|(_, _, s)| s))
+        .any(|s| *s == text);
     let mut out = lint_module(&module);
     out.retain(|w| !(is_std && w.code == "shadows-std"));
     let allowed = allowances(text, &module);

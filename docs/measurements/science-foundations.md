@@ -45,7 +45,7 @@ Rules:
 
 - `rng.seed s` has key `s`, stream 0 and position 0. No seed is altered.
 - Draw `n` is half `n mod 2` of block `n div 2`. A cached second half must not
-  change any result. Drawing past position 2^64 − 1 traps.
+  change any result. A stream gives 2^64 − 1 numbers; the next draw traps.
 - `rng.skip n` moves the position by `n` without computing the skipped numbers.
 - `rng.child i`, for `i` below 2^63, evaluates the parent's block `2^63 + i`; its
   two outputs are the child's key and stream. Ordinary draws use only blocks
@@ -76,8 +76,8 @@ modules must not call them. `special.ln` and `special.exp` are written in fwp fr
 `+ - * /`, square root, rounding and bit access, which IEEE 754 defines exactly;
 fwp already disables fused operations. One source serves both engines.
 
-This needs two new primitives, `float.to-bits` and `float.from-bits`, for F64 and
-F32. Their contracts enter the primitive inventory. They preserve every bit,
+This needs new primitives: `f64.to-bits` and `f64.from-bits`, and the same for
+`f32`. Their contracts enter the primitive inventory. They preserve every bit,
 including NaN payloads.
 
 **Acceptance:** each function's results on the frozen inputs must be bit-identical

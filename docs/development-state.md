@@ -3,9 +3,11 @@
 Updated 2026-12-27. **Active project: science foundations (milestone 9)**, on
 branch `science-foundations` from main `875585be`.
 
-**Next: implement PR A of the [frozen contract](measurements/science-foundations.md):**
-load bundled modules only when imported, add `float.to-bits` and `float.from-bits`,
-then `rng` with its exact and statistical checks. No implementation has started.
+**Next: get PR A of the [frozen contract](measurements/science-foundations.md)
+passing `suite=science-foundations`,** then add its statistical and compile-cost
+checks. Written but not yet compiled: library modules read only when imported,
+bit access for F64/F32, `lib/rng.fwp`, and `tests/run/rng_streams.fwp` with
+expected values from separate Python code.
 
 The Philox4x32-10 rules were checked with a separate Python version: it reproduces
 all three published Random123 vectors, and 20,000 children of one parent differ.

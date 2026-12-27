@@ -696,6 +696,13 @@ impl<'p> Interp<'p> {
                     None => Value::nullary(0),
                 })
             }
+            "f64.to-bits" | "f64.from-bits" | "f32.to-bits" | "f32.from-bits" => Ok(match a[0] {
+                Value::F64(x) => Value::U64(x.to_bits()),
+                Value::U64(x) => Value::F64(f64::from_bits(x)),
+                Value::F32(x) => Value::U32(x.to_bits()),
+                Value::U32(x) => Value::F32(f32::from_bits(x)),
+                _ => unreachable!("bit conversion of another type"),
+            }),
             "float.convert" => {
                 if params[0] == result {
                     // A same-format conversion is a bit-preserving identity,

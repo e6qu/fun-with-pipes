@@ -263,7 +263,8 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         "and" | "or" => (&[B, B], R, None, &[]),
         "prim.zero" | "prim.one" => (&[], ResultOwnership::Numeric, None, &[]),
         "prim.neg" | "prim.from-int" | "prim.from-float" | "bit.not" | "int.convert"
-        | "float.to-int" | "float.convert" | "int.to-float" | "sqrt" | "exp" | "ln" | "sin"
+        | "f64.to-bits" | "f64.from-bits" | "f32.to-bits" | "f32.from-bits" | "float.to-int"
+        | "float.convert" | "int.to-float" | "sqrt" | "exp" | "ln" | "sin"
         | "cos" | "tan" | "floor" | "ceil" | "round" | "asin" | "acos" | "atan" | "sinh"
         | "cosh" | "tanh" | "asinh" | "acosh" | "atanh" | "log2" | "log10" | "log1p" | "exp2"
         | "expm1" => (&[B], ResultOwnership::Numeric, None, &[]),

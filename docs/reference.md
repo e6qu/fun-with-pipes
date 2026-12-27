@@ -54,6 +54,7 @@ with digits −1, 0 and +1, called trits.
 | `rec name = ...` | recursion must be declared (or on the signature: `rec name : Type`) |
 | `export name : Type` | exported: executables, libraries |
 | `import dir.module` | `dir/module.fwp`; its names are `dir.module.name` |
+| `import rng` | a library module (`rng`), read only when imported; a local file of that name is an error |
 | `Point = { x: F64, y: F64 }` | a named record, distinct from other named record types |
 | `Meters = F64` | an alias (aliases may refer to later ones, but not to themselves) |
 | `Handle = builtin` | opaque: its internal fields are hidden and supplied by the runtime |
