@@ -34,6 +34,22 @@ Element values, evaluation order and other traps must stay the same.
 No local check can run: the guard requires 64 GiB free disk and this computer has
 27 GiB. The limit was not raised or bypassed. Every check runs on GitHub.
 
+Focused checks at `d3b0fbee`, on Linux ARM64 and AMD64 unless noted:
+
+| Suite | Run | Result |
+|---|---|---|
+| `language` | 52129163380 (AMD64 only) | pass; 68 tests, no compiler warning |
+| `matrix-checks` | 52129163602 | pass |
+| `scalar-array-checks` | 52129163341 | pass |
+| `library`, with the primitive inventory | 52129163369 | pass |
+| `lexical-bindings` | 52129163808 (ARM64) | array fusion passes; formatting and one golden file fail |
+
+The two failures were source layout in `lib/numeric.fwp` and a wrongly written
+expected output for `tests/run/array_zip.fwp`; both engines printed the same
+text. Both are repaired. The `source-format` suite had formatted only Rust; it
+now formats fwp source as well. The final production matrix must still pass.
+No timing was measured and no speed claim is made.
+
 The user chose this order on 2026-12-20, together with two scope decisions:
 fwp's own numerical kernels with no BLAS/LAPACK binding, and WebGL/WebGPU
 rendering plus WebGPU compute, which replaces the earlier GPU exclusion. Go

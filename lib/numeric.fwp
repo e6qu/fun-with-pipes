@@ -320,9 +320,10 @@ transpose = fn m ->
     in Matrix {
         rows = cols,
         cols = rows,
-        data = array.generate
-            (rows * cols)
-            (fn i -> matrix._at (i % rows * cols + i / rows) data),
+        data =
+            array.generate
+                (rows * cols)
+                (fn i -> matrix._at (i % rows * cols + i / rows) data),
     }
 
 # internal
@@ -342,15 +343,16 @@ matmul = curry (fn (b, a) ->
     in Matrix {
         rows = a | .rows,
         cols = width,
-        data = array.generate
-            ((a | .rows) * width)
-            (fn i ->
-                data
-                | array.slice (i / width * shared) shared
-                | array.zip-with
-                    mul
-                    (columns | array.slice (i % width * depth) depth)
-                | array.fold add zero),
+        data =
+            array.generate
+                ((a | .rows) * width)
+                (fn i ->
+                    data
+                    | array.slice (i / width * shared) shared
+                    | array.zip-with
+                        mul
+                        (columns | array.slice (i % width * depth) depth)
+                    | array.fold add zero),
     })
 
 # `m | matrix.apply v` is the product m·v
@@ -359,14 +361,15 @@ matrix.apply = curry (fn (v, m) ->
     let cols = m | .cols
     in let data = m | .data
     in let weights = v | .data
-    in array.generate
-        (m | .rows)
-        (fn i ->
-            data
-            | array.slice (i * cols) cols
-            | array.zip-with mul weights
-            | array.fold add zero)
-    | vector.wrap)
+    in
+        array.generate
+            (m | .rows)
+            (fn i ->
+                data
+                | array.slice (i * cols) cols
+                | array.zip-with mul weights
+                | array.fold add zero)
+        | vector.wrap)
 
 bool.to-num : Bool -> t where Zero[t], One[t]
 bool.to-num = match
