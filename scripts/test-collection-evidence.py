@@ -34,7 +34,7 @@ test result: ok. 7 passed; 0 failed; 0 ignored;
 Running tests/mapped_array_construction.rs (target/debug/deps/arrays)
 test result: ok. 4 passed; 0 failed; 0 ignored;
 Running tests/numeric_array_fusion.rs (target/debug/deps/fusion)
-test result: ok. 4 passed; 0 failed; 0 ignored;
+test result: ok. 5 passed; 0 failed; 0 ignored;
 Running tests/protocol.rs (target/debug/deps/protocol)
 test result: ok. 11 passed; 0 failed; 0 ignored;
 Running tests/range_set.rs (target/debug/deps/range_set)
