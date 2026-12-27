@@ -424,32 +424,6 @@ static void fwp_msort(V *keys, V *vals, size_t n, const fwp_desc *d, V *tk, V *t
     if (vals != keys) memcpy(vals, tv, n * sizeof(V));
 }
 
-static void fwp_sort_array(V *a, size_t n, const fwp_desc *d) {
-    V *tk = (V *)fwp_alloc((n + 1) * sizeof(V));
-    V *tv = (V *)fwp_alloc((n + 1) * sizeof(V));
-    V *vals = (V *)fwp_alloc((n + 1) * sizeof(V));
-    memcpy(vals, a, n * sizeof(V));
-    fwp_msort(a, vals, n, d, tk, tv);
-}
-
-static V fwp_p_sort(V xs, const fwp_desc *elem) {
-    size_t n;
-    V *a = fwp_list_items(xs, &n);
-    fwp_sort_array(a, n, elem);
-    return fwp_list_from(a, n);
-}
-
-static V fwp_p_sort_by(V f, V xs, const fwp_desc *key) {
-    size_t n;
-    V *vals = fwp_list_items(xs, &n);
-    V *keys = (V *)fwp_alloc((n + 1) * sizeof(V));
-    for (size_t i = 0; i < n; i++) keys[i] = fwp_apply1(f, vals[i]);
-    V *tk = (V *)fwp_alloc((n + 1) * sizeof(V));
-    V *tv = (V *)fwp_alloc((n + 1) * sizeof(V));
-    fwp_msort(keys, vals, n, key, tk, tv);
-    return fwp_list_from(vals, n);
-}
-
 static V fwp_p_length(V xs) { return (V)(int64_t)fwp_list_len(xs); }
 
 static V fwp_p_reverse(V xs) {
@@ -1966,209 +1940,6 @@ static V fwp_p_format(V tmpl, V v, const fwp_desc *d) {
 
 /* --------------------------------------------------------------- arrays */
 
-static V fwp_p_array_from_list(V xs) {
-    size_t n = fwp_list_len(xs);
-    V a = fwp_arr_new(n);
-    for (size_t i = 0; i < n; i++) { ARR(a)->d[i] = OBJ(xs)->f[0]; xs = OBJ(xs)->f[1]; }
-    return a;
-}
-
-static V fwp_p_array_to_list(V a) { return fwp_list_from(ARR(a)->d, ARR(a)->len); }
-
-static V fwp_p_array_get(V i, V a) {
-    if ((int64_t)i < 0 || (uint64_t)(int64_t)i >= ARR(a)->len) return FWP_NONE;
-    return fwp_some(ARR(a)->d[(int64_t)i]);
-}
-
-static V fwp_p_array_copy(V a, size_t extra) {
-    V r = fwp_arr_new(ARR(a)->len + extra);
-    memcpy(ARR(r)->d, ARR(a)->d, ARR(a)->len * sizeof(V));
-    return r;
-}
-
-static V fwp_p_array_set(V i, V x, V a) {
-    if ((int64_t)i < 0 || (uint64_t)(int64_t)i >= ARR(a)->len) return FWP_NONE;
-    V r = fwp_p_array_copy(a, 0);
-    ARR(r)->d[(int64_t)i] = x;
-    return fwp_some(r);
-}
-
-static V fwp_p_array_push(V x, V a) {
-    V r = fwp_p_array_copy(a, 1);
-    ARR(r)->d[ARR(a)->len] = x;
-    return r;
-}
-
-/* `array.set` and `array.push` given the only reference to the array
- * (src/rc.rs: compiled code passes it on): written in place when it is
- * unique, else copied (and the reference given up). The results are
- * counted (fwp_rc_fresh): compiled code owns them. */
-static V fwp_p_array_set_own(V i, V x, V a) {
-    if ((int64_t)i < 0 || (uint64_t)(int64_t)i >= ARR(a)->len) {
-        fwp_rc_drop(a);
-        return FWP_NONE;
-    }
-    int u = fwp_rc_unique_mut(a);
-    V r = a;
-    if (u != 1) {
-        r = fwp_rc_fresh(fwp_p_array_copy(a, 0));
-        fwp_rc_drop(a);
-    }
-    ARR(r)->d[(int64_t)i] = x;
-    return fwp_rc_fresh(fwp_some(r));
-}
-
-static V fwp_p_array_push_own(V x, V a) {
-    size_t n = ARR(a)->len;
-    int u = fwp_rc_unique_mut(a);
-    if (u == 1 && fwp_rc_capacity(a) >= sizeof(fwp_arr) + (n + 1) * sizeof(V)) {
-        ARR(a)->d[n] = x;
-        ARR(a)->len = n + 1;
-        return a;
-    }
-    /* an array pushed to while unique grows by doubling */
-    V r = fwp_arr_new(u ? (n < 4 ? 4 : 2 * n) : n + 1);
-    memcpy(ARR(r)->d, ARR(a)->d, n * sizeof(V));
-    ARR(r)->len = n + 1;
-    ARR(r)->d[n] = x;
-    fwp_rc_drop(a);
-    return fwp_rc_fresh(r);
-}
-
-static V fwp_p_array_make(V n, V x) {
-    size_t k = fwp_count_arg(n);
-    V r = fwp_arr_new(k);
-    for (size_t i = 0; i < k; i++) ARR(r)->d[i] = x;
-    return r;
-}
-
-static V fwp_p_array_generate(V n, V f) {
-    size_t k = fwp_count_arg(n);
-    V r = fwp_arr_new(k);
-    for (size_t i = 0; i < k; i++) ARR(r)->d[i] = fwp_apply1(f, (V)(int64_t)i);
-    return r;
-}
-
-static V fwp_p_array_map(V f, V a) {
-    V r = fwp_arr_new(ARR(a)->len);
-    for (uint64_t i = 0; i < ARR(a)->len; i++) ARR(r)->d[i] = fwp_apply1(f, ARR(a)->d[i]);
-    return r;
-}
-
-static V fwp_p_array_fold(V f, V z, V a) {
-    for (uint64_t i = 0; i < ARR(a)->len; i++) z = fwp_apply2(f, z, ARR(a)->d[i]);
-    return z;
-}
-
-static V fwp_p_array_slice(V start, V len, V a) {
-    size_t n = ARR(a)->len, s = fwp_count_arg(start);
-    if (s > n) s = n;
-    size_t count = fwp_count_arg(len);
-    if (count > n - s) count = n - s;
-    size_t e = s + count;
-    V r = fwp_arr_new(e - s);
-    memcpy(ARR(r)->d, ARR(a)->d + s, (e - s) * sizeof(V));
-    return r;
-}
-
-static V fwp_p_array_append(V b, V a) {
-    V r = fwp_arr_new(ARR(a)->len + ARR(b)->len);
-    memcpy(ARR(r)->d, ARR(a)->d, ARR(a)->len * sizeof(V));
-    memcpy(ARR(r)->d + ARR(a)->len, ARR(b)->d, ARR(b)->len * sizeof(V));
-    return r;
-}
-
-static V fwp_p_array_sort(V a, const fwp_desc *elem) {
-    V r = fwp_p_array_copy(a, 0);
-    fwp_sort_array(ARR(r)->d, ARR(r)->len, elem);
-    return r;
-}
-
-/* Descriptor-directed immutable boundaries when counted reuse is disabled. */
-static V fwp_array_from_words(const V *words, size_t n, const fwp_desc *elem) {
-    V r = fwp_array_new_packed(n, elem);
-    for (size_t i=0;i<n;i++) fwp_array_store(r,i,words[i],elem);
-    return r;
-}
-static V fwp_p_array_from_list_with_elem(V xs, const fwp_desc *elem) {
-    V source=xs, r=fwp_array_new_packed(fwp_list_len(xs),elem);
-    for(size_t i=0;xs;i++,xs=OBJ(xs)->f[1]) fwp_array_store(r,i,OBJ(xs)->f[0],elem);
-    return r;
-}
-static V fwp_p_array_to_list_with_elem(V a,const fwp_desc *elem) {
-    V r=0;for(size_t i=fwp_array_len(a);i;i--)r=fwp_cons(fwp_array_escape(fwp_array_load(a,i-1,elem),elem),r);
-    return r;
-}
-static V fwp_p_array_get_with_elem(V i,V a,const fwp_desc *elem) {
-    if((int64_t)i<0 || (uint64_t)i>=fwp_array_len(a))return FWP_NONE;
-    V r=fwp_some(fwp_array_escape(fwp_array_load(a,(size_t)i,elem),elem));return r;
-}
-static V fwp_array_copy_with_elem(V a,size_t extra,const fwp_desc *elem) {
-    size_t n=fwp_array_len(a);if(extra>SIZE_MAX-n)fwp_trap("array too large");
-    V r=fwp_array_new_packed(n+extra,elem);
-    for(size_t i=0;i<n;i++)fwp_array_store(r,i,fwp_array_load(a,i,elem),elem);
-    return r;
-}
-static V fwp_p_array_set_with_elem(V i,V x,V a,const fwp_desc *elem) {
-    if((int64_t)i<0 || (uint64_t)i>=fwp_array_len(a))return FWP_NONE;
-    V r=fwp_array_copy_with_elem(a,0,elem);fwp_array_store(r,(size_t)i,x,elem);
-    V result=fwp_some(r);return result;
-}
-static V fwp_p_array_push_with_elem(V x,V a,const fwp_desc *elem) {
-    size_t n=fwp_array_len(a);V r=fwp_array_copy_with_elem(a,1,elem);
-    fwp_array_store(r,n,x,elem);return r;
-}
-static V fwp_p_array_make_with_elem(V n,V x,const fwp_desc *elem) {
-    size_t k=fwp_count_arg(n);V r=fwp_array_new_packed(k,elem);
-    for(size_t i=0;i<k;i++)fwp_array_store(r,i,x,elem);
-    return r;
-}
-static V fwp_p_array_generate_with_elem(V n,V f,const fwp_desc *elem) {
-    size_t k=fwp_count_arg(n);V r=fwp_array_new_packed(k,elem);
-    for(size_t i=0;i<k;i++)fwp_array_store(r,i,fwp_apply1(f,(V)i),elem);
-    return r;
-}
-static V fwp_p_array_map_with_elem(V f,V a,const fwp_desc *elem,const fwp_desc *input) {
-    size_t n=fwp_array_len(a);V r=fwp_array_new_packed(n,elem);
-    for(size_t i=0;i<n;i++)fwp_array_store(r,i,fwp_apply1(f,fwp_array_escape(fwp_array_load(a,i,input),input)),elem);
-    return r;
-}
-static V fwp_p_array_fold_with_elem(V f,V z,V a,const fwp_desc *elem) {
-    for(size_t i=0;i<fwp_array_len(a);i++)z=fwp_apply2(f,z,fwp_array_escape(fwp_array_load(a,i,elem),elem));
-    return z;
-}
-static V fwp_p_array_slice_with_elem(V start,V len,V a,const fwp_desc *elem) {
-    size_t n=fwp_array_len(a),first=fwp_count_arg(start);if(first>n)first=n;
-    size_t count=fwp_count_arg(len);if(count>n-first)count=n-first;
-#if FWP_PACKED_ARRAYS
-    if(fwp_array_should_view(a,count,elem)) {
-        V owner=fwp_array_owner(a);const unsigned char *data=fwp_array_data(a)+first*fwp_array_stride(elem);
-        fwp_array_view *view=(fwp_array_view *)fwp_alloc_init(sizeof *view);
-        view->len=FWP_ARRAY_VIEW_FLAG|count;view->owner=owner;view->data=data;
-        fwp_rc_dup(owner);return PTR(view);
-    }
-#endif
-    V r=fwp_array_new_packed(count,elem);
-    for(size_t i=0;i<count;i++)fwp_array_store(r,i,fwp_array_load(a,first+i,elem),elem);
-    return r;
-}
-static V fwp_p_array_append_with_elem(V b,V a,const fwp_desc *elem) {
-    size_t n=fwp_array_len(a),m=fwp_array_len(b);if(m>SIZE_MAX-n)fwp_trap("array too large");
-    V r=fwp_array_new_packed(n+m,elem);
-    for(size_t i=0;i<n+m;i++)fwp_array_store(r,i,i<n?fwp_array_load(a,i,elem):fwp_array_load(b,i-n,elem),elem);
-    return r;
-}
-static V fwp_p_array_sort_with_elem(V a,const fwp_desc *elem) {
-    V r=fwp_array_copy_with_elem(a,0,elem);size_t n=fwp_array_len(a);
-    if(n>1){V *keys=(V *)fwp_mem_alloc((n+1)*sizeof(V));V *tk=(V *)fwp_mem_alloc((n+1)*sizeof(V));V *tv=(V *)fwp_mem_alloc((n+1)*sizeof(V));
-        for(size_t i=0;i<n;i++)keys[i]=fwp_array_load(a,i,elem);
-        fwp_msort(keys,keys,n,elem,tk,tv);
-        for(size_t i=0;i<n;i++)fwp_array_store(r,i,keys[i],elem);
-
-        fwp_mem_free(tv);fwp_mem_free(tk);fwp_mem_free(keys);}
-    return r;
-}
-
 /* Typed array boundaries: storage owns each reference-bearing element.
  * Duplicate/drop operations come from the monomorphic compiler wrapper. */
 static V fwp_array_retain(V value, void (*dup)(V), const fwp_desc *elem) {
@@ -2585,6 +2356,30 @@ static V fwp_p_array_map_typed(V f, V a, const fwp_desc *elem, const fwp_desc *i
     }
 
 
+    return fwp_array_builder_finish(&result, &cleanup);
+}
+/* `f y x` at each shared index, as zip-with orders its arguments. Elements
+ * stay borrowed from both arrays; only an inline quad needs a temporary box,
+ * whose owner transfers to the callback. */
+static V fwp_p_array_zip_with_typed(V f, V ys, V xs, const fwp_desc *elem, const fwp_desc *left, const fwp_desc *right) {
+    size_t count = fwp_array_len(xs), other = fwp_array_len(ys);
+    if (other < count) count = other;
+    fwp_array_builder result = {fwp_array_typed_new(count, elem), 0, elem};
+    fwp_cleanup cleanup; fwp_array_builder_protect(&result, &cleanup);
+    uint32_t left_owned = left->kind == K_F128, right_owned = right->kind == K_F128;
+    for (size_t i = 0; i < count; i++) {
+        V args[] = {fwp_array_load(ys, i, left), fwp_array_load(xs, i, right)};
+        if (left_owned) args[0] = fwp_array_retain(args[0], NULL, left);
+        if (right_owned) {
+            fwp_value_owner pending = {left_owned ? args[0] : 0, left_owned ? left->drop : NULL};
+            fwp_cleanup pending_cleanup; fwp_value_protect(&pending, &pending_cleanup);
+            args[1] = fwp_array_retain(args[1], NULL, right);
+            (void)fwp_value_finish(&pending, &pending_cleanup);
+        }
+        fwp_array_store_owned(result.value, i,
+            fwp_apply_borrowed_span(f, 2, args, left_owned ? 0 : right_owned, left_owned + right_owned), elem);
+        result.filled++;
+    }
     return fwp_array_builder_finish(&result, &cleanup);
 }
 static V fwp_p_array_fold_typed(V f, V z, V a, const fwp_desc *elem, void (*drop_accumulator)(V)) {
@@ -3503,15 +3298,28 @@ static V fwp_p_exit(V code) {
 
 static uint64_t fwp_rng = 1;
 
+/* SplitMix64 is a bijection, so distinct seeds start distinct streams. Only
+ * the one seed that maps to zero, which xorshift cannot leave, is replaced.
+ * src/interp.rs has the same function. */
+static uint64_t fwp_seed_state(uint64_t seed) {
+    uint64_t z = seed + 0x9E3779B97F4A7C15ULL;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    z ^= z >> 31;
+    return z ? z : 0x9E3779B97F4A7C15ULL;
+}
+
+/* FWP_SEED is decimal digits that fit U64; anything else uses the clock. */
 static void fwp_seed_rng(void) {
     const char *s = getenv("FWP_SEED");
-    uint64_t seed;
-    char *end;
-    if (s && *s && (seed = strtoull(s, &end, 10), *end == 0) && s[0] != '-' && s[0] != '+') {
-        fwp_rng = seed | 1;
-    } else {
-        fwp_rng = (uint64_t)fwp_unix_ns() | 1;
+    uint64_t seed = 0;
+    int valid = s && *s;
+    for (; valid && *s; s++) {
+        unsigned digit = (unsigned)(unsigned char)*s - '0';
+        if (digit > 9 || seed > (UINT64_MAX - digit) / 10) valid = 0;
+        else seed = seed * 10 + digit;
     }
+    fwp_rng = fwp_seed_state(valid ? seed : (uint64_t)fwp_unix_ns());
 }
 
 static uint64_t fwp_next_random(void) {

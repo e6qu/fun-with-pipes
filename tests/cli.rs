@@ -1304,3 +1304,45 @@ fn child_signal_status_matches_the_shell_in_both_engines() {
     assert_eq!(run(Command::new(binary), &[], "", &dir), "137\ncode=0");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Seeds 2 and 3 once started the same stream: the state was `seed | 1`.
+#[test]
+fn every_seed_starts_its_own_stream_in_both_engines() {
+    if !have_cc() {
+        return;
+    }
+    let dir = scratch("seeds");
+    let source = dir.join("seeds.fwp");
+    std::fs::write(&source, "main = () | random.u64 | echo\n").unwrap();
+    let exe = dir.join("seeds.exe");
+    let built = Command::new(fwp())
+        .arg("build")
+        .arg(&source)
+        .arg("-o")
+        .arg(&exe)
+        .output()
+        .unwrap();
+    assert!(built.status.success(), "{built:?}");
+    let mut seen = std::collections::BTreeSet::new();
+    // 7046029254386353131 is the one seed the mixing function maps to zero.
+    let seeds = [
+        "0",
+        "1",
+        "2",
+        "3",
+        "7046029254386353131",
+        "18446744073709551615",
+    ];
+    for seed in seeds {
+        let native = Command::new(&exe).env("FWP_SEED", seed).output().unwrap();
+        let interpreted = Command::new(fwp())
+            .args(["run", "--interp"])
+            .arg(&source)
+            .env("FWP_SEED", seed)
+            .output()
+            .unwrap();
+        assert!(native.status.success(), "{seed}: {native:?}");
+        assert_eq!(native.stdout, interpreted.stdout, "{seed}");
+        assert!(seen.insert(native.stdout), "{seed} repeats a stream");
+    }
+}

@@ -19,6 +19,9 @@ foreign "fwp" array.push : a -> Array[a] -> Array[a]
 foreign "fwp" array.make : I64 -> a -> Array[a]
 foreign "fwp" array.generate : I64 -> (I64 -> a ! e) -> Array[a] ! e
 foreign "fwp" array.map : (a -> b ! e) -> Array[a] -> Array[b] ! e
+# `xs | array.zip-with f ys` combines elements at the same position as `f y x`,
+# in the argument order of `zip-with`. It stops at the shorter array.
+foreign "fwp" array.zip-with : (b -> a -> c ! e) -> Array[b] -> Array[a] -> Array[c] ! e
 foreign "fwp" array.fold : (b -> a -> b ! e) -> b -> Array[a] -> b ! e
 foreign "fwp" array.slice : I64 -> I64 -> Array[a] -> Array[a]
 foreign "fwp" array.append : Array[a] -> Array[a] -> Array[a]
@@ -85,6 +88,12 @@ test "array.generate" =
     array.generate 4 (mul 10) | array.to-list | eq [0, 10, 20, 30]
 test "array.map" =
     [1, 2] | array.from-list | array.map (add 1) | array.to-list | eq [2, 3]
+test "array.zip-with" =
+    [10, 20, 30]
+    | array.from-list
+    | array.zip-with sub ([1, 2] | array.from-list)
+    | array.to-list
+    | eq [9, 18]
 test "array.fold" = [1, 2, 3] | array.from-list | array.fold add 0 | eq 6
 test "array.slice" =
     [1, 2, 3, 4] | array.from-list | array.slice 1 2 | array.to-list | eq [2, 3]

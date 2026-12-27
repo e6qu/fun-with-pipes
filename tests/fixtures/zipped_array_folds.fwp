@@ -1,0 +1,26 @@
+# A dot product reads both arrays at one position. The array of products has
+# no other reader, so the compiler does not build it.
+export zipped-dot : Array[F64] -> Array[F64] -> F64
+zipped-dot = array.zip-with mul | flip compose (array.fold add 0.0)
+scaled : I64 -> I64 -> I64 -> I64
+scaled = fn factor -> fn y -> fn x -> factor * y - x
+export zipped-scaled : I64 -> Array[I64] -> Array[I64] -> I64
+zipped-scaled = curry3 (fn (factor, ys, xs) ->
+    xs | array.zip-with (scaled factor) ys | array.fold add 0)
+main = [
+    [1.0, 2.0, 3.0] | array.from-list
+        | zipped-dot ([4.0, 5.0, 6.0] | array.from-list) | echo,
+    # Stop at the shorter array, on either side.
+    [1.0, 2.0, 3.0] | array.from-list
+        | zipped-dot ([4.0] | array.from-list) | echo,
+    [1.0] | array.from-list
+        | zipped-dot ([4.0, 5.0] | array.from-list) | echo,
+    [] | array.from-list | zipped-dot ([4.0] | array.from-list) | echo,
+    # 1e16 + 1 rounds to 1e16; another order of additions would give 1.0.
+    [1.0, 1.0, 1.0] | array.from-list
+        | zipped-dot ([1e16, 1.0, -1e16] | array.from-list) | echo,
+    [1, 2] | array.from-list | zipped-scaled 10 ([3, 4] | array.from-list) | echo,
+    vector [1.5, 2.0] | dot (vector [4.0, 0.5]) | echo,
+    matrix [[1, 2], [3, 4]] | matrix.apply (vector [5, 6]) | echo,
+    matrix [[1, 2, 3]] | transpose | echo,
+] | ignore

@@ -709,11 +709,10 @@ static void w_sha1(const unsigned char *data, size_t len, unsigned char out[20])
 }
 
 static void w_base64(const unsigned char *d, size_t n, h2_buf *out) {
-    static const char A[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     for (size_t i = 0; i < n; i += 3) {
-        size_t r = n - i < 3 ? n - i : 3;
-        uint32_t v = (uint32_t)d[i] << 16 | (r > 1 ? (uint32_t)d[i + 1] << 8 : 0) | (r > 2 ? d[i + 2] : 0);
-        for (size_t k = 0; k < 4; k++) h2b_byte(out, k <= r ? (unsigned char)A[(v >> (18 - 6 * k)) & 63] : '=');
+        char group[4];
+        fwp_base64_group(d + i, n - i < 3 ? n - i : 3, group);
+        h2b_put(out, group, 4);
     }
 }
 

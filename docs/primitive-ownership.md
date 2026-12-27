@@ -52,6 +52,7 @@ outside the checked contract.
 | array.make | borrow count/value | counted container retaining each repeated typed alias | none |
 | array.generate | borrow count/callback | counted container adopting owned callback results | argument1 borrowed |
 | array.map | borrow callback/array | counted container adopting owned callback results | argument0 borrows typed elements |
+| array.zip-with | borrow callback/arrays | counted container adopting owned callback results | argument0 borrows typed elements of both arrays |
 | array.fold | borrow callback/array, consume accumulator | transfers owned accumulator/result | argument0 borrows elements |
 | array.slice | borrow arguments | numeric backing view or small copy; pointer/resource elements copy retaining typed aliases | none |
 | array.sort | consume array | reuse unique owning storage; shared arrays/views copy; empty/singleton input transfers unchanged | none |

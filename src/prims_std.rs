@@ -817,6 +817,15 @@ impl<'p> Interp<'p> {
                     }
                     Value::Array(Rc::new(out))
                 }
+                "array.zip-with" => {
+                    let f = a[0].clone();
+                    let mut out = Vec::new();
+                    // `f y x`, like zip-with; stops at the shorter array
+                    for (y, x) in arr(&a[1]).iter().zip(arr(&a[2]).iter()) {
+                        out.push(self.apply(f.clone(), vec![y.clone(), x.clone()])?);
+                    }
+                    Value::Array(Rc::new(out))
+                }
                 "array.fold" => {
                     let f = a[0].clone();
                     let mut acc = a[1].clone();

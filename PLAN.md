@@ -95,7 +95,18 @@ Rules for the library milestones:
 - **Order follows dependencies.** A later milestone may move earlier only by an
   explicit decision recorded in the handoff.
 
-## Current work: science foundations (milestone 9)
+## Current work: zero-cost foundations, before milestone 9
+
+The user put one consolidation PR ahead of milestone 9. It removes duplicated
+code and hidden intermediate lists that milestones 9–11 would otherwise build on:
+
+- `array.zip-with` combines two arrays directly. Vector and matrix functions use
+  it instead of converting to lists; a fold over it builds no array.
+- `maximum` and `minimum` take one pass instead of sorting.
+- Distinct `FWP_SEED` values start distinct streams in both engines.
+- Unused array runtime functions and second base64 encoders are deleted.
+
+## Next: science foundations (milestone 9)
 
 The user selected milestone 9 as the next project. No implementation has
 started. First freeze its contract: the generator algorithm and stream-splitting

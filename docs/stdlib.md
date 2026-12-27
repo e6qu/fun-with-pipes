@@ -618,6 +618,10 @@ array.push : a -> Array[a] -> Array[a]
 array.make : I64 -> a -> Array[a]
 array.generate : I64 -> (I64 -> a ! e) -> Array[a] ! e
 array.map : (a -> b ! e) -> Array[a] -> Array[b] ! e
+
+# `xs | array.zip-with f ys` combines elements at the same position as `f y x`,
+# in the argument order of `zip-with`. It stops at the shorter array.
+array.zip-with : (b -> a -> c ! e) -> Array[b] -> Array[a] -> Array[c] ! e
 array.fold : (b -> a -> b ! e) -> b -> Array[a] -> b ! e
 array.slice : I64 -> I64 -> Array[a] -> Array[a]
 array.append : Array[a] -> Array[a] -> Array[a]
@@ -2416,9 +2420,6 @@ vector.zip-with : (b -> a -> c) -> Vector[b, n] -> Vector[a, n] -> Vector[c, n]
 vector.add : Vector[t, n] -> Vector[t, n] -> Vector[t, n] where Add[t]
 vector.sub : Vector[t, n] -> Vector[t, n] -> Vector[t, n] where Sub[t]
 vector.scale : t -> Vector[t, n] -> Vector[t, n] where Mul[t]
-
-# dot product of two lists
-matrix.dot-list : List[t] -> List[t] -> t where Ring[t]
 dot : Vector[t, n] -> Vector[t, n] -> t where Ring[t]
 norm : Vector[a, n] -> a where Ring[a], Floating[a], Dup[a]
 matrix : List[List[t]] -> Matrix[t, m, n]
@@ -2472,9 +2473,6 @@ matrix.from-rows : List[List[t]] -> Matrix[t, _m, _n]
 matrix.get : I64 -> I64 -> Matrix[t, m, n] -> Option[t]
 matrix.in-bounds : (I64, I64, Matrix[t, m, n]) -> Bool
 transpose : Matrix[t, m, n] -> Matrix[t, n, m]
-
-# each row of the subject times every column in `cols`
-matrix.row-products : List[List[t]] -> List[t] -> List[t] where Ring[t]
 
 # `a | matmul b` is the matrix product a·b
 matmul : Matrix[t, k, n] -> Matrix[t, m, k] -> Matrix[t, m, n] where Ring[t]

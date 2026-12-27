@@ -1,22 +1,38 @@
 # Current work
 
-Updated 2026-12-20. **No implementation project is active.** The last project,
-direct stopping traversal for service dispatch, is delivered in merged
-[PR #288](https://github.com/e6qu/fun-with-pipes/pull/288). The only open change
-is [PR #289](https://github.com/e6qu/fun-with-pipes/pull/289) on branch
-`claude/gracious-rubin-9f0jyv`, based on main `69e01f81`. It records the #288
-delivery, removes status text that still described that PR as in progress, and
-adds milestones 9–20 with the [expansion survey](expansion-survey.md) behind
-them. It changes no compiler, runtime, library, test or measurement file.
+Updated 2026-12-27. **Active project: zero-cost foundations**, on branch
+`zero-cost-foundations` from main `54ad1be9`. The user placed this one PR ahead
+of milestone 9. [PR #289](https://github.com/e6qu/fun-with-pipes/pull/289) merged
+on 2026-12-20 with its gates passing; it recorded the #288 delivery and added
+milestones 9–20 with the [expansion survey](expansion-survey.md) behind them.
 
-**Next: after #289's gates pass, freeze the milestone 9 contract** in a new
-protocol document before any implementation. Milestone 9 is science
-foundations: seeded random generators as values, distributions, special
-functions and descriptive statistics. The contract must fix the generator
+**Next: pass the focused suites and all final gates for this PR, then merge it.**
+After that, freeze the milestone 9 contract before implementing it: the generator
 algorithm and stream-splitting rule, the function list, accuracy limits with
 their reference sources, fixed-seed statistical checks, C/Rust/Swift/Go peer
-programs, and the compile-cost measurement for programs that do not import the
-new modules.
+programs, and the compile cost for programs that do not import the new modules.
+
+## Zero-cost foundations
+
+| Change | Before | After |
+|---|---|---|
+| `vector.zip-with`, `add`, `sub` | two lists, a zipped list, an array | one result array |
+| `dot` | three lists and an array | one loop; no allocation for inline numbers |
+| `matrix.apply`, general `matmul` | lists of rows and columns | result array plus row/column slices |
+| `transpose` | list of rows, transposed list, flat list | one result array |
+| `maximum`, `minimum` | sort, then take an end | one pass |
+| `FWP_SEED` | seeds 2 and 3 gave the same stream | each U64 seed has its own stream |
+| Array runtime | three families, one of them used | one family |
+| Base64 | two encoders in each engine | one in each engine |
+
+Intended behavior changes: seeded programs print different random values;
+`FWP_SEED` accepts decimal digits only; `transpose` and general `matmul` trap when
+a ragged matrix has less data than its shape (they previously returned data that
+did not match the shape); `matrix.dot-list` and `matrix.row-products` are gone.
+Element values, evaluation order and other traps must stay the same.
+
+No local check can run: the guard requires 64 GiB free disk and this computer has
+27 GiB. The limit was not raised or bypassed. Every check runs on GitHub.
 
 The user chose this order on 2026-12-20, together with two scope decisions:
 fwp's own numerical kernels with no BLAS/LAPACK binding, and WebGL/WebGPU
@@ -58,24 +74,6 @@ The same PR delivers the retained direct-caller evidence that
 [#287](development-receipts-2026-12-01.md#merged-collector-and-remaining-acceptance)
 left pending. Its documentation gate reconstructs that evidence on a runner.
 
-## Checks for this refresh
-
-These facts were read on 2026-12-20 from GitHub's records for the PR, commits,
-runs, jobs and audit artifact; identities are in the receipts. The work ran in a
-cloud checkout, not on the user's computer.
-
-- `python3 scripts/local-guard.py python3 scripts/check-roadmap.py` stopped with
-  `less than 64 GiB free disk` (57 GiB free). The limit was not raised or
-  bypassed, so no focused local check ran.
-- That checkout is shallow and has no `roadmap/preparation-*` tags, which the
-  roadmap check requires. Link, heading and handoff validation for this change
-  is therefore the GitHub documentation gate.
-- No build, test suite, benchmark or artifact download ran. The audit archive's
-  size and hash come from GitHub's artifact record, not a fresh download.
-
-The refresh needs the same final-head gates as any delivery: nine production
-jobs, documentation and the complete-log/native-artifact audit.
-
 ## Open acceptance
 
 Earlier results remain historical facts; no threshold is relaxed. The
@@ -93,16 +91,19 @@ outcomes and do not require repeating old experiments.
 
 ## Roadmap status
 
+`Implemented` steps are delivered with the unmet targets listed under Remaining;
+no further work on them is planned.
+
 | Step | Status | Delivered | Remaining |
 |---|---|---|---|
-| 1 | In progress | #270 docs and fresh F64 stores | Original AMD timing acceptance |
-| 2 | In progress | #271 captured maps and empty-owner transfer | Original noisy timing acceptance |
-| 3 | In progress | #272 structured gradients and known callbacks | Original AMD timing acceptance |
+| 1 | Implemented | #270 docs and fresh F64 stores | Original AMD timing acceptance |
+| 2 | Implemented | #271 captured maps and empty-owner transfer | Original noisy timing acceptance |
+| 3 | Implemented | #272 structured gradients and known callbacks | Original AMD timing acceptance |
 | 4 | Verified | #273 ownership/peer comparisons and parser cleanup; all gates | Recorded comparison limits apply |
 | 5 | Verified | #274 applications, compiler reports/growth, HTTP load; all gates | Recorded observation limits apply |
-| 6 | In progress | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
-| 7 | In progress | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
-| 8 | In progress | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
+| 6 | Implemented | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
+| 7 | Implemented | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
+| 8 | Implemented | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
 | 9 | Pending | Nothing | Contract, then generators, distributions, special functions and statistics |
 | 10 | Pending | Nothing | Eigenvalues, SVD, least squares, FFT and sparse matrices |
 | 11 | Pending | Nothing | Interpolation, quadrature, ODE solvers, root finding and optimizers |
@@ -126,7 +127,5 @@ retain #277–280. Old next actions are historical; this file is the live handof
 [Delivery history](roadmap-history.md) and [measurement records](measurements/README.md)
 retain original contracts and observations.
 
-On the user's computer, preserve existing worktrees, stash
-`451bbf713d451f2d62d80fd7676839404875846a` and backup
-`540b0682408d751afb6e439d58a3b887bdcba373`. The preceding handoff records
-that local main there had not yet been advanced; synchronize it before new work.
+On 2026-12-27 the user had the old worktrees and stashes on their computer
+removed. Local branches remain.

@@ -6,7 +6,8 @@
 //! Numeric array maps/folds use the same analysis. An immediately consumed
 //! `array.generate` can supply indices directly to the loop when elements,
 //! accumulator and captures are inline numbers. Its original count bound is
-//! checked before entering the loop even though no array is allocated.
+//! checked before entering the loop even though no array is allocated. A fold
+//! of `array.zip-with` reads both arrays at one position in the same way.
 //!
 //! Fusing interleaves the stages: unfused, `map f` runs on every element
 //! before `filter p` sees the first; fused, each element goes through every
@@ -364,6 +365,13 @@ enum Producer {
     Generated(Expr),
     List(Expr),
     Array(Expr),
+    /// `array.zip-with f ys xs`: both arrays are read at one position, so
+    /// the zipped array itself is never built.
+    Zip {
+        callback: Expr,
+        left: (Expr, MT),
+        right: (Expr, MT),
+    },
 }
 
 /// A function value `f` applied to `n` more arguments: a known function,
@@ -452,7 +460,10 @@ impl Fuser<'_> {
         // and the original producer is no longer visible to that proof.
         if let Expr::Let(local, value, body) = &e {
             if matches!(&**value, Expr::Call(id, args)
-                if matches!(prim_sym(self.funcs, *id), Some("array.generate" | "range")) && args.len() == 2)
+                if matches!(
+                    (prim_sym(self.funcs, *id), args.len()),
+                    (Some("array.generate" | "range"), 2) | (Some("array.zip-with"), 3)
+                ))
                 && crate::opt::uses(body, *local) == 1
             {
                 let mut joined = (**body).clone();
@@ -1819,6 +1830,19 @@ impl Fuser<'_> {
                 stages.push(Stage::Map(a[1].clone()));
                 Producer::Generated(a[0].clone())
             }
+            Expr::Call(id, a)
+                if array
+                    && kind == "fold"
+                    && a.len() == 3
+                    && prim_sym(funcs, *id) == Some("array.zip-with") =>
+            {
+                let inputs = funcs[*id].ty.params(3).0;
+                Producer::Zip {
+                    callback: a[0].clone(),
+                    left: (a[1].clone(), inputs[1].clone()),
+                    right: (a[2].clone(), inputs[2].clone()),
+                }
+            }
             e if array && !stages.is_empty() => Producer::Array(e.clone()),
             _ if array => return None,
             Expr::Call(id, a)
@@ -1842,9 +1866,15 @@ impl Fuser<'_> {
             e if !stages.is_empty() => Producer::List(e.clone()),
             _ => return None,
         };
-        let array_source = matches!(&producer, Producer::Array(_));
-        let accumulator = if array_source { 2 } else { 1 };
-        let capture_start = if array_source { 3 } else { 2 };
+        let array_source = matches!(&producer, Producer::Array(_) | Producer::Zip { .. });
+        // The state holds the position, the arrays read at it, the
+        // accumulator, then captured values.
+        let accumulator: u32 = match &producer {
+            Producer::Zip { .. } => 3,
+            Producer::Array(_) => 2,
+            _ => 1,
+        };
+        let capture_start = accumulator as usize + 1;
         // the consumer's and stages' functions, and what they can do together
         let cv = match kind {
             "fold" => Some(fn_value(funcs, &args[0], 2)?),
@@ -1875,13 +1905,21 @@ impl Fuser<'_> {
             traps.extend(self.beh.call(fv.0, &dummy_args(funcs, fv.0))?);
             fns.push(fv);
         }
+        let mut zip = match &producer {
+            Producer::Zip { callback, .. } => {
+                let fv = fn_value(funcs, callback, 2)?;
+                traps.extend(self.beh.call(fv.0, &dummy_args(funcs, fv.0))?);
+                Some(fv)
+            }
+            _ => None,
+        };
         if traps.len() > usize::from(kind != "find") {
             return None;
         }
-        if matches!(&producer, Producer::Generated(_)) {
+        if matches!(&producer, Producer::Generated(_) | Producer::Zip { .. }) {
             // Eliminating this array must not extend a captured resource's
             // lifetime across the fold. Keep this proof entirely scalar.
-            for (id, captures) in fns.iter().chain(cv.iter()) {
+            for (id, captures) in fns.iter().chain(cv.iter()).chain(zip.iter()) {
                 let (params, _) = funcs[*id].ty.params(funcs[*id].arity as usize);
                 if !params[..captures.len()]
                     .iter()
@@ -1896,6 +1934,7 @@ impl Fuser<'_> {
         let prod_ty = match &producer {
             Producer::Range(_, _, t) => t.clone(),
             Producer::Generated(_) => MT::Con("std::Array".into(), vec![MT::con("std::I64")]),
+            Producer::Zip { right, .. } => right.1.clone(),
             Producer::List(e) | Producer::Array(e) => match self.ty_in(&self.locals, e) {
                 Some(t) => t,
                 None => {
@@ -1916,6 +1955,13 @@ impl Fuser<'_> {
         if array || array_source {
             if !elem(&prod_ty).is_some_and(|t| unboxed_numeric(&t)) {
                 return None;
+            }
+            if let (Producer::Zip { left, .. }, Some((id, captures))) = (&producer, &zip) {
+                if !elem(&left.1).is_some_and(|t| unboxed_numeric(&t))
+                    || !unboxed_numeric(funcs[*id].ty.params(captures.len() + 2).1)
+                {
+                    return None;
+                }
             }
             for ((id, captures), stage) in fns.iter().zip(&stages) {
                 let (params, result) = funcs[*id].ty.params(captures.len() + 1);
@@ -1978,6 +2024,20 @@ impl Fuser<'_> {
                 (Expr::Const(Value::I64(0)), Some(bind(self, &count, &index)))
             }
             Producer::List(e) => (bind(self, e, &prod_ty), None),
+            Producer::Zip { left, right, .. } => {
+                // `array.zip-with f ys xs` evaluates f's captures first
+                let (id, captures) = zip.as_mut()?;
+                let (params, _) = funcs[*id].ty.params(funcs[*id].arity as usize);
+                for (capture, ty) in captures.iter_mut().zip(params) {
+                    *capture = bind(self, capture, ty);
+                }
+                let ys = bind(self, &left.0, &left.1);
+                let xs = bind(self, &right.0, &right.1);
+                (
+                    Expr::Record(vec![Expr::Const(Value::I64(0)), xs, ys]),
+                    None,
+                )
+            }
             Producer::Array(e) => {
                 let input = bind(self, e, &prod_ty);
                 let position = if backward_list {
@@ -2060,17 +2120,17 @@ impl Fuser<'_> {
                     None,
                 )
             }
-            Producer::List(_) | Producer::Array(_) => {
+            Producer::List(_) | Producer::Array(_) | Producer::Zip { .. } => {
                 let (h, t) = (next(&mut nl), next(&mut nl));
                 (Expr::Local(h), Expr::Local(t), Some((h, t)))
             }
         };
+        // a zip's other element, beside the head
+        let other = zip.is_some().then(|| next(&mut nl));
         let again = |pos: &Expr, acc: Expr, n: usize| {
-            let mut fs = if array_source {
-                vec![pos.clone(), st(1), acc]
-            } else {
-                vec![pos.clone(), acc]
-            };
+            let mut fs = vec![pos.clone()];
+            fs.extend((1..accumulator).map(st));
+            fs.push(acc);
             fs.extend((0..n).map(|i| st((i + capture_start) as u32)));
             Expr::Construct(0, vec![Expr::Record(fs)])
         };
@@ -2079,6 +2139,12 @@ impl Fuser<'_> {
         let mut x = elem0;
         let mut lets: Vec<(Local, Expr)> = Vec::new();
         let mut guards: Vec<(usize, Expr)> = Vec::new();
+        if let (Some(f), Some(y)) = (&zip, other) {
+            // zip-with calls `f y x`
+            let l = next(&mut nl);
+            lets.push((l, apply(&mut field, f, vec![Expr::Local(y), x])));
+            x = Expr::Local(l);
+        }
         for (is_filter, f) in fcalls.iter().rev() {
             if *is_filter {
                 guards.push((lets.len(), apply(&mut field, f, vec![x.clone()])));
@@ -2162,7 +2228,7 @@ impl Fuser<'_> {
                     vec![(Pat::Construct(1, vec![]), body), (Pat::Wild, stop)],
                 )
             }
-            Producer::Array(_) => {
+            Producer::Array(_) | Producer::Zip { .. } => {
                 let (h, t) = cell?;
                 let index_ty = MT::con("std::I64");
                 let element = elem(&prod_ty)?;
@@ -2182,13 +2248,23 @@ impl Fuser<'_> {
                         position.clone(),
                     ],
                 );
+                let mut body = Expr::Let(t, Box::new(next), Box::new(body));
+                if let (Producer::Zip { left, .. }, Some(y)) = (&producer, other) {
+                    // Stop at the shorter array, whichever it is.
+                    let option = MT::Con("std::Option".into(), vec![elem(&left.1)?]);
+                    let get = self.prim("array.get", fun2(&index_ty, &left.1, &option), 2);
+                    body = Expr::Match(
+                        Box::new(Expr::Call(get, vec![position.clone(), st(2)])),
+                        vec![
+                            (Pat::Construct(1, vec![Pat::Bind(y)]), body),
+                            (Pat::Wild, stop.clone()),
+                        ],
+                    );
+                }
                 Expr::Match(
                     Box::new(Expr::Call(get, vec![position, input])),
                     vec![
-                        (
-                            Pat::Construct(1, vec![Pat::Bind(h)]),
-                            Expr::Let(t, Box::new(next), Box::new(body)),
-                        ),
+                        (Pat::Construct(1, vec![Pat::Bind(h)]), body),
                         (Pat::Wild, stop),
                     ],
                 )
@@ -2207,17 +2283,23 @@ impl Fuser<'_> {
         let pos_ty = match &producer {
             Producer::Range(_, _, t) => t.clone(),
             Producer::List(_) => prod_ty.clone(),
-            Producer::Array(_) | Producer::Generated(_) => MT::con("std::I64"),
+            Producer::Array(_) | Producer::Zip { .. } | Producer::Generated(_) => {
+                MT::con("std::I64")
+            }
         };
-        let mut fields = if array_source {
-            vec![
-                ("0".into(), pos_ty.clone()),
-                ("1".into(), prod_ty.clone()),
-                ("2".into(), acc_ty.clone()),
-            ]
-        } else {
-            vec![("0".into(), pos_ty.clone()), ("1".into(), acc_ty.clone())]
-        };
+        let mut state = vec![pos_ty.clone()];
+        if array_source {
+            state.push(prod_ty.clone());
+        }
+        if let Producer::Zip { left, .. } = &producer {
+            state.push(left.1.clone());
+        }
+        state.push(acc_ty.clone());
+        let mut fields: Vec<(String, MT)> = state
+            .into_iter()
+            .enumerate()
+            .map(|(i, ty)| (i.to_string(), ty))
+            .collect();
         fields.extend(outer.iter().enumerate().map(|(i, l)| {
             (
                 (i + capture_start).to_string(),
@@ -2231,6 +2313,9 @@ impl Fuser<'_> {
         let mut step_locals = vec![state_ty.clone()];
         if cell.is_some() {
             step_locals.extend([elem(&prod_ty)?, pos_ty]);
+        }
+        if let Producer::Zip { left, .. } = &producer {
+            step_locals.push(elem(&left.1)?);
         }
         for (l, v) in &lets {
             debug_assert_eq!(*l as usize, step_locals.len());

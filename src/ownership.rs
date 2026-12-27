@@ -672,6 +672,12 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             Some(Callback::Borrowed(0)),
             &[0, 1],
         ),
+        "array.zip-with" => (
+            &[B, B, B],
+            ResultOwnership::ArrayOperation { consumed: None },
+            Some(Callback::Borrowed(0)),
+            &[0, 1, 2],
+        ),
         // Compiler-only numeric map/list materialization. Callback results are
         // inline numbers; only the returned array owns managed storage.
         "array._range" | "set._range" => (&[B, B], ResultOwnership::OwnedTree, None, &[]),
@@ -1034,6 +1040,7 @@ mod tests {
         assert_eq!(last.result, ResultOwnership::FreshOuter);
         assert_eq!(last.aliases, &[0]);
         assert!(primitive("array.map").unwrap().borrows_callback());
+        assert!(primitive("array.zip-with").unwrap().borrows_callback());
         assert!(primitive("map.map-values").unwrap().borrows_callback());
         assert!(primitive("unknown").is_none());
     }

@@ -6,6 +6,13 @@
 
 typedef struct { char *d; size_t len, cap; } fwp_buf;
 
+/* One base64 group: standard alphabet, padded; `have` is 1 to 3 bytes. */
+static void fwp_base64_group(const unsigned char *s, size_t have, char out[4]) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    uint32_t x = (uint32_t)s[0] << 16 | (have > 1 ? (uint32_t)s[1] << 8 : 0) | (have > 2 ? s[2] : 0);
+    for (size_t k = 0; k < 4; k++) out[k] = k <= have ? alphabet[(x >> (18 - 6 * k)) & 63] : '=';
+}
+
 static void buf_grow(fwp_buf *b, size_t extra) {
     if (b->len == SIZE_MAX || extra > SIZE_MAX - b->len - 1) {
         fprintf(stderr, "fwp: out of memory\n");

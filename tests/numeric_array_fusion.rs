@@ -303,6 +303,12 @@ fn numeric_array_fusion_preserves_effects_checked_traps_and_raw_semantics() {
       ("generated-nested-seed","main = array.fold add (array.generate 3 id | array.fold add 0) (array.generate 4 id) | echo\n",0),
       ("generated-nested-capture","main = array.generate 4 (add (array.generate 3 id | array.fold add 0)) | array.fold add 0 | echo\n",0),
       ("generated-unknown","unknown : (I64 -> I64 -> I64) -> Array[I64] -> I64\nunknown = flip array.fold 0\nmain = array.generate 4 id | unknown (() | read-line | if (eq None) (const sub) (const add)) | echo\n",0),
+      ("zipped",include_str!("fixtures/zipped_array_folds.fwp"),0),
+      ("zipped-effects","main = [1i8, 2i8, 3i8] | array.from-list | array.zip-with (curry (tap echo | uncurry add)) ([10i8, 20i8] | array.from-list) | array.fold add 100i8 | echo\n",101),
+      ("zipped-overflow","main = [2, 9223372036854775807] | array.from-list | array.zip-with mul ([3, 2] | array.from-list) | array.fold add 0 | echo\n",101),
+      ("zipped-distinct-traps","main = [1, 9223372036854775807] | array.from-list | array.zip-with add ([0, 1] | array.from-list) | array.fold div 0 | echo\n",101),
+      ("zipped-eager-arguments","three : I64 -> I64 -> I64 -> I64\nthree = fn k -> fn y -> fn x -> k * y + x\nmain = [1, 2] | tap echo | array.from-list | array.zip-with (three (() | const 1 | tap (const \"capture\" | echo))) ([5, 6] | tap echo | array.from-list) | array.fold add (() | const 0 | tap (const \"seed\" | echo)) | echo\n",0),
+      ("ragged-transpose","main = [[1, 2], [3]] | matrix.from-rows | transpose | .data | echo\n",101),
       ("effect-order","main = [1i8, 2i8] | array.from-list | array.map (tap echo) | array.fold add 127i8 | echo\n",101),
       ("array-list-effects","main = [1, 2, 3] | array.from-list | array.to-list | map (tap echo) | filter (fn x -> let _ = \"filter\" | echo in x > 1) | echo\n",0),
       ("array-list-distinct-traps","main = [0, 9223372036854775807] | array.from-list | array.to-list | map (add 1) | fold div 0 | echo\n",101),
@@ -546,4 +552,30 @@ fn numeric_array_fusion_eliminates_intermediates_and_reclaims_inputs() {
         "Finite result bits or NaN classification changed: {results:?}"
     );
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_fold_of_two_zipped_arrays_builds_no_array_or_list() {
+    let directory = fwp::cgen::TempDir::new("zipped-array-fold").unwrap();
+    let input = directory.join("zipped.fwp");
+    std::fs::write(&input, include_str!("fixtures/zipped_array_folds.fwp")).unwrap();
+    for name in ["zipped-dot", "zipped-scaled"] {
+        let generated = directory.join("zipped.c");
+        let output = Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .env_remove("FWP_NO_OPT")
+            .env_remove("FWP_ARRAY_FUSION")
+            .args(["build", "--fn", name, "--emit-c"])
+            .arg(&input)
+            .arg("-o")
+            .arg(&generated)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let source = std::fs::read_to_string(&generated).unwrap();
+        // The program after the runtime: no zip wrapper and no array builder.
+        let program = &source[source.find(&format!("/* {name} :")).unwrap()..];
+        for absent in ["fwp_p_array_zip_with_typed(", "fwp_array_typed_new(", "fwp_cons("] {
+            assert!(!program.contains(absent), "{name} still calls {absent}");
+        }
+    }
 }
