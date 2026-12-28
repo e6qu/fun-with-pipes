@@ -1,0 +1,46 @@
+# Loop steps that use values from outside the loop (src/opt/captures.rs).
+
+# a list, read in every iteration
+counted : List[I64] -> I64 -> I64
+counted = fn items -> fn n ->
+    (0, 0)
+    | loop (fn (i, total) ->
+        i < n | match
+            False -> Stop total
+            True -> Again (i + 1, total + length items))
+
+# a state that is not a record
+halved : I64 -> I64 -> I64
+halved = fn limit ->
+    loop (fn x ->
+        x < limit | match
+            True -> Stop x
+            False -> Again (x | div 2))
+
+# a string kept by the state and by the result
+collected : String -> I64 -> (List[String], String)
+collected = fn word -> fn n ->
+    (0, [])
+    | loop (fn (i, words) ->
+        i < n | match
+            False -> Stop (words, word)
+            True -> Again (i + 1, words | append [word]))
+
+# more outside values than fit in the state
+weighted : I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64
+weighted = fn a -> fn b -> fn c -> fn d -> fn e -> fn f -> fn n ->
+    (0, 0, 1)
+    | loop (fn (i, total, sign) ->
+        i < n | match
+            False -> Stop total
+            True ->
+                Again (i + 1, total + sign * (a + b + c + d + e + f), 0 - sign))
+
+main = [
+    4 | counted [1, 2, 3] | echo,
+    100 | halved 10 | echo,
+    3 | halved 10 | echo,
+    2 | collected "ab" | echo,
+    0 | collected "ab" | echo,
+    3 | weighted 1 2 3 4 5 6 | echo,
+] | ignore

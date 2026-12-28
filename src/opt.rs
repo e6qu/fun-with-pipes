@@ -13,6 +13,7 @@
 use crate::ir::*;
 use std::collections::HashSet;
 
+pub(crate) mod captures;
 pub(crate) mod nested;
 pub(crate) mod scoped;
 mod stages;

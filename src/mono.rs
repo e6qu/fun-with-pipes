@@ -2128,6 +2128,8 @@ pub fn lower(env: &Env, typed: &Typed, roots: Roots) -> MResult<Program> {
         check(&prog, "specializing");
         crate::fuse::fuse(&mut prog);
         check(&prog, "fusing");
+        crate::opt::captures::close(&mut prog);
+        check(&prog, "closing loop captures");
         crate::opt::nested::split(&mut prog);
         check(&prog, "splitting nested records");
         crate::tailrec::lower_pairs(&mut prog);

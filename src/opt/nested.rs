@@ -22,7 +22,7 @@ struct Part {
 }
 
 /// Whether releasing a value of type `t` can be observed.
-fn observable(prog: &Program, t: &MT) -> bool {
+pub(super) fn observable(prog: &Program, t: &MT) -> bool {
     crate::resource::observable_type(&prog.funcs, &prog.shapes, t)
         || crate::resource::may_hold_resource(&prog.shapes, t)
         || crate::resource::contains_channel(&prog.shapes, t)
@@ -35,7 +35,7 @@ struct Split<'a> {
 }
 
 /// `e` with `f` applied to each direct subexpression, in evaluation order.
-fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
+pub(super) fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
     fn boxed(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Box<Expr> {
         Box::new(f(e))
     }
@@ -82,7 +82,7 @@ fn is_local(e: &Expr, l: Local) -> bool {
 }
 
 /// A read that can be repeated: a local, or a field of one.
-fn readable(e: &Expr) -> bool {
+pub(super) fn readable(e: &Expr) -> bool {
     match e {
         Expr::Local(_) => true,
         Expr::Field(r, _) => matches!(**r, Expr::Local(_)),
@@ -91,7 +91,7 @@ fn readable(e: &Expr) -> bool {
 }
 
 /// Every result `e` can give, after its bindings and choices.
-fn results<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
+pub(super) fn results<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
     match e {
         Expr::Let(_, _, b) | Expr::Trace(_, b) => results(b, out),
         Expr::Match(_, arms) => arms.iter().for_each(|(_, b)| results(b, out)),
