@@ -998,13 +998,18 @@ pub fn optimize(prog: &mut Program) {
 }
 
 /// Optimize an expression of a new function whose locals have the types
-/// `locals` (as every function's): returns it and the function's locals.
+/// `locals` (as every function's): returns it and the function's locals. One
+/// call of `expose` is replaced by that function's body at any usual size.
 pub(crate) fn simplify(
     funcs: &[Func],
     shapes: &Shapes,
     body: Expr,
     locals: Vec<MT>,
+    expose: Option<FuncId>,
 ) -> (Expr, Vec<MT>) {
+    let expose = expose.filter(
+        |id| matches!(&funcs[*id].body, Body::Expr(callee) if size(callee) <= MAX_BODY),
+    );
     let mut o = Opt {
         funcs,
         shapes,
@@ -1012,7 +1017,7 @@ pub(crate) fn simplify(
         locals,
         budget: 600,
         resource_locals: Vec::new(),
-        exposed: None,
+        exposed: expose,
     };
     let mut body = body;
     for _ in 0..ROUNDS {

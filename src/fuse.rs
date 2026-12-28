@@ -367,6 +367,62 @@ fn numeric_literal_list(mut expression: &Expr) -> Option<Vec<Value>> {
     }
 }
 
+/// Most numbers of a nested state: the widest record passed as a C struct.
+const MAX_LEAVES: usize = 8;
+
+/// The numbers inside a nested state, in order. `None` when it has no record
+/// inside a record, or too many numbers.
+fn nested_leaves(shapes: &Shapes, ty: &MT) -> Option<Vec<MT>> {
+    fn collect(shapes: &Shapes, ty: &MT, out: &mut Vec<MT>) {
+        match record_fields(shapes, ty) {
+            Some(fields) => fields.iter().for_each(|(_, t)| collect(shapes, t, out)),
+            None => out.push(ty.clone()),
+        }
+    }
+    let nested = record_fields(shapes, ty)?
+        .iter()
+        .any(|(_, field)| record_fields(shapes, field).is_some());
+    let mut leaves = Vec::new();
+    if nested && numeric_state(shapes, ty) {
+        collect(shapes, ty, &mut leaves);
+    }
+    (nested && leaves.len() <= MAX_LEAVES).then_some(leaves).filter(|l| !l.is_empty())
+}
+
+/// The nested state of type `ty` whose numbers are the fields of `flat`.
+fn nested_state(shapes: &Shapes, ty: &MT, flat: &Expr, next: &mut u32) -> Expr {
+    match record_fields(shapes, ty) {
+        Some(fields) => Expr::Record(
+            fields
+                .iter()
+                .map(|(_, t)| nested_state(shapes, t, flat, next))
+                .collect(),
+        ),
+        None => {
+            *next += 1;
+            Expr::Field(Box::new(flat.clone()), *next - 1)
+        }
+    }
+}
+
+/// Read the numbers of the nested state `whole`, in order.
+fn leaf_reads(shapes: &Shapes, ty: &MT, whole: Expr, out: &mut Vec<Expr>) {
+    match (record_fields(shapes, ty), whole) {
+        (Some(fields), Expr::Const(Value::Record(values))) => {
+            for ((_, t), value) in fields.iter().zip(values.iter()) {
+                leaf_reads(shapes, t, Expr::Const(value.clone()), out);
+            }
+        }
+        (Some(fields), whole) => {
+            for (i, (_, t)) in fields.iter().enumerate() {
+                let field = Expr::Field(Box::new(whole.clone()), i as u32);
+                leaf_reads(shapes, t, field, out);
+            }
+        }
+        (None, whole) => out.push(whole),
+    }
+}
+
 /// A stage of a fused pipeline, outermost first as written in the IR.
 enum Stage {
     Map(Expr),
@@ -1303,7 +1359,7 @@ impl Fuser<'_> {
         });
         let step_ty = MT::Fun(Box::new(state_ty.clone()), Box::new(step_result));
         let all: Vec<Func> = self.funcs.iter().chain(&self.made).cloned().collect();
-        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, nl);
+        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, nl, None);
         let step = self.new_func(Func {
             name: "fused-iter".into(),
             arity: 1,
@@ -1667,7 +1723,7 @@ impl Fuser<'_> {
         call.push(Expr::Record(vec![Expr::Local(n + 1), Expr::Local(n)]));
         let body = Expr::Call(callback, call);
         let all: Vec<Func> = self.funcs.iter().chain(&self.made).cloned().collect();
-        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, parameters.clone());
+        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, parameters.clone(), None);
         let ty = parameters
             .into_iter()
             .rev()
@@ -2042,6 +2098,20 @@ impl Fuser<'_> {
             }
         };
         let z = bind(self, &z, &acc_ty);
+        // A nested state is one flat record in the loop, which then keeps each
+        // number in a variable. Only the consumer and the result see it whole.
+        let leaves = (kind == "fold")
+            .then(|| nested_leaves(self.shapes, &acc_ty))
+            .flatten();
+        let flatten = |shapes: &Shapes, whole: Expr| {
+            if leaves.is_none() {
+                return whole;
+            }
+            let mut reads = Vec::new();
+            leaf_reads(shapes, &acc_ty, whole, &mut reads);
+            Expr::Record(reads)
+        };
+        let z = flatten(self.shapes, z);
         let (start, end) = match &producer {
             Producer::Range(a, b, t) => (bind(self, a, t), Some(bind(self, b, t))),
             Producer::Generated(count) => {
@@ -2184,12 +2254,21 @@ impl Fuser<'_> {
         }
         // the element after every stage, into the consumer
         let some = |x: Expr| Expr::Construct(1, vec![Expr::Construct(1, vec![x])]);
+        let whole = match &leaves {
+            Some(_) => nested_state(self.shapes, &acc_ty, &st(accumulator), &mut 0),
+            None => st(accumulator),
+        };
         let last = match kind {
-            "fold" => Ok(apply(
-                &mut field,
-                cv.as_ref()?,
-                vec![st(accumulator), x.clone()],
-            )),
+            "fold" => {
+                let folded = apply(&mut field, cv.as_ref()?, vec![whole.clone(), x.clone()]);
+                Ok(if leaves.is_some() {
+                    let l = next(&mut nl);
+                    lets.push((l, folded));
+                    flatten(self.shapes, Expr::Local(l))
+                } else {
+                    folded
+                })
+            }
             "list" => Ok(Expr::Construct(1, vec![x.clone(), st(accumulator)])),
             "length" => {
                 let i64 = MT::con("std::I64");
@@ -2237,7 +2316,7 @@ impl Fuser<'_> {
             vec![if kind == "find" {
                 Expr::Construct(0, vec![])
             } else {
-                st(accumulator)
+                whole
             }],
         );
         let body = match &producer {
@@ -2322,7 +2401,16 @@ impl Fuser<'_> {
         if let Producer::Zip { left, .. } = &producer {
             state.push(left.1.clone());
         }
-        state.push(acc_ty.clone());
+        state.push(match &leaves {
+            Some(leaves) => MT::Record(
+                leaves
+                    .iter()
+                    .enumerate()
+                    .map(|(i, ty)| (i.to_string(), ty.clone()))
+                    .collect(),
+            ),
+            None => acc_ty.clone(),
+        });
         let mut fields: Vec<(String, MT)> = state
             .into_iter()
             .enumerate()
@@ -2364,7 +2452,10 @@ impl Fuser<'_> {
         });
         let step_ty = MT::Fun(Box::new(state_ty.clone()), Box::new(step_result));
         let all: Vec<Func> = self.funcs.iter().chain(&self.made).cloned().collect();
-        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, step_locals);
+        // A large consumer would return the nested state as a new record.
+        let consumer = leaves.as_ref().and(cv.as_ref()).map(|(id, _)| *id);
+        let (body, locals) =
+            crate::opt::simplify(&all, self.shapes, body, step_locals, consumer);
         // the step may have inlined pipelines (from the functions as they
         // were before this pass): fuse those too
         let saved = std::mem::replace(&mut self.locals, locals);

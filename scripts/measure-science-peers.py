@@ -65,9 +65,8 @@ def allocations(name, errors):
     line = errors.strip().splitlines()[-1]
     if name == 'fwp':
         fields = line.removeprefix('fwp allocation: ').split(', ')
-        assert len(fields) == 6, line
-        number = [int(field.split(' ')[0]) for field in fields]
-        return dict(bytes=number[0], peak=number[3])
+        assert fields[0].endswith(' bytes allocated') and fields[3].endswith(' peak live bytes'), line
+        return dict(bytes=int(fields[0].split(' ')[0]), peak=int(fields[3].split(' ')[0]))
     word, requests, size, peak = line.split(' ')
     assert word == 'allocations', line
     return dict(requests=int(requests), bytes=int(size), peak=int(peak))
