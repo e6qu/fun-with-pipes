@@ -34,6 +34,10 @@ static int64_t fwp_now_ns(void) {
     struct timespec t; if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) { fputs("clock_gettime failed\n", stderr); exit(1); }
     return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
+/* The probe reads only from transports, never from standard input. */
+static size_t fwp_stdin_read(void *buffer, size_t n) {
+    (void)buffer; (void)n; exit(189);
+}
 "#;
     let probe = r#"
 static int mappings(void) {

@@ -14,6 +14,11 @@ measurements against C, Rust, Swift and Go, and the Monte Carlo tutorial.
 | Same results in WebAssembly, in Node and the playground | 52311974414 at `ac12e04a` | pass on Linux ARM64/AMD64 |
 | Compile cost against `328eabe6` | 52312072174 at `ac12e04a` | [within limits](measurements/special-compile-cost-2026-12-28/README.md); 2 of 64 comparisons do not qualify |
 
+First final run 52320506993 at `f4615e12`: both Linux jobs failed only
+`tests/pipe_ownership.rs`. It compiles `fwp_rt_pipe.c` without the runtime file
+that now holds the standard-input reader; the probe supplies its own since. The
+Intel Mac ownership job never received a machine.
+
 Still to report, without a limit: the front-end time of importing each module. PR C
 measures it together with `stats`.
 
