@@ -101,7 +101,7 @@ The [frozen contract](docs/measurements/science-foundations.md) fixes the PRNG,
 function list, accuracy limits, statistical checks, peers and compile-cost limits.
 Four PRs deliver it:
 
-- **A:** modules loaded only on import, float bit access and PRNGs (`prng`).
+- **A (merged, #291):** modules loaded only on import, float bit access and PRNGs (`prng`).
 - **A2:** loops and returned pairs without heap storage, which samplers need.
 - **B:** special functions and distributions (`special`, `dist`).
 - **C:** statistics (`stats`), peer measurements and the Monte Carlo tutorial.
