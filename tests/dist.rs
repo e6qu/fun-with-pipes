@@ -216,3 +216,20 @@ fn samplers_pass_the_frozen_statistical_limits() {
     assert_eq!(output.lines().count(), 2 * 50);
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+#[test]
+fn moments_limits_and_invalid_parameters_are_exact() {
+    let source = fixture("dist_edges.fwp");
+    let directory = fwp::cgen::TempDir::new("dist-edges").unwrap();
+    let executable = directory.join("edges.exe");
+    build("-O2", &source, &executable);
+    let interpreted = checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .args(["run", "--interp"])
+            .arg(&source),
+    );
+    for output in [interpreted, checked(&mut Command::new(&executable))] {
+        // Failed checks come before the number of checks.
+        assert_eq!(String::from_utf8(output).unwrap().trim(), "427");
+    }
+}

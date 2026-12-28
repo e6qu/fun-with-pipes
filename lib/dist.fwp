@@ -608,8 +608,8 @@ _student-point = fn degrees -> fn z ->
 
 # The logarithm of `degrees` times the beta function, for the far tail.
 _ln-student-constant : F64 -> F64
-_ln-student-constant = fn degrees ->
-    special.ln degrees + special.ln-beta (degrees / 2.0) 0.5
+_ln-student-constant =
+    fn degrees -> special.ln degrees + special.ln-beta (degrees / 2.0) 0.5
 
 # Far out the share beyond `z` is a power of `z`. There `z^2` could overflow.
 _far : F64 -> F64 -> Bool
@@ -632,7 +632,9 @@ _student-beyond : F64 -> F64 -> F64
 _student-beyond = fn degrees -> fn z ->
     z > 0.0 | match
         True -> _student-tail degrees z
-        False -> _unless-nan (1.0 - _student-tail degrees (0.0 - z)) z
+        False -> z <= 0.0 | match
+            True -> 1.0 - _student-tail degrees (0.0 - z)
+            False -> z
 
 # The logarithm of the density of `z` at the center.
 _ln-student-peak : F64 -> F64
@@ -646,7 +648,8 @@ _student-point-beyond = fn degrees -> fn p ->
     in far > 231.0 | match
         True -> special.exp (far + 0.5 * special.ln degrees)
         False ->
-            let (x, y) = _beta-point (degrees / 2.0) 0.5 (2.0 * p) (2.0 * (0.5 - p))
+            let (x, y) =
+                _beta-point (degrees / 2.0) 0.5 (2.0 * p) (2.0 * (0.5 - p))
             in sqrt degrees * sqrt (y / x)
 
 impl Distribution[StudentT] =
@@ -1310,9 +1313,12 @@ test "dist student-t with two degrees" =
     student-t 2.0 | _checks (density 0.0 | _near 0.3535533905932738)
 test "dist cauchy far out" =
     cauchy 0.0 1.0
-    | _checks (cumulative -1.0e200 | (fn p -> abs (p / 3.183098861837907e-201 - 1.0) < 1.0e-12))
+    | _checks (cumulative -1.0e200
+        | (fn p -> abs (p / 3.183098861837907e-201 - 1.0) < 1.0e-12))
 test "dist cauchy at infinity" =
-    cauchy 0.0 1.0 | _checks (fn d -> (density _infinity d, upper-tail _infinity d) == (0.0, 0.0))
+    cauchy 0.0 1.0
+    | _checks
+        (fn d -> (density _infinity d, upper-tail _infinity d) == (0.0, 0.0))
 test "dist binomial" = binomial 4 0.5 | _checks (density 2.0 | _near 0.375)
 test "dist binomial between whole numbers" =
     binomial 4 0.5 | _checks (density 2.5 | eq 0.0)

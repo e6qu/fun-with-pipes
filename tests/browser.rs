@@ -18,6 +18,7 @@
 #[allow(dead_code)]
 #[path = "support/dist_values.rs"]
 mod dist_values;
+#[allow(dead_code)]
 #[path = "support/special_values.rs"]
 mod special_values;
 
