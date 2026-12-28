@@ -68,11 +68,7 @@ fn judge(case: &Case, found: &[f64; 5]) -> Vec<(&'static str, f64, f64)> {
             errors.push((name, relative(found, exact), 1e-12));
         } else {
             let valid = found.is_finite() && found >= 0.0;
-            errors.push((
-                "tiny results",
-                if valid { 0.0 } else { f64::INFINITY },
-                0.0,
-            ));
+            errors.push(("tiny results", if valid { 0.0 } else { f64::INFINITY }, 0.0));
         }
     }
     // Not in the contract: the logarithm must agree with the density.
@@ -148,9 +144,10 @@ fn distributions_meet_their_limits_identically_in_every_engine() {
                     case.describe()
                 ));
             }
-            let entry = worst
-                .entry((case.distribution, kind))
-                .or_insert((0.0, limit, String::new()));
+            let entry =
+                worst
+                    .entry((case.distribution, kind))
+                    .or_insert((0.0, limit, String::new()));
             if error > entry.0 || !met {
                 *entry = (error, limit, case.describe());
             }

@@ -606,11 +606,27 @@ _student-point = fn degrees -> fn z ->
             let s = 1.0 / r in let t = s * s in (t / (1.0 + t), 1.0 / (1.0 + t))
         False -> let t = z * z / degrees in (1.0 / (1.0 + t), t / (1.0 + t))
 
+# The logarithm of `degrees` times the beta function, for the far tail.
+_ln-student-constant : F64 -> F64
+_ln-student-constant = fn degrees ->
+    special.ln degrees + special.ln-beta (degrees / 2.0) 0.5
+
+# Far out the share beyond `z` is a power of `z`. There `z^2` could overflow.
+_far : F64 -> F64 -> Bool
+_far = fn degrees -> fn z -> z / sqrt degrees > 1.0e100
+
+_ln-far-tail : F64 -> F64 -> F64
+_ln-far-tail = fn degrees -> fn z ->
+    0.0 - degrees * special.ln (z / sqrt degrees) - _ln-student-constant degrees
+
 # The share beyond a positive `z`, on one side.
 _student-tail : F64 -> F64 -> F64
 _student-tail = fn degrees -> fn z ->
-    let (x, y) = _student-point degrees z
-    in 0.5 * (special._beta-shares (degrees / 2.0) 0.5 x y | .0)
+    _far degrees z | match
+        True -> special.exp (_ln-far-tail degrees z)
+        False ->
+            let (x, y) = _student-point degrees z
+            in 0.5 * (special._beta-shares (degrees / 2.0) 0.5 x y | .0)
 
 _student-beyond : F64 -> F64 -> F64
 _student-beyond = fn degrees -> fn z ->
@@ -626,28 +642,36 @@ _ln-student-peak = fn degrees ->
 # The point beyond which lies the share `p` below one half.
 _student-point-beyond : F64 -> F64 -> F64
 _student-point-beyond = fn degrees -> fn p ->
-    let (x, y) = _beta-point (degrees / 2.0) 0.5 (2.0 * p) (2.0 * (0.5 - p))
-    in sqrt degrees * sqrt (y / x)
+    let far = 0.0 - (special.ln p + _ln-student-constant degrees) / degrees
+    in far > 231.0 | match
+        True -> special.exp (far + 0.5 * special.ln degrees)
+        False ->
+            let (x, y) = _beta-point (degrees / 2.0) 0.5 (2.0 * p) (2.0 * (0.5 - p))
+            in sqrt degrees * sqrt (y / x)
 
 impl Distribution[StudentT] =
     density = fn value -> fn { degrees, center, scale } ->
         let z = abs ((value - center) / scale)
-        in let (x, y) = _student-point degrees z
-        in y > 1.0e-290 | and (x > 0.0) | match
-            True ->
-                special._beta-factor (degrees / 2.0) 0.5 (special._split x y) / z / scale
-            False -> y <= 1.0e-290 | match
-                True -> special.exp (_ln-student-peak degrees) / scale
-                False -> _unless-nan 0.0 z
+        in _far degrees z | match
+            True -> degrees * _student-tail degrees z / z / scale
+            False ->
+                let (x, y) = _student-point degrees z
+                in y > 1.0e-290 | match
+                    True ->
+                        special._beta-factor (degrees / 2.0) 0.5 (special._split x y) / z / scale
+                    False ->
+                        _unless-nan (special.exp (_ln-student-peak degrees) / scale) z
     ln-density = fn value -> fn { degrees, center, scale } ->
         let z = abs ((value - center) / scale)
-        in let (x, y) = _student-point degrees z
-        in y > 1.0e-290 | and (x > 0.0) | match
+        in _far degrees z | match
             True ->
-                (special._ln-beta-factor (degrees / 2.0) 0.5 (special._split x y) - special.ln z - special.ln scale)
-            False -> y <= 1.0e-290 | match
-                True -> _ln-student-peak degrees - special.ln scale
-                False -> _unless-nan (0.0 - _infinity) z
+                (special.ln degrees + _ln-far-tail degrees z - special.ln z - special.ln scale)
+            False ->
+                let (x, y) = _student-point degrees z
+                in y > 1.0e-290 | match
+                    True ->
+                        (special._ln-beta-factor (degrees / 2.0) 0.5 (special._split x y) - special.ln z - special.ln scale)
+                    False -> _unless-nan (_ln-student-peak degrees - special.ln scale) z
     cumulative = fn x -> fn { degrees, center, scale } ->
         _student-beyond degrees ((center - x) / scale)
     upper-tail = fn x -> fn { degrees, center, scale } ->
@@ -1284,6 +1308,11 @@ test "dist chi-squared median" =
 test "dist cauchy" = cauchy 0.0 1.0 | _checks (cumulative 1.0 | _near 0.75)
 test "dist student-t with two degrees" =
     student-t 2.0 | _checks (density 0.0 | _near 0.3535533905932738)
+test "dist cauchy far out" =
+    cauchy 0.0 1.0
+    | _checks (cumulative -1.0e200 | (fn p -> abs (p / 3.183098861837907e-201 - 1.0) < 1.0e-12))
+test "dist cauchy at infinity" =
+    cauchy 0.0 1.0 | _checks (fn d -> (density _infinity d, upper-tail _infinity d) == (0.0, 0.0))
 test "dist binomial" = binomial 4 0.5 | _checks (density 2.0 | _near 0.375)
 test "dist binomial between whole numbers" =
     binomial 4 0.5 | _checks (density 2.5 | eq 0.0)

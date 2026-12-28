@@ -16,7 +16,11 @@ draws = fn draw -> fn state ->
             False -> Stop values
             True ->
                 let (x, after) = draw before
-                in Again (i + 1, array.set i x values | option.unwrap-or (array.make 0 0.0), after))
+                in Again (
+                    i + 1,
+                    array.set i x values | option.unwrap-or (array.make 0 0.0),
+                    after,
+                ))
 
 # The greatest distance between the samples and the cumulative distribution
 # (Kolmogorov and Smirnov), times the square root of their number.
@@ -29,7 +33,10 @@ distance = fn d -> fn draw -> fn state ->
         | array.fold
             (fn (i, worst) -> fn x ->
                 let share = dist.cumulative x d
-                in (i + 1.0, worst | max ((i + 1.0) / n - share) | max (share - i / n)))
+                in (
+                    i + 1.0,
+                    worst | max ((i + 1.0) / n - share) | max (share - i / n),
+                ))
             (0.0, 0.0)
         | .1
         | mul (sqrt n)
@@ -45,7 +52,12 @@ tally = fn bins -> fn draw -> fn state ->
                 let (x, after) = draw before
                 in let bin = x | float.to-int | option.unwrap-or bins | min bins
                 in let seen = counts | array.get bin | option.unwrap-or -1.0
-                in Again (i + 1, array.set bin (seen + 1.0) counts | option.unwrap-or (array.make 0 0.0), after))
+                in Again (
+                    i + 1,
+                    array.set bin (seen + 1.0) counts
+                    | option.unwrap-or (array.make 0 0.0),
+                    after,
+                ))
 
 # Pearson's test on the values with an expected count of at least 10; the
 # others share one place. The result is the chance of counts at least as far
@@ -94,14 +106,17 @@ line = fn seed -> fn name -> fn value ->
     (seed, name, value) | format "{} {} {}" | echo
 
 continuous : U64 -> String -> Option[d] -> () ! {IO} where dist.Distribution[d], Dup[d]
-continuous = fn seed -> fn name -> match
-    None -> prim.trap "invalid parameters"
-    Some d -> prng.seed seed | distance d (dist.sample d) | line seed name
+continuous = fn seed -> fn name ->
+    match
+        None -> prim.trap "invalid parameters"
+        Some d -> prng.seed seed | distance d (dist.sample d) | line seed name
 
 counted : U64 -> String -> I64 -> Option[d] -> () ! {IO} where dist.Distribution[d], Dup[d]
-counted = fn seed -> fn name -> fn bins -> match
-    None -> prim.trap "invalid parameters"
-    Some d -> prng.seed seed | agreement bins d (dist.sample d) | line seed name
+counted = fn seed -> fn name -> fn bins ->
+    match
+        None -> prim.trap "invalid parameters"
+        Some d ->
+            prng.seed seed | agreement bins d (dist.sample d) | line seed name
 
 # Four uniform numbers added up look normal, but have lighter tails.
 nearly-normal : Draw
@@ -109,8 +124,7 @@ nearly-normal = fn state ->
     range 0 4
     | fold
         (fn (sum, before) -> fn _ ->
-            let (u, after) = prng.f64 before
-            in (sum + u, after))
+            let (u, after) = prng.f64 before in (sum + u, after))
         (0.0, state)
     | first (sub 2.0 | mul 1.7320508075688772)
 
@@ -118,65 +132,80 @@ nearly-normal = fn state ->
 nearly-poisson : Draw
 nearly-poisson = fn state ->
     let (u, after) = prng.open-f64 state
-    in let z = dist.normal 0.0 1.0 | option.map (dist.quantile u) | option.unwrap-or 0.0
+    in let z =
+        dist.normal 0.0 1.0
+        | option.map (dist.quantile u)
+        | option.unwrap-or 0.0
     in (30.0 + sqrt 30.0 * z + 0.5 | floor | max 0.0, after)
 
 report : U64 -> () ! {IO}
-report = fn seed -> [
-    dist.uniform 0.0 1.0 | continuous seed "uniform-unit",
-    dist.uniform -5.0 3.0 | continuous seed "uniform-negative",
-    dist.uniform 1000.0 1000.5 | continuous seed "uniform-narrow",
-    dist.normal 0.0 1.0 | continuous seed "normal-standard",
-    dist.normal -3.0 0.01 | continuous seed "normal-narrow",
-    dist.normal 100.0 15.0 | continuous seed "normal-wide",
-    dist.log-normal 0.0 1.0 | continuous seed "log-normal-standard",
-    dist.log-normal 2.0 0.1 | continuous seed "log-normal-narrow",
-    dist.log-normal -1.0 3.0 | continuous seed "log-normal-wide",
-    dist.exponential 1.0 | continuous seed "exponential-1",
-    dist.exponential 0.01 | continuous seed "exponential-slow",
-    dist.exponential 250.0 | continuous seed "exponential-fast",
-    dist.gamma 0.1 1.0 | continuous seed "gamma-small",
-    dist.gamma 2.5 3.0 | continuous seed "gamma-middle",
-    dist.gamma 200.0 0.5 | continuous seed "gamma-large",
-    dist.chi-squared 1.0 | continuous seed "chi-squared-1",
-    dist.chi-squared 5.0 | continuous seed "chi-squared-5",
-    dist.chi-squared 100.0 | continuous seed "chi-squared-100",
-    dist.beta 0.1 0.2 | continuous seed "beta-ends",
-    dist.beta 2.0 5.0 | continuous seed "beta-middle",
-    dist.beta 300.0 100.0 | continuous seed "beta-narrow",
-    dist.student-t 0.5 | continuous seed "student-t-heavy",
-    dist.student-t 3.0 | continuous seed "student-t-3",
-    dist.student-t 50.0 | continuous seed "student-t-50",
-    dist.cauchy 0.0 1.0 | continuous seed "cauchy-standard",
-    dist.cauchy 10.0 0.1 | continuous seed "cauchy-narrow",
-    dist.cauchy -2.0 50.0 | continuous seed "cauchy-wide",
-    dist.weibull 0.5 1.0 | continuous seed "weibull-early",
-    dist.weibull 1.5 10.0 | continuous seed "weibull-middle",
-    dist.weibull 20.0 2.0 | continuous seed "weibull-late",
-    dist.bernoulli 0.5 | counted seed "bernoulli-half" 2,
-    dist.bernoulli 0.01 | counted seed "bernoulli-rare" 2,
-    dist.bernoulli 0.9 | counted seed "bernoulli-common" 2,
-    dist.binomial 10 0.3 | counted seed "binomial-small" 11,
-    dist.binomial 100 0.4 | counted seed "binomial-middle" 101,
-    dist.binomial 1000 0.97 | counted seed "binomial-large" 1001,
-    dist.geometric 0.5 | counted seed "geometric-half" 100,
-    dist.geometric 0.05 | counted seed "geometric-rare" 1000,
-    dist.geometric 0.95 | counted seed "geometric-common" 100,
-    dist.negative-binomial 0.5 0.2 | counted seed "negative-binomial-small" 1000,
-    dist.negative-binomial 5.0 0.5 | counted seed "negative-binomial-middle" 1000,
-    dist.negative-binomial 50.0 0.3 | counted seed "negative-binomial-large" 1000,
-    dist.poisson 0.3 | counted seed "poisson-small" 100,
-    dist.poisson 12.0 | counted seed "poisson-middle" 100,
-    dist.poisson 400.0 | counted seed "poisson-large" 1000,
-    dist.categorical [1.0, 2.0, 3.0] | counted seed "categorical-3" 3,
-    dist.categorical [0.0, 5.0, 0.0, 1.0] | counted seed "categorical-gaps" 4,
-    dist.categorical (range 1 51 | map (int.to-float | div 7.0)) | counted seed "categorical-50" 50,
-    dist.normal 0.0 1.0
-    | option.map (fn d -> prng.seed seed | distance d nearly-normal | line seed "biased-normal")
-    | option.unwrap-or (),
-    dist.poisson 30.0
-    | option.map (fn d -> prng.seed seed | agreement 200 d nearly-poisson | line seed "biased-poisson")
-    | option.unwrap-or (),
-] | ignore
+report = fn seed ->
+    [
+        dist.uniform 0.0 1.0 | continuous seed "uniform-unit",
+        dist.uniform -5.0 3.0 | continuous seed "uniform-negative",
+        dist.uniform 1000.0 1000.5 | continuous seed "uniform-narrow",
+        dist.normal 0.0 1.0 | continuous seed "normal-standard",
+        dist.normal -3.0 0.01 | continuous seed "normal-narrow",
+        dist.normal 100.0 15.0 | continuous seed "normal-wide",
+        dist.log-normal 0.0 1.0 | continuous seed "log-normal-standard",
+        dist.log-normal 2.0 0.1 | continuous seed "log-normal-narrow",
+        dist.log-normal -1.0 3.0 | continuous seed "log-normal-wide",
+        dist.exponential 1.0 | continuous seed "exponential-1",
+        dist.exponential 0.01 | continuous seed "exponential-slow",
+        dist.exponential 250.0 | continuous seed "exponential-fast",
+        dist.gamma 0.1 1.0 | continuous seed "gamma-small",
+        dist.gamma 2.5 3.0 | continuous seed "gamma-middle",
+        dist.gamma 200.0 0.5 | continuous seed "gamma-large",
+        dist.chi-squared 1.0 | continuous seed "chi-squared-1",
+        dist.chi-squared 5.0 | continuous seed "chi-squared-5",
+        dist.chi-squared 100.0 | continuous seed "chi-squared-100",
+        dist.beta 0.1 0.2 | continuous seed "beta-ends",
+        dist.beta 2.0 5.0 | continuous seed "beta-middle",
+        dist.beta 300.0 100.0 | continuous seed "beta-narrow",
+        dist.student-t 0.5 | continuous seed "student-t-heavy",
+        dist.student-t 3.0 | continuous seed "student-t-3",
+        dist.student-t 50.0 | continuous seed "student-t-50",
+        dist.cauchy 0.0 1.0 | continuous seed "cauchy-standard",
+        dist.cauchy 10.0 0.1 | continuous seed "cauchy-narrow",
+        dist.cauchy -2.0 50.0 | continuous seed "cauchy-wide",
+        dist.weibull 0.5 1.0 | continuous seed "weibull-early",
+        dist.weibull 1.5 10.0 | continuous seed "weibull-middle",
+        dist.weibull 20.0 2.0 | continuous seed "weibull-late",
+        dist.bernoulli 0.5 | counted seed "bernoulli-half" 2,
+        dist.bernoulli 0.01 | counted seed "bernoulli-rare" 2,
+        dist.bernoulli 0.9 | counted seed "bernoulli-common" 2,
+        dist.binomial 10 0.3 | counted seed "binomial-small" 11,
+        dist.binomial 100 0.4 | counted seed "binomial-middle" 101,
+        dist.binomial 1000 0.97 | counted seed "binomial-large" 1001,
+        dist.geometric 0.5 | counted seed "geometric-half" 100,
+        dist.geometric 0.05 | counted seed "geometric-rare" 1000,
+        dist.geometric 0.95 | counted seed "geometric-common" 100,
+        dist.negative-binomial 0.5 0.2
+        | counted seed "negative-binomial-small" 1000,
+        dist.negative-binomial 5.0 0.5
+        | counted seed "negative-binomial-middle" 1000,
+        dist.negative-binomial 50.0 0.3
+        | counted seed "negative-binomial-large" 1000,
+        dist.poisson 0.3 | counted seed "poisson-small" 100,
+        dist.poisson 12.0 | counted seed "poisson-middle" 100,
+        dist.poisson 400.0 | counted seed "poisson-large" 1000,
+        dist.categorical [1.0, 2.0, 3.0] | counted seed "categorical-3" 3,
+        dist.categorical [0.0, 5.0, 0.0, 1.0]
+        | counted seed "categorical-gaps" 4,
+        dist.categorical (range 1 51 | map (int.to-float | div 7.0))
+        | counted seed "categorical-50" 50,
+        dist.normal 0.0 1.0
+        | option.map (fn d ->
+            prng.seed seed
+            | distance d nearly-normal
+            | line seed "biased-normal")
+        | option.unwrap-or (),
+        dist.poisson 30.0
+        | option.map (fn d ->
+            prng.seed seed
+            | agreement 200 d nearly-poisson
+            | line seed "biased-poisson")
+        | option.unwrap-or (),
+    ] | ignore
 
 main = [20261227, 9] | each report

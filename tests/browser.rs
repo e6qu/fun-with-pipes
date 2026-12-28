@@ -16,6 +16,8 @@
 //! is built once per run of this test binary, into target/wasm-fwp.
 
 #[allow(dead_code)]
+#[path = "support/dist_values.rs"]
+mod dist_values;
 #[path = "support/special_values.rs"]
 mod special_values;
 
@@ -236,23 +238,44 @@ fn golden_programs_under_the_playground_wasi() {
     run_goldens(Host::Playground(512));
 }
 
+/// The output of a fixture that must give native results in WebAssembly.
+fn fixture_output(w: &Path, host: Host, fixture: &str, input: &str) -> String {
+    let r = wasm(
+        w,
+        host,
+        &root().join("tests/fixtures"),
+        &["run", fixture],
+        input.as_bytes(),
+    );
+    assert_eq!((r.stderr.as_str(), r.code), ("", 0));
+    r.stdout
+}
+
 #[test]
 fn special_functions_agree_with_native_programs() {
     let Some(w) = fwp_wasm() else { return };
     let cases = special_values::cases();
+    let input = special_values::input(&cases);
     for host in [Host::NodeWasi, Host::Playground(512)] {
-        let r = wasm(
-            w,
-            host,
-            &root().join("tests/fixtures"),
-            &["run", "special_values.fwp"],
-            special_values::input(&cases).as_bytes(),
-        );
-        assert_eq!((r.stderr.as_str(), r.code), ("", 0));
-        let results = special_values::results(&r.stdout);
+        let output = fixture_output(w, host, "special_values.fwp", &input);
+        let results = special_values::results(&output);
         assert_eq!(results.len(), cases.len());
         let found = special_values::fingerprint(&results);
         assert_eq!(found, special_values::FINGERPRINT, "{found:016x}");
+    }
+}
+
+#[test]
+fn distributions_agree_with_native_programs() {
+    let Some(w) = fwp_wasm() else { return };
+    let cases = dist_values::cases();
+    let input = dist_values::input(&cases);
+    for host in [Host::NodeWasi, Host::Playground(512)] {
+        let output = fixture_output(w, host, "dist_values.fwp", &input);
+        let results = dist_values::results(&output);
+        assert_eq!(results.len(), cases.len());
+        let found = dist_values::fingerprint(&results);
+        assert_eq!(found, dist_values::FINGERPRINT, "{found:016x}");
     }
 }
 

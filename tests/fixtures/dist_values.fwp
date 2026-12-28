@@ -9,15 +9,16 @@ number = parse-int | match
     None -> prim.trap "not a number"
 
 results : F64 -> F64 -> Option[d] -> List[F64] where dist.Distribution[d]
-results = fn x -> fn p -> match
-    None -> prim.trap "invalid parameters"
-    Some d -> [
-        dist.density x d,
-        dist.ln-density x d,
-        dist.cumulative x d,
-        dist.upper-tail x d,
-        dist.quantile p d,
-    ]
+results = fn x -> fn p ->
+    match
+        None -> prim.trap "invalid parameters"
+        Some d -> [
+            dist.density x d,
+            dist.ln-density x d,
+            dist.cumulative x d,
+            dist.upper-tail x d,
+            dist.quantile p d,
+        ]
 
 whole : F64 -> I64
 whole = float.to-int | option.unwrap-or -1
@@ -48,4 +49,7 @@ answer = words | match
         evaluate name (number a) (number b) (number x) (number p)
     _ -> prim.trap "expected five words"
 
-main = () | read-lines | each (answer | map (f64.to-bits | show) | join " " | print)
+main =
+    ()
+    | read-lines
+    | each (answer | map (f64.to-bits | show) | join " " | print)

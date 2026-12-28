@@ -539,11 +539,13 @@ def whole_quantile(name, a, b, p):
             else:
                 least = middle
         value = high
+    # The smaller share decides, so compare that one with its request.
+    share, low = tail(p)
     clear = True
     for k in (value - 1, value):
-        if k >= 0 and not (name == "binomial" and k == a):
-            _, below, above = WHOLE[name](a, b, mpf(k))
-            if abs(below / p - 1) < 1e-12 or abs(above / (1 - p) - 1) < 1e-12:
+        if k >= 0:
+            reached = WHOLE[name](a, b, mpf(k))[1 if low else 2]
+            if abs(reached / share - 1) < 1e-12:
                 clear = False
     return mpf(value), clear
 
