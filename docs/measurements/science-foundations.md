@@ -181,6 +181,12 @@ four maintained applications:
 
 Also report, without a limit, the added front-end time for importing each module.
 
+PR A2 changes generated code for all programs on purpose, so byte identity cannot
+apply to it. This rule was added on 2026-12-28, before its measurement: against
+main `bcce8c2e`, the same applications keep the 2% time and 5% memory limits, each
+compiler must still print the same C as its identical copy, and changes in C size
+are reported.
+
 **Peers.** C, Rust, Swift and Go programs implement the same algorithms and must
 print the same bits. These are the first Go peers. Four workloads:
 

@@ -30,13 +30,16 @@ pub(super) fn observable(prog: &Program, t: &MT) -> bool {
         || crate::resource::contains_channel(&prog.shapes, t)
 }
 
+/// A loop, its step and the width of each result field that is a record.
+type LoopKey = (FuncId, FuncId, Vec<Option<u32>>);
+
 /// Loops made for flat results, over every function of one round.
 #[derive(Default)]
 struct Loops {
     made: Vec<Func>,
     shapes: Vec<(MT, TypeShape)>,
-    /// By loop, step and layout: the new loop and step.
-    known: HashMap<(FuncId, FuncId, Vec<Option<u32>>), (FuncId, FuncId)>,
+    /// The new loop and step for each one already split.
+    known: HashMap<LoopKey, (FuncId, FuncId)>,
 }
 
 struct Split<'a> {
@@ -260,9 +263,7 @@ impl Split<'_> {
     /// `e`, a value of type `whole`, whose results become records of type `flat`.
     fn flatten(&mut self, e: Expr, parts: &[Part], whole: &MT, flat: &MT) -> Expr {
         match e {
-            Expr::Let(l, v, b) => {
-                Expr::Let(l, v, Box::new(self.flatten(*b, parts, whole, flat)))
-            }
+            Expr::Let(l, v, b) => Expr::Let(l, v, Box::new(self.flatten(*b, parts, whole, flat))),
             Expr::Trace(span, b) => {
                 Expr::Trace(span, Box::new(self.flatten(*b, parts, whole, flat)))
             }
@@ -303,7 +304,11 @@ impl Split<'_> {
         parts: &[Part],
         flat: &MT,
     ) -> (FuncId, FuncId) {
-        let key = (prim, step, parts.iter().map(|p| p.width).collect::<Vec<_>>());
+        let key = (
+            prim,
+            step,
+            parts.iter().map(|p| p.width).collect::<Vec<_>>(),
+        );
         if let Some(known) = self.loops.known.get(&key) {
             return *known;
         }
@@ -474,7 +479,7 @@ pub fn split(prog: &mut Program) {
 /// Split the functions from `first` on. Those made by an earlier round need
 /// their rebuilt records removed even when nothing else is split.
 fn round(prog: &mut Program, first: usize) {
-    let mut done = Vec::new();
+    let mut found = Vec::new();
     let mut loops = Loops::default();
     let program: &Program = prog;
     for (id, f) in program.funcs.iter().enumerate().skip(first) {
@@ -497,13 +502,20 @@ fn round(prog: &mut Program, first: usize) {
         let step = f.arity == 1
             && record_fields(&program.shapes, &f.locals[0]).is_some()
             && matches!(f.ty.params(1).1, MT::Con(name, _) if name == "std::Step");
-        let mut body = split.expr(body.clone());
-        let Split {
-            locals, changed, ..
-        } = split;
-        if !changed && !step {
-            continue;
+        let body = split.expr(body.clone());
+        if split.changed || step {
+            found.push((id, body, split.locals, split.changed, step));
         }
+    }
+    // The new bodies call the new loops, so add those before simplifying.
+    let Loops { made, shapes, .. } = loops;
+    prog.funcs.extend(made);
+    for (ty, shape) in shapes {
+        prog.shapes.entry(ty).or_insert(shape);
+    }
+    let program: &Program = prog;
+    let mut done = Vec::new();
+    for (id, mut body, locals, changed, step) in found {
         // Remove the rebuilt records that are only read by field. No budget:
         // this must not inline or duplicate anything else.
         let mut o = Opt {
@@ -529,11 +541,6 @@ fn round(prog: &mut Program, first: usize) {
     for (id, body, locals) in done {
         prog.funcs[id].body = Body::Expr(body);
         prog.funcs[id].locals = locals;
-    }
-    let Loops { made, shapes, .. } = loops;
-    prog.funcs.extend(made);
-    for (ty, shape) in shapes {
-        prog.shapes.entry(ty).or_insert(shape);
     }
 }
 

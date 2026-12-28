@@ -734,7 +734,10 @@ impl Gen<'_> {
         loop_shape(f)??;
         let shapes = &self.prog.shapes;
         let nested = |t: &MT| record_fields(shapes, t).is_some_and(|fs| !fs.is_empty());
-        if record_fields(shapes, &f.locals[0])?.iter().any(|(_, t)| nested(t)) {
+        if record_fields(shapes, &f.locals[0])?
+            .iter()
+            .any(|(_, t)| nested(t))
+        {
             return None;
         }
         let MT::Con(name, types) = f.ty.params(1).1 else {
@@ -777,8 +780,11 @@ impl Gen<'_> {
             return None;
         }
         let n = self.loop_result(*step)?;
-        (loop_shape(&self.prog.funcs[*step]) == Some(Some(state.len())))
-            .then_some((*step, state.len(), n))
+        (loop_shape(&self.prog.funcs[*step]) == Some(Some(state.len()))).then_some((
+            *step,
+            state.len(),
+            n,
+        ))
     }
 
     /// The number of fields of a record `e` gives without being built:

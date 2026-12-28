@@ -16,7 +16,7 @@ from process_wait import run_capture
 
 
 def comparison(samples, name, contract):
-    assert contract in ('compiler-types', 'nested-resources', 'service-dispatch', 'science-foundations')
+    assert contract in ('compiler-types', 'nested-resources', 'service-dispatch', 'science-foundations', 'loop-storage')
     roles = ('reference', 'reference-copy', 'candidate', 'candidate-copy')
     assert len(samples) == 36 and {row['role'] for row in samples} == set(roles)
     for role in roles:
@@ -40,7 +40,7 @@ def main():
     parser.add_argument('--reference', type=Path, required=True)
     parser.add_argument('--candidate', type=Path, required=True)
     parser.add_argument('--reference-source', required=True)
-    parser.add_argument('--contract', choices=('compiler-types', 'nested-resources', 'service-dispatch', 'science-foundations'), required=True)
+    parser.add_argument('--contract', choices=('compiler-types', 'nested-resources', 'service-dispatch', 'science-foundations', 'loop-storage'), required=True)
     parser.add_argument('--phase', choices=('check', 'measure'), required=True)
     parser.add_argument('--session', type=int, choices=(0, 1, 2), required=True)
     parser.add_argument('--time', type=Path, required=True)
