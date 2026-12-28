@@ -11,16 +11,18 @@ special functions and distributions.
 
 | Check | Run | Result |
 |---|---|---|
-| Unit, golden, library, tools, ownership and loop tests | 52243862239 at `a838a3fe` | pass on Linux ARM64/AMD64 |
-| Storage of PRNG loops | 52243862239 | met: 0, 8 and 8 bytes per element, results included |
-| Fixed-seed statistics and biased controls | 52243862239 | pass; output identical to PR A's |
-| Compile cost against `bcce8c2e` | 52245420251 at `a838a3fe` | running |
+| Unit, golden, library, tools, ownership and loop tests | 52246831263 at `8ed7431c` | pass on Linux ARM64/AMD64 |
+| Storage of PRNG loops | 52246831263 | met: 0, 8 and 8 bytes per element, results included |
+| Fixed-seed statistics and biased controls | 52246831263 | pass; output identical to PR A's |
+| Compile cost against `bcce8c2e` | 52246835214 at `8ed7431c` | [met](measurements/loop-storage-compile-cost-2026-12-28/README.md); `a838a3fe` missed it |
 
-Two failures were repaired on the way. At `3b332df4` a cancellation test ran until
+Three failures were repaired on the way. At `3b332df4` a cancellation test ran until
 its 45-minute limit: it did not recognize the owner of a loop with captured
 values, so it never cancelled that loop. It now checks that owner, and stops at
 once if it recognizes none. At `5fdd4ad1` the compiler crashed because it
-simplified calls to new loops before adding those loops to the program.
+simplified calls to new loops before adding those loops to the program. At
+`a838a3fe` compiling HTTP took 2.3–2.5% longer in three of four sessions; the new
+passes now skip functions they cannot change.
 
 ## Delivered: seeded PRNGs (#291)
 

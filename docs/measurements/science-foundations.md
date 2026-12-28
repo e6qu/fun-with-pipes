@@ -212,6 +212,8 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
 
 - **Compile cost: met** for all four applications.
   [Four-session report](science-compile-cost-2026-12-28/README.md).
+- **Compile cost of PR A2: met** at `8ed7431c`, after `a838a3fe` missed the time
+  limit for HTTP. [Both comparisons](loop-storage-compile-cost-2026-12-28/README.md).
 - **PRNG statistics: met.** Both seeds pass every `prng` check, and every biased
   control fails, on Linux ARM64 and AMD64 with identical output (`81b35aa2`).
 - **Storage of PRNG loops: met by PR A2**, after PR A missed it. At `81b35aa2`,
