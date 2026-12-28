@@ -25,7 +25,7 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
           git diff --binary > science-generated/generated.patch
           git diff --stat

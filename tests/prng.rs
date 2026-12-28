@@ -132,6 +132,11 @@ fn prng_loops_release_storage_and_do_not_grow() {
                     .arg(root.join(format!("{name}.c"))),
             );
             std::fs::write(root.join(format!("{name}.ir")), emitted.stderr).unwrap();
+            std::fs::write(
+                root.join(format!("{name}-storage.txt")),
+                format!("{report:?}\n"),
+            )
+            .unwrap();
         }
         let limit = 65_536 + SIZE * ceiling;
         if report.allocated > limit || report.live != 0 {
