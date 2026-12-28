@@ -21,7 +21,7 @@
 # FreeBSD's msun (https://github.com/freebsd/freebsd-src, lib/msun/src:
 # e_log.c, e_exp.c, s_erf.c, e_lgamma_r.c), rewritten in fwp and changed: one
 # formula for all of `ln`, a new last step in `erfc`, positive `ln-gamma` only.
-# Their notice:
+# See vendor/msun for the commit and the complete notices. In short:
 #
 # Copyright (C) 1993, 2004 by Sun Microsystems, Inc. All rights reserved.
 # Permission to use, copy, modify, and distribute this software is freely
