@@ -211,6 +211,7 @@ impl Specialize<'_> {
                 locals: parameter_types,
                 budget: 600,
                 resource_locals: Vec::new(),
+                exposed: None,
             };
             for _ in 0..ROUNDS {
                 body = lift_bindings(body, &mut optimizer);
@@ -659,6 +660,7 @@ mod tests {
                 ],
                 budget,
                 resource_locals: Vec::new(),
+                exposed: None,
             };
             let result = lift_bindings(expression.clone(), &mut optimizer);
             if budget == 0 || resource {
@@ -691,6 +693,7 @@ mod tests {
             locals: vec![MT::con("std::I64"); 2],
             budget: 600,
             resource_locals: Vec::new(),
+            exposed: None,
         };
         let result = lift_bindings(region.clone(), &mut optimizer);
         assert_eq!(format!("{result:?}"), format!("{region:?}"));
