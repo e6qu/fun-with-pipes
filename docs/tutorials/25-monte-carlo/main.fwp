@@ -1,0 +1,91 @@
+import dist
+import prng
+import stats
+
+# One random point of the unit square: 4 inside the quarter circle, else 0.
+quarter-circle : prng.Prng -> F64
+quarter-circle = fn before ->
+    let (x, middle) = before | prng.f64
+    in let (y, _) = middle | prng.f64
+    in x * x + y * y < 1.0 | match
+        True -> 4.0
+        False -> 0.0
+
+# The results of `count` runs. Each run gets its own child stream.
+simulate : I64 -> (prng.Prng -> F64) -> prng.Prng -> Array[F64]
+simulate = fn count -> fn experiment -> fn state ->
+    array.generate count (fn i ->
+        state
+        | prng.child (i | int.convert | option.unwrap-or 0)
+        | experiment)
+
+# Three decimals are enough to read.
+short : F64 -> F64
+short = mul 1000.0 | round | flip div 1000.0
+
+# The average of the results, and how far off it may be: about 95 of 100 such
+# intervals contain the exact value.
+estimate : Array[F64] -> String
+estimate = fn results ->
+    results | stats.summary | match
+        None -> "no results"
+        Some { count, mean, sd } ->
+            let margin = 1.96 * sd / sqrt (int.to-float count)
+            in [mean, margin] | map (short | show) | join " +- "
+
+# Days for a project of three steps: design, then two parts built at the same
+# time, then testing.
+Project = { design: dist.Gamma, part: dist.LogNormal, testing: dist.Uniform }
+
+project : () -> Option[Project]
+project = fn _ ->
+    dist.gamma 4.0 1.5 | option.and-then (fn design ->
+        dist.log-normal 2.0 0.5 | option.and-then (fn part ->
+            dist.uniform 2.0 5.0 | option.map (fn testing ->
+                Project { design = design, part = part, testing = testing })))
+
+duration : Project -> prng.Prng -> F64
+duration = fn { design, part, testing } -> fn start ->
+    let (design-days, start) = start | dist.sample design
+    in let (first-days, start) = start | dist.sample part
+    in let (second-days, start) = start | dist.sample part
+    in let (testing-days, _) = start | dist.sample testing
+    in design-days + max first-days second-days + testing-days
+
+line : (String, String) -> () ! {IO}
+line = fn (name, value) -> [name, value] | join ": " | print
+
+plan : Project -> () ! {IO}
+plan = fn project ->
+    let days = 2 | prng.seed | simulate 20000 (duration project)
+    in [
+        ("average days", estimate days),
+        ("half of the runs end within", quantile 0.5 days),
+        ("nine of ten runs end within", quantile 0.9 days),
+        ("runs of 0-10, 10-20, 20-30, 30-40, 40-50 days", bars days),
+    ]
+    | each line
+
+quantile : F64 -> Array[F64] -> String
+quantile = fn p ->
+    stats.quantile p | option.map (short | show) | option.unwrap-or "?"
+
+bars : Array[F64] -> String
+bars =
+    stats.histogram 0.0 50.0 5
+    | option.map (.counts | show)
+    | option.unwrap-or "?"
+
+main =
+    [100, 10000, 1000000]
+    | each (fn count ->
+        1
+        | prng.seed
+        | simulate count quarter-circle
+        | estimate
+        | (fn result -> (join " " ["pi from", show count, "points"], result))
+        | line)
+    | project
+    | match
+        None -> "invalid distribution" | print
+        Some project -> plan project

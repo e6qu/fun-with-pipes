@@ -1,0 +1,107 @@
+# Four numeric workloads, compared with C, Rust, Swift and Go by
+# scripts/measure-science-peers.py. The programs science_peer.{c,rs,swift,go}
+# use the same algorithms and print the same bits:
+#
+#     science_peer WORKLOAD SIZE REPEATS
+#
+# prints a checksum of all results and the nanoseconds the repeats took.
+import dist
+import prng
+import stats
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+at : I64 -> Array[F64] -> F64
+at = fn i -> array.get i | option.unwrap-or 0.0
+
+key : I64 -> U64
+key = int.convert | option.unwrap-or 0
+
+# Run a step that updates a state, `repeats` times.
+repeat : I64 -> (I64 -> s -> s) -> s -> s
+repeat = fn repeats -> fn step -> fn state ->
+    (0, state)
+    | loop (fn (i, state) -> i < repeats | match
+        False -> Stop state
+        True -> Again (i + 1, step i state))
+
+# Each repeat fills a new array from its own seed.
+fill : I64 -> I64 -> U64
+fill = fn size -> fn repeats ->
+    0 | repeat repeats (fn i -> fn check ->
+        i
+        | key
+        | prng.seed
+        | prng.f64s size
+        | .0
+        | at (size - 1)
+        | mix check)
+
+# Each repeat adds samples without storing them.
+normal-sum : I64 -> I64 -> U64
+normal-sum = fn size -> fn repeats ->
+    dist.normal 0.0 1.0 | match
+        None -> prim.trap "invalid distribution"
+        Some normal ->
+            0 | repeat repeats (fn i -> fn check ->
+                (0.0, i | key | prng.seed)
+                | repeat size (fn _ -> fn (total, before) ->
+                    let (x, after) = before | dist.sample normal
+                    in (total + x, after))
+                | .0
+                | mix check)
+
+# Each repeat shuffles the same array further, in place.
+shuffle : Array[I64] -> I64 -> U64
+shuffle = fn items -> fn repeats ->
+    (items, prng.seed 7)
+    | repeat repeats (fn _ -> fn (items, state) -> prng.shuffle items state)
+    | .0
+    | array.fold (fn check -> fn x -> mix check (int.to-float x)) 0
+
+# Each repeat changes one value and summarizes the whole array.
+summary : Array[F64] -> I64 -> U64
+summary = fn xs -> fn repeats ->
+    let size = array.length xs
+    in
+        (xs, 0)
+        | repeat repeats (fn i -> fn (xs, check) ->
+            let xs = array.set (i % size) (int.to-float i) xs | match
+                Some xs -> xs
+                None -> prim.trap "index out of range"
+            in stats.summary xs | match
+                None -> prim.trap "no values"
+                Some { mean, sd, smallest, largest } -> (
+                    xs,
+                    mix (mix (mix (mix check mean) sd) smallest) largest,
+                ))
+        | .1
+
+report : (I64 -> U64) -> I64 -> () ! {IO}
+report = fn work -> fn repeats ->
+    let start = time.monotonic () | duration.nanos
+    in let check = work repeats
+    in let stop = time.monotonic () | duration.nanos
+    in [show check, show (stop - start)] | join " " | print
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+main = () | args | match
+    Cons workload (Cons size (Cons repeats Nil)) ->
+        let size = number size
+        in let repeats = number repeats
+        in workload | match
+            "fill" -> report (fill size) repeats
+            "normal" -> report (normal-sum size) repeats
+            "shuffle" ->
+                let items = array.generate size id
+                in report (shuffle items) repeats
+            "summary" ->
+                let xs = 11 | prng.seed | prng.f64s size | .0
+                in report (summary xs) repeats
+            _ -> prim.trap "unknown workload"
+    _ -> prim.trap "expected a workload, a size and a number of repeats"

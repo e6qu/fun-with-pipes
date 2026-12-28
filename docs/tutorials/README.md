@@ -82,6 +82,7 @@ numerical optimization and queued callbacks through the interactive tools.
 | 22 | [Recursion, loops and shared values](22-recursion-and-sharing/README.md) | Tail calls, bounded iteration and immutable sharing |
 | 23 | [Ownership scopes](23-ownership-scopes/README.md) | Scoped callbacks, workers, cancellation and graph IDs/deletion |
 | 24 | [Subscriptions](24-subscriptions/README.md) | Streaming callbacks, explicit finish/stop, active cancellation and reentry |
+| 25 | [Monte Carlo simulation](25-monte-carlo/README.md) | `prng`, `dist` and `stats`: random experiments, error margins, quantiles, histograms |
 
 Use the [reference](../reference.md) to look up exact syntax and the
 [terminology guide](../terminology.md) for terminology. Lessons introduce concepts before
