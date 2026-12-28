@@ -1,24 +1,38 @@
 # Current work
 
-Updated 2026-12-27. **Active project: science foundations (milestone 9)**, on
-branch `science-foundations` from main `875585be`.
+Updated 2026-12-28. **Active project: science foundations (milestone 9)**, on
+branch `prng-loop-storage` from main `bcce8c2e`.
 
-**Next: pass all final gates for PR A of the
-[frozen contract](measurements/science-foundations.md), then merge it.** PR A
-delivers library modules read only when imported, F64/F32 bit access and
-`lib/prng.fwp`. After it, PR A2 removes the heap storage that PRNG loops still
-use; the [contract records](measurements/science-foundations.md#results-so-far)
-that requirement as not met and names the three compiler limits behind it.
+**Next: pass all final gates for PR A2 of the
+[frozen contract](measurements/science-foundations.md), then merge it.** PR A2
+keeps the values of loops out of the heap, for all programs
+([design](design.md#loop-values-without-heap-records)). After it, PR B adds the
+special functions and distributions.
 
 | Check | Run | Result |
 |---|---|---|
-| Golden values, library tests, inventory | 52195344049 at `82e40eae` | pass on Linux ARM64/AMD64 |
-| Fixed-seed statistics and biased controls | 52195344049 at `82e40eae` | pass; identical output on both |
-| Compile cost, four sessions | 52176866359 at `7229abe3` | [met](measurements/science-compile-cost-2026-12-28/README.md) |
-| Storage of PRNG loops | 52178767935 | **not met**: 96–208 extra bytes per element |
+| Unit, golden, library, tools, ownership and loop tests | 52246831263 at `8ed7431c` | pass on Linux ARM64/AMD64 |
+| Storage of PRNG loops | 52246831263 | met: 0, 8 and 8 bytes per element, results included |
+| Fixed-seed statistics and biased controls | 52246831263 | pass; output identical to PR A's |
+| Compile cost against `bcce8c2e` | 52246835214 at `8ed7431c` | [met](measurements/loop-storage-compile-cost-2026-12-28/README.md); `a838a3fe` missed it |
 
-The Philox4x32-10 rules were checked with a separate Python version: it reproduces
-all three published Random123 vectors, and 20,000 children of one parent differ.
+Three failures were repaired on the way. At `3b332df4` a cancellation test ran until
+its 45-minute limit: it did not recognize the owner of a loop with captured
+values, so it never cancelled that loop. It now checks that owner, and stops at
+once if it recognizes none. At `5fdd4ad1` the compiler crashed because it
+simplified calls to new loops before adding those loops to the program. At
+`a838a3fe` compiling HTTP took 2.3–2.5% longer in three of four sessions; the new
+passes now skip functions they cannot change.
+
+## Delivered: seeded PRNGs (#291)
+
+[PR #291](https://github.com/e6qu/fun-with-pipes/pull/291) squash-merged as
+`bcce8c2e`; tested head `f3effc02` has the same tree. It adds library modules read
+only when imported, F64/F32 bit access and `lib/prng.fwp`. All nine production jobs
+and the documentation audit pass at the tested head and on main (CI run
+52219855270, audit 52219855233). [Compile cost](measurements/science-compile-cost-2026-12-28/README.md)
+is met. The Philox4x32-10 rules were checked with a separate Python version: it
+reproduces all three published Random123 vectors.
 
 ## Delivered: zero-cost foundations (#290)
 

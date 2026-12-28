@@ -13,6 +13,8 @@
 use crate::ir::*;
 use std::collections::HashSet;
 
+pub(crate) mod captures;
+pub(crate) mod nested;
 pub(crate) mod scoped;
 mod stages;
 
@@ -92,6 +94,8 @@ struct Opt<'p> {
     /// Remaining number of IR nodes this function may grow by inlining.
     budget: isize,
     resource_locals: Vec<Local>,
+    /// The one call that `expose_step` replaces by its body at any size.
+    exposed: Option<FuncId>,
 }
 
 impl<'p> Opt<'p> {
@@ -703,10 +707,12 @@ impl<'p> Opt<'p> {
             return Expr::Call(id, args);
         };
         let body_size = size(body);
+        let exposed = self.exposed == Some(id);
         if id == self.current
-            || depth > 8
-            || body_size > INLINE_SIZE
-            || self.budget < body_size as isize
+            || (!exposed
+                && (depth > 8
+                    || body_size > INLINE_SIZE
+                    || self.budget < body_size as isize))
             || calls(body, id)
             || args.len() != callee.arity as usize
             // iterator stages stay calls, so that `iter.to-list` over them
@@ -715,7 +721,11 @@ impl<'p> Opt<'p> {
         {
             return Expr::Call(id, args);
         }
-        self.budget -= body_size as isize;
+        if exposed {
+            self.exposed = None;
+        } else {
+            self.budget -= body_size as isize;
+        }
         let mut body = body.clone();
         let safe = args
             .iter()
@@ -967,6 +977,7 @@ pub fn optimize(prog: &mut Program) {
                 locals: prog.funcs[id].locals.clone(),
                 budget: 600,
                 resource_locals: Vec::new(),
+                exposed: None,
             };
             let mut body = body.clone();
             let mut safe = HashSet::new();
@@ -1001,6 +1012,7 @@ pub(crate) fn simplify(
         locals,
         budget: 600,
         resource_locals: Vec::new(),
+        exposed: None,
     };
     let mut body = body;
     for _ in 0..ROUNDS {
@@ -1243,6 +1255,7 @@ fn rewrite_hofs(
         locals: vec![],
         budget: 0,
         resource_locals: Vec::new(),
+        exposed: None,
     };
     match fexpr {
         Expr::Apply(function, captures) => {
@@ -1311,10 +1324,14 @@ fn rewrite_hofs(
                 locals: ty.params(k + n).0.into_iter().cloned().collect(),
                 budget: 600,
                 resource_locals: Vec::new(),
+                exposed: None,
             };
             let mut body = Expr::Apply(Box::new(renamed), params);
             for _ in 0..ROUNDS {
                 body = o.expr(body, 0);
+            }
+            if sym == "loop" {
+                body = expose_step(body, &mut o);
             }
             let h = base + made.len();
             // Reserve the identity before descending, so a repeated callback
@@ -1348,6 +1365,37 @@ fn rewrite_hofs(
         let body = std::mem::replace(e, Expr::Const(crate::value::Value::unit()));
         *e = Expr::Let(local, Box::new(value), Box::new(body));
     }
+}
+
+/// The function whose call gives the result of `e`, after its bindings.
+fn result_call(e: &Expr) -> Option<FuncId> {
+    match e {
+        Expr::Let(_, _, b) | Expr::Trace(_, b) => result_call(b),
+        Expr::Call(id, _) => Some(*id),
+        _ => None,
+    }
+}
+
+/// A loop step that only calls a larger function hides the `Again` and `Stop`
+/// it returns, so the loop would allocate its state and every step result.
+/// Give the step that function's body. The step is entered from one loop, and
+/// the loop keeps its own safe point per iteration.
+fn expose_step(mut body: Expr, o: &mut Opt<'_>) -> Expr {
+    for _ in 0..ROUNDS {
+        let Some(id) = result_call(&body) else {
+            break;
+        };
+        match o.funcs.get(id).map(|f| &f.body) {
+            Some(Body::Expr(callee)) if size(callee) <= MAX_BODY => {}
+            _ => break,
+        }
+        o.exposed = Some(id);
+        body = o.expr(body, 0);
+        if o.exposed.take().is_some() {
+            break;
+        }
+    }
+    body
 }
 
 /// An expression whose locals `caps[i]` become local `i`.
@@ -1427,6 +1475,7 @@ mod tests {
                     locals: vec![callback.clone()],
                     budget: 600,
                     resource_locals: Vec::new(),
+                    exposed: None,
                 };
                 let callback = if known { Expr::Func(0) } else { Expr::Local(0) };
                 let argument = Expr::Call(2, vec![Expr::Const(crate::value::Value::unit())]);
@@ -1485,6 +1534,7 @@ mod tests {
                     locals: vec![record, integer.clone(), integer.clone()],
                     budget: 600,
                     resource_locals: if anchored { vec![1] } else { vec![] },
+                    exposed: None,
                 };
                 let read = Expr::Field(Box::new(Expr::Local(0)), 0);
                 assert!(
@@ -1582,6 +1632,7 @@ mod tests {
             locals: vec![integer.clone(), unary, integer],
             budget: 600,
             resource_locals: vec![],
+            exposed: None,
         };
         let expression = Expr::Let(
             1,
@@ -1646,6 +1697,7 @@ mod tests {
                 ],
                 budget: 600,
                 resource_locals: vec![],
+                exposed: None,
             };
             let expression = Expr::Let(
                 2,
@@ -1716,6 +1768,7 @@ mod tests {
             locals: vec![integer.clone(), unary, integer],
             budget: 600,
             resource_locals: vec![],
+            exposed: None,
         };
         let expression = Expr::Let(
             1,

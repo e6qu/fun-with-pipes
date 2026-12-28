@@ -125,6 +125,21 @@ fn current_loop_states_release_at_first_and_later_cancellation_ticks() {
         let nested = function_id(&emitted, "nested-step");
         let (step_scope, step_slots) = loop_scope(&emitted, step);
         let (nested_scope, nested_slots) = loop_scope(&emitted, nested);
+        // The captured loop owns the outside String beside its own state.
+        let mut closed = emitted.split("/* loop of loop-fn-closed :").skip(1);
+        let kept = closed
+            .next()
+            .and_then(|text| text.split("} fwp_loop_state").nth(1))
+            .and_then(|text| text.split(';').next())
+            .expect("the captured step has no direct loop");
+        assert!(closed.next().is_none(), "one captured loop is expected");
+        let (kept_scope, _) = loop_scope(&emitted, kept);
+        assert!(
+            emitted.contains(&format!(
+                "typedef struct {{ V v0; V v1; }} fwp_owner_ctx{kept_scope};"
+            )),
+            "a captured loop must own its outside value and its state"
+        );
         let step_read = match step_slots {
             1 => "text=OBJ(((fwp_owner_ctxSCOPE *)fwp_cleanups->arg)->v0)->f[1];",
             2 => "text=((fwp_owner_ctxSCOPE *)fwp_cleanups->arg)->v0;",
@@ -146,11 +161,14 @@ fn current_loop_states_release_at_first_and_later_cancellation_ticks() {
 static fwp_task cancelled_loop;
 static volatile V original_text, state_box, capture, scalar_word, observed_text, observed_other;
 static int wanted_tick, current_tick;
+static long passed_ticks;
 static int dead_string(V v) {
  return *fwp_rc_slot(v)==0;
 }
 static void cancel_at_loop_tick(void) {
     if (!fwp_cur || !fwp_cleanups) return;
+    /* The state counts down from an address: stop if no owner is recognized. */
+    if (++passed_ticks>100000) { fprintf(stderr,"no loop owner recognized\n");_Exit(9); }
     V text=0, other=0;
     if (fwp_cleanups->release==fwp_value_release) {
         fwp_value_owner *owner=fwp_cleanups->arg;
@@ -160,6 +178,10 @@ static void cancel_at_loop_tick(void) {
         READ_RECORD_OWNER
     } else if (fwp_cleanups->release==fwp_owner_releaseNSCOPE) {
         READ_NESTED_OWNER
+    } else if (fwp_cleanups->release==fwp_owner_releaseKEPTID) {
+        fwp_owner_ctxKEPTID *kept=fwp_cleanups->arg;
+        if (kept->v0!=capture) _Exit(10);
+        text=kept->v1;
     } else return;
     if (++current_tick!=wanted_tick) return;
     observed_text=text;observed_other=other;fwp_cur->cancelled=1;fwp_budget=0;
@@ -178,7 +200,7 @@ int main(void) {
         V payload=original_text;
         if (mode==4) { fwp_rc_dup(original_text);payload=fwp_rc_fresh(fwp_data(0,2,(V[]){original_text,original_text})); }
         state_box=fwp_rc_fresh(fwp_data(0,2,(V[]){scalar_word,payload}));
-        wanted_tick=tick;current_tick=0;observed_text=0;observed_other=0;
+        wanted_tick=tick;current_tick=0;passed_ticks=0;observed_text=0;observed_other=0;
         memset(&cancelled_loop,0,sizeof cancelled_loop);fwp_cur=&cancelled_loop;fwp_budget=1000000;
         jmp_buf cancelled_loop_base; cancelled_loop.base = &cancelled_loop_base;
         if (!setjmp(cancelled_loop_base)) {
@@ -208,7 +230,7 @@ int main(void) {
     puts("loop states release at cancellation ticks with aliases and scalar bits intact");
     return 0;
 }
-"#.replace("READ_RECORD_OWNER",step_read).replace("READ_NESTED_OWNER",nested_read).replace("NSCOPE",&nested_scope).replace("SCOPE",&step_scope).replace("NESTED",nested).replace("STEP",step).replace("GENERIC",function_id(&emitted,"generic")).replace("DYNAMIC",function_id(&emitted,"dynamic")).replace("CAPTURED",function_id(&emitted,"captured"));
+"#.replace("READ_RECORD_OWNER",step_read).replace("READ_NESTED_OWNER",nested_read).replace("KEPTID",&kept_scope).replace("NSCOPE",&nested_scope).replace("SCOPE",&step_scope).replace("NESTED",nested).replace("STEP",step).replace("GENERIC",function_id(&emitted,"generic")).replace("DYNAMIC",function_id(&emitted,"dynamic")).replace("CAPTURED",function_id(&emitted,"captured"));
         let runtime = "static void cancel_at_loop_tick(void);\n".to_string()
             + &emitted
                 .replace("FWP_TICK();", "cancel_at_loop_tick(); FWP_TICK();")

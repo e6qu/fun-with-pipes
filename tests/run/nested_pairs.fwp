@@ -1,0 +1,41 @@
+# A pair that holds the next state is split into its fields
+# (src/opt/nested.rs), whichever branch builds it.
+
+advance : (I64, I64) -> (I64, (I64, I64))
+advance = fn (a, b) ->
+    a | rem 2 | eq 0 | match
+        True -> (a + b, (a + 1, b))
+        False -> (a * b, (a + 1, b + 1))
+
+steps : I64 -> (I64, (I64, I64))
+steps = fn n ->
+    (0, 0, (1, 1))
+    | loop (fn (i, total, state) ->
+        i < n | match
+            False -> Stop (total, state)
+            True ->
+                let (value, next) = advance state
+                in Again (i + 1, total + value, next))
+
+# a list inside the inner pair, changed in one branch and kept in the other
+grow : (List[I64], I64) -> (I64, (List[I64], I64))
+grow = fn (items, k) ->
+    k | rem 2 | eq 0 | match
+        True -> (k, (items | append [k], k + 1))
+        False -> (k * 10, (items, k + 1))
+
+grown : I64 -> (I64, (List[I64], I64))
+grown = fn n ->
+    (0, 0, ([], 0))
+    | loop (fn (i, total, state) ->
+        i < n | match
+            False -> Stop (total, state)
+            True ->
+                let (value, next) = grow state
+                in Again (i + 1, total + value, next))
+
+# the inner pair used whole twice stays one shared value
+twice : (I64, I64) -> (I64, (I64, I64), (I64, I64))
+twice = fn state -> let (value, next) = advance state in (value, next, next)
+
+main = [4 | steps | echo, 5 | grown | echo, (3, 2) | twice | echo] | ignore

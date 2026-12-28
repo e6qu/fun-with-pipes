@@ -1,0 +1,3206 @@
+{
+ "comparisons": [
+  {
+   "run": 52245420251,
+   "sessions": [
+    {
+     "source": "a838a3febbb8b369b5a1c9ab27c07266939f84d4",
+     "referenceSource": "bcce8c2eab8f50b1ba12d4d93d3eeb1e8e2e5fe2",
+     "contract": "loop-storage",
+     "session": 1,
+     "architecture": "aarch64",
+     "cpu": [
+      "Neoverse-N2"
+     ],
+     "rounds": 8,
+     "rustVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+     "ccVersion": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+     "cases": {
+      "words": {
+       "medianEmitNs": {
+        "reference": 230006350.0,
+        "reference-copy": 229736917.0,
+        "candidate": 230651130.5,
+        "candidate-copy": 230485396.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9988285845151667,
+        "candidate": 0.9992814516033772
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0028033160823604,
+       "peakRssKiB": {
+        "reference": 42092,
+        "candidate": 42332
+       },
+       "peakRssRatio": 1.0057017960657608,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 669303,
+        "candidate": 670203
+       }
+      },
+      "numerical": {
+       "medianEmitNs": {
+        "reference": 529151395.5,
+        "reference-copy": 529886202.5,
+        "candidate": 534140869.0,
+        "candidate-copy": 535301089.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0013886517285013,
+        "candidate": 1.0021721245598978
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0094291984154844,
+       "peakRssKiB": {
+        "reference": 66804,
+        "candidate": 67044
+       },
+       "peakRssRatio": 1.003592599245554,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 952172,
+        "candidate": 953072
+       }
+      },
+      "callbacks": {
+       "medianEmitNs": {
+        "reference": 245850451.0,
+        "reference-copy": 245001853.5,
+        "candidate": 246382349.0,
+        "candidate-copy": 245492227.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9965483183107929,
+        "candidate": 0.9963872351099307
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0021635022341284,
+       "peakRssKiB": {
+        "reference": 44540,
+        "candidate": 44780
+       },
+       "peakRssRatio": 1.005388414907948,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 724122,
+        "candidate": 725022
+       }
+      },
+      "http": {
+       "medianEmitNs": {
+        "reference": 1085764174.5,
+        "reference-copy": 1085048826.5,
+        "candidate": 1110944030.0,
+        "candidate-copy": 1110902882.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9993411571160659,
+        "candidate": 0.9999629616804367
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0231909065443199,
+       "peakRssKiB": {
+        "reference": 127348,
+        "candidate": 127728
+       },
+       "peakRssRatio": 1.0029839494927286,
+       "acceptance": false,
+       "cBytes": {
+        "reference": 3454285,
+        "candidate": 3455185
+       }
+      },
+      "definitions-16": {
+       "medianEmitNs": {
+        "reference": 226024398.0,
+        "reference-copy": 225401940.5,
+        "candidate": 226308766.5,
+        "candidate-copy": 227180641.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9972460605779382,
+        "candidate": 1.003852588273464
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.001258131876542,
+       "peakRssKiB": {
+        "reference": 41600,
+        "candidate": 41960
+       },
+       "peakRssRatio": 1.0086538461538461,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 656065,
+        "candidate": 656965
+       }
+      },
+      "definitions-64": {
+       "medianEmitNs": {
+        "reference": 231409374.5,
+        "reference-copy": 231586445.5,
+        "candidate": 232896690.5,
+        "candidate-copy": 232509672.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0007651850768042,
+        "candidate": 0.9983382395895403
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0064272072089284,
+       "peakRssKiB": {
+        "reference": 42484,
+        "candidate": 42752
+       },
+       "peakRssRatio": 1.0063082572262498,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 665134,
+        "candidate": 666034
+       }
+      },
+      "definitions-256": {
+       "medianEmitNs": {
+        "reference": 253854170.0,
+        "reference-copy": 253252648.5,
+        "candidate": 255140007.0,
+        "candidate-copy": 255341075.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9976304446761698,
+        "candidate": 1.0007880692736675
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0050652585301239,
+       "peakRssKiB": {
+        "reference": 46568,
+        "candidate": 46824
+       },
+       "peakRssRatio": 1.0054973372272806,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 703298,
+        "candidate": 704198
+       }
+      },
+      "definitions-1024": {
+       "medianEmitNs": {
+        "reference": 363895499.5,
+        "reference-copy": 363099803.5,
+        "candidate": 365491100.5,
+        "candidate-copy": 364726954.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9978133942269325,
+        "candidate": 0.9979092609944411
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0043847780535686,
+       "peakRssKiB": {
+        "reference": 61996,
+        "candidate": 62284
+       },
+       "peakRssRatio": 1.0046454609974838,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1136965,
+        "candidate": 1137865
+       }
+      },
+      "generic-8": {
+       "medianEmitNs": {
+        "reference": 226112650.5,
+        "reference-copy": 226790767.0,
+        "candidate": 228145791.5,
+        "candidate-copy": 229424797.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0029990206142845,
+        "candidate": 1.0056060885085403
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.008991717161796,
+       "peakRssKiB": {
+        "reference": 41584,
+        "candidate": 41860
+       },
+       "peakRssRatio": 1.0066371681415929,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 655168,
+        "candidate": 656068
+       }
+      },
+      "generic-32": {
+       "medianEmitNs": {
+        "reference": 229954128.0,
+        "reference-copy": 230523968.5,
+        "candidate": 231536009.0,
+        "candidate-copy": 230963401.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0024780616245341,
+        "candidate": 0.9975269181563893
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0068791154729781,
+       "peakRssKiB": {
+        "reference": 42480,
+        "candidate": 42776
+       },
+       "peakRssRatio": 1.0069679849340867,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 662315,
+        "candidate": 663215
+       }
+      },
+      "generic-128": {
+       "medianEmitNs": {
+        "reference": 249075326.0,
+        "reference-copy": 249226729.0,
+        "candidate": 250242740.0,
+        "candidate-copy": 249779461.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0006078602904247,
+        "candidate": 0.9981486835542162
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0046869917576662,
+       "peakRssKiB": {
+        "reference": 46196,
+        "candidate": 46452
+       },
+       "peakRssRatio": 1.005541605333795,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 691816,
+        "candidate": 692716
+       }
+      },
+      "generic-512": {
+       "medianEmitNs": {
+        "reference": 345060551.5,
+        "reference-copy": 344467609.0,
+        "candidate": 346095268.0,
+        "candidate-copy": 347064252.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9982816276812216,
+        "candidate": 1.0027997623475164
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0029986519626832,
+       "peakRssKiB": {
+        "reference": 60420,
+        "candidate": 60804
+       },
+       "peakRssRatio": 1.0063555114200595,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1112114,
+        "candidate": 1113014
+       }
+      },
+      "nesting-8": {
+       "medianEmitNs": {
+        "reference": 223707673.5,
+        "reference-copy": 224179518.5,
+        "candidate": 224005051.0,
+        "candidate-copy": 224971181.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.002109203464583,
+        "candidate": 1.0043129853353172
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0013293129169305,
+       "peakRssKiB": {
+        "reference": 41324,
+        "candidate": 41604
+       },
+       "peakRssRatio": 1.006775723550479,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 653223,
+        "candidate": 654123
+       }
+      },
+      "nesting-32": {
+       "medianEmitNs": {
+        "reference": 225838285.0,
+        "reference-copy": 226346112.0,
+        "candidate": 226341480.5,
+        "candidate-copy": 227738485.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.00224863113887,
+        "candidate": 1.0061721099328058
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0022281231014485,
+       "peakRssKiB": {
+        "reference": 41728,
+        "candidate": 42088
+       },
+       "peakRssRatio": 1.008627300613497,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 654850,
+        "candidate": 655750
+       }
+      },
+      "nesting-128": {
+       "medianEmitNs": {
+        "reference": 243231780.5,
+        "reference-copy": 243262577.0,
+        "candidate": 244494844.0,
+        "candidate-copy": 245179910.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0001266137999594,
+        "candidate": 1.0028019670631583
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.005192839099412,
+       "peakRssKiB": {
+        "reference": 45552,
+        "candidate": 45792
+       },
+       "peakRssRatio": 1.0052687038988408,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 661523,
+        "candidate": 662423
+       }
+      },
+      "nesting-512": {
+       "medianEmitNs": {
+        "reference": 395917280.5,
+        "reference-copy": 396278048.5,
+        "candidate": 397180163.0,
+        "candidate-copy": 398153993.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.000911220645748,
+        "candidate": 1.0024518608700002
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0031897635243532,
+       "peakRssKiB": {
+        "reference": 55928,
+        "candidate": 56224
+       },
+       "peakRssRatio": 1.0052925189529396,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 699072,
+        "candidate": 699972
+       }
+      }
+     }
+    },
+    {
+     "source": "a838a3febbb8b369b5a1c9ab27c07266939f84d4",
+     "referenceSource": "bcce8c2eab8f50b1ba12d4d93d3eeb1e8e2e5fe2",
+     "contract": "loop-storage",
+     "session": 2,
+     "architecture": "aarch64",
+     "cpu": [
+      "Neoverse-N2"
+     ],
+     "rounds": 8,
+     "rustVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+     "ccVersion": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+     "cases": {
+      "words": {
+       "medianEmitNs": {
+        "reference": 235100519.0,
+        "reference-copy": 235829723.0,
+        "candidate": 237078020.5,
+        "candidate-copy": 236740093.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0031016690354477,
+        "candidate": 0.9985746148070272
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0084113021460408,
+       "peakRssKiB": {
+        "reference": 42132,
+        "candidate": 42476
+       },
+       "peakRssRatio": 1.0081648153422578,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 669303,
+        "candidate": 670203
+       }
+      },
+      "numerical": {
+       "medianEmitNs": {
+        "reference": 534584683.0,
+        "reference-copy": 534490277.0,
+        "candidate": 539783442.0,
+        "candidate-copy": 538971602.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9998234030958946,
+        "candidate": 0.9984959903605194
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0097248558840584,
+       "peakRssKiB": {
+        "reference": 66804,
+        "candidate": 67060
+       },
+       "peakRssRatio": 1.0038321058619244,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 952172,
+        "candidate": 953072
+       }
+      },
+      "callbacks": {
+       "medianEmitNs": {
+        "reference": 249590416.0,
+        "reference-copy": 250363754.0,
+        "candidate": 251067005.0,
+        "candidate-copy": 250451377.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0030984282665725,
+        "candidate": 0.997547953383998
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0059160484751946,
+       "peakRssKiB": {
+        "reference": 44524,
+        "candidate": 44908
+       },
+       "peakRssRatio": 1.0086245620339591,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 724122,
+        "candidate": 725022
+       }
+      },
+      "http": {
+       "medianEmitNs": {
+        "reference": 1108155317.0,
+        "reference-copy": 1112878931.0,
+        "candidate": 1136327754.5,
+        "candidate-copy": 1134156282.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0042625920099248,
+        "candidate": 0.9980890438595724
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0254228239199072,
+       "peakRssKiB": {
+        "reference": 127344,
+        "candidate": 127624
+       },
+       "peakRssRatio": 1.002198768689534,
+       "acceptance": false,
+       "cBytes": {
+        "reference": 3454285,
+        "candidate": 3455185
+       }
+      },
+      "definitions-16": {
+       "medianEmitNs": {
+        "reference": 233423924.0,
+        "reference-copy": 231673914.5,
+        "candidate": 232434144.0,
+        "candidate-copy": 233722098.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9925028700143007,
+        "candidate": 1.0055411587894763
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9957597319801719,
+       "peakRssKiB": {
+        "reference": 41576,
+        "candidate": 41944
+       },
+       "peakRssRatio": 1.0088512603425053,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 656065,
+        "candidate": 656965
+       }
+      },
+      "definitions-64": {
+       "medianEmitNs": {
+        "reference": 237272557.5,
+        "reference-copy": 237330291.5,
+        "candidate": 238470179.5,
+        "candidate-copy": 237763589.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0002433235457497,
+        "candidate": 0.9970369880146797
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.005047452653685,
+       "peakRssKiB": {
+        "reference": 42612,
+        "candidate": 42852
+       },
+       "peakRssRatio": 1.005632216277105,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 665134,
+        "candidate": 666034
+       }
+      },
+      "definitions-256": {
+       "medianEmitNs": {
+        "reference": 260435220.0,
+        "reference-copy": 260051198.0,
+        "candidate": 260671378.5,
+        "candidate-copy": 262131633.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9985254605732665,
+        "candidate": 1.0056018981002166
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0009067840363526,
+       "peakRssKiB": {
+        "reference": 46584,
+        "candidate": 46824
+       },
+       "peakRssRatio": 1.0051519835136526,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 703298,
+        "candidate": 704198
+       }
+      },
+      "definitions-1024": {
+       "medianEmitNs": {
+        "reference": 373018894.0,
+        "reference-copy": 372813398.0,
+        "candidate": 374043890.5,
+        "candidate-copy": 374186462.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9994491002914185,
+        "candidate": 1.0003811638249442
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.002747840703211,
+       "peakRssKiB": {
+        "reference": 62112,
+        "candidate": 62300
+       },
+       "peakRssRatio": 1.0030267903142709,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1136965,
+        "candidate": 1137865
+       }
+      },
+      "generic-8": {
+       "medianEmitNs": {
+        "reference": 235180136.5,
+        "reference-copy": 235365747.0,
+        "candidate": 236121145.5,
+        "candidate-copy": 236116380.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0007892269422167,
+        "candidate": 0.9999798175636074
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0040012265236524,
+       "peakRssKiB": {
+        "reference": 41580,
+        "candidate": 41824
+       },
+       "peakRssRatio": 1.0058682058682058,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 655168,
+        "candidate": 656068
+       }
+      },
+      "generic-32": {
+       "medianEmitNs": {
+        "reference": 238326152.0,
+        "reference-copy": 237487268.0,
+        "candidate": 239194677.5,
+        "candidate-copy": 238349369.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.996480100933279,
+        "candidate": 0.9964660229532072
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0036442727443524,
+       "peakRssKiB": {
+        "reference": 42500,
+        "candidate": 42720
+       },
+       "peakRssRatio": 1.0051764705882353,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 662315,
+        "candidate": 663215
+       }
+      },
+      "generic-128": {
+       "medianEmitNs": {
+        "reference": 255564125.5,
+        "reference-copy": 256263444.0,
+        "candidate": 257930729.5,
+        "candidate-copy": 258771950.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0027363719326092,
+        "candidate": 1.003261422171878
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0092603138072287,
+       "peakRssKiB": {
+        "reference": 46236,
+        "candidate": 46580
+       },
+       "peakRssRatio": 1.007440089973181,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 691816,
+        "candidate": 692716
+       }
+      },
+      "generic-512": {
+       "medianEmitNs": {
+        "reference": 350672923.0,
+        "reference-copy": 350791201.0,
+        "candidate": 352013054.0,
+        "candidate-copy": 351329119.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0003372886591533,
+        "candidate": 0.9980570748947282
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0038215981677034,
+       "peakRssKiB": {
+        "reference": 60420,
+        "candidate": 60676
+       },
+       "peakRssRatio": 1.004237007613373,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1112114,
+        "candidate": 1113014
+       }
+      },
+      "nesting-8": {
+       "medianEmitNs": {
+        "reference": 232843086.0,
+        "reference-copy": 232416041.0,
+        "candidate": 233044227.0,
+        "candidate-copy": 233203325.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9981659537015413,
+        "candidate": 1.000682696593896
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0008638478533136,
+       "peakRssKiB": {
+        "reference": 41324,
+        "candidate": 41604
+       },
+       "peakRssRatio": 1.006775723550479,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 653223,
+        "candidate": 654123
+       }
+      },
+      "nesting-32": {
+       "medianEmitNs": {
+        "reference": 234419090.0,
+        "reference-copy": 233502557.5,
+        "candidate": 234470115.0,
+        "candidate-copy": 234345558.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9960901968350786,
+        "candidate": 0.9994687723849157
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.000217665719972,
+       "peakRssKiB": {
+        "reference": 41716,
+        "candidate": 41944
+       },
+       "peakRssRatio": 1.0054655288138843,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 654850,
+        "candidate": 655750
+       }
+      },
+      "nesting-128": {
+       "medianEmitNs": {
+        "reference": 263327199.0,
+        "reference-copy": 266945051.0,
+        "candidate": 275465558.5,
+        "candidate-copy": 262088739.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.013738998530114,
+        "candidate": 0.9514392304691696
+       },
+       "timingQualified": false,
+       "candidateRatio": 1.0460961098819115,
+       "peakRssKiB": {
+        "reference": 45592,
+        "candidate": 45808
+       },
+       "peakRssRatio": 1.0047376732760134,
+       "acceptance": false,
+       "cBytes": {
+        "reference": 661523,
+        "candidate": 662423
+       }
+      },
+      "nesting-512": {
+       "medianEmitNs": {
+        "reference": 400734751.5,
+        "reference-copy": 400338322.5,
+        "candidate": 401676587.5,
+        "candidate-copy": 403029710.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9990107446421451,
+        "candidate": 1.0033686865057825
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.002350272833775,
+       "peakRssKiB": {
+        "reference": 55928,
+        "candidate": 56168
+       },
+       "peakRssRatio": 1.0042912315834644,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 699072,
+        "candidate": 699972
+       }
+      }
+     }
+    },
+    {
+     "source": "a838a3febbb8b369b5a1c9ab27c07266939f84d4",
+     "referenceSource": "bcce8c2eab8f50b1ba12d4d93d3eeb1e8e2e5fe2",
+     "contract": "loop-storage",
+     "session": 1,
+     "architecture": "x86_64",
+     "cpu": [
+      "AMD EPYC 9V45 96-Core Processor"
+     ],
+     "rounds": 8,
+     "rustVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+     "ccVersion": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+     "cases": {
+      "words": {
+       "medianEmitNs": {
+        "reference": 176200599.0,
+        "reference-copy": 175917939.0,
+        "candidate": 176131029.5,
+        "candidate-copy": 176200028.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9983958056805471,
+        "candidate": 1.0003917452830196
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9996051687656294,
+       "peakRssKiB": {
+        "reference": 43000,
+        "candidate": 43184
+       },
+       "peakRssRatio": 1.004279069767442,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 669303,
+        "candidate": 670203
+       }
+      },
+      "numerical": {
+       "medianEmitNs": {
+        "reference": 383181503.5,
+        "reference-copy": 387364846.5,
+        "candidate": 390004431.5,
+        "candidate-copy": 389158319.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0109173928328719,
+        "candidate": 0.9978305054208083
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0178059951685534,
+       "peakRssKiB": {
+        "reference": 67644,
+        "candidate": 67892
+       },
+       "peakRssRatio": 1.0036662527349063,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 952172,
+        "candidate": 953072
+       }
+      },
+      "callbacks": {
+       "medianEmitNs": {
+        "reference": 186922760.0,
+        "reference-copy": 185232146.5,
+        "candidate": 185355742.0,
+        "candidate-copy": 187500848.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9909555503032376,
+        "candidate": 1.0115729136678162
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9916167619181313,
+       "peakRssKiB": {
+        "reference": 45504,
+        "candidate": 45584
+       },
+       "peakRssRatio": 1.0017580872011251,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 724122,
+        "candidate": 725022
+       }
+      },
+      "http": {
+       "medianEmitNs": {
+        "reference": 893775632.0,
+        "reference-copy": 894075300.5,
+        "candidate": 897392794.5,
+        "candidate-copy": 901565214.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0003352838109152,
+        "candidate": 1.0046494913103516
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0040470587589259,
+       "peakRssKiB": {
+        "reference": 128640,
+        "candidate": 128728
+       },
+       "peakRssRatio": 1.00068407960199,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 3454285,
+        "candidate": 3455185
+       }
+      },
+      "definitions-16": {
+       "medianEmitNs": {
+        "reference": 177303479.5,
+        "reference-copy": 176287219.0,
+        "candidate": 176246012.5,
+        "candidate-copy": 179536908.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9942682427729795,
+        "candidate": 1.0186721699590224
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9940358361664301,
+       "peakRssKiB": {
+        "reference": 42404,
+        "candidate": 42472
+       },
+       "peakRssRatio": 1.001603622299783,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 656065,
+        "candidate": 656965
+       }
+      },
+      "definitions-64": {
+       "medianEmitNs": {
+        "reference": 180688654.5,
+        "reference-copy": 181223883.0,
+        "candidate": 181122369.5,
+        "candidate-copy": 180177546.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0029621588664828,
+        "candidate": 0.9947835074010557
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0024003444001517,
+       "peakRssKiB": {
+        "reference": 43440,
+        "candidate": 43596
+       },
+       "peakRssRatio": 1.0035911602209944,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 665134,
+        "candidate": 666034
+       }
+      },
+      "definitions-256": {
+       "medianEmitNs": {
+        "reference": 195014522.0,
+        "reference-copy": 195455544.0,
+        "candidate": 191050375.0,
+        "candidate-copy": 194314526.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0022614828653633,
+        "candidate": 1.0170852896781803
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9796725548469667,
+       "peakRssKiB": {
+        "reference": 47412,
+        "candidate": 47512
+       },
+       "peakRssRatio": 1.002109170674091,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 703298,
+        "candidate": 704198
+       }
+      },
+      "definitions-1024": {
+       "medianEmitNs": {
+        "reference": 270173761.0,
+        "reference-copy": 272393396.0,
+        "candidate": 270651390.5,
+        "candidate-copy": 268977743.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0082155831557602,
+        "candidate": 0.9938162242694999
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0017678604252025,
+       "peakRssKiB": {
+        "reference": 62896,
+        "candidate": 62980
+       },
+       "peakRssRatio": 1.0013355380310354,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1136965,
+        "candidate": 1137865
+       }
+      },
+      "generic-8": {
+       "medianEmitNs": {
+        "reference": 174605241.5,
+        "reference-copy": 174609488.5,
+        "candidate": 173517223.0,
+        "candidate-copy": 175362904.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0000243234393396,
+        "candidate": 1.0106368778158696
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9937686950823867,
+       "peakRssKiB": {
+        "reference": 42492,
+        "candidate": 42532
+       },
+       "peakRssRatio": 1.0009413536665726,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 655168,
+        "candidate": 656068
+       }
+      },
+      "generic-32": {
+       "medianEmitNs": {
+        "reference": 175456053.0,
+        "reference-copy": 176474763.0,
+        "candidate": 177537188.5,
+        "candidate-copy": 176782300.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0058060692839135,
+        "candidate": 0.9957479978905941
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0118612921265246,
+       "peakRssKiB": {
+        "reference": 43340,
+        "candidate": 43436
+       },
+       "peakRssRatio": 1.0022150438394093,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 662315,
+        "candidate": 663215
+       }
+      },
+      "generic-128": {
+       "medianEmitNs": {
+        "reference": 192885941.0,
+        "reference-copy": 192108906.5,
+        "candidate": 192038374.0,
+        "candidate-copy": 194303092.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9959715337677203,
+        "candidate": 1.011793049237128
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9956058642967659,
+       "peakRssKiB": {
+        "reference": 47128,
+        "candidate": 47216
+       },
+       "peakRssRatio": 1.0018672551349517,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 691816,
+        "candidate": 692716
+       }
+      },
+      "generic-512": {
+       "medianEmitNs": {
+        "reference": 249988942.0,
+        "reference-copy": 249965191.5,
+        "candidate": 250123118.0,
+        "candidate-copy": 246916150.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9999049937976856,
+        "candidate": 0.9871784422581842
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0005367277405415,
+       "peakRssKiB": {
+        "reference": 61268,
+        "candidate": 61372
+       },
+       "peakRssRatio": 1.0016974603381863,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1112114,
+        "candidate": 1113014
+       }
+      },
+      "nesting-8": {
+       "medianEmitNs": {
+        "reference": 174755737.5,
+        "reference-copy": 174988389.0,
+        "candidate": 175568993.5,
+        "candidate-copy": 173564141.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0013312953458824,
+        "candidate": 0.9885808310452039
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0046536726726927,
+       "peakRssKiB": {
+        "reference": 42144,
+        "candidate": 42296
+       },
+       "peakRssRatio": 1.0036066818526954,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 653223,
+        "candidate": 654123
+       }
+      },
+      "nesting-32": {
+       "medianEmitNs": {
+        "reference": 175631427.5,
+        "reference-copy": 175350726.0,
+        "candidate": 175385791.0,
+        "candidate-copy": 173670649.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9984017581363677,
+        "candidate": 0.9902207471299657
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9986014091925547,
+       "peakRssKiB": {
+        "reference": 42568,
+        "candidate": 42732
+       },
+       "peakRssRatio": 1.0038526592745725,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 654850,
+        "candidate": 655750
+       }
+      },
+      "nesting-128": {
+       "medianEmitNs": {
+        "reference": 191159170.5,
+        "reference-copy": 191306111.5,
+        "candidate": 189633504.5,
+        "candidate-copy": 191978810.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0007686840218843,
+        "candidate": 1.012367571891812
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9920188709963041,
+       "peakRssKiB": {
+        "reference": 46404,
+        "candidate": 46480
+       },
+       "peakRssRatio": 1.001637789845703,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 661523,
+        "candidate": 662423
+       }
+      },
+      "nesting-512": {
+       "medianEmitNs": {
+        "reference": 292032915.0,
+        "reference-copy": 294363129.0,
+        "candidate": 294352893.0,
+        "candidate-copy": 292183660.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0079792854856788,
+        "candidate": 0.9926305021911234
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0079442346421807,
+       "peakRssKiB": {
+        "reference": 56756,
+        "candidate": 56956
+       },
+       "peakRssRatio": 1.003523856508563,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 699072,
+        "candidate": 699972
+       }
+      }
+     }
+    },
+    {
+     "source": "a838a3febbb8b369b5a1c9ab27c07266939f84d4",
+     "referenceSource": "bcce8c2eab8f50b1ba12d4d93d3eeb1e8e2e5fe2",
+     "contract": "loop-storage",
+     "session": 2,
+     "architecture": "x86_64",
+     "cpu": [
+      "INTEL(R) XEON(R) PLATINUM 8573C"
+     ],
+     "rounds": 8,
+     "rustVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+     "ccVersion": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+     "cases": {
+      "words": {
+       "medianEmitNs": {
+        "reference": 262688252.5,
+        "reference-copy": 259618974.0,
+        "candidate": 261404537.5,
+        "candidate-copy": 262956048.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9883158897636658,
+        "candidate": 1.0059352852664234
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9951131617505431,
+       "peakRssKiB": {
+        "reference": 43040,
+        "candidate": 43116
+       },
+       "peakRssRatio": 1.0017657992565057,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 669303,
+        "candidate": 670203
+       }
+      },
+      "numerical": {
+       "medianEmitNs": {
+        "reference": 584274850.5,
+        "reference-copy": 587991847.5,
+        "candidate": 587380754.0,
+        "candidate-copy": 588704002.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.006361726842802,
+        "candidate": 1.002252795126481
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.005315826100237,
+       "peakRssKiB": {
+        "reference": 67684,
+        "candidate": 67596
+       },
+       "peakRssRatio": 0.9986998404349625,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 952172,
+        "candidate": 953072
+       }
+      },
+      "callbacks": {
+       "medianEmitNs": {
+        "reference": 284643467.0,
+        "reference-copy": 282614382.0,
+        "candidate": 284033111.0,
+        "candidate-copy": 280711528.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9928714857875168,
+        "candidate": 0.9883056486326343
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9978557175176622,
+       "peakRssKiB": {
+        "reference": 45468,
+        "candidate": 45608
+       },
+       "peakRssRatio": 1.0030790885897773,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 724122,
+        "candidate": 725022
+       }
+      },
+      "http": {
+       "medianEmitNs": {
+        "reference": 1190312893.0,
+        "reference-copy": 1197027375.5,
+        "candidate": 1220066407.0,
+        "candidate-copy": 1216711169.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.005640939066935,
+        "candidate": 0.9972499546084134
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0249963805105151,
+       "peakRssKiB": {
+        "reference": 128632,
+        "candidate": 128720
+       },
+       "peakRssRatio": 1.0006841221468996,
+       "acceptance": false,
+       "cBytes": {
+        "reference": 3454285,
+        "candidate": 3455185
+       }
+      },
+      "definitions-16": {
+       "medianEmitNs": {
+        "reference": 258799925.0,
+        "reference-copy": 258046746.0,
+        "candidate": 261674980.0,
+        "candidate-copy": 257878690.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9970897248134829,
+        "candidate": 0.9854923462686421
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0111091801900638,
+       "peakRssKiB": {
+        "reference": 42464,
+        "candidate": 42488
+       },
+       "peakRssRatio": 1.000565184626978,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 656065,
+        "candidate": 656965
+       }
+      },
+      "definitions-64": {
+       "medianEmitNs": {
+        "reference": 258160402.5,
+        "reference-copy": 259104313.0,
+        "candidate": 260920310.5,
+        "candidate-copy": 260181387.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0036562946558003,
+        "candidate": 0.9971680108053528
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.010690671277521,
+       "peakRssKiB": {
+        "reference": 43436,
+        "candidate": 43568
+       },
+       "peakRssRatio": 1.003038953863155,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 665134,
+        "candidate": 666034
+       }
+      },
+      "definitions-256": {
+       "medianEmitNs": {
+        "reference": 286531128.5,
+        "reference-copy": 286012241.5,
+        "candidate": 289021390.0,
+        "candidate-copy": 288049845.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9981890728497236,
+        "candidate": 0.9966385031225543
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0086910679235328,
+       "peakRssKiB": {
+        "reference": 47404,
+        "candidate": 47484
+       },
+       "peakRssRatio": 1.0016876212977808,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 703298,
+        "candidate": 704198
+       }
+      },
+      "definitions-1024": {
+       "medianEmitNs": {
+        "reference": 387714398.5,
+        "reference-copy": 390129632.0,
+        "candidate": 394988570.0,
+        "candidate-copy": 395808026.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0062294139947965,
+        "candidate": 1.0020746334507857
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0187616749033375,
+       "peakRssKiB": {
+        "reference": 62880,
+        "candidate": 62988
+       },
+       "peakRssRatio": 1.0017175572519084,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1136965,
+        "candidate": 1137865
+       }
+      },
+      "generic-8": {
+       "medianEmitNs": {
+        "reference": 250357794.0,
+        "reference-copy": 251828093.0,
+        "candidate": 253797964.5,
+        "candidate-copy": 254780687.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0058727910024643,
+        "candidate": 1.0038720661213183
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.013741016187417,
+       "peakRssKiB": {
+        "reference": 42436,
+        "candidate": 42544
+       },
+       "peakRssRatio": 1.002545008954661,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 655168,
+        "candidate": 656068
+       }
+      },
+      "generic-32": {
+       "medianEmitNs": {
+        "reference": 257251725.0,
+        "reference-copy": 256752410.5,
+        "candidate": 265085584.5,
+        "candidate-copy": 261257339.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9980590431414988,
+        "candidate": 0.9855584546129855
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0304521165018428,
+       "peakRssKiB": {
+        "reference": 43340,
+        "candidate": 43364
+       },
+       "peakRssRatio": 1.0005537609598523,
+       "acceptance": false,
+       "cBytes": {
+        "reference": 662315,
+        "candidate": 663215
+       }
+      },
+      "generic-128": {
+       "medianEmitNs": {
+        "reference": 275430346.0,
+        "reference-copy": 277858875.5,
+        "candidate": 278210833.5,
+        "candidate-copy": 278698079.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0088172183467394,
+        "candidate": 1.001751353438938
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.010095065922765,
+       "peakRssKiB": {
+        "reference": 47148,
+        "candidate": 47216
+       },
+       "peakRssRatio": 1.0014422669042164,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 691816,
+        "candidate": 692716
+       }
+      },
+      "generic-512": {
+       "medianEmitNs": {
+        "reference": 366544905.0,
+        "reference-copy": 366725550.5,
+        "candidate": 364391379.0,
+        "candidate-copy": 363956267.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.000492833204161,
+        "candidate": 0.9988059212564412
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9941247962510896,
+       "peakRssKiB": {
+        "reference": 61252,
+        "candidate": 61340
+       },
+       "peakRssRatio": 1.0014366877816234,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1112114,
+        "candidate": 1113014
+       }
+      },
+      "nesting-8": {
+       "medianEmitNs": {
+        "reference": 245440164.0,
+        "reference-copy": 247333388.5,
+        "candidate": 247481323.5,
+        "candidate-copy": 247237367.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0077135887995903,
+        "candidate": 0.9990142427858804
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0083163222625617,
+       "peakRssKiB": {
+        "reference": 42124,
+        "candidate": 42192
+       },
+       "peakRssRatio": 1.001614281644668,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 653223,
+        "candidate": 654123
+       }
+      },
+      "nesting-32": {
+       "medianEmitNs": {
+        "reference": 249591009.5,
+        "reference-copy": 248758172.0,
+        "candidate": 250225309.0,
+        "candidate-copy": 252949096.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9966631911074505,
+        "candidate": 1.010885337741755
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0025413555611264,
+       "peakRssKiB": {
+        "reference": 42628,
+        "candidate": 42548
+       },
+       "peakRssRatio": 0.9981232992399361,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 654850,
+        "candidate": 655750
+       }
+      },
+      "nesting-128": {
+       "medianEmitNs": {
+        "reference": 265309900.5,
+        "reference-copy": 266148404.0,
+        "candidate": 269698846.5,
+        "candidate-copy": 268026385.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0031604681861468,
+        "candidate": 0.9937987832662087
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0165427147337083,
+       "peakRssKiB": {
+        "reference": 46388,
+        "candidate": 46544
+       },
+       "peakRssRatio": 1.0033629386910408,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 661523,
+        "candidate": 662423
+       }
+      },
+      "nesting-512": {
+       "medianEmitNs": {
+        "reference": 433139186.0,
+        "reference-copy": 430610290.0,
+        "candidate": 432233723.5,
+        "candidate-copy": 429645689.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9941614703039129,
+        "candidate": 0.9940124188389479
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.99790953455779,
+       "peakRssKiB": {
+        "reference": 56716,
+        "candidate": 56856
+       },
+       "peakRssRatio": 1.0024684392411312,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 699072,
+        "candidate": 699972
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "run": 52246835214,
+   "sessions": [
+    {
+     "source": "8ed7431c1fac2be12ea154eaf6842140786d3c78",
+     "referenceSource": "bcce8c2eab8f50b1ba12d4d93d3eeb1e8e2e5fe2",
+     "contract": "loop-storage",
+     "session": 1,
+     "architecture": "aarch64",
+     "cpu": [
+      "Neoverse-N2"
+     ],
+     "rounds": 8,
+     "rustVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+     "ccVersion": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+     "cases": {
+      "words": {
+       "medianEmitNs": {
+        "reference": 236050513.0,
+        "reference-copy": 235230783.5,
+        "candidate": 236460629.0,
+        "candidate-copy": 235991524.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9965273132026619,
+        "candidate": 0.998016141198711
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.001737407789493,
+       "peakRssKiB": {
+        "reference": 42092,
+        "candidate": 42388
+       },
+       "peakRssRatio": 1.0070322151477715,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 669303,
+        "candidate": 670203
+       }
+      },
+      "numerical": {
+       "medianEmitNs": {
+        "reference": 533969259.5,
+        "reference-copy": 534958080.5,
+        "candidate": 535032075.5,
+        "candidate-copy": 535597579.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0018518313225109,
+        "candidate": 1.0010569525191018
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0019904067155387,
+       "peakRssKiB": {
+        "reference": 66788,
+        "candidate": 66932
+       },
+       "peakRssRatio": 1.002156075941786,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 952172,
+        "candidate": 953072
+       }
+      },
+      "callbacks": {
+       "medianEmitNs": {
+        "reference": 251342237.5,
+        "reference-copy": 251798738.0,
+        "candidate": 252119731.5,
+        "candidate-copy": 253182175.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0018162506411203,
+        "candidate": 1.0042140454207171
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.003093367862614,
+       "peakRssKiB": {
+        "reference": 44524,
+        "candidate": 44780
+       },
+       "peakRssRatio": 1.0057497080226394,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 724122,
+        "candidate": 725022
+       }
+      },
+      "http": {
+       "medianEmitNs": {
+        "reference": 1091294734.0,
+        "reference-copy": 1093413304.0,
+        "candidate": 1103376211.0,
+        "candidate-copy": 1097936497.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0019413362256726,
+        "candidate": 0.9950699372111078
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0110707736632403,
+       "peakRssKiB": {
+        "reference": 127344,
+        "candidate": 127640
+       },
+       "peakRssRatio": 1.00232441261465,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 3454285,
+        "candidate": 3455185
+       }
+      },
+      "definitions-16": {
+       "medianEmitNs": {
+        "reference": 228560548.0,
+        "reference-copy": 230110015.0,
+        "candidate": 230321859.5,
+        "candidate-copy": 229393082.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0067792408338119,
+        "candidate": 0.9959674821920236
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0077061046423463,
+       "peakRssKiB": {
+        "reference": 41600,
+        "candidate": 41872
+       },
+       "peakRssRatio": 1.0065384615384616,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 656065,
+        "candidate": 656965
+       }
+      },
+      "definitions-64": {
+       "medianEmitNs": {
+        "reference": 234887628.0,
+        "reference-copy": 233210877.0,
+        "candidate": 234820849.5,
+        "candidate-copy": 235285058.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9928614758713473,
+        "candidate": 1.0019768644947347
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9997157002241088,
+       "peakRssKiB": {
+        "reference": 42596,
+        "candidate": 42740
+       },
+       "peakRssRatio": 1.003380599117288,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 665134,
+        "candidate": 666034
+       }
+      },
+      "definitions-256": {
+       "medianEmitNs": {
+        "reference": 255833009.0,
+        "reference-copy": 254719967.0,
+        "candidate": 256281326.5,
+        "candidate-copy": 255817128.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9956493417157127,
+        "candidate": 0.9981887170386563
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.00175238332908,
+       "peakRssKiB": {
+        "reference": 46584,
+        "candidate": 46840
+       },
+       "peakRssRatio": 1.0054954490812296,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 703298,
+        "candidate": 704198
+       }
+      },
+      "definitions-1024": {
+       "medianEmitNs": {
+        "reference": 365345913.5,
+        "reference-copy": 364743969.5,
+        "candidate": 367341853.0,
+        "candidate-copy": 365638098.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9983523998004155,
+        "candidate": 0.9953619374267163
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0054631499251736,
+       "peakRssKiB": {
+        "reference": 62096,
+        "candidate": 62368
+       },
+       "peakRssRatio": 1.0043803143519712,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1136965,
+        "candidate": 1137865
+       }
+      },
+      "generic-8": {
+       "medianEmitNs": {
+        "reference": 229812980.5,
+        "reference-copy": 230584607.5,
+        "candidate": 231491010.5,
+        "candidate-copy": 229944675.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0033576301839922,
+        "candidate": 0.993320107780168
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0073017198434533,
+       "peakRssKiB": {
+        "reference": 41580,
+        "candidate": 41836
+       },
+       "peakRssRatio": 1.0061568061568062,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 655168,
+        "candidate": 656068
+       }
+      },
+      "generic-32": {
+       "medianEmitNs": {
+        "reference": 233326594.5,
+        "reference-copy": 232645241.5,
+        "candidate": 233778658.5,
+        "candidate-copy": 233753097.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.99707983137773,
+        "candidate": 0.9998906615335891
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.001937473098464,
+       "peakRssKiB": {
+        "reference": 42504,
+        "candidate": 42732
+       },
+       "peakRssRatio": 1.005364201016375,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 662315,
+        "candidate": 663215
+       }
+      },
+      "generic-128": {
+       "medianEmitNs": {
+        "reference": 255236732.5,
+        "reference-copy": 254575108.0,
+        "candidate": 255639203.0,
+        "candidate-copy": 255646048.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9974078006189803,
+        "candidate": 1.0000267760183872
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0015768517958128,
+       "peakRssKiB": {
+        "reference": 46196,
+        "candidate": 46452
+       },
+       "peakRssRatio": 1.005541605333795,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 691816,
+        "candidate": 692716
+       }
+      },
+      "generic-512": {
+       "medianEmitNs": {
+        "reference": 349636501.0,
+        "reference-copy": 350266341.0,
+        "candidate": 350782893.0,
+        "candidate-copy": 351876164.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0018014137488465,
+        "candidate": 1.0031166613931768
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0032788109843256,
+       "peakRssKiB": {
+        "reference": 60420,
+        "candidate": 60676
+       },
+       "peakRssRatio": 1.004237007613373,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1112114,
+        "candidate": 1113014
+       }
+      },
+      "nesting-8": {
+       "medianEmitNs": {
+        "reference": 233054166.0,
+        "reference-copy": 231314227.0,
+        "candidate": 232305098.0,
+        "candidate-copy": 231816098.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9925341862372029,
+        "candidate": 0.9978950117573399
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9967858630769981,
+       "peakRssKiB": {
+        "reference": 41324,
+        "candidate": 41580
+       },
+       "peakRssRatio": 1.0061949472461524,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 653223,
+        "candidate": 654123
+       }
+      },
+      "nesting-32": {
+       "medianEmitNs": {
+        "reference": 231935810.0,
+        "reference-copy": 233851293.0,
+        "candidate": 234568707.5,
+        "candidate-copy": 233489762.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0082586772607474,
+        "candidate": 0.9954003029155114
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0113518369586827,
+       "peakRssKiB": {
+        "reference": 41700,
+        "candidate": 41960
+       },
+       "peakRssRatio": 1.0062350119904078,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 654850,
+        "candidate": 655750
+       }
+      },
+      "nesting-128": {
+       "medianEmitNs": {
+        "reference": 246640917.0,
+        "reference-copy": 248150838.5,
+        "candidate": 249330491.5,
+        "candidate-copy": 248658217.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.00612194245126,
+        "candidate": 0.9973036831718595
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.010904818765331,
+       "peakRssKiB": {
+        "reference": 45552,
+        "candidate": 45808
+       },
+       "peakRssRatio": 1.0056199508254302,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 661523,
+        "candidate": 662423
+       }
+      },
+      "nesting-512": {
+       "medianEmitNs": {
+        "reference": 403236986.5,
+        "reference-copy": 404951193.0,
+        "candidate": 407320285.0,
+        "candidate-copy": 405742015.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0042511142513957,
+        "candidate": 0.9961252359430123
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.010126299512954,
+       "peakRssKiB": {
+        "reference": 55928,
+        "candidate": 56180
+       },
+       "peakRssRatio": 1.0045057931626378,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 699072,
+        "candidate": 699972
+       }
+      }
+     }
+    },
+    {
+     "source": "8ed7431c1fac2be12ea154eaf6842140786d3c78",
+     "referenceSource": "bcce8c2eab8f50b1ba12d4d93d3eeb1e8e2e5fe2",
+     "contract": "loop-storage",
+     "session": 2,
+     "architecture": "aarch64",
+     "cpu": [
+      "Neoverse-V3"
+     ],
+     "rounds": 8,
+     "rustVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+     "ccVersion": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+     "cases": {
+      "words": {
+       "medianEmitNs": {
+        "reference": 185531323.0,
+        "reference-copy": 185367303.0,
+        "candidate": 186701589.0,
+        "candidate-copy": 185645846.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9991159444273461,
+        "candidate": 0.9943452918335901
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0063076464991305,
+       "peakRssKiB": {
+        "reference": 42092,
+        "candidate": 42348
+       },
+       "peakRssRatio": 1.0060819158034782,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 669303,
+        "candidate": 670203
+       }
+      },
+      "numerical": {
+       "medianEmitNs": {
+        "reference": 435386947.5,
+        "reference-copy": 433886170.0,
+        "candidate": 432250112.0,
+        "candidate-copy": 432980989.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9965530030042988,
+        "candidate": 1.001690865958642
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9927952927435887,
+       "peakRssKiB": {
+        "reference": 66804,
+        "candidate": 66932
+       },
+       "peakRssRatio": 1.0019160529309623,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 952172,
+        "candidate": 953072
+       }
+      },
+      "callbacks": {
+       "medianEmitNs": {
+        "reference": 201685618.5,
+        "reference-copy": 201712934.5,
+        "candidate": 201624788.5,
+        "candidate-copy": 202480334.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0001354385116954,
+        "candidate": 1.0042432555360126
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9996983919802889,
+       "peakRssKiB": {
+        "reference": 44524,
+        "candidate": 44780
+       },
+       "peakRssRatio": 1.0057497080226394,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 724122,
+        "candidate": 725022
+       }
+      },
+      "http": {
+       "medianEmitNs": {
+        "reference": 908998694.5,
+        "reference-copy": 905835180.0,
+        "candidate": 907551085.5,
+        "candidate-copy": 913537076.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9965197810303346,
+        "candidate": 1.0065957620409898
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9984074685599013,
+       "peakRssKiB": {
+        "reference": 127344,
+        "candidate": 127600
+       },
+       "peakRssRatio": 1.0020103028018594,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 3454285,
+        "candidate": 3455185
+       }
+      },
+      "definitions-16": {
+       "medianEmitNs": {
+        "reference": 185984156.0,
+        "reference-copy": 185640229.5,
+        "candidate": 186078874.0,
+        "candidate-copy": 185304296.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9981507752735669,
+        "candidate": 0.9958373700176195
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.000509279941029,
+       "peakRssKiB": {
+        "reference": 41576,
+        "candidate": 41832
+       },
+       "peakRssRatio": 1.006157398499134,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 656065,
+        "candidate": 656965
+       }
+      },
+      "definitions-64": {
+       "medianEmitNs": {
+        "reference": 189413743.0,
+        "reference-copy": 189312599.5,
+        "candidate": 192638451.5,
+        "candidate-copy": 190142164.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.999466018154765,
+        "candidate": 0.9870415953795185
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0170246807276282,
+       "peakRssKiB": {
+        "reference": 42484,
+        "candidate": 42852
+       },
+       "peakRssRatio": 1.0086620845494774,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 665134,
+        "candidate": 666034
+       }
+      },
+      "definitions-256": {
+       "medianEmitNs": {
+        "reference": 207299898.5,
+        "reference-copy": 207785220.5,
+        "candidate": 206714658.5,
+        "candidate-copy": 207169950.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0023411588887006,
+        "candidate": 1.0022025143417683
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9971768437696558,
+       "peakRssKiB": {
+        "reference": 46584,
+        "candidate": 46840
+       },
+       "peakRssRatio": 1.0054954490812296,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 703298,
+        "candidate": 704198
+       }
+      },
+      "definitions-1024": {
+       "medianEmitNs": {
+        "reference": 299830859.0,
+        "reference-copy": 299370101.0,
+        "candidate": 299048701.0,
+        "candidate-copy": 300619088.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9984632735885268,
+        "candidate": 1.0052512751092004
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9973913358931477,
+       "peakRssKiB": {
+        "reference": 62000,
+        "candidate": 62368
+       },
+       "peakRssRatio": 1.0059354838709678,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1136965,
+        "candidate": 1137865
+       }
+      },
+      "generic-8": {
+       "medianEmitNs": {
+        "reference": 186945750.0,
+        "reference-copy": 185784507.0,
+        "candidate": 186538902.5,
+        "candidate-copy": 186022652.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9937883423399569,
+        "candidate": 0.9972324780885853
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9978237135639617,
+       "peakRssKiB": {
+        "reference": 41604,
+        "candidate": 41836
+       },
+       "peakRssRatio": 1.0055763868858762,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 655168,
+        "candidate": 656068
+       }
+      },
+      "generic-32": {
+       "medianEmitNs": {
+        "reference": 188828589.5,
+        "reference-copy": 189477914.0,
+        "candidate": 188973593.0,
+        "candidate-copy": 188837203.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0034386980367715,
+        "candidate": 0.9992782615928777
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0007679107299585,
+       "peakRssKiB": {
+        "reference": 42480,
+        "candidate": 42736
+       },
+       "peakRssRatio": 1.0060263653483992,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 662315,
+        "candidate": 663215
+       }
+      },
+      "generic-128": {
+       "medianEmitNs": {
+        "reference": 202629458.0,
+        "reference-copy": 202491734.0,
+        "candidate": 202886916.0,
+        "candidate-copy": 203611091.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9993203160026219,
+        "candidate": 1.0035693528901588
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0012705852472843,
+       "peakRssKiB": {
+        "reference": 46204,
+        "candidate": 46452
+       },
+       "peakRssRatio": 1.0053675006492944,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 691816,
+        "candidate": 692716
+       }
+      },
+      "generic-512": {
+       "medianEmitNs": {
+        "reference": 277069594.0,
+        "reference-copy": 277149328.0,
+        "candidate": 274812118.0,
+        "candidate-copy": 273927980.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0002877760740503,
+        "candidate": 0.9967827546818733
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9918523141878932,
+       "peakRssKiB": {
+        "reference": 60420,
+        "candidate": 60676
+       },
+       "peakRssRatio": 1.004237007613373,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1112114,
+        "candidate": 1113014
+       }
+      },
+      "nesting-8": {
+       "medianEmitNs": {
+        "reference": 186429471.0,
+        "reference-copy": 185391869.5,
+        "candidate": 185399339.0,
+        "candidate-copy": 185323031.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9944343483118074,
+        "candidate": 0.9995884154689462
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9944744144020019,
+       "peakRssKiB": {
+        "reference": 41364,
+        "candidate": 41580
+       },
+       "peakRssRatio": 1.0052219321148825,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 653223,
+        "candidate": 654123
+       }
+      },
+      "nesting-32": {
+       "medianEmitNs": {
+        "reference": 188980034.0,
+        "reference-copy": 189066310.5,
+        "candidate": 189521484.0,
+        "candidate-copy": 188927950.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.000456537646723,
+        "candidate": 0.9968682521502417
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0028651174864325,
+       "peakRssKiB": {
+        "reference": 41724,
+        "candidate": 41960
+       },
+       "peakRssRatio": 1.0056562170453456,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 654850,
+        "candidate": 655750
+       }
+      },
+      "nesting-128": {
+       "medianEmitNs": {
+        "reference": 202804093.0,
+        "reference-copy": 203719632.5,
+        "candidate": 204790966.5,
+        "candidate-copy": 203467091.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.004514403464234,
+        "candidate": 0.9935354814588465
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0097970088798947,
+       "peakRssKiB": {
+        "reference": 45576,
+        "candidate": 45808
+       },
+       "peakRssRatio": 1.0050903984553274,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 661523,
+        "candidate": 662423
+       }
+      },
+      "nesting-512": {
+       "medianEmitNs": {
+        "reference": 327480502.0,
+        "reference-copy": 328105300.0,
+        "candidate": 329714124.5,
+        "candidate-copy": 328871122.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0019078937408006,
+        "candidate": 0.9974432320687554
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0068206274460885,
+       "peakRssKiB": {
+        "reference": 55928,
+        "candidate": 56184
+       },
+       "peakRssRatio": 1.0045773136890288,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 699072,
+        "candidate": 699972
+       }
+      }
+     }
+    },
+    {
+     "source": "8ed7431c1fac2be12ea154eaf6842140786d3c78",
+     "referenceSource": "bcce8c2eab8f50b1ba12d4d93d3eeb1e8e2e5fe2",
+     "contract": "loop-storage",
+     "session": 1,
+     "architecture": "x86_64",
+     "cpu": [
+      "AMD EPYC 7763 64-Core Processor"
+     ],
+     "rounds": 8,
+     "rustVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+     "ccVersion": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+     "cases": {
+      "words": {
+       "medianEmitNs": {
+        "reference": 262690207.0,
+        "reference-copy": 261914380.0,
+        "candidate": 265181361.0,
+        "candidate-copy": 264111222.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9970466085932164,
+        "candidate": 0.9959645014417133
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0094832389393185,
+       "peakRssKiB": {
+        "reference": 43012,
+        "candidate": 43092
+       },
+       "peakRssRatio": 1.0018599460615643,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 669303,
+        "candidate": 670203
+       }
+      },
+      "numerical": {
+       "medianEmitNs": {
+        "reference": 575274171.5,
+        "reference-copy": 571478337.5,
+        "candidate": 579951844.0,
+        "candidate-copy": 569414313.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.993401695768641,
+        "candidate": 0.9818303345199813
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0081312054872953,
+       "peakRssKiB": {
+        "reference": 67620,
+        "candidate": 67828
+       },
+       "peakRssRatio": 1.0030760130139011,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 952172,
+        "candidate": 953072
+       }
+      },
+      "callbacks": {
+       "medianEmitNs": {
+        "reference": 278065040.0,
+        "reference-copy": 280236899.0,
+        "candidate": 280134588.0,
+        "candidate-copy": 281269628.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0078106150992587,
+        "candidate": 1.0040517685020744
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0074426760012694,
+       "peakRssKiB": {
+        "reference": 45612,
+        "candidate": 45560
+       },
+       "peakRssRatio": 0.9988599491361922,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 724122,
+        "candidate": 725022
+       }
+      },
+      "http": {
+       "medianEmitNs": {
+        "reference": 1184312282.5,
+        "reference-copy": 1199657307.5,
+        "candidate": 1198117309.0,
+        "candidate-copy": 1194177133.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0129569077571396,
+        "candidate": 0.9967113604232222
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0116565763135197,
+       "peakRssKiB": {
+        "reference": 128564,
+        "candidate": 128732
+       },
+       "peakRssRatio": 1.0013067421673252,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 3454285,
+        "candidate": 3455185
+       }
+      },
+      "definitions-16": {
+       "medianEmitNs": {
+        "reference": 254999310.5,
+        "reference-copy": 255563454.0,
+        "candidate": 254085961.5,
+        "candidate-copy": 253364077.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0022123334329565,
+        "candidate": 0.9971588965571402
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9964182295308599,
+       "peakRssKiB": {
+        "reference": 42436,
+        "candidate": 42544
+       },
+       "peakRssRatio": 1.002545008954661,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 656065,
+        "candidate": 656965
+       }
+      },
+      "definitions-64": {
+       "medianEmitNs": {
+        "reference": 262754616.5,
+        "reference-copy": 259362673.5,
+        "candidate": 260262758.0,
+        "candidate-copy": 260160075.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9870908338541028,
+        "candidate": 0.9996054660267606
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9905164044948379,
+       "peakRssKiB": {
+        "reference": 43468,
+        "candidate": 43568
+       },
+       "peakRssRatio": 1.002300542928131,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 665134,
+        "candidate": 666034
+       }
+      },
+      "definitions-256": {
+       "medianEmitNs": {
+        "reference": 282792522.0,
+        "reference-copy": 283149249.5,
+        "candidate": 283095839.5,
+        "candidate-copy": 282218142.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0012614460151814,
+        "candidate": 0.9968996471246269
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0010725796349027,
+       "peakRssKiB": {
+        "reference": 47416,
+        "candidate": 47496
+       },
+       "peakRssRatio": 1.001687194196052,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 703298,
+        "candidate": 704198
+       }
+      },
+      "definitions-1024": {
+       "medianEmitNs": {
+        "reference": 400966510.0,
+        "reference-copy": 393916414.0,
+        "candidate": 401424362.0,
+        "candidate-copy": 401313777.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9824172447718889,
+        "candidate": 0.9997245197091451
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0011418709258286,
+       "peakRssKiB": {
+        "reference": 62964,
+        "candidate": 63092
+       },
+       "peakRssRatio": 1.002032907693285,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1136965,
+        "candidate": 1137865
+       }
+      },
+      "generic-8": {
+       "medianEmitNs": {
+        "reference": 259628008.5,
+        "reference-copy": 257281431.0,
+        "candidate": 254672090.0,
+        "candidate-copy": 257701298.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9909617705980285,
+        "candidate": 1.011894544470892
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9809114643345577,
+       "peakRssKiB": {
+        "reference": 42396,
+        "candidate": 42492
+       },
+       "peakRssRatio": 1.0022643645626945,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 655168,
+        "candidate": 656068
+       }
+      },
+      "generic-32": {
+       "medianEmitNs": {
+        "reference": 266730360.5,
+        "reference-copy": 263227227.0,
+        "candidate": 263868247.5,
+        "candidate-copy": 266440466.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9868663863632426,
+        "candidate": 1.0097481187083717
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9892696392167925,
+       "peakRssKiB": {
+        "reference": 43300,
+        "candidate": 43380
+       },
+       "peakRssRatio": 1.0018475750577367,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 662315,
+        "candidate": 663215
+       }
+      },
+      "generic-128": {
+       "medianEmitNs": {
+        "reference": 282407842.5,
+        "reference-copy": 283886492.5,
+        "candidate": 286905954.0,
+        "candidate-copy": 287718445.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.005235867343167,
+        "candidate": 1.0028319070715417
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0159277145428425,
+       "peakRssKiB": {
+        "reference": 47020,
+        "candidate": 47176
+       },
+       "peakRssRatio": 1.0033177371331348,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 691816,
+        "candidate": 692716
+       }
+      },
+      "generic-512": {
+       "medianEmitNs": {
+        "reference": 379730839.0,
+        "reference-copy": 384847474.5,
+        "candidate": 383070456.0,
+        "candidate-copy": 378047666.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0134743744107653,
+        "candidate": 0.9868880791475081
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0087946952341156,
+       "peakRssKiB": {
+        "reference": 61300,
+        "candidate": 61480
+       },
+       "peakRssRatio": 1.002936378466558,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1112114,
+        "candidate": 1113014
+       }
+      },
+      "nesting-8": {
+       "medianEmitNs": {
+        "reference": 258878073.5,
+        "reference-copy": 257069034.0,
+        "candidate": 255518315.0,
+        "candidate-copy": 255554201.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9930120018449534,
+        "candidate": 1.000140443944302
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9870218498825472,
+       "peakRssKiB": {
+        "reference": 42248,
+        "candidate": 42268
+       },
+       "peakRssRatio": 1.0004733951903049,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 653223,
+        "candidate": 654123
+       }
+      },
+      "nesting-32": {
+       "medianEmitNs": {
+        "reference": 258489510.5,
+        "reference-copy": 258251452.5,
+        "candidate": 260445899.5,
+        "candidate-copy": 259677454.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9990790419327287,
+        "candidate": 0.9970495004856085
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0075685430956782,
+       "peakRssKiB": {
+        "reference": 42512,
+        "candidate": 42732
+       },
+       "peakRssRatio": 1.005175009409108,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 654850,
+        "candidate": 655750
+       }
+      },
+      "nesting-128": {
+       "medianEmitNs": {
+        "reference": 278257535.0,
+        "reference-copy": 274890506.0,
+        "candidate": 281675865.5,
+        "candidate-copy": 282684584.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9878995945249066,
+        "candidate": 1.0035811321577355
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0122847724500974,
+       "peakRssKiB": {
+        "reference": 46304,
+        "candidate": 46460
+       },
+       "peakRssRatio": 1.0033690393918453,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 661523,
+        "candidate": 662423
+       }
+      },
+      "nesting-512": {
+       "medianEmitNs": {
+        "reference": 448919235.5,
+        "reference-copy": 449551215.0,
+        "candidate": 452019385.5,
+        "candidate-copy": 454033403.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0014077799524363,
+        "candidate": 1.0044555998362155
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0069058078933666,
+       "peakRssKiB": {
+        "reference": 56852,
+        "candidate": 56896
+       },
+       "peakRssRatio": 1.0007739393512982,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 699072,
+        "candidate": 699972
+       }
+      }
+     }
+    },
+    {
+     "source": "8ed7431c1fac2be12ea154eaf6842140786d3c78",
+     "referenceSource": "bcce8c2eab8f50b1ba12d4d93d3eeb1e8e2e5fe2",
+     "contract": "loop-storage",
+     "session": 2,
+     "architecture": "x86_64",
+     "cpu": [
+      "AMD EPYC 7763 64-Core Processor"
+     ],
+     "rounds": 8,
+     "rustVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+     "ccVersion": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+     "cases": {
+      "words": {
+       "medianEmitNs": {
+        "reference": 264591995.5,
+        "reference-copy": 261508981.0,
+        "candidate": 261802347.5,
+        "candidate-copy": 262105427.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9883480432045043,
+        "candidate": 1.0011576653261294
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9894567936768895,
+       "peakRssKiB": {
+        "reference": 43108,
+        "candidate": 43116
+       },
+       "peakRssRatio": 1.0001855804027096,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 669303,
+        "candidate": 670203
+       }
+      },
+      "numerical": {
+       "medianEmitNs": {
+        "reference": 578374244.5,
+        "reference-copy": 574118721.5,
+        "candidate": 574683073.5,
+        "candidate-copy": 574298106.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.992642267458367,
+        "candidate": 0.9993301220833678
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9936180232174913,
+       "peakRssKiB": {
+        "reference": 67688,
+        "candidate": 67832
+       },
+       "peakRssRatio": 1.0021274081077887,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 952172,
+        "candidate": 953072
+       }
+      },
+      "callbacks": {
+       "medianEmitNs": {
+        "reference": 284426184.0,
+        "reference-copy": 283610134.0,
+        "candidate": 283662806.5,
+        "candidate-copy": 285372381.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.997130890030856,
+        "candidate": 1.0060267858909449
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9973160786772008,
+       "peakRssKiB": {
+        "reference": 45480,
+        "candidate": 45688
+       },
+       "peakRssRatio": 1.0045734388742305,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 724122,
+        "candidate": 725022
+       }
+      },
+      "http": {
+       "medianEmitNs": {
+        "reference": 1227683875.0,
+        "reference-copy": 1225745630.0,
+        "candidate": 1236603530.5,
+        "candidate-copy": 1237740472.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9984212181657921,
+        "candidate": 1.0009194070467682
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0072654334569637,
+       "peakRssKiB": {
+        "reference": 128588,
+        "candidate": 128704
+       },
+       "peakRssRatio": 1.0009021059507885,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 3454285,
+        "candidate": 3455185
+       }
+      },
+      "definitions-16": {
+       "medianEmitNs": {
+        "reference": 261913423.0,
+        "reference-copy": 261781996.5,
+        "candidate": 263548504.5,
+        "candidate-copy": 264672545.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9994982063214072,
+        "candidate": 1.0042650251502376
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0062428320063612,
+       "peakRssKiB": {
+        "reference": 42392,
+        "candidate": 42456
+       },
+       "peakRssRatio": 1.0015097188148707,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 656065,
+        "candidate": 656965
+       }
+      },
+      "definitions-64": {
+       "medianEmitNs": {
+        "reference": 270416434.0,
+        "reference-copy": 266751583.0,
+        "candidate": 268637876.0,
+        "candidate-copy": 268001451.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9864473806351577,
+        "candidate": 0.9976309185827541
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9934228923379709,
+       "peakRssKiB": {
+        "reference": 43456,
+        "candidate": 43516
+       },
+       "peakRssRatio": 1.001380706921944,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 665134,
+        "candidate": 666034
+       }
+      },
+      "definitions-256": {
+       "medianEmitNs": {
+        "reference": 288962821.5,
+        "reference-copy": 288542889.0,
+        "candidate": 291000531.5,
+        "candidate-copy": 287839063.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9985467594141691,
+        "candidate": 0.9891358669219475
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0070518068359877,
+       "peakRssKiB": {
+        "reference": 47396,
+        "candidate": 47524
+       },
+       "peakRssRatio": 1.0027006498438686,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 703298,
+        "candidate": 704198
+       }
+      },
+      "definitions-1024": {
+       "medianEmitNs": {
+        "reference": 402023506.5,
+        "reference-copy": 402761014.5,
+        "candidate": 404215943.0,
+        "candidate-copy": 405956421.0
+       },
+       "identicalCopyRatios": {
+        "reference": 1.001834489745191,
+        "candidate": 1.0043058123513946
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0054535032518055,
+       "peakRssKiB": {
+        "reference": 62880,
+        "candidate": 63048
+       },
+       "peakRssRatio": 1.0026717557251907,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1136965,
+        "candidate": 1137865
+       }
+      },
+      "generic-8": {
+       "medianEmitNs": {
+        "reference": 265578526.5,
+        "reference-copy": 269829129.5,
+        "candidate": 264956899.0,
+        "candidate-copy": 263800703.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.016005070349692,
+        "candidate": 0.9956362883760954
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9976593457754575,
+       "peakRssKiB": {
+        "reference": 42404,
+        "candidate": 42508
+       },
+       "peakRssRatio": 1.0024525988114328,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 655168,
+        "candidate": 656068
+       }
+      },
+      "generic-32": {
+       "medianEmitNs": {
+        "reference": 271287233.0,
+        "reference-copy": 271103832.0,
+        "candidate": 266443246.0,
+        "candidate-copy": 268164141.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9993239600773989,
+        "candidate": 1.0064587694596694
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.982144434345718,
+       "peakRssKiB": {
+        "reference": 43296,
+        "candidate": 43512
+       },
+       "peakRssRatio": 1.0049889135254988,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 662315,
+        "candidate": 663215
+       }
+      },
+      "generic-128": {
+       "medianEmitNs": {
+        "reference": 286314953.0,
+        "reference-copy": 285748644.5,
+        "candidate": 286339205.0,
+        "candidate-copy": 287692840.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.998022078504576,
+        "candidate": 1.004727384432041
+       },
+       "timingQualified": true,
+       "candidateRatio": 1.0000847039239338,
+       "peakRssKiB": {
+        "reference": 47160,
+        "candidate": 47228
+       },
+       "peakRssRatio": 1.0014418999151824,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 691816,
+        "candidate": 692716
+       }
+      },
+      "generic-512": {
+       "medianEmitNs": {
+        "reference": 382629612.5,
+        "reference-copy": 383937476.0,
+        "candidate": 382350629.5,
+        "candidate-copy": 385203137.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0034180927384442,
+        "candidate": 1.0074604506437723
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9992708797466636,
+       "peakRssKiB": {
+        "reference": 61276,
+        "candidate": 61352
+       },
+       "peakRssRatio": 1.0012402898361512,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 1112114,
+        "candidate": 1113014
+       }
+      },
+      "nesting-8": {
+       "medianEmitNs": {
+        "reference": 264130413.0,
+        "reference-copy": 263145327.0,
+        "candidate": 261741928.0,
+        "candidate-copy": 262829814.0
+       },
+       "identicalCopyRatios": {
+        "reference": 0.996270455988724,
+        "candidate": 1.0041563306586478
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9909571753859333,
+       "peakRssKiB": {
+        "reference": 42144,
+        "candidate": 42292
+       },
+       "peakRssRatio": 1.0035117691723614,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 653223,
+        "candidate": 654123
+       }
+      },
+      "nesting-32": {
+       "medianEmitNs": {
+        "reference": 266649733.5,
+        "reference-copy": 266003736.0,
+        "candidate": 263801352.5,
+        "candidate-copy": 264216155.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9975773555385908,
+        "candidate": 1.001572406646399
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9893178929428782,
+       "peakRssKiB": {
+        "reference": 42556,
+        "candidate": 42732
+       },
+       "peakRssRatio": 1.0041357270420153,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 654850,
+        "candidate": 655750
+       }
+      },
+      "nesting-128": {
+       "medianEmitNs": {
+        "reference": 282808339.0,
+        "reference-copy": 281091531.5,
+        "candidate": 282124109.0,
+        "candidate-copy": 279311933.5
+       },
+       "identicalCopyRatios": {
+        "reference": 0.9939294311261451,
+        "candidate": 0.9900321333402953
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9975805876077791,
+       "peakRssKiB": {
+        "reference": 46396,
+        "candidate": 46588
+       },
+       "peakRssRatio": 1.0041382877834295,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 661523,
+        "candidate": 662423
+       }
+      },
+      "nesting-512": {
+       "medianEmitNs": {
+        "reference": 458026766.0,
+        "reference-copy": 458758886.5,
+        "candidate": 452521719.5,
+        "candidate-copy": 449597277.5
+       },
+       "identicalCopyRatios": {
+        "reference": 1.0015984229620327,
+        "candidate": 0.9935374549464029
+       },
+       "timingQualified": true,
+       "candidateRatio": 0.9879809502224592,
+       "peakRssKiB": {
+        "reference": 56816,
+        "candidate": 56836
+       },
+       "peakRssRatio": 1.0003520135173192,
+       "acceptance": true,
+       "cBytes": {
+        "reference": 699072,
+        "candidate": 699972
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

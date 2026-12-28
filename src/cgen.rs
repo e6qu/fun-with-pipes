@@ -727,11 +727,74 @@ impl Gen<'_> {
         format!("k{}", g)
     }
 
+    /// The number of fields of the record a loop with this step returns as a
+    /// C struct. They have no owners, so nothing needs cleanup on the way.
+    fn loop_result(&self, step: FuncId) -> Option<usize> {
+        let f = &self.prog.funcs[step];
+        loop_shape(f)??;
+        let shapes = &self.prog.shapes;
+        let nested = |t: &MT| record_fields(shapes, t).is_some_and(|fs| !fs.is_empty());
+        if record_fields(shapes, &f.locals[0])?
+            .iter()
+            .any(|(_, t)| nested(t))
+        {
+            return None;
+        }
+        let MT::Con(name, types) = f.ty.params(1).1 else {
+            return None;
+        };
+        let [_, result] = types.as_slice() else {
+            return None;
+        };
+        let n = small_record(self.prog, result)?;
+        if name != "std::Step"
+            || record_fields(shapes, result)?
+                .iter()
+                .any(|(_, t)| crate::rc::needs_rc(shapes, t))
+        {
+            return None;
+        }
+        let Body::Expr(body) = &f.body else {
+            return None;
+        };
+        let body = loop_state_expr(body);
+        let mut found = Vec::new();
+        tails(&body, &mut found);
+        found
+            .iter()
+            .all(|e| match e {
+                Expr::Construct(1, xs) => {
+                    matches!(xs.as_slice(), [Expr::Record(fs)] if fs.len() == n)
+                }
+                _ => true,
+            })
+            .then_some(n)
+    }
+
+    /// The step, state width and result width of a call to such a loop.
+    fn loop_struct_call(&self, id: FuncId, args: &[Expr]) -> Option<(FuncId, usize, usize)> {
+        let [Expr::Func(step), Expr::Record(state)] = args else {
+            return None;
+        };
+        if !matches!(&self.prog.funcs[id].body, Body::Prim(s) if s == "loop") {
+            return None;
+        }
+        let n = self.loop_result(*step)?;
+        (loop_shape(&self.prog.funcs[*step]) == Some(Some(state.len()))).then_some((
+            *step,
+            state.len(),
+            n,
+        ))
+    }
+
     /// The number of fields of a record `e` gives without being built:
     /// a record expression, or a call of a worker returning a struct.
     fn unboxed_value(&self, e: &Expr) -> Option<usize> {
         match e {
-            Expr::Call(id, _) => self.abis[*id].as_ref()?.ret,
+            Expr::Call(id, args) => match &self.abis[*id] {
+                Some(abi) => abi.ret,
+                None => self.loop_struct_call(*id, args).map(|(_, _, n)| n),
+            },
             Expr::Record(xs) if (1..=MAX_UNBOXED).contains(&xs.len()) => Some(xs.len()),
             Expr::Let(_, _, b)
             | Expr::Trace(_, b)
@@ -913,6 +976,16 @@ fn abi_of(prog: &Program, f: &Func) -> Option<Abi> {
         params,
         ret,
         vret: None,
+    })
+}
+
+/// The runtime kind of an integer type that fits in one word.
+fn word_integer(t: &MT) -> Option<&'static str> {
+    num_kind(t).map(|(kind, _, _)| kind).filter(|kind| {
+        matches!(
+            *kind,
+            "K_I8" | "K_I16" | "K_I32" | "K_I64" | "K_U8" | "K_U16" | "K_U32" | "K_U64"
+        )
     })
 }
 
@@ -2634,6 +2707,8 @@ struct LoopGen {
     slots: Vec<(usize, Option<usize>)>,
     /// Floating fields retain their C type across iterations; other fields use V.
     scalars: Vec<Option<Scalar>>,
+    /// The number of fields `Stop` gives when its record is not built.
+    result: Option<usize>,
 }
 
 impl LoopGen {
@@ -3737,7 +3812,10 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     }
                     fields(fg, body, &known)
                 }
-                Expr::Call(id, _) => fg.g.abis[*id].as_ref()?.ret,
+                Expr::Call(id, args) => match &fg.g.abis[*id] {
+                    Some(abi) => abi.ret,
+                    None => fg.g.loop_struct_call(*id, args).map(|(_, _, n)| n),
+                },
                 Expr::Record(xs) if (1..=MAX_UNBOXED).contains(&xs.len()) => Some(xs.len()),
                 Expr::Match(_, arms) => {
                     let n = fields(fg, &arms.first()?.1, known)?;
@@ -3785,6 +3863,27 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                 self.end_call(node);
                 self.stack_args_finish(outer);
                 abi.result_words(self.g.prog, *id, &t)
+            }
+            Expr::Call(id, args)
+                if self
+                    .g
+                    .loop_struct_call(*id, args)
+                    .is_some_and(|(_, _, m)| m == n) =>
+            {
+                let (step, width, _) = self.g.loop_struct_call(*id, args).unwrap();
+                if !self.g.loops.iter().any(|(known, _)| *known == step) {
+                    self.g.loops.push((step, Some(width)));
+                }
+                let state = self.expr_fields(&args[1], width);
+                self.tail_tokens(self.tail_calls.contains(&(e as *const Expr)));
+                let t = self.fresh();
+                let node = self.begin_call(e as *const Expr);
+                self.line(&format!(
+                    "fwp_r{n} {t} = fwp_loop_result{step}({});",
+                    state.join(", ")
+                ));
+                self.end_call(node);
+                (0..n).map(|k| format!("{t}.f[{k}]")).collect()
             }
             Expr::Let(x, v, b)
                 if !self.resource_slots.contains_key(x)
@@ -4036,6 +4135,21 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             }
             return Some(fields[0].clone());
         }
+        if symbol == "array.set" || symbol == "int.convert" {
+            let arity = if symbol == "array.set" { 3 } else { 1 };
+            let MT::Con(name, fields) = self.ret_type(id) else {
+                return None;
+            };
+            if function.arity != arity || name != "std::Option" || fields.len() != 1 {
+                return None;
+            }
+            let supported = if symbol == "array.set" {
+                crate::ir::same_type(&self.g.prog.shapes, &function.locals[2], &fields[0])
+            } else {
+                word_integer(&function.locals[0]).is_some() && word_integer(&fields[0]).is_some()
+            };
+            return supported.then(|| fields[0].clone());
+        }
         let (owner, container) = match symbol.as_str() {
             "channel.recv" if function.arity == 1 => (0, "std::Channel"),
             "channel.recv-for" if function.arity == 2 => (1, "std::Channel"),
@@ -4235,6 +4349,18 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             {
                 let element = self.owned_option_type(*id).unwrap();
                 let values = self.args(args);
+                // A conversion neither owns, allocates nor fails.
+                if matches!(&self.g.prog.funcs[*id].body, Body::Prim(symbol) if symbol == "int.convert")
+                {
+                    let from = word_integer(&self.g.prog.funcs[*id].locals[0]).unwrap();
+                    let to = word_integer(&element).unwrap();
+                    let result = self.fresh();
+                    self.line(&format!(
+                        "fwp_option_result {result} = fwp_int_convert_fields({from}, {to}, {});",
+                        values[0]
+                    ));
+                    return (format!("{result}.tag"), vec![format!("{result}.value")]);
+                }
                 let pending = self.begin_call(e as *const Expr);
                 let duplicate = if crate::rc::needs_rc(&self.g.prog.shapes, &element) {
                     self.g.value_dup(&element)
@@ -4247,6 +4373,21 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     let drop = self.g.value_drop(&element);
                     self.line(&format!(
                         "fwp_option_result {result} = fwp_p_iterate_last_own({}, {}, {}, {drop});",
+                        values[0], values[1], values[2]
+                    ));
+                } else if matches!(&self.g.prog.funcs[*id].body, Body::Prim(symbol) if symbol == "array.set")
+                {
+                    let item = self.g.prog.funcs[*id].locals[1].clone();
+                    let (keep, release) = if crate::rc::needs_rc(&self.g.prog.shapes, &item) {
+                        let keep = self.g.value_dup(&item).to_string();
+                        (keep, format!("fwp_drop{}", self.g.drop_id(&item)))
+                    } else {
+                        ("NULL".to_string(), "NULL".to_string())
+                    };
+                    let array = self.g.drop_id(&element);
+                    let descriptor = self.g.desc(&item);
+                    self.line(&format!(
+                        "fwp_option_result {result} = fwp_array_set_fields({}, {}, {}, {keep}, {release}, fwp_drop{array}, {descriptor});",
                         values[0], values[1], values[2]
                     ));
                 } else if matches!(&self.g.prog.funcs[*id].body, Body::Prim(symbol) if symbol == "task.await")
@@ -6852,6 +6993,13 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     };
                 }
                 Expr::Construct(tag, xs) if lg.tails.contains(&(e as *const Expr)) => {
+                    if let (1, Some(n)) = (*tag, lg.result) {
+                        let fields = self.expr_fields(&xs[0], n);
+                        for (i, field) in fields.iter().enumerate() {
+                            self.line(&format!("out[{i}] = {field};"));
+                        }
+                        return "(V)1".into();
+                    }
                     if *tag == 1 {
                         let x = self.expr(&xs[0]);
                         self.line(&format!("*out = {};", x));
@@ -8479,7 +8627,9 @@ impl<'p> Gen<'p> {
                 format!("    const unsigned char *array_data_{i} = fwp_array_data(st.v{i});\n")
             })
             .collect::<String>();
+        let result = self.loop_result(step);
         let lg = LoopGen {
+            result,
             unpacked_parameters,
             cached_arrays,
             tails: ts.iter().map(|t| *t as *const Expr).collect(),
@@ -8646,18 +8796,27 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
         }
         // a safe point per iteration, where a task could be preempted
         let tick = if self.ticks { "FWP_TICK();" } else { "" };
+        // `Stop` writes one value, or the fields of its record.
+        let (start, target, value) = match result {
+            None => ("V out = 0;".to_string(), "&out", "out".to_string()),
+            Some(n) => (
+                format!("V out[{n}] = {{0}};"),
+                "out",
+                self.fresh(format!("fwp_record({n}, out)")),
+            ),
+        };
         let _ = write!(
             out,
             "static V fwp_loop{id}(V s) {{
     fwp_loop_state{id} st = {{0}}, nx = {{0}};
-    V out = 0;
+    {start}
     {load}{take}
     {protect}
 {data_initializers}    for (;;) {{
         {save}{tick}
         {transfer}
-        int done = fs{id}(&st, &nx, &out{data_arguments});
-        if (done) {{ {finish} return out; }}
+        int done = fs{id}(&st, &nx, {target}{data_arguments});
+        if (done) {{ {finish} return {value}; }}
         st = nx;
     }}
 }}
@@ -8676,7 +8835,23 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                 .map(|i| lg.input(i, &format!("a{i}")))
                 .collect::<Vec<_>>()
                 .join(", ");
-            let _ = write!(out, "static V fwp_loop_fields{step}({parameters}) {{\n    fwp_loop_state{step} st = {{{initial}}}, nx = {{0}};\n    V out = 0;\n    {protect}\n{data_initializers}    for (;;) {{\n        {save}{tick}\n        {transfer}\n        int done = fs{step}(&st, &nx, &out{data_arguments});\n        if (done) {{ {finish} return out; }}\n        st = nx;\n    }}\n}}\n");
+            let mut entries = vec![(
+                format!("static V fwp_loop_fields{step}"),
+                start,
+                target,
+                value,
+            )];
+            if let Some(n) = result {
+                entries.push((
+                    format!("static fwp_r{n} fwp_loop_result{step}"),
+                    format!("fwp_r{n} out = {{{{0}}}};"),
+                    "out.f",
+                    "out".into(),
+                ));
+            }
+            for (signature, start, target, value) in entries {
+                let _ = write!(out, "{signature}({parameters}) {{\n    fwp_loop_state{step} st = {{{initial}}}, nx = {{0}};\n    {start}\n    {protect}\n{data_initializers}    for (;;) {{\n        {save}{tick}\n        {transfer}\n        int done = fs{step}(&st, &nx, {target}{data_arguments});\n        if (done) {{ {finish} return {value}; }}\n        st = nx;\n    }}\n}}\n");
+            }
         }
         out
     }
@@ -11887,6 +12062,9 @@ static const fwp_exec_spec exec_spec{i} = {{
                     .collect::<Vec<_>>()
                     .join(", ");
                 let _ = writeln!(out, "static V fwp_loop_fields{step}({parameters});");
+                if let Some(n) = g.loop_result(*step) {
+                    let _ = writeln!(out, "static fwp_r{n} fwp_loop_result{step}({parameters});");
+                }
             }
         }
     }

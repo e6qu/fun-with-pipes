@@ -1,0 +1,56 @@
+# `array.set` and `int.convert` matched at once: their Option is never built.
+
+words : () -> Array[String]
+words = fn () -> ["a", "b", "c"] | array.from-list
+
+# the array is used again when the index is out of range
+replace : I64 -> String -> Array[String] -> Array[String]
+replace = fn i -> fn x -> fn items ->
+    array.set i x items | match
+        Some changed -> changed
+        None -> array.push "?" items
+
+rewritten : I64 -> Array[String]
+rewritten = fn n ->
+    (0, () | words)
+    | loop (fn (i, items) ->
+        i < n | match
+            False -> Stop items
+            True -> Again (i + 1, items | replace (i | rem 3) (show i)))
+
+rows : () -> Array[Array[I64]]
+rows = fn () -> [[1], [2]] | map array.from-list | array.from-list
+
+row : I64 -> Array[Array[I64]] -> Array[Array[I64]]
+row = fn i -> fn items ->
+    array.set i (array.make 2 9) items | match
+        Some changed -> changed
+        None -> items
+
+byte : I64 -> U8
+byte = int.convert | match
+    Some b -> b
+    None -> 0u8
+
+signed : U64 -> I64
+signed = int.convert | match
+    Some n -> n
+    None -> -1
+
+narrow : I64 -> I32
+narrow = int.convert | match
+    Some n -> n
+    None -> 0i32
+
+main = [
+    () | words | replace 1 "z" | echo,
+    () | words | replace 3 "z" | echo,
+    () | words | replace -1 "z" | echo,
+    () | words | both id (replace 0 "z") | echo,
+    4 | rewritten | echo,
+    () | rows | both id (row 1) | echo,
+    () | rows | row 2 | echo,
+    [-1, 0, 255, 256] | map byte | echo,
+    [0u64, 9223372036854775807u64, 9223372036854775808u64] | map signed | echo,
+    [-2147483649, -2147483648, 2147483647, 2147483648] | map narrow | echo,
+] | ignore

@@ -181,6 +181,12 @@ four maintained applications:
 
 Also report, without a limit, the added front-end time for importing each module.
 
+PR A2 changes generated code for all programs on purpose, so byte identity cannot
+apply to it. This rule was added on 2026-12-28, before its measurement: against
+main `bcce8c2e`, the same applications keep the 2% time and 5% memory limits, each
+compiler must still print the same C as its identical copy, and changes in C size
+are reported.
+
 **Peers.** C, Rust, Swift and Go programs implement the same algorithms and must
 print the same bits. These are the first Go peers. Four workloads:
 
@@ -206,15 +212,18 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
 
 - **Compile cost: met** for all four applications.
   [Four-session report](science-compile-cost-2026-12-28/README.md).
+- **Compile cost of PR A2: met** at `8ed7431c`, after `a838a3fe` missed the time
+  limit for HTTP. [Both comparisons](loop-storage-compile-cost-2026-12-28/README.md).
 - **PRNG statistics: met.** Both seeds pass every `prng` check, and every biased
   control fails, on Linux ARM64 and AMD64 with identical output (`81b35aa2`).
-- **Storage of PRNG loops: not met.** At `81b35aa2`, summing draws requests 96
-  bytes per draw, filling an array 112 beyond its result, and shuffling 208 beyond
-  its input. All of it is released. Generated code shows three compiler limits:
-  a record inside a returned record is allocated; a loop step too large to inline
-  stays a call; and a step that uses an outside value runs in the generic loop.
-  PR A2 addresses them for all programs before any sampler is written. Until then
-  `tests/prng.rs` only prevents these costs from growing.
+- **Storage of PRNG loops: met by PR A2**, after PR A missed it. At `81b35aa2`,
+  summing draws requested 96 bytes per draw, filling an array 112 beyond its
+  result, and shuffling 208 beyond its input. At `a838a3fe`
+  ([run 52243862239](https://github.com/e6qu/fun-with-pipes/actions/runs/52243862239),
+  Linux ARM64 and AMD64) 100,000 elements request 112 bytes in total for summing,
+  800,200 for filling and 800,168 for shuffling: the 800,000-byte array and a
+  fixed remainder. `tests/prng.rs` keeps 0, 8 and 8 bytes per element as limits.
+  [How the compiler does it](../design.md#loop-values-without-heap-records).
 
 ## Delivery
 

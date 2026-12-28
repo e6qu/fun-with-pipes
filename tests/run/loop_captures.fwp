@@ -1,0 +1,71 @@
+# Loop steps that use values from outside the loop (src/opt/captures.rs).
+
+# a list, read in every iteration
+counted : List[I64] -> I64 -> I64
+counted = fn items -> fn n ->
+    (0, 0)
+    | loop (fn (i, total) ->
+        i < n | match
+            False -> Stop total
+            True -> Again (i + 1, total + length items))
+
+# a state that is not a record
+halved : I64 -> I64 -> I64
+halved = fn limit ->
+    loop (fn x ->
+        x < limit | match
+            True -> Stop x
+            False -> Again (x | div 2))
+
+# a string kept by the state and by the result
+collected : String -> I64 -> (List[String], String)
+collected = fn word -> fn n ->
+    (0, [])
+    | loop (fn (i, words) ->
+        i < n | match
+            False -> Stop (words, word)
+            True -> Again (i + 1, words | append [word]))
+
+# more outside values than fit in the state
+weighted : I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64
+weighted = fn a -> fn b -> fn c -> fn d -> fn e -> fn f -> fn n ->
+    (0, 0, 1)
+    | loop (fn (i, total, sign) ->
+        i < n | match
+            False -> Stop total
+            True ->
+                Again (i + 1, total + sign * (a + b + c + d + e + f), 0 - sign))
+
+# a result of numbers with a pair inside, after a check that can trap
+multiple : I64 -> (I64, I64) -> (I64, (I64, I64))
+multiple = fn step -> fn start ->
+    step < 1 | match
+        True -> prim.trap "the step must be positive"
+        False ->
+            start
+            | loop (fn (x, tries) ->
+                x | rem step | eq 0 | match
+                    True -> Stop (x, (x + 1, tries))
+                    False -> Again (x + 1, tries + 1))
+
+summed : I64 -> I64 -> I64
+summed = fn step -> fn n ->
+    (0, 0, (1, 0))
+    | loop (fn (i, total, before) ->
+        i < n | match
+            False -> Stop total
+            True ->
+                let (found, after) = multiple step before
+                in Again (i + 1, total + found, after))
+
+main = [
+    (5, 0) | multiple 4 | echo,
+    3 | summed 4 | echo,
+    4 | counted [1, 2, 3] | echo,
+    100 | halved 10 | echo,
+    3 | halved 10 | echo,
+    2 | collected "ab" | echo,
+    0 | collected "ab" | echo,
+    3 | weighted 1 2 3 4 5 6 | echo,
+    1 | summed 0 | echo,
+] | ignore

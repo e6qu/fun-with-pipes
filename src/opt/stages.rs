@@ -50,6 +50,7 @@ pub(super) fn flatten(prog: &mut Program) {
             locals: function.locals.clone(),
             budget: 600,
             resource_locals: Vec::new(),
+            exposed: None,
         };
         // Prove constructors before their calls are inlined into consumers.
         // Use the ordinary bounded simplifier, preserving all resource frames.

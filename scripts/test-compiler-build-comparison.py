@@ -18,7 +18,7 @@ from compiler_build_comparison import comparison
 
 class CompilerComparisonTests(unittest.TestCase):
     def test_all_inputs_and_diagnostics_continue_after_changed_c(self):
-        for contract, changed in (('compiler-types', False), ('compiler-types', True), ('nested-resources', True), ('service-dispatch', True)):
+        for contract, changed in (('compiler-types', False), ('compiler-types', True), ('science-foundations', True), ('nested-resources', True), ('loop-storage', True), ('service-dispatch', True)):
             with self.subTest(contract=contract, changed=changed), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 for role in ('reference', 'candidate'):
@@ -47,14 +47,14 @@ class CompilerComparisonTests(unittest.TestCase):
                     stack.enter_context(patch.object(subprocess, 'check_output', return_value='test identity\n'))
                     stack.enter_context(patch.object(compiler_build_comparison, 'run_capture', side_effect=child))
                     stack.enter_context(redirect_stdout(io.StringIO()))
-                    if changed and contract == 'compiler-types':
+                    if changed and contract in ('compiler-types', 'science-foundations'):
                         with self.assertRaises(AssertionError):
                             compiler_build_comparison.main()
                     else:
                         compiler_build_comparison.main()
                 report = json.loads((root/'results/summary.json').read_text())
                 self.assertEqual(len(report['cases']), 16)
-                self.assertEqual(report['failures'], ['words'] if changed and contract == 'compiler-types' else [])
+                self.assertEqual(report['failures'], ['words'] if changed and contract in ('compiler-types', 'science-foundations') else [])
                 self.assertTrue(report['cases']['nesting-512']['correct'])
 
     def samples(self, candidate_time, candidate_rss):
@@ -82,10 +82,11 @@ class CompilerComparisonTests(unittest.TestCase):
         self.assertFalse(result['acceptance'])
 
     def test_runtime_optimization_has_its_own_compiler_cost_limit(self):
-        for name in ('words', 'callbacks', 'http', 'generic-512'):
-            self.assertTrue(comparison(self.samples(1010, 1000), name, 'nested-resources')['acceptance'])
-            self.assertFalse(comparison(self.samples(1021, 1000), name, 'nested-resources')['acceptance'])
-            self.assertFalse(comparison(self.samples(1000, 1051), name, 'nested-resources')['acceptance'])
+        for contract in ('nested-resources', 'loop-storage'):
+            for name in ('words', 'callbacks', 'http', 'generic-512'):
+                self.assertTrue(comparison(self.samples(1010, 1000), name, contract)['acceptance'])
+                self.assertFalse(comparison(self.samples(1021, 1000), name, contract)['acceptance'])
+                self.assertFalse(comparison(self.samples(1000, 1051), name, contract)['acceptance'])
 
     def test_service_dispatch_uses_frozen_five_percent_compiler_limit(self):
         for name in ('words', 'callbacks', 'http', 'generic-512'):

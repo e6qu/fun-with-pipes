@@ -394,6 +394,13 @@ static V fwp_int_convert(int ks, int kt, V v) {
     return fwp_int_fits(fwp_as_i128(ks, v), kt, 0, &out) ? fwp_some(out) : FWP_NONE;
 }
 
+/* Between integers of at most 64 bits: tag 0 when the value does not fit. */
+static fwp_option_result fwp_int_convert_fields(int ks, int kt, V v) {
+    fwp_option_result out = {0, 0};
+    out.tag = (V)(fwp_int_fits(fwp_as_i128(ks, v), kt, 0, &out.value) != 0);
+    return out;
+}
+
 static V fwp_int_to_float(int ks, int kt, V v) {
     if (ks == K_U128) return fwp_integer_float(kt, 0, fwp_u128(v));
     i128 x = fwp_as_i128(ks, v);

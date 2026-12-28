@@ -25,7 +25,7 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
           git diff --binary > science-generated/generated.patch
           git diff --stat
@@ -40,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        part: [lint-and-unit, prng, golden, library, tools]
+        part: [lint-and-unit, prng, golden, library, tools, ownership, loops]
         include:
           - part: lint-and-unit
             tests: --lib
@@ -52,6 +52,14 @@ jobs:
             tests: --test std_tests
           - part: tools
             tests: --test lint --test lsp --test repl
+          - part: ownership
+            tests: --test arc_corpus
+          - part: loops
+            tests: >-
+              --test loop_ownership --test loop_preparation_ownership
+              --test loop_unwind_ownership --test array_element_ownership
+              --test array_unwind_ownership --test array_loop_borrows
+              --test numeric_array_fusion
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
