@@ -19,7 +19,7 @@ simulate = fn count -> fn experiment -> fn state ->
 
 # Three decimals are enough to read.
 short : F64 -> F64
-short = mul 1000.0 | round | flip div 1000.0
+short = mul 1000.0 | round | div 1000.0
 
 # The average of the results, and how far off it may be: about 95 of 100 such
 # intervals contain the exact value.
@@ -73,7 +73,7 @@ quantile =
 bars : Array[F64] -> String
 bars =
     stats.histogram 0.0 50.0 5
-    | option.map (.counts | show)
+    | option.map (.counts | array.to-list | show)
     | option.unwrap-or "?"
 
 main =

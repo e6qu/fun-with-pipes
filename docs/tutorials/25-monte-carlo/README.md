@@ -62,7 +62,7 @@ About 95 of 100 intervals of 1.96 such errors contain the exact value.
 ```fwp
 # Three decimals are enough to read.
 short : F64 -> F64
-short = mul 1000.0 | round | flip div 1000.0
+short = mul 1000.0 | round | div 1000.0
 
 # The average of the results, and how far off it may be: about 95 of 100 such
 # intervals contain the exact value.
@@ -78,9 +78,9 @@ estimate = fn results ->
 The program prints:
 
 ```
-pi from 100 points: 0.3125 +- 3.1746031746031744
-pi from 10000 points: 0.3158559696778269 +- 31.25
-pi from 1000000 points: 0.3183699458771092 +- 333.3333333333333
+pi from 100 points: 3.2 +- 0.315
+pi from 10000 points: 3.166 +- 0.032
+pi from 1000000 points: 3.141 +- 0.003
 ```
 
 A hundred times more points make the interval ten times narrower. That is the price
@@ -154,7 +154,7 @@ quantile =
 bars : Array[F64] -> String
 bars =
     stats.histogram 0.0 50.0 5
-    | option.map (.counts | show)
+    | option.map (.counts | array.to-list | show)
     | option.unwrap-or "?"
 
 main =
@@ -173,14 +173,15 @@ main =
 ```
 
 ```
-average days: 0.049563838223632035 +- 12.5
-half of the runs end within: 0.05170096163788646
-nine of ten runs end within: 0.036337209302325583
-runs of 0-10, 10-20, 20-30, 30-40, 40-50 days: array[104, 10946, 7799, 1026, 100]
+average days: 20.176 +- 0.08
+half of the runs end within: 19.342
+nine of ten runs end within: 27.52
+runs of 0-10, 10-20, 20-30, 30-40, 40-50 days: [104, 10946, 7799, 1026, 100]
 ```
 
 A **quantile** is the value that a given share of the results do not exceed. A
-**histogram** counts the results in intervals of equal width.
+**histogram** counts the results in intervals of equal width. The five counts add up to
+19,975 of 20,000 runs: the other 25 took longer than 50 days.
 
 ## Accuracy
 
