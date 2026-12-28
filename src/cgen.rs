@@ -916,6 +916,18 @@ fn abi_of(prog: &Program, f: &Func) -> Option<Abi> {
     })
 }
 
+/// The runtime kind of an integer type that fits in one word.
+fn word_integer(t: &MT) -> Option<&'static str> {
+    num_kind(t)
+        .map(|(kind, _, _)| kind)
+        .filter(|kind| {
+            matches!(
+                *kind,
+                "K_I8" | "K_I16" | "K_I32" | "K_I64" | "K_U8" | "K_U16" | "K_U32" | "K_U64"
+            )
+        })
+}
+
 /// The most fields of a constructor of a variant type, when small enough
 /// for a struct and not 0 (a variant of constants is a word already). A
 /// recursive type (a list, a tree) is left out: its nodes are rebuilt from
@@ -4036,6 +4048,21 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             }
             return Some(fields[0].clone());
         }
+        if symbol == "array.set" || symbol == "int.convert" {
+            let arity = if symbol == "array.set" { 3 } else { 1 };
+            let MT::Con(name, fields) = self.ret_type(id) else {
+                return None;
+            };
+            if function.arity != arity || name != "std::Option" || fields.len() != 1 {
+                return None;
+            }
+            let supported = if symbol == "array.set" {
+                crate::ir::same_type(&self.g.prog.shapes, &function.locals[2], &fields[0])
+            } else {
+                word_integer(&function.locals[0]).is_some() && word_integer(&fields[0]).is_some()
+            };
+            return supported.then(|| fields[0].clone());
+        }
         let (owner, container) = match symbol.as_str() {
             "channel.recv" if function.arity == 1 => (0, "std::Channel"),
             "channel.recv-for" if function.arity == 2 => (1, "std::Channel"),
@@ -4235,6 +4262,18 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             {
                 let element = self.owned_option_type(*id).unwrap();
                 let values = self.args(args);
+                // A conversion neither owns, allocates nor fails.
+                if matches!(&self.g.prog.funcs[*id].body, Body::Prim(symbol) if symbol == "int.convert")
+                {
+                    let from = word_integer(&self.g.prog.funcs[*id].locals[0]).unwrap();
+                    let to = word_integer(&element).unwrap();
+                    let result = self.fresh();
+                    self.line(&format!(
+                        "fwp_option_result {result} = fwp_int_convert_fields({from}, {to}, {});",
+                        values[0]
+                    ));
+                    return (format!("{result}.tag"), vec![format!("{result}.value")]);
+                }
                 let pending = self.begin_call(e as *const Expr);
                 let duplicate = if crate::rc::needs_rc(&self.g.prog.shapes, &element) {
                     self.g.value_dup(&element)
@@ -4247,6 +4286,21 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     let drop = self.g.value_drop(&element);
                     self.line(&format!(
                         "fwp_option_result {result} = fwp_p_iterate_last_own({}, {}, {}, {drop});",
+                        values[0], values[1], values[2]
+                    ));
+                } else if matches!(&self.g.prog.funcs[*id].body, Body::Prim(symbol) if symbol == "array.set")
+                {
+                    let item = self.g.prog.funcs[*id].locals[1].clone();
+                    let (keep, release) = if crate::rc::needs_rc(&self.g.prog.shapes, &item) {
+                        let keep = self.g.value_dup(&item).to_string();
+                        (keep, format!("fwp_drop{}", self.g.drop_id(&item)))
+                    } else {
+                        ("NULL".to_string(), "NULL".to_string())
+                    };
+                    let array = self.g.drop_id(&element);
+                    let descriptor = self.g.desc(&item);
+                    self.line(&format!(
+                        "fwp_option_result {result} = fwp_array_set_fields({}, {}, {}, {keep}, {release}, fwp_drop{array}, {descriptor});",
                         values[0], values[1], values[2]
                     ));
                 } else if matches!(&self.g.prog.funcs[*id].body, Body::Prim(symbol) if symbol == "task.await")

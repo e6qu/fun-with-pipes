@@ -7,7 +7,7 @@
 //! where it is used whole. Existing scalar replacement and loop-state slots
 //! then remove both. Fields are still computed once and in their order.
 
-use super::{only_fields, size, Opt, MAX_BODY, ROUNDS};
+use super::{only_fields, size, substitute, uses, Opt, MAX_BODY, ROUNDS};
 use crate::ir::*;
 
 /// Most fields of the flat record: the widest record returned as a C struct.
@@ -19,6 +19,13 @@ const MAX_FLAT: usize = 8;
 struct Part {
     offset: u32,
     width: Option<u32>,
+}
+
+/// Whether releasing a value of type `t` can be observed.
+fn observable(prog: &Program, t: &MT) -> bool {
+    crate::resource::observable_type(&prog.funcs, &prog.shapes, t)
+        || crate::resource::may_hold_resource(&prog.shapes, t)
+        || crate::resource::contains_channel(&prog.shapes, t)
 }
 
 struct Split<'a> {
@@ -240,9 +247,7 @@ impl Split<'_> {
             || types.len() > MAX_FLAT
             || !only_fields(b, l)
             || crate::resource::anchored(b, l)
-            || crate::resource::observable_type(&self.prog.funcs, shapes, ty)
-            || crate::resource::may_hold_resource(shapes, ty)
-            || crate::resource::contains_channel(shapes, ty)
+            || observable(self.prog, ty)
         {
             return None;
         }
@@ -252,6 +257,50 @@ impl Split<'_> {
             .map(|(i, t)| (i.to_string(), t))
             .collect();
         Some((parts, types))
+    }
+}
+
+/// Whether local `l` is read by field, except for at most one use of the whole
+/// record in each `Stop` the loop step `e` can give.
+fn whole_only_in_stop(e: &Expr, l: Local) -> bool {
+    match e {
+        Expr::Let(_, v, b) => only_fields(v, l) && whole_only_in_stop(b, l),
+        Expr::Trace(_, b) => whole_only_in_stop(b, l),
+        Expr::Match(s, arms) => {
+            only_fields(s, l) && arms.iter().all(|(_, b)| whole_only_in_stop(b, l))
+        }
+        Expr::Construct(1, xs) => xs.iter().map(|x| uses(x, l)).sum::<usize>() <= 1,
+        _ => only_fields(e, l),
+    }
+}
+
+/// In a loop step, read a record in the state from the state itself when only
+/// the final `Stop` needs it whole. A local for it would be built from the
+/// state's separate fields in every iteration.
+fn read_state(e: Expr, shapes: &Shapes, plain: &dyn Fn(&MT) -> bool, locals: &[MT]) -> Expr {
+    let next = |e: Expr| read_state(e, shapes, plain, locals);
+    match e {
+        Expr::Let(l, v, b) => {
+            let ty = &locals[l as usize];
+            let from_state = matches!(&*v, Expr::Field(r, _) if is_local(r, 0));
+            if from_state
+                && record_fields(shapes, ty).is_some_and(|fs| (2..=MAX_FLAT).contains(&fs.len()))
+                && !only_fields(&b, l)
+                && whole_only_in_stop(&b, l)
+                && plain(ty)
+                && !crate::resource::anchored(&b, l)
+            {
+                let mut s: Vec<Option<Expr>> = vec![None; locals.len()];
+                s[l as usize] = Some(*v);
+                return next(substitute(&b, &s));
+            }
+            Expr::Let(l, v, Box::new(next(*b)))
+        }
+        Expr::Trace(span, b) => Expr::Trace(span, Box::new(next(*b))),
+        Expr::Match(s, arms) => {
+            Expr::Match(s, arms.into_iter().map(|(p, b)| (p, next(b))).collect())
+        }
+        e => e,
     }
 }
 
@@ -275,8 +324,11 @@ pub fn split(prog: &mut Program) {
             locals: f.locals.clone(),
             changed: false,
         };
+        let step = f.arity == 1
+            && record_fields(&program.shapes, &f.locals[0]).is_some()
+            && matches!(f.ty.params(1).1, MT::Con(name, _) if name == "std::Step");
         let mut body = split.expr(body.clone());
-        if !split.changed {
+        if !split.changed && !step {
             continue;
         }
         // Remove the rebuilt records that are only read by field. No budget:
@@ -290,8 +342,14 @@ pub fn split(prog: &mut Program) {
             resource_locals: Vec::new(),
             exposed: None,
         };
-        for _ in 0..ROUNDS {
-            body = o.expr(body, 0);
+        if split.changed {
+            for _ in 0..ROUNDS {
+                body = o.expr(body, 0);
+            }
+        }
+        if step {
+            let plain = |t: &MT| !observable(program, t);
+            body = read_state(body, &program.shapes, &plain, &o.locals);
         }
         done.push((id, body, o.locals));
     }
@@ -354,6 +412,32 @@ mod tests {
         assert!(found
             .iter()
             .all(|e| matches!(e, Expr::Record(xs) if xs.len() == 3)));
+    }
+
+    #[test]
+    fn a_state_record_needed_whole_only_by_stop_is_read_from_the_state() {
+        let int = MT::con("std::I64");
+        let inner = pair(int.clone(), int.clone());
+        let locals = vec![pair(int, inner.clone()), inner];
+        let shapes = Shapes::new();
+        let step = |again: Expr| {
+            let choice = Expr::Match(
+                Box::new(field(0, 0)),
+                vec![
+                    (
+                        Pat::Lit(crate::value::Value::I64(0)),
+                        Expr::Construct(1, vec![Expr::Local(1)]),
+                    ),
+                    (Pat::Wild, Expr::Construct(0, vec![again])),
+                ],
+            );
+            let e = Expr::Let(1, Box::new(field(0, 1)), Box::new(choice));
+            read_state(e, &shapes, &|_| true, &locals)
+        };
+        let split = Expr::Record(vec![field(1, 0), Expr::Record(vec![field(1, 1), number(2)])]);
+        assert!(matches!(step(split), Expr::Match(..)));
+        let whole = Expr::Record(vec![number(1), Expr::Local(1)]);
+        assert!(matches!(step(whole), Expr::Let(1, ..)));
     }
 
     #[test]

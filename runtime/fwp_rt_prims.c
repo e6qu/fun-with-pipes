@@ -2265,14 +2265,15 @@ static V fwp_p_array_get_typed(V i, V a, void (*dup)(V), const fwp_desc *elem) {
 
     return result;
 }
-static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
+/* Consume the array: tag 0 when the index is out of range, else the result. */
+static fwp_option_result fwp_array_set_fields(V i, V x, V a, void (*dup)(V),
                               void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
     fwp_value_owner owner = {a, drop_array}; fwp_cleanup cleanup;
     fwp_value_protect(&owner, &cleanup);
     if ((int64_t)i < 0 || (uint64_t)(int64_t)i >= fwp_array_len(a)) {
         drop_array(fwp_value_finish(&owner, &cleanup));
 
-        return FWP_NONE;
+        return (fwp_option_result){0, 0};
     }
     int unique = fwp_array_is_view(a) ? 0 : fwp_rc_unique_mut(a);
     V result = a;
@@ -2286,7 +2287,17 @@ static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
     V previous = fwp_array_load(result, (int64_t)i, elem);
     fwp_array_store(result, (int64_t)i, x, elem);
     if (drop_element && elem->kind != K_F128) drop_element(previous);
-    result = fwp_rc_fresh(fwp_some(result));
+    (void)fwp_value_finish(&owner, &cleanup);
+
+    return (fwp_option_result){1, result};
+}
+static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
+                              void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
+    fwp_option_result set = fwp_array_set_fields(i, x, a, dup, drop_element, drop_array, elem);
+    if (!set.tag) return FWP_NONE;
+    fwp_value_owner owner = {set.value, drop_array}; fwp_cleanup cleanup;
+    fwp_value_protect(&owner, &cleanup);
+    V result = fwp_rc_fresh(fwp_some(set.value));
     (void)fwp_value_finish(&owner, &cleanup);
 
     return result;
