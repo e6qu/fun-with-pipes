@@ -918,14 +918,12 @@ fn abi_of(prog: &Program, f: &Func) -> Option<Abi> {
 
 /// The runtime kind of an integer type that fits in one word.
 fn word_integer(t: &MT) -> Option<&'static str> {
-    num_kind(t)
-        .map(|(kind, _, _)| kind)
-        .filter(|kind| {
-            matches!(
-                *kind,
-                "K_I8" | "K_I16" | "K_I32" | "K_I64" | "K_U8" | "K_U16" | "K_U32" | "K_U64"
-            )
-        })
+    num_kind(t).map(|(kind, _, _)| kind).filter(|kind| {
+        matches!(
+            *kind,
+            "K_I8" | "K_I16" | "K_I32" | "K_I64" | "K_U8" | "K_U16" | "K_U32" | "K_U64"
+        )
+    })
 }
 
 /// The most fields of a constructor of a variant type, when small enough

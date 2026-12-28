@@ -434,7 +434,10 @@ mod tests {
             let e = Expr::Let(1, Box::new(field(0, 1)), Box::new(choice));
             read_state(e, &shapes, &|_| true, &locals)
         };
-        let split = Expr::Record(vec![field(1, 0), Expr::Record(vec![field(1, 1), number(2)])]);
+        let split = Expr::Record(vec![
+            field(1, 0),
+            Expr::Record(vec![field(1, 1), number(2)]),
+        ]);
         assert!(matches!(step(split), Expr::Match(..)));
         let whole = Expr::Record(vec![number(1), Expr::Local(1)]);
         assert!(matches!(step(whole), Expr::Let(1, ..)));
