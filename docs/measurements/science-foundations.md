@@ -258,17 +258,18 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
   | Other continuous quantiles | 1.3e−13 (log-normal) | 1e−11 |
   | Whole-number quantiles | all exact | exact |
 
-- **Storage of sampling and summaries: met after two misses.** For every value,
-  `sd` first requested 112 bytes beyond the array, `summary` 176 and `kurtosis`
-  352, because a fold rebuilt its nested state for each element. At `90dcb712`
-  ([run 52388615072](https://github.com/e6qu/fun-with-pipes/actions/runs/52388615072))
-  the peer program for normal samples still requested 128 bytes per sample: its
-  helper that repeats a step put one record inside another. Both states now stay
-  in variables. At `5f6d03ec`
+- **Storage of summaries: met** at `5f6d03ec`
   ([run 52396929707](https://github.com/e6qu/fun-with-pipes/actions/runs/52396929707),
-  Linux ARM64 and AMD64) 100,000 samples request 192 bytes in total, and each
-  summary the array and less than 600 bytes. `tests/prng.rs` and `tests/stats.rs`
-  keep these limits. `quantile` sorts, which needs 16 more bytes per value.
+  Linux ARM64 and AMD64), after a miss. For every value, `sd` first requested 112
+  bytes beyond the array, `summary` 176 and `kurtosis` 352, because a fold rebuilt
+  its nested state for each element. Now each requests the array and less than 600
+  bytes; `tests/stats.rs` keeps the limit. `quantile` sorts, which needs 16 more
+  bytes per value.
+- **Storage of sampling: missed** at `90dcb712` and `39a1dab3`
+  ([run 52399225711](https://github.com/e6qu/fun-with-pipes/actions/runs/52399225711)).
+  The peer program for normal samples requests 128 bytes per sample; its peak stays
+  at 176 bytes. A first repair, for states with a record inside a record, passed a
+  simpler test program but did not reach a loop inside another loop's step.
 - **Samplers: met.** All 16 distributions pass with three parameter sets and both
   seeds; the two biased controls fail in both.
 

@@ -21,7 +21,7 @@ jobs:
       CARGO_INCREMENTAL: 0
     steps:
       - name: Native toolchains
-        run: apt-get update && apt-get install -y git gcc g++ python3 curl
+        run: apt-get update && apt-get install -y git gcc g++ python3 curl time
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         env:

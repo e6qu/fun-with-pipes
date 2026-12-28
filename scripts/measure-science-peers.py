@@ -101,13 +101,15 @@ def storage(output, counter, environment, case):
     workload, size, _ = case
     result = {}
     for name in LANGUAGES:
-        extra = {'fwp': {'FWP_ALLOC_STATS': '1'}, 'go': {'GO_ALLOCATIONS': '1'}}.get(
-            name, {'LD_PRELOAD': str(counter)})
+        extra = {'fwp': 'FWP_ALLOC_STATS=1', 'go': 'GO_ALLOCATIONS=1'}.get(name, f'LD_PRELOAD={counter}')
         runs = []
         for repeats in (1, 2):
-            command = [str(output / name), workload, str(size), str(repeats)]
-            _, errors, _, usage = execute(command, environment | extra)
-            runs.append(allocations(name, errors) | dict(rssKiB=usage.ru_maxrss))
+            program = [str(output / name), workload, str(size), str(repeats)]
+            # A child of this script would inherit Python's own peak memory.
+            peak = output / 'rss.txt'
+            command = ['/usr/bin/time', '-f', '%M', '-o', str(peak), 'env', extra, *program]
+            errors = execute(command, environment)[1]
+            runs.append(allocations(name, errors) | dict(rssKiB=int(peak.read_text())))
         one, two = runs
         result[name] = dict(one=one, two=two, repeat={
             key: two[key] - one[key] for key in ('requests', 'bytes') if key in one})
@@ -125,8 +127,7 @@ def compare(output, environment, case):
             check, elapsed = text.split()
             checks.add(check)
             rows.append(dict(round=number, role=role, ns=int(elapsed), wallNs=wall,
-                             cpuNs=round((usage.ru_utime + usage.ru_stime) * 1e9),
-                             rssKiB=usage.ru_maxrss))
+                             cpuNs=round((usage.ru_utime + usage.ru_stime) * 1e9)))
     if len(checks) != 1:
         raise SystemExit(f'{case}: the programs disagree: {sorted(checks)}')
     return checks.pop(), rows
@@ -134,7 +135,7 @@ def compare(output, environment, case):
 
 def summarize(rows):
     result = {}
-    for metric in ('ns', 'wallNs', 'cpuNs', 'rssKiB'):
+    for metric in ('ns', 'wallNs', 'cpuNs'):
         medians = {role: statistics.median(
             row[metric] for row in rows if row['round'] >= 0 and row['role'] == role)
             for role in ROLES}

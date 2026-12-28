@@ -304,16 +304,28 @@ impl Close<'_> {
 
 /// Close every loop step whose captures can be part of the loop's state.
 pub fn close(prog: &mut Program) {
+    let mut known = HashMap::new();
+    // A new step can hold loops that capture values too.
+    let mut first = 0;
+    while first < prog.funcs.len() {
+        let count = prog.funcs.len();
+        round(prog, first, &mut known);
+        first = count;
+    }
+}
+
+/// Close the loops in the functions from `first` on.
+fn round(prog: &mut Program, first: usize, known: &mut HashMap<(FuncId, FuncId), Option<Closed>>) {
     let program: &Program = prog;
     let mut close = Close {
         prog: program,
         made: Vec::new(),
         shapes: Vec::new(),
-        known: HashMap::new(),
+        known: std::mem::take(known),
         changed: false,
     };
     let mut done = Vec::new();
-    for (id, f) in program.funcs.iter().enumerate() {
+    for (id, f) in program.funcs.iter().enumerate().skip(first) {
         let Body::Expr(body) = &f.body else { continue };
         let captured = |e: &Expr| {
             matches!(e, Expr::Call(prim, args)
@@ -330,7 +342,13 @@ pub fn close(prog: &mut Program) {
             done.push((id, body, locals));
         }
     }
-    let Close { made, shapes, .. } = close;
+    let Close {
+        made,
+        shapes,
+        known: seen,
+        ..
+    } = close;
+    *known = seen;
     for (id, body, locals) in done {
         prog.funcs[id].body = Body::Expr(body);
         prog.funcs[id].locals = locals;

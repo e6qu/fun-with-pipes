@@ -151,3 +151,44 @@ fn prng_loops_release_storage_and_do_not_grow() {
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+/// The programs measured against C, Rust, Swift and Go must allocate nothing
+/// for each element beyond one result array, whatever their loops look like.
+#[test]
+fn measured_workloads_do_not_allocate_for_each_element() {
+    const SIZE: u128 = 100_000;
+    let directory = fwp::cgen::TempDir::new("peer-storage").unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/science_peer.fwp");
+    let executable = directory.join("peer.exe");
+    build(&source, &executable);
+    if let Some(root) = std::env::var_os("FWP_PRNG_ARTIFACTS") {
+        let root = Path::new(&root);
+        std::fs::create_dir_all(root).unwrap();
+        let emitted = checked(
+            Command::new(env!("CARGO_BIN_EXE_fwp"))
+                .env("FWP_DUMP_IR", "all")
+                .args(["build", "-O2", "--emit-c"])
+                .arg(&source)
+                .arg("-o")
+                .arg(root.join("science_peer.c")),
+        );
+        std::fs::write(root.join("science_peer.ir"), emitted.stderr).unwrap();
+    }
+    let mut failures = Vec::new();
+    for (workload, ceiling) in [("fill", 8), ("normal", 0), ("shuffle", 0), ("summary", 0)] {
+        let [one, two] = ["1", "2"].map(|repeats| {
+            let output = checked(
+                Command::new(&executable)
+                    .args([workload, &SIZE.to_string(), repeats])
+                    .env("FWP_ALLOC_STATS", "1"),
+            );
+            allocation_report::parse(&String::from_utf8_lossy(&output.stderr)).unwrap()
+        });
+        let repeat = two.allocated - one.allocated;
+        println!("{workload}: {repeat} bytes for one more repeat, {two:?}");
+        if repeat > SIZE * ceiling + 1024 || two.live != 0 {
+            failures.push(format!("{workload}: {repeat} bytes, {two:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
