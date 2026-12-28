@@ -20,6 +20,7 @@
     "array_text",
     "golden_check",
     "prng",
+    "special",
     "services",
     "hash_ownership",
     "integer_output",

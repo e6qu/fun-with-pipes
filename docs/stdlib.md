@@ -55,6 +55,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [SIMD](#simd)
 - [C interop](#c-interop)
 - [Pseudorandom numbers](#pseudorandom-numbers)
+- [Special functions](#special-functions)
 
 ## Prelude
 
@@ -2929,4 +2930,63 @@ prng.shuffle : Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
 
 # `count` elements at different positions, in the order they were picked.
 prng.sample : I64 -> Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
+```
+
+## Special functions
+
+`lib/special.fwp`
+
+Special functions with the same results on every platform: `import special`.
+
+Everything here is built from exact IEEE 754 operations, never from the
+platform's math library, so both engines and all targets agree bit for bit:
+
+    import special
+    main = 0.5 | special.erf | echo
+
+| Function | Meaning |
+|---|---|
+| `x \| special.ln-gamma` | logarithm of the gamma function; `gamma n` is `(n - 1)!` |
+| `x \| special.gamma-p a` | share of the gamma function's integral below `x` |
+| `x \| special.beta-inc a b` | share of the beta function's integral below `x` |
+
+Inputs outside a function's domain give NaN.
+[Accuracy limits](measurements/science-foundations.md) are tested.
+
+```fwp
+import special
+
+# The natural logarithm; negative input gives NaN and zero negative infinity.
+special.ln : F64 -> F64
+
+# `e` to the power `x`.
+special.exp : F64 -> F64
+
+# The error function: the chance that a normal number with variance 1/2 lies
+# within `x` of its mean.
+special.erf : F64 -> F64
+
+# `1 - erf x`, accurate also where it is tiny.
+special.erfc : F64 -> F64
+
+# The logarithm of the gamma function, for positive `x`.
+special.ln-gamma : F64 -> F64
+
+# The derivative of `ln-gamma`, for positive `x`.
+special.digamma : F64 -> F64
+
+# The logarithm of the beta function `gamma a * gamma b / gamma (a + b)`, for
+# positive parameters.
+special.ln-beta : F64 -> F64 -> F64
+
+# The regularized lower incomplete gamma function: the chance that a gamma
+# number with shape `a` and scale 1 is at most `x`.
+special.gamma-p : F64 -> F64 -> F64
+
+# `1 - gamma-p a x`, accurate also where it is tiny.
+special.gamma-q : F64 -> F64 -> F64
+
+# The regularized incomplete beta function: the chance that a beta number with
+# parameters `a` and `b` is at most `x`.
+special.beta-inc : F64 -> F64 -> F64 -> F64
 ```

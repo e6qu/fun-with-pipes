@@ -44,7 +44,8 @@ _ln2-low = 1.9082149292705877e-10
 # 2^k for a whole `k` from -1022 to 1023. Adding 2^52 puts `k + 1023` into the
 # low bits.
 _power-of-two : F64 -> F64
-_power-of-two = add 4503599627371519.0 | f64.to-bits | bit.shl 52 | f64.from-bits
+_power-of-two =
+    add 4503599627371519.0 | f64.to-bits | bit.shl 52 | f64.from-bits
 
 _scale : F64 -> F64 -> F64
 _scale = fn k -> fn x ->
@@ -73,12 +74,14 @@ _ln-scaled = fn k -> fn x ->
     let bits = f64.to-bits x
     in let exponent = bits + 0x00095f6400000000 | bit.shr 52
     in let n = int.to-float exponent - 1023.0 + k
-    in let f = f64.from-bits (bits + 0x3ff0000000000000 - bit.shl 52 exponent) - 1.0
+    in let f =
+        f64.from-bits (bits + 0x3ff0000000000000 - bit.shl 52 exponent) - 1.0
     in let s = f / (2.0 + f)
     in let z = s * s
     in let w = z * z
     in let half = 0.5 * f * f
-    in let r = z * (0.6666666666666735 + w * (0.2857142874366239 + w * (0.1818357216161805 + w * (0.14798198605116586)))) + w * (0.3999999999940942 + w * (0.22222198432149784 + w * (0.15313837699209373)))
+    in let r =
+        (z * (0.6666666666666735 + w * (0.2857142874366239 + w * (0.1818357216161805 + w * 0.14798198605116586))) + w * (0.3999999999940942 + w * (0.22222198432149784 + w * 0.15313837699209373)))
     in n * _ln2-high - (half - (s * (half + r) + n * _ln2-low) - f)
 
 # The natural logarithm; negative input gives NaN and zero negative infinity.
@@ -115,7 +118,8 @@ _exp-parts = fn x -> fn y ->
     in let low = k * _ln2-low - y
     in let r = high - low
     in let t = r * r
-    in let c = r - t * (0.16666666666666602 + t * (-0.0027777777777015593 + t * (6.613756321437934e-05 + t * (-1.6533902205465252e-06 + t * (4.1381367970572385e-08)))))
+    in let c =
+        (r - t * (0.16666666666666602 + t * (-0.0027777777777015593 + t * (6.613756321437934e-05 + t * (-1.6533902205465252e-06 + t * 4.1381367970572385e-08)))))
     in let value = 1.0 + high
     in Power {
         value = value,
@@ -133,18 +137,19 @@ exp = fn x ->
             False -> x == x | match
                 True ->
                     _exp-parts x 0.0
-                    | (fn { value, error, exponent } -> _scale exponent (value + error))
+                    | (fn { value, error, exponent } ->
+                        _scale exponent (value + error))
                 False -> x
 
 # `erf x / x - 1` for |x| < 0.84375, from `x * x`.
 _erf-small : F64 -> F64
 _erf-small = fn z ->
-    (0.12837916709551256 + z * (-0.3250421072470015 + z * (-0.02848174957559851 + z * (-0.005770270296489442 + z * (-2.3763016656650163e-05))))) / (1.0 + z * (0.39791722395915535 + z * (0.0650222499887673 + z * (0.005081306281875766 + z * (0.00013249473800432164 + z * (-3.960228278775368e-06))))))
+    ((0.12837916709551256 + z * (-0.3250421072470015 + z * (-0.02848174957559851 + z * (-0.005770270296489442 + z * -2.3763016656650163e-05)))) / (1.0 + z * (0.39791722395915535 + z * (0.0650222499887673 + z * (0.005081306281875766 + z * (0.00013249473800432164 + z * -3.960228278775368e-06))))))
 
 # `erf (1 + s) - 0.845...` for |1 + s| from 0.84375 to 1.25.
 _erf-middle : F64 -> F64
 _erf-middle = fn s ->
-    (-0.0023621185607526594 + s * (0.41485611868374833 + s * (-0.3722078760357013 + s * (0.31834661990116175 + s * (-0.11089469428239668 + s * (0.035478304325618236 + s * (-0.002166375594868791))))))) / (1.0 + s * (0.10642088040084423 + s * (0.540397917702171 + s * (0.07182865441419627 + s * (0.12617121980876164 + s * (0.01363708391202905 + s * (0.011984499846799107)))))))
+    ((-0.0023621185607526594 + s * (0.41485611868374833 + s * (-0.3722078760357013 + s * (0.31834661990116175 + s * (-0.11089469428239668 + s * (0.035478304325618236 + s * -0.002166375594868791)))))) / (1.0 + s * (0.10642088040084423 + s * (0.540397917702171 + s * (0.07182865441419627 + s * (0.12617121980876164 + s * (0.01363708391202905 + s * 0.011984499846799107)))))))
 
 # `erfc x` for `x` from 1.25 to 28: `exp (-x * x - 0.5625 + q) / x`. The
 # rounding errors of the square, the exponential and the division are kept
@@ -152,12 +157,14 @@ _erf-middle = fn s ->
 _erfc-tail : F64 -> F64
 _erfc-tail = fn x ->
     let s = 1.0 / (x * x)
-    in let q = x < 2.857142857142857 | match {
-        True -> (-0.009864944034847148 + s * (-0.6938585727071818 + s * (-10.558626225323291 + s * (-62.375332450326006 + s * (-162.39666946257347 + s * (-184.60509290671104 + s * (-81.2874355063066 + s * (-9.814329344169145)))))))) / (1.0 + s * (19.651271667439257 + s * (137.65775414351904 + s * (434.56587747522923 + s * (645.3872717332679 + s * (429.00814002756783 + s * (108.63500554177944 + s * (6.570249770319282 + s * (-0.0604244152148581))))))))),
-        False -> (-0.0098649429247001 + s * (-0.799283237680523 + s * (-17.757954917754752 + s * (-160.63638485582192 + s * (-637.5664433683896 + s * (-1025.0951316110772 + s * (-483.5191916086514))))))) / (1.0 + s * (30.33806074348246 + s * (325.7925129965739 + s * (1536.729586084437 + s * (3199.8582195085955 + s * (2553.0504064331644 + s * (474.52854120695537 + s * (-22.44095244658582)))))))),
-    }
+    in let q = x < 2.857142857142857 | match
+        True ->
+            ((-0.009864944034847148 + s * (-0.6938585727071818 + s * (-10.558626225323291 + s * (-62.375332450326006 + s * (-162.39666946257347 + s * (-184.60509290671104 + s * (-81.2874355063066 + s * -9.814329344169145))))))) / (1.0 + s * (19.651271667439257 + s * (137.65775414351904 + s * (434.56587747522923 + s * (645.3872717332679 + s * (429.00814002756783 + s * (108.63500554177944 + s * (6.570249770319282 + s * -0.0604244152148581)))))))))
+        False ->
+            ((-0.0098649429247001 + s * (-0.799283237680523 + s * (-17.757954917754752 + s * (-160.63638485582192 + s * (-637.5664433683896 + s * (-1025.0951316110772 + s * -483.5191916086514)))))) / (1.0 + s * (30.33806074348246 + s * (325.7925129965739 + s * (1536.729586084437 + s * (3199.8582195085955 + s * (2553.0504064331644 + s * (474.52854120695537 + s * -22.44095244658582))))))))
     in let z = _leading x
-    in let { value, error, exponent } = _exp-parts (0.0 - z * z - 0.5625) ((z - x) * (z + x) + q)
+    in let { value, error, exponent } =
+        _exp-parts (0.0 - z * z - 0.5625) ((z - x) * (z + x) + q)
     in let w = _leading (value / x)
     in _scale exponent (w + (value - w * z - w * (x - z) + error) / x)
 
@@ -171,14 +178,16 @@ erf = fn x ->
             True -> (8.0 * x + 1.0270333367641007 * x) / 8.0
             False -> x + x * _erf-small (x * x)
         False ->
-            let result = size < 1.25 | match {
-                True -> 0.8450629115104675 + _erf-middle (size - 1.0),
-                False -> size < 6.0 | match {
-                    True -> 1.0 - _erfc-tail size,
-                    False -> size >= 6.0 | match { True -> 1.0, False -> _nan },
-                },
-            }
-            in x < 0.0 | match { True -> 0.0 - result, False -> result }
+            let result = size < 1.25 | match
+                True -> 0.8450629115104675 + _erf-middle (size - 1.0)
+                False -> size < 6.0 | match
+                    True -> 1.0 - _erfc-tail size
+                    False -> size >= 6.0 | match
+                        True -> 1.0
+                        False -> _nan
+            in x < 0.0 | match
+                True -> 0.0 - result
+                False -> result
 
 # `1 - erf x`, accurate also where it is tiny.
 erfc : F64 -> F64
@@ -206,27 +215,34 @@ erfc = fn x ->
                         False -> 2.0 - _erfc-tail size
                 False -> x > 0.0 | match
                     True -> 0.0
-                    False -> x < 0.0 | match { True -> 2.0, False -> x }
+                    False -> x < 0.0 | match
+                        True -> 2.0
+                        False -> x
 
 # `ln-gamma` near 2 (from `y = 2 - x`), near its minimum and near 1 (from
 # `y = x - 1`).
 _ln-gamma-two : F64 -> F64
 _ln-gamma-two = fn y ->
     let z = y * y
-    in y * (0.07721566490153287 + z * (0.06735230105312927 + z * (0.007385550860814029 + z * (0.0011927076318336207 + z * (0.00022086279071390839 + z * (2.5214456545125733e-05)))))) + z * (0.3224670334241136 + z * (0.020580808432516733 + z * (0.0028905138367341563 + z * (0.0005100697921535113 + z * (0.00010801156724758394 + z * (4.4864094961891516e-05)))))) - y / 2.0
+    in
+        (y * (0.07721566490153287 + z * (0.06735230105312927 + z * (0.007385550860814029 + z * (0.0011927076318336207 + z * (0.00022086279071390839 + z * 2.5214456545125733e-05))))) + z * (0.3224670334241136 + z * (0.020580808432516733 + z * (0.0028905138367341563 + z * (0.0005100697921535113 + z * (0.00010801156724758394 + z * 4.4864094961891516e-05))))) - y / 2.0)
 
 _ln-gamma-least : F64 -> F64
 _ln-gamma-least = fn y ->
     let z = y * y
     in let w = z * y
-    in let first = 0.48383612272381005 + w * (-0.032788541075985965 + w * (0.006100538702462913 + w * (-0.0014034646998923284 + w * (0.00031563207090362595))))
-    in let second = -0.1475877229945939 + w * (0.01797067508118204 + w * (-0.0036845201678113826 + w * (0.000881081882437654 + w * (-0.00031275416837512086))))
-    in let third = 0.06462494023913339 + w * (-0.010314224129834144 + w * (0.0022596478090061247 + w * (-0.0005385953053567405 + w * (0.0003355291926355191))))
-    in -0.12148629053584961 + (z * first - (-3.638676997039505e-18 - w * (second + y * third)))
+    in let first =
+        (0.48383612272381005 + w * (-0.032788541075985965 + w * (0.006100538702462913 + w * (-0.0014034646998923284 + w * 0.00031563207090362595))))
+    in let second =
+        (-0.1475877229945939 + w * (0.01797067508118204 + w * (-0.0036845201678113826 + w * (0.000881081882437654 + w * -0.00031275416837512086))))
+    in let third =
+        (0.06462494023913339 + w * (-0.010314224129834144 + w * (0.0022596478090061247 + w * (-0.0005385953053567405 + w * 0.0003355291926355191))))
+    in
+        (-0.12148629053584961 + (z * first - (-3.638676997039505e-18 - w * (second + y * third))))
 
 _ln-gamma-one : F64 -> F64
 _ln-gamma-one = fn y ->
-    y * (-0.07721566490153287 + y * (0.6328270640250934 + y * (1.4549225013723477 + y * (0.9777175279633727 + y * (0.22896372806469245 + y * (0.013381091853678766)))))) / (1.0 + y * (2.4559779371304113 + y * (2.128489763798934 + y * (0.7692851504566728 + y * (0.10422264559336913 + y * (0.003217092422824239)))))) - y / 2.0
+    (y * (-0.07721566490153287 + y * (0.6328270640250934 + y * (1.4549225013723477 + y * (0.9777175279633727 + y * (0.22896372806469245 + y * 0.013381091853678766))))) / (1.0 + y * (2.4559779371304113 + y * (2.128489763798934 + y * (0.7692851504566728 + y * (0.10422264559336913 + y * 0.003217092422824239))))) - y / 2.0)
 
 # `y * (y + 1) * ...` without the two smallest factors: `ln-gamma` of
 # `n + y` is the logarithm of this product plus `ln-gamma (2 + y)`.
@@ -243,7 +259,8 @@ _stirling : F64 -> F64
 _stirling = fn x ->
     let z = 1.0 / x
     in let y = z * z
-    in z * (0.08333333333333297 + y * (-0.0027777777772877554 + y * (0.0007936505586430196 + y * (-0.00059518755745034 + y * (0.0008363399189962821 + y * (-0.0016309293409657527))))))
+    in
+        (z * (0.08333333333333297 + y * (-0.0027777777772877554 + y * (0.0007936505586430196 + y * (-0.00059518755745034 + y * (0.0008363399189962821 + y * -0.0016309293409657527))))))
 
 # The logarithm of the gamma function, for positive `x`.
 ln-gamma : F64 -> F64
@@ -253,13 +270,11 @@ ln-gamma = fn x ->
             False -> _nan
             True -> x <= 0.9 | match
                 True ->
-                    let rest = x >= 0.7316 | match {
-                        True -> _ln-gamma-two (1.0 - x),
-                        False -> x >= 0.23164 | match {
-                            True -> _ln-gamma-least (x - 0.46163214496836225),
-                            False -> _ln-gamma-one x,
-                        },
-                    }
+                    let rest = x >= 0.7316 | match
+                        True -> _ln-gamma-two (1.0 - x)
+                        False -> x >= 0.23164 | match
+                            True -> _ln-gamma-least (x - 0.46163214496836225)
+                            False -> _ln-gamma-one x
                     in rest - ln x
                 False -> x >= 1.7316 | match
                     True -> _ln-gamma-two (2.0 - x)
@@ -270,12 +285,14 @@ ln-gamma = fn x ->
             True ->
                 let n = floor x
                 in let y = x - n
-                in let rest = y / 2.0 + y * (-0.07721566490153287 + y * (0.21498241596060885 + y * (0.325778796408931 + y * (0.14635047265246445 + y * (0.02664227030336386 + y * (0.0018402845140733772 + y * (3.194753265841009e-05))))))) / (1.0 + y * (1.3920053346762105 + y * (0.7219355475671381 + y * (0.17193386563280308 + y * (0.01864591917156529 + y * (0.0007779424963818936 + y * (7.326684307446256e-06)))))))
+                in let rest =
+                    (y / 2.0 + y * (-0.07721566490153287 + y * (0.21498241596060885 + y * (0.325778796408931 + y * (0.14635047265246445 + y * (0.02664227030336386 + y * (0.0018402845140733772 + y * 3.194753265841009e-05)))))) / (1.0 + y * (1.3920053346762105 + y * (0.7219355475671381 + y * (0.17193386563280308 + y * (0.01864591917156529 + y * (0.0007779424963818936 + y * 7.326684307446256e-06)))))))
                 in n > 2.0 | match
                     True -> rest + ln (_rising n y)
                     False -> rest
             False -> x < 72057594037927936.0 | match
-                True -> (x - 0.5) * (ln x - 1.0) + (0.4189385332046727 + _stirling x)
+                True ->
+                    ((x - 0.5) * (ln x - 1.0) + (0.4189385332046727 + _stirling x))
                 False -> x == _infinity | match
                     True -> x
                     False -> x * (ln x - 1.0)
@@ -284,7 +301,8 @@ ln-gamma = fn x ->
 _digamma-unit : F64 -> F64
 _digamma-unit = fn x ->
     let t = x - 1.5
-    in (x - 1.4616321449683622 - 9.549995429965697e-17) * (0.9510558760318328 + t * (-0.42362742128146047 + t * (0.24054248424078736 + t * (-0.14840492305391761 + t * (0.09498872445283 + t * (-0.06192213327165706 + t * (0.04076083394462657 + t * (-0.02697579684427536 + t * (0.017907248195969127 + t * (-0.011908215172584002 + t * (0.007927024067961237 + t * (-0.00528001782089874 + t * (0.0035180800751066694 + t * (-0.002344650082351321 + t * (0.0015635679757533885 + t * (-0.001042261556504223 + t * (0.0006899717801166841 + t * (-0.0004599625144612576 + t * (0.0003268068044141764 + t * (-0.0002178682145501451 + t * (9.173383289174792e-05 + t * (-6.11554261750751e-05 + t * (0.00012230983055406747 + t * (-8.153978973309418e-05))))))))))))))))))))))))
+    in
+        ((x - 1.4616321449683622 - 9.549995429965697e-17) * (0.9510558760318328 + t * (-0.42362742128146047 + t * (0.24054248424078736 + t * (-0.14840492305391761 + t * (0.09498872445283 + t * (-0.06192213327165706 + t * (0.04076083394462657 + t * (-0.02697579684427536 + t * (0.017907248195969127 + t * (-0.011908215172584002 + t * (0.007927024067961237 + t * (-0.00528001782089874 + t * (0.0035180800751066694 + t * (-0.002344650082351321 + t * (0.0015635679757533885 + t * (-0.001042261556504223 + t * (0.0006899717801166841 + t * (-0.0004599625144612576 + t * (0.0003268068044141764 + t * (-0.0002178682145501451 + t * (9.173383289174792e-05 + t * (-6.11554261750751e-05 + t * (0.00012230983055406747 + t * -8.153978973309418e-05))))))))))))))))))))))))
 
 # The derivative of `ln-gamma`, for positive `x`.
 digamma : F64 -> F64
@@ -293,7 +311,8 @@ digamma = fn x ->
         True ->
             let z = 1.0 / x
             in let y = z * z
-            in ln x - (0.5 * z - y * (-0.08333333333333333 + y * (0.008333333333333333 + y * (-0.003968253968253968 + y * (0.004166666666666667 + y * (-0.007575757575757576 + y * (0.021092796092796094 + y * (-0.08333333333333333))))))))
+            in
+                (ln x - (0.5 * z - y * (-0.08333333333333333 + y * (0.008333333333333333 + y * (-0.003968253968253968 + y * (0.004166666666666667 + y * (-0.007575757575757576 + y * (0.021092796092796094 + y * -0.08333333333333333))))))))
         False -> x >= 1.0 | match
             True ->
                 (x, 0.0)
@@ -315,9 +334,10 @@ _ln-beta-small = fn a -> fn b ->
     let sum = a + b
     in b >= 8.0 | match
         True ->
-            ln-gamma (a + 1.0) + (_stirling b - _stirling sum) + a - a * ln sum + (b - 0.5) * _ln-one-plus (0.0 - a / sum)
+            (ln-gamma (a + 1.0) + (_stirling b - _stirling sum) + a - a * ln sum + (b - 0.5) * _ln-one-plus (0.0 - a / sum))
         False -> b < 1.0 | match
-            True -> ln-gamma (a + 1.0) + ln-gamma (b + 1.0) - ln-gamma (sum + 1.0) + _ln-one-plus (a / b)
+            True ->
+                (ln-gamma (a + 1.0) + ln-gamma (b + 1.0) - ln-gamma (sum + 1.0) + _ln-one-plus (a / b))
             False -> ln-gamma (a + 1.0) + (ln-gamma b - ln-gamma sum)
 
 _ln-beta-ordered : F64 -> F64 -> F64
@@ -326,7 +346,8 @@ _ln-beta-ordered = fn a -> fn b ->
         True -> _ln-beta-small a b - ln a
         False ->
             let ratio = a / b
-            in 0.9189385332046728 - 0.5 * ln b + (_stirling a + _stirling b - _stirling (a + b)) + (a - 0.5) * ln (ratio / (1.0 + ratio)) - b * _ln-one-plus ratio
+            in
+                (0.9189385332046728 - 0.5 * ln b + (_stirling a + _stirling b - _stirling (a + b)) + (a - 0.5) * ln (ratio / (1.0 + ratio)) - b * _ln-one-plus ratio)
 
 # The logarithm of the beta function `gamma a * gamma b / gamma (a + b)`, for
 # positive parameters.
@@ -346,13 +367,15 @@ _excess = fn ratio -> fn m ->
         True ->
             let s = m / (2.0 + m)
             in let z = s * s
-            in s * (m - 2.0 * z * (0.3333333333333333 + z * (0.2 + z * (0.14285714285714285 + z * (0.1111111111111111 + z * (0.09090909090909091 + z * (0.07692307692307693 + z * (0.06666666666666667 + z * (0.058823529411764705 + z * (0.05263157894736842 + z * (0.047619047619047616 + z * (0.043478260869565216 + z * (0.04 + z * (0.037037037037037035 + z * (0.034482758620689655 + z * (0.03225806451612903 + z * (0.030303030303030304 + z * (0.02857142857142857 + z * (0.02702702702702703)))))))))))))))))))
+            in
+                (s * (m - 2.0 * z * (0.3333333333333333 + z * (0.2 + z * (0.14285714285714285 + z * (0.1111111111111111 + z * (0.09090909090909091 + z * (0.07692307692307693 + z * (0.06666666666666667 + z * (0.058823529411764705 + z * (0.05263157894736842 + z * (0.047619047619047616 + z * (0.043478260869565216 + z * (0.04 + z * (0.037037037037037035 + z * (0.034482758620689655 + z * (0.03225806451612903 + z * (0.030303030303030304 + z * (0.02857142857142857 + z * 0.02702702702702703)))))))))))))))))))
 
 # `x^a * exp (-x) / gamma (a + 1)`.
 _gamma-factor : F64 -> F64 -> F64
 _gamma-factor = fn a -> fn x ->
     a >= 8.0 | match
-        True -> exp (0.0 - a * _excess (x / a) ((x - a) / a) - _stirling a) / 2.5066282746310002 / sqrt a
+        True ->
+            (exp (0.0 - a * _excess (x / a) ((x - a) / a) - _stirling a) / 2.5066282746310002 / sqrt a)
         False -> exp (a * ln x - x - ln-gamma (a + 1.0))
 
 # `gamma-p` over its factor, as a power series.
@@ -370,15 +393,16 @@ _gamma-series = fn a -> fn x ->
 _gamma-fraction : F64 -> F64 -> F64
 _gamma-fraction = fn a -> fn x ->
     let start = x + 1.0 - a
-    in (1.0, start + 2.0, _infinity, 1.0 / start, 1.0 / start)
-    | loop (fn (n, b, c, d, product) ->
-        let top = n * (a - n)
-        in let below = 1.0 / (top * d + b)
-        in let above = b + top / c
-        in let change = above * below
-        in abs (change - 1.0) > 4.5e-16 | match
-            True -> Again (n + 1.0, b + 2.0, above, below, product * change)
-            False -> Stop (product * change))
+    in
+        (1.0, start + 2.0, _infinity, 1.0 / start, 1.0 / start)
+        | loop (fn (n, b, c, d, product) ->
+            let top = n * (a - n)
+            in let below = 1.0 / (top * d + b)
+            in let above = b + top / c
+            in let change = above * below
+            in abs (change - 1.0) > 4.5e-16 | match
+                True -> Again (n + 1.0, b + 2.0, above, below, product * change)
+                False -> Stop (product * change))
 
 # The shares of the gamma integral below and above `x`. The smaller one is
 # computed directly.
@@ -445,18 +469,21 @@ _beta-fraction = fn a -> fn b -> fn split ->
     let { x, y } = split
     in let gap = a * y - b * x + 1.0
     in let start = a * gap / (a + 1.0)
-    in (1.0, start, 0.0, start)
-    | loop (fn (m, c, d, product) ->
-        let q = a + 2.0 * m - 1.0
-        in let top = (a + m - 1.0) / q * ((a + b + m - 1.0) / q) * m * (b - m) * x * x
-        in let part = m + m * (b - m) * x / q + (a + m) * (gap + m * (1.0 + y)) / (q + 2.0)
-        in let below = 1.0 / (part + top * d)
-        in let above = part + top / c
-        in let change = above * below
-        in abs (change - 1.0) > 4.5e-16 | match
-            True -> Again (m + 1.0, above, below, product * change)
-            False -> Stop (product * change))
-    | div (_beta-factor a b split)
+    in
+        (1.0, start, 0.0, start)
+        | loop (fn (m, c, d, product) ->
+            let q = a + 2.0 * m - 1.0
+            in let top =
+                ((a + m - 1.0) / q * ((a + b + m - 1.0) / q) * m * (b - m) * x * x)
+            in let part =
+                (m + m * (b - m) * x / q + (a + m) * (gap + m * (1.0 + y)) / (q + 2.0))
+            in let below = 1.0 / (part + top * d)
+            in let above = part + top / c
+            in let change = above * below
+            in abs (change - 1.0) > 4.5e-16 | match
+                True -> Again (m + 1.0, above, below, product * change)
+                False -> Stop (product * change))
+        | div (_beta-factor a b split)
 
 # The shares of the beta integral below and above `x`, given `y = 1 - x`.
 _beta-shares : F64 -> F64 -> F64 -> F64 -> (F64, F64)
@@ -479,8 +506,7 @@ _beta-shares = fn a -> fn b -> fn x -> fn y ->
                             let q = _beta-fraction b a (_swap split)
                             in (1.0 - q, q)
                         False ->
-                            let p = _beta-fraction a b split
-                            in (p, 1.0 - p)
+                            let p = _beta-fraction a b split in (p, 1.0 - p)
 
 # The regularized incomplete beta function: the chance that a beta number with
 # parameters `a` and `b` is at most `x`.
@@ -491,18 +517,23 @@ _near : F64 -> F64 -> Bool
 _near = fn expected -> fn x -> abs (x - expected) <= 1.0e-14 * abs expected
 
 test "special ln" = 10.0 | ln | _near 2.302585092994046
-test "special ln of the smallest number" = 5.0e-324 | ln | _near -744.4400719213812
+test "special ln of the smallest number" =
+    5.0e-324 | ln | _near -744.4400719213812
 test "special exp" = 1.0 | exp | _near 2.718281828459045
 test "special exp limits" = [710.0, -746.0] | map exp | eq [_infinity, 0.0]
 test "special erf" = 0.5 | erf | _near 0.5204998778130465
 test "special erfc far out" = 20.0 | erfc | _near 5.395865611607901e-176
-test "special ln-gamma is exact at 1 and 2" = [1.0, 2.0] | map ln-gamma | eq [0.0, 0.0]
+test "special ln-gamma is exact at 1 and 2" =
+    [1.0, 2.0] | map ln-gamma | eq [0.0, 0.0]
 test "special ln-gamma of 11" = 11.0 | ln-gamma | _near 15.104412573075516
 test "special digamma" = 1.0 | digamma | _near -0.5772156649015329
 test "special ln-beta" = 3.0 | ln-beta 2.0 | _near -2.4849066497880004
 test "special gamma-p" = 2.0 | gamma-p 1.0 | _near 0.8646647167633873
 test "special beta-inc" = 0.25 | beta-inc 2.0 1.0 | _near 0.0625
-test "special outside the domain" =
-    [ln -1.0, ln-gamma 0.0, digamma -1.0, gamma-p 0.0 1.0, beta-inc 1.0 1.0 2.0]
-    | map (fork ne id id)
-    | eq [True, True, True, True, True]
+test "special outside the domain" = [
+    ln -1.0,
+    ln-gamma 0.0,
+    digamma -1.0,
+    gamma-p 0.0 1.0,
+    beta-inc 1.0 1.0 2.0,
+] | map (fork ne id id) | eq [True, True, True, True, True]
