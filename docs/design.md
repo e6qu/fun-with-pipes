@@ -1064,8 +1064,9 @@ keep their layout, because their release is observable.
 `xs | array.fold step seed` uses the same path when its state is a record of
 numbers, or of such records: `src/fuse.rs` writes it as a loop over the positions
 of `xs`. A nested state is one flat record of up to eight numbers inside the loop.
-For example, a running sum with its rounding error needs no allocation per element. A state with an owner, a callback with effects and a callback that may not
-end keep the ordinary fold.
+For example, a running sum with its rounding error needs no allocation per
+element. A state with an owner, a callback with effects and a callback that may
+not end keep the ordinary fold.
 
 ## Measuring integer text without building it
 

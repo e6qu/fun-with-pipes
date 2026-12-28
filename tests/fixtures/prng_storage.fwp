@@ -1,4 +1,5 @@
 # Storage of PRNG loops; tests/prng.rs replaces SIZE.
+import dist
 import prng
 
 fill : I64 -> F64
@@ -21,5 +22,41 @@ draw = fn n ->
             True ->
                 let (value, after) = prng.f64 before
                 in Again (i + 1, total + value, after))
+
+normal : () -> dist.Normal
+normal = fn () ->
+    dist.normal 0.0 1.0 | match
+        None -> prim.trap "invalid distribution"
+        Some normal -> normal
+
+sampled : I64 -> F64
+sampled = fn n ->
+    let normal = normal ()
+    in
+        (0, 0.0, prng.seed 7)
+        | loop (fn (i, total, before) ->
+            i < n | match
+                False -> Stop total
+                True ->
+                    let (value, after) = before | dist.sample normal
+                    in Again (i + 1, total + value, after))
+
+repeat : I64 -> (s -> s) -> s -> s
+repeat = fn times -> fn step -> fn state ->
+    (0, state)
+    | loop (fn (i, state) ->
+        i < times | match
+            False -> Stop state
+            True -> Again (i + 1, step state))
+
+repeated : I64 -> F64
+repeated = fn n ->
+    let normal = normal ()
+    in
+        (0.0, prng.seed 7)
+        | repeat n (fn (total, before) ->
+            let (value, after) = before | dist.sample normal
+            in (total + value, after))
+        | .0
 
 main = SELECTED SIZE | echo

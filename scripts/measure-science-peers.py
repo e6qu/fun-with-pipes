@@ -154,10 +154,11 @@ def imports(output, fwp, environment):
     times = {name: [] for name in names}
     for name in names:
         module = '' if name.startswith('none') else f'import {name}\n'
-        (output / f'{name}.fwp').write_text(module + 'main = 0 | echo\n')
+        # A file with a module's own name would hide that module.
+        (output / f'import-{name}.fwp').write_text(module + 'main = 0 | echo\n')
     for number in range(IMPORT_ROUNDS):
         for name in order(number, names):
-            command = [fwp, 'build', '-O2', '--emit-c', str(output / f'{name}.fwp'),
+            command = [fwp, 'build', '-O2', '--emit-c', str(output / f'import-{name}.fwp'),
                        '-o', str(output / 'imports.c')]
             times[name].append(execute(command, environment)[2])
     return {name: statistics.median(values) for name, values in times.items()}
