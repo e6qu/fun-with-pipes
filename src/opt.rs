@@ -1532,6 +1532,7 @@ mod tests {
                     locals: vec![record, integer.clone(), integer.clone()],
                     budget: 600,
                     resource_locals: if anchored { vec![1] } else { vec![] },
+                    exposed: None,
                 };
                 let read = Expr::Field(Box::new(Expr::Local(0)), 0);
                 assert!(
@@ -1629,6 +1630,7 @@ mod tests {
             locals: vec![integer.clone(), unary, integer],
             budget: 600,
             resource_locals: vec![],
+            exposed: None,
         };
         let expression = Expr::Let(
             1,
@@ -1693,6 +1695,7 @@ mod tests {
                 ],
                 budget: 600,
                 resource_locals: vec![],
+                exposed: None,
             };
             let expression = Expr::Let(
                 2,
@@ -1763,6 +1766,7 @@ mod tests {
             locals: vec![integer.clone(), unary, integer],
             budget: 600,
             resource_locals: vec![],
+            exposed: None,
         };
         let expression = Expr::Let(
             1,
