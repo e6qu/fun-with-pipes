@@ -107,10 +107,10 @@ fn prng_loops_release_storage_and_do_not_grow() {
     const SIZE: u128 = 100_000;
     let directory = fwp::cgen::TempDir::new("prng-storage").unwrap();
     let mut failures = Vec::new();
-    // Bytes requested per element when first measured, results included. The
-    // contract requires 0, 8 and 16: these ceilings only stop growth until the
-    // compiler keeps PRNGs and loop state out of the heap.
-    for (name, ceiling) in [("draw", 96), ("fill", 120), ("shuffle", 216)] {
+    // Bytes requested per element, results included. The contract requires 0,
+    // 8 and 16. `draw` meets it; the other ceilings only stop growth until the
+    // compiler keeps the rest of their loops out of the heap.
+    for (name, ceiling) in [("draw", 0), ("fill", 72), ("shuffle", 168)] {
         let source = directory.join(format!("{name}.fwp"));
         let text = include_str!("fixtures/prng_storage.fwp")
             .replace("SELECTED SIZE", &format!("{name} {SIZE}"));

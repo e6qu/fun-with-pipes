@@ -36,12 +36,6 @@ grown = fn n ->
 
 # the inner pair used whole twice stays one shared value
 twice : (I64, I64) -> (I64, (I64, I64), (I64, I64))
-twice = fn state ->
-    let (value, next) = advance state
-    in (value, next, next)
+twice = fn state -> let (value, next) = advance state in (value, next, next)
 
-main = [
-    4 | steps | echo,
-    5 | grown | echo,
-    (3, 2) | twice | echo,
-]
+main = [4 | steps | echo, 5 | grown | echo, (3, 2) | twice | echo] | ignore

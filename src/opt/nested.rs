@@ -29,29 +29,29 @@ struct Split<'a> {
 
 /// `e` with `f` applied to each direct subexpression, in evaluation order.
 fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
-    fn boxed(e: Box<Expr>, f: &mut dyn FnMut(Expr) -> Expr) -> Box<Expr> {
-        Box::new(f(*e))
+    fn boxed(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Box<Expr> {
+        Box::new(f(e))
     }
     match e {
         Expr::Local(_) | Expr::Const(_) | Expr::Func(_) => e,
-        Expr::Trace(span, b) => Expr::Trace(span, boxed(b, f)),
+        Expr::Trace(span, b) => Expr::Trace(span, boxed(*b, f)),
         Expr::Call(id, a) => Expr::Call(id, a.into_iter().map(f).collect()),
         Expr::Apply(g, a) => {
-            let g = boxed(g, f);
+            let g = boxed(*g, f);
             Expr::Apply(g, a.into_iter().map(f).collect())
         }
         Expr::Construct(tag, a) => Expr::Construct(tag, a.into_iter().map(f).collect()),
         Expr::Record(a) => Expr::Record(a.into_iter().map(f).collect()),
-        Expr::Field(r, i) => Expr::Field(boxed(r, f), i),
+        Expr::Field(r, i) => Expr::Field(boxed(*r, f), i),
         Expr::SetFields(r, s) => {
-            let r = boxed(r, f);
+            let r = boxed(*r, f);
             Expr::SetFields(r, s.into_iter().map(|(i, x)| (i, f(x))).collect())
         }
         Expr::Let(l, v, b) => {
-            let v = boxed(v, f);
-            Expr::Let(l, v, boxed(b, f))
+            let v = boxed(*v, f);
+            Expr::Let(l, v, boxed(*b, f))
         }
-        Expr::BorrowGlobal(l, id, b) => Expr::BorrowGlobal(l, id, boxed(b, f)),
+        Expr::BorrowGlobal(l, id, b) => Expr::BorrowGlobal(l, id, boxed(*b, f)),
         Expr::ResourceRegion {
             parameters,
             bindings,
@@ -59,14 +59,14 @@ fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
         } => Expr::ResourceRegion {
             parameters,
             bindings,
-            body: boxed(body, f),
+            body: boxed(*body, f),
         },
         Expr::Match(s, arms) => {
-            let s = boxed(s, f);
+            let s = boxed(*s, f);
             Expr::Match(s, arms.into_iter().map(|(p, b)| (p, f(b))).collect())
         }
-        Expr::Dup(l, b) => Expr::Dup(l, boxed(b, f)),
-        Expr::Drop(l, b) => Expr::Drop(l, boxed(b, f)),
+        Expr::Dup(l, b) => Expr::Dup(l, boxed(*b, f)),
+        Expr::Drop(l, b) => Expr::Drop(l, boxed(*b, f)),
     }
 }
 
@@ -327,13 +327,13 @@ mod tests {
             locals: vec![inner.clone(), pair(int, inner)],
             changed: false,
         };
-        let shown = Expr::Record(vec![
-            number(3),
-            Expr::Record(vec![number(4), number(5)]),
-        ]);
+        let shown = Expr::Record(vec![number(3), Expr::Record(vec![number(4), number(5)])]);
         let choice = Expr::Match(
             Box::new(field(0, 0)),
-            vec![(Pat::Lit(crate::value::Value::I64(0)), shown), (Pat::Wild, other)],
+            vec![
+                (Pat::Lit(crate::value::Value::I64(0)), shown),
+                (Pat::Wild, other),
+            ],
         );
         let e = split.expr(Expr::Let(1, Box::new(choice), Box::new(body)));
         (split.changed, e)
