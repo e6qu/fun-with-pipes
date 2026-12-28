@@ -528,11 +528,60 @@ fn path_from(e: &Expr, l: Local) -> Option<Vec<u32>> {
     }
 }
 
-fn read_numbers(shapes: &Shapes, e: Expr, l: Local, ty: &MT, numbers: &[Expr]) -> Expr {
-    match path_from(&e, l) {
-        Some(path) => part_of(shapes, ty, &path, numbers),
-        None => crate::opt::nested::map(e, &mut |x| read_numbers(shapes, x, l, ty, numbers)),
+/// Whether pattern `p` always matches and only names parts of records.
+fn names_parts(p: &Pat) -> bool {
+    match p {
+        Pat::Bind(_) | Pat::Wild => true,
+        Pat::Record(ps) => ps.iter().all(names_parts),
+        _ => false,
     }
+}
+
+/// `body` with the names of `p` bound to the parts of `whole`.
+fn bind_parts(p: &Pat, whole: Expr, body: Expr) -> Expr {
+    match p {
+        Pat::Bind(l) => Expr::Let(*l, Box::new(whole), Box::new(body)),
+        Pat::Record(ps) => ps.iter().enumerate().rev().fold(body, |body, (i, p)| {
+            bind_parts(p, Expr::Field(Box::new(whole.clone()), i as u32), body)
+        }),
+        _ => body,
+    }
+}
+
+/// Whether `e` tests a part of local `l` in a way that needs the record.
+fn tests_record(shapes: &Shapes, e: &Expr, l: Local, ty: &MT) -> bool {
+    crate::opt::nested::any(e, &|e| {
+        let Expr::Match(s, arms) = e else {
+            return false;
+        };
+        let Some(path) = path_from(s, l) else {
+            return false;
+        };
+        let part = path.iter().try_fold(ty, |ty, i| {
+            record_fields(shapes, ty)?.get(*i as usize).map(|(_, t)| t)
+        });
+        part.is_some_and(|t| record_fields(shapes, t).is_some())
+            && !matches!(arms.as_slice(), [(p, _)] if names_parts(p))
+    })
+}
+
+/// `e` with the parts of local `l`, of type `ty`, read from its `numbers`.
+fn read_numbers(shapes: &Shapes, e: Expr, l: Local, ty: &MT, numbers: &[Expr]) -> Expr {
+    if let Some(path) = path_from(&e, l) {
+        return part_of(shapes, ty, &path, numbers);
+    }
+    let e = match e {
+        // A record written in place of `l` would have no type to match on.
+        Expr::Match(s, mut arms)
+            if path_from(&s, l).is_some()
+                && matches!(arms.as_slice(), [(p @ Pat::Record(_), _)] if names_parts(p)) =>
+        {
+            let (p, body) = arms.remove(0);
+            bind_parts(&p, *s, body)
+        }
+        e => e,
+    };
+    crate::opt::nested::map(e, &mut |x| read_numbers(shapes, x, l, ty, numbers))
 }
 
 /// Replace locals that hold a record of numbers built in `e` by one local for
@@ -540,7 +589,11 @@ fn read_numbers(shapes: &Shapes, e: Expr, l: Local, ty: &MT, numbers: &[Expr]) -
 fn separate_numbers(shapes: &Shapes, locals: &mut Vec<MT>, e: Expr) -> Expr {
     if let Expr::Let(l, v, b) = e {
         let ty = locals[l as usize].clone();
-        if !builds_record(&v) || !numeric_state(shapes, &ty) || crate::resource::anchored(&b, l) {
+        if !builds_record(&v)
+            || !numeric_state(shapes, &ty)
+            || crate::resource::anchored(&b, l)
+            || tests_record(shapes, &b, l, &ty)
+        {
             let v = separate_numbers(shapes, locals, *v);
             return Expr::Let(
                 l,

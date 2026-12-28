@@ -27,6 +27,13 @@ walk = fn (x, range) ->
 swap : (I64, Range) -> (I64, Range)
 swap = fn (x, { low, high }) -> (x + 1, Range { low = high, high = low - x })
 
+# A pattern that can fail tests the record itself.
+settle : (I64, Range) -> (I64, Range)
+settle = match
+    (0, range) -> (0, range)
+    (x, { high = 3 }) -> (0, Range { low = x, high = 4 })
+    (x, { low, high }) -> (x - 1, Range { low = low, high = high + 1 })
+
 named : (String, (I64, Range)) -> (String, (I64, Range))
 named = fn (text, state) -> (concat text "+", walk state)
 
@@ -42,7 +49,10 @@ main = [
     start | repeat 0 walk | display,
     (7, start | .1) | repeat 9 walk | display,
     start | repeat 5 swap | display,
-    ("", start) | repeat 3 named | (fn (text, state) -> concat (display state) text),
+    (9, start | .1) | repeat 7 settle | display,
+    ("", start)
+    | repeat 3 named
+    | (fn (text, state) -> concat (display state) text),
 ] | each print | (fn _ -> start) | repeat-loud 4 | display | print
 
 repeat-loud : I64 -> (I64, Range) -> (I64, Range) ! {IO}

@@ -31,9 +31,10 @@ fn field(l: Local, i: usize) -> Expr {
 }
 
 fn bind(e: Expr, binds: Vec<(Local, Expr)>) -> Expr {
-    binds.into_iter().rev().fold(e, |body, (l, v)| {
-        Expr::Let(l, Box::new(v), Box::new(body))
-    })
+    binds
+        .into_iter()
+        .rev()
+        .fold(e, |body, (l, v)| Expr::Let(l, Box::new(v), Box::new(body)))
 }
 
 /// The state `e` with its nested fields flat. What it computes is bound first,
@@ -78,38 +79,40 @@ fn flat_state(
     Expr::Record(fields)
 }
 
-/// `e` reading the original state from the flat one, both local 0.
-fn read_flat(shapes: &Shapes, types: &[(String, MT)], e: Expr) -> Expr {
-    let part = |j: usize, rest: &[u32]| {
-        let ty = &types[j].1;
-        match nested_leaves(shapes, ty) {
-            Some(leaves) => {
-                let numbers: Vec<Expr> = (0..leaves.len())
-                    .map(|k| Expr::Field(Box::new(field(0, j)), k as u32))
-                    .collect();
-                part_of(shapes, ty, rest, &numbers)
-            }
-            None => rest
+/// `e` reading the original state from the flat one, both local 0. Each nested
+/// field has a local of its original type, which `separate_numbers` removes.
+fn read_flat(shapes: &Shapes, types: &[(String, MT)], locals: &mut Vec<MT>, e: Expr) -> Expr {
+    fn replace(e: Expr, fields: &[Expr]) -> Expr {
+        match path_from(&e, 0).as_deref() {
+            Some([]) => Expr::Record(fields.to_vec()),
+            Some([first, rest @ ..]) => rest
                 .iter()
-                .fold(field(0, j), |r, k| Expr::Field(Box::new(r), *k)),
+                .fold(fields[*first as usize].clone(), |r, k| {
+                    Expr::Field(Box::new(r), *k)
+                }),
+            None => map(e, &mut |x| replace(x, fields)),
         }
-    };
-    match path_from(&e, 0).as_deref() {
-        Some([]) => Expr::Record((0..types.len()).map(|j| part(j, &[])).collect()),
-        Some([first, rest @ ..]) => part(*first as usize, rest),
-        None => map(e, &mut |x| read_flat(shapes, types, x)),
     }
+    let mut binds = Vec::new();
+    let mut fields = Vec::new();
+    for (j, (_, ty)) in types.iter().enumerate() {
+        fields.push(if nested_leaves(shapes, ty).is_some() {
+            let l = locals.len() as Local;
+            locals.push(ty.clone());
+            binds.push((l, nested_state(shapes, ty, &field(0, j), &mut 0)));
+            Expr::Local(l)
+        } else {
+            field(0, j)
+        });
+    }
+    bind(replace(e, &fields), binds)
 }
 
 /// The step with a flat state in every `Again`.
 fn flat_again(shapes: &Shapes, state: &MT, locals: &mut Vec<MT>, e: Expr) -> Expr {
     match e {
-        Expr::Let(l, v, b) => {
-            Expr::Let(l, v, Box::new(flat_again(shapes, state, locals, *b)))
-        }
-        Expr::Trace(span, b) => {
-            Expr::Trace(span, Box::new(flat_again(shapes, state, locals, *b)))
-        }
+        Expr::Let(l, v, b) => Expr::Let(l, v, Box::new(flat_again(shapes, state, locals, *b))),
+        Expr::Trace(span, b) => Expr::Trace(span, Box::new(flat_again(shapes, state, locals, *b))),
         Expr::Match(s, arms) => Expr::Match(
             s,
             arms.into_iter()
@@ -149,14 +152,14 @@ fn producer(prog: &Program, locals: &[MT], e: &Expr) -> Option<FuncId> {
 
 /// Whether no iteration has to build a nested record of numbers on the heap.
 fn separate(shapes: &Shapes, locals: &[MT], e: &Expr) -> bool {
-    let nested = |e: &Expr| {
-        matches!(e, Expr::Record(xs) if xs.iter().any(|x| matches!(x, Expr::Record(_))))
-    };
+    let nested =
+        |e: &Expr| matches!(e, Expr::Record(xs) if xs.iter().any(|x| matches!(x, Expr::Record(_))));
     !any(e, &|e| match e {
         Expr::Let(l, v, _) if nested_leaves(shapes, &locals[*l as usize]).is_some() => {
             let mut found = Vec::new();
             results(v, &mut found);
-            !found.iter().all(|e| matches!(e, Expr::Record(_)))
+            // Branches that each show the record are split by a later pass.
+            builds_record(v) || !found.iter().all(|e| matches!(e, Expr::Record(_)))
         }
         Expr::Call(_, args) | Expr::Apply(_, args) => args.iter().any(nested),
         _ => false,
@@ -208,7 +211,9 @@ impl States<'_> {
         let types = record_fields(shapes, &state)?;
         if f.arity != 1
             || crate::opt::size(body) > crate::opt::MAX_BODY
-            || !types.iter().any(|(_, t)| nested_leaves(shapes, t).is_some())
+            || !types
+                .iter()
+                .any(|(_, t)| nested_leaves(shapes, t).is_some())
             || observable(self.prog, &state)
         {
             return None;
@@ -233,7 +238,7 @@ impl States<'_> {
         );
         let mut locals = f.locals.clone();
         locals[0] = flat.clone();
-        let body = read_flat(shapes, types, body.clone());
+        let body = read_flat(shapes, types, &mut locals, body.clone());
         let body = flat_again(shapes, &state, &mut locals, body);
         let called = producer(self.prog, &locals, &body);
         let (body, mut locals) =
