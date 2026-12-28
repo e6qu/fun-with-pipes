@@ -59,7 +59,8 @@ _scale = fn k -> fn x ->
 _leading : F64 -> F64
 _leading = f64.to-bits | bit.and 0xffffffff00000000 | f64.from-bits
 
-# `a * b` exactly, as the rounded product and its error.
+# `a * b` as the rounded product and its error, together accurate to about
+# 5e-29 relative; the product of the two cleared low parts is itself rounded.
 _product : F64 -> F64 -> (F64, F64)
 _product = fn a -> fn b ->
     let p = a * b
