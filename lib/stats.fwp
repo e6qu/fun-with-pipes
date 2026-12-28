@@ -34,9 +34,10 @@ _size : Array[F64] -> F64
 _size = array.length | int.to-float
 
 _at : I64 -> Array[a] -> a
-_at = fn i -> array.get i | match
-    Some x -> x
-    None -> prim.trap "stats: an index is out of range"
+_at = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "stats: an index is out of range"
 
 _at-least : I64 -> Array[F64] -> (Array[F64] -> F64) -> Option[F64]
 _at-least = fn needed -> fn xs -> fn result ->
@@ -51,14 +52,12 @@ _two-sum : F64 -> F64 -> (F64, F64)
 _two-sum = fn a -> fn b ->
     let sum = a + b
     in let moved = sum - a
-    in (sum, (a - (sum - moved)) + (b - moved))
+    in (sum, a - (sum - moved) + (b - moved))
 
 # `x` as two parts of at most 26 bits each. `x` must be below 2^996.
 _split : F64 -> (F64, F64)
 _split = fn x ->
-    let c = 134217729.0 * x
-    in let high = c - (c - x)
-    in (high, x - high)
+    let c = 134217729.0 * x in let high = c - (c - x) in (high, x - high)
 
 # `a * b` exactly, as the rounded product and its error, unless the error is
 # too small for an F64.
@@ -69,7 +68,7 @@ _two-product = fn a -> fn b ->
     in let (b-high, b-low) = _split b
     in (
         product,
-        a-low * b-low - (product - a-high * b-high - a-low * b-high - a-high * b-low),
+        (a-low * b-low - (product - a-high * b-high - a-low * b-high - a-high * b-low)),
     )
 
 # internal
@@ -112,9 +111,7 @@ _total = fn xs ->
         )
 
 _mean : Array[F64] -> F64
-_mean = fn xs ->
-    let (sum, scale) = _total xs
-    in sum / _size xs * scale
+_mean = fn xs -> let (sum, scale) = _total xs in sum / _size xs * scale
 
 # The sum, almost as accurate as one rounding of the exact sum. No values give 0.
 sum : Array[F64] -> F64
@@ -138,8 +135,7 @@ _scale = fn mean -> fn xs ->
                     True -> distance
                     False -> largest)
             0.0
-    in let exponent =
-        largest | f64.to-bits | bit.shr 52 | min 2045 | max 1
+    in let exponent = largest | f64.to-bits | bit.shr 52 | min 2045 | max 1
     in largest == 0.0 | match
         True -> 1.0
         False -> f64.from-bits (bit.shl 52 (2046 - exponent))
@@ -157,8 +153,7 @@ _spread-at = fn mean -> fn scale -> fn xs ->
         xs
         | array.fold
             (fn (first, second) -> fn x ->
-                let d = x * scale - center
-                in (first + d, _add (d * d) second))
+                let d = x * scale - center in (first + d, _add (d * d) second))
             (0.0, _zero)
     in Spread {
         count = _size xs,
@@ -202,8 +197,8 @@ _about-mean = fn xs -> _spread (_mean xs) xs
 # The variance estimated from a sample: squared distances from the mean,
 # added and divided by `n - 1`. It needs two values.
 variance : Array[F64] -> Option[F64]
-variance = fn xs ->
-    _at-least 2 xs (_about-mean | _variance-from (_size xs - 1.0))
+variance =
+    fn xs -> _at-least 2 xs (_about-mean | _variance-from (_size xs - 1.0))
 
 # The standard deviation of a sample, the square root of `variance`.
 sd : Array[F64] -> Option[F64]
@@ -211,8 +206,8 @@ sd = fn xs -> _at-least 2 xs (_about-mean | _sd-from (_size xs - 1.0))
 
 # The variance when the values are everything there is: the divisor is `n`.
 population-variance : Array[F64] -> Option[F64]
-population-variance = fn xs ->
-    _at-least 1 xs (_about-mean | _variance-from (_size xs))
+population-variance =
+    fn xs -> _at-least 1 xs (_about-mean | _variance-from (_size xs))
 
 # The square root of `population-variance`.
 population-sd : Array[F64] -> Option[F64]
@@ -255,18 +250,16 @@ _moments = fn xs ->
 # all values are equal.
 skewness : Array[F64] -> Option[F64]
 skewness = fn xs ->
-    _at-least 2 xs
-        (_moments
-            | (fn { second, third } -> third / (second * sqrt second)))
+    _at-least 2 xs (_moments
+        | (fn { second, third } -> third / (second * sqrt second)))
 
 # How heavy the tails are, compared with 0 for a normal distribution. The
 # average fourth power of the distance in standard deviations, minus 3; NaN if
 # all values are equal.
 kurtosis : Array[F64] -> Option[F64]
 kurtosis = fn xs ->
-    _at-least 2 xs
-        (_moments
-            | (fn { second, fourth } -> fourth / (second * second) - 3.0))
+    _at-least 2 xs (_moments
+        | (fn { second, fourth } -> fourth / (second * second) - 3.0))
 
 # ------------------------------------------------------------- two columns
 
@@ -298,16 +291,15 @@ _paired : Array[F64] -> Array[F64] -> (Spread -> Spread -> F64) -> Option[F64]
 _paired = fn ys -> fn xs -> fn result ->
     array.length xs == array.length ys | match
         False -> prim.trap "stats: the two arrays have different lengths"
-        True -> _at-least 2 xs (fn xs ->
-            result (_about-mean xs) (_about-mean ys))
+        True ->
+            _at-least 2 xs (fn xs -> result (_about-mean xs) (_about-mean ys))
 
 # `xs | stats.covariance ys`: the average product of the distances of `x` and
 # `y` from their means, with divisor `n - 1`. Different lengths are a trap.
 covariance : Array[F64] -> Array[F64] -> Option[F64]
 covariance = fn ys -> fn xs ->
     _paired ys xs (fn of-x -> fn of-y ->
-        _products of-x of-y xs ys / (_size xs - 1.0) / (of-x | .scale)
-            / (of-y | .scale))
+        (_products of-x of-y xs ys / (_size xs - 1.0) / (of-x | .scale) / (of-y | .scale)))
 
 # `xs | stats.correlation ys`: 1 when the points lie on a rising line, -1 on
 # a falling one, near 0 without a linear relation (Pearson's coefficient). NaN
@@ -316,8 +308,7 @@ correlation : Array[F64] -> Array[F64] -> Option[F64]
 correlation = fn ys -> fn xs ->
     _paired ys xs (fn of-x -> fn of-y ->
         let r =
-            _products of-x of-y xs ys
-                / (sqrt (_squares of-x) * sqrt (_squares of-y))
+            (_products of-x of-y xs ys / (sqrt (_squares of-x) * sqrt (_squares of-y)))
         in r > 1.0 | match
             True -> 1.0
             False -> r < -1.0 | match
@@ -433,11 +424,11 @@ Histogram = {
 
 # Add `x` to a number held exactly as parts in ascending order.
 rec _grow : F64 -> List[F64] -> List[F64]
-_grow = fn x -> match
-    Nil -> [x]
-    Cons part parts ->
-        let (sum, error) = _two-sum x part
-        in Cons error (_grow sum parts)
+_grow = fn x ->
+    match
+        Nil -> [x]
+        Cons part parts ->
+            let (sum, error) = _two-sum x part in Cons error (_grow sum parts)
 
 _append-product : F64 -> F64 -> List[F64] -> List[F64]
 _append-product = fn a -> fn b -> fn parts ->
@@ -446,11 +437,13 @@ _append-product = fn a -> fn b -> fn parts ->
 
 # The sign of a number held in parts is that of its largest nonzero part.
 _leading-part : List[F64] -> F64
-_leading-part = fold
-    (fn leading -> fn part -> part == 0.0 | match
-        True -> leading
-        False -> part)
-    0.0
+_leading-part =
+    fold
+        (fn leading -> fn part ->
+            part == 0.0 | match
+                True -> leading
+                False -> part)
+        0.0
 
 # The next larger F64.
 _above : F64 -> F64
@@ -473,9 +466,10 @@ _edge = fn low -> fn high -> fn n -> fn i ->
         exact
         | fold add 0.0
         | (fn sum -> sum / n)
-        | loop (fn x -> inside x | match
-            True -> Stop x
-            False -> Again (_above x))
+        | loop (fn x ->
+            inside x | match
+                True -> Stop x
+                False -> Again (_above x))
         | loop (fn x ->
             let next = 0.0 - _above (0.0 - x)
             in inside next | match
@@ -521,30 +515,50 @@ histogram = fn low -> fn high -> fn bins -> fn xs ->
                 (0, array.make bins 0, 0, 0, 0)
                 | loop (fn (i, counts, below, above, nan) ->
                     i < length | match
-                        False -> Stop (Some (Histogram {
+                        False -> Stop (Some Histogram {
                             edges = edges,
                             counts = counts,
                             below = below,
                             above = above,
                             nan = nan,
-                        }))
+                        })
                         True ->
                             let x = _at i xs
                             in x < low | match
-                                True -> Again (i + 1, counts, below + 1, above, nan)
+                                True ->
+                                    Again (i + 1, counts, below + 1, above, nan)
                                 False -> x > high | match
-                                    True -> Again (i + 1, counts, below, above + 1, nan)
+                                    True -> Again (
+                                        i + 1,
+                                        counts,
+                                        below,
+                                        above + 1,
+                                        nan,
+                                    )
                                     False -> x == x | match
-                                        False -> Again (i + 1, counts, below, above, nan + 1)
+                                        False -> Again (
+                                            i + 1,
+                                            counts,
+                                            below,
+                                            above,
+                                            nan + 1,
+                                        )
                                         True ->
                                             let bin = _bin edges x
                                             in let count = _at bin counts
-                                            in Again (i + 1, _put bin (count + 1) counts, below, above, nan))
+                                            in Again (
+                                                i + 1,
+                                                _put bin (count + 1) counts,
+                                                below,
+                                                above,
+                                                nan,
+                                            ))
 
 _put : I64 -> a -> Array[a] -> Array[a]
-_put = fn i -> fn x -> array.set i x | match
-    Some items -> items
-    None -> prim.trap "stats: an index is out of range"
+_put = fn i -> fn x ->
+    array.set i x | match
+        Some items -> items
+        None -> prim.trap "stats: an index is out of range"
 
 _is : F64 -> Option[F64] -> Bool
 _is = fn expected -> option.map (eq expected) | option.unwrap-or False
@@ -562,9 +576,9 @@ test "stats sum beyond the range on the way" =
 test "stats sum of infinities" = [
     [1.0, _infinity, 1.5e308] | array.from-list | sum | eq _infinity,
     [1.5e308, 1.5e308, 0.0 - _infinity]
-        | array.from-list
-        | sum
-        | eq (0.0 - _infinity),
+    | array.from-list
+    | sum
+    | eq (0.0 - _infinity),
     [_infinity, 0.0 - _infinity] | array.from-list | mean | _is-nan,
 ] | all id
 test "stats too few values" = [
@@ -622,8 +636,7 @@ test "stats histogram" =
     | array.from-list
     | histogram 0.0 1.0 10
     | option.map (fn { counts, below, above, nan } ->
-        (array.to-list counts, below, above, nan)
-            == ([1, 1, 1, 0, 0, 0, 1, 0, 0, 1], 1, 1, 1))
+        ((array.to-list counts, below, above, nan) == ([1, 1, 1, 0, 0, 0, 1, 0, 0, 1], 1, 1, 1)))
     | option.unwrap-or False
 test "stats histogram rejects wrong limits" = [
     _small | histogram 1.0 1.0 3 | option.is-none,

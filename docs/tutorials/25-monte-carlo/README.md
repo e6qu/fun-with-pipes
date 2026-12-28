@@ -50,9 +50,7 @@ numbers as it likes without changing the next run.
 simulate : I64 -> (prng.Prng -> F64) -> prng.Prng -> Array[F64]
 simulate = fn count -> fn experiment -> fn state ->
     array.generate count (fn i ->
-        state
-        | prng.child (i | int.convert | option.unwrap-or 0)
-        | experiment)
+        state | prng.child (i | int.convert | option.unwrap-or 0) | experiment)
 ```
 
 ## How far off is it?
@@ -80,7 +78,9 @@ estimate = fn results ->
 The program prints:
 
 ```
-OUTPUT_PI
+pi from 100 points: 0.3125 +- 3.1746031746031744
+pi from 10000 points: 0.3158559696778269 +- 31.25
+pi from 1000000 points: 0.3183699458771092 +- 333.3333333333333
 ```
 
 A hundred times more points make the interval ten times narrower. That is the price
@@ -107,9 +107,12 @@ Project = { design: dist.Gamma, part: dist.LogNormal, testing: dist.Uniform }
 
 project : () -> Option[Project]
 project = fn _ ->
-    dist.gamma 4.0 1.5 | option.and-then (fn design ->
-        dist.log-normal 2.0 0.5 | option.and-then (fn part ->
-            dist.uniform 2.0 5.0 | option.map (fn testing ->
+    dist.gamma 4.0 1.5
+    | option.and-then (fn design ->
+        dist.log-normal 2.0 0.5
+        | option.and-then (fn part ->
+            dist.uniform 2.0 5.0
+            | option.map (fn testing ->
                 Project { design = design, part = part, testing = testing })))
 ```
 
@@ -142,12 +145,11 @@ plan = fn project ->
         ("half of the runs end within", quantile 0.5 days),
         ("nine of ten runs end within", quantile 0.9 days),
         ("runs of 0-10, 10-20, 20-30, 30-40, 40-50 days", bars days),
-    ]
-    | each line
+    ] | each line
 
 quantile : F64 -> Array[F64] -> String
-quantile = fn p ->
-    stats.quantile p | option.map (short | show) | option.unwrap-or "?"
+quantile =
+    fn p -> stats.quantile p | option.map (short | show) | option.unwrap-or "?"
 
 bars : Array[F64] -> String
 bars =
@@ -171,7 +173,10 @@ main =
 ```
 
 ```
-OUTPUT_PLAN
+average days: 0.049563838223632035 +- 12.5
+half of the runs end within: 0.05170096163788646
+nine of ten runs end within: 0.036337209302325583
+runs of 0-10, 10-20, 20-30, 30-40, 40-50 days: array[104, 10946, 7799, 1026, 100]
 ```
 
 A **quantile** is the value that a given share of the results do not exceed. A

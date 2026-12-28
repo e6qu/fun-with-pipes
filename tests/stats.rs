@@ -181,18 +181,13 @@ fn statistics_allocate_nothing_for_each_value() {
         ("sum", "stats.sum", 8),
         ("sd", "stats.sd", 8),
         ("kurtosis", "stats.kurtosis", 8),
-        (
-            "summary",
-            "stats.summary | option.map (fn { sd } -> sd)",
-            8,
-        ),
+        ("summary", "stats.summary | option.map (fn { sd } -> sd)", 8),
         ("correlation", "(fn xs -> stats.correlation xs xs)", 8),
         ("quantile", "stats.quantile 0.9", 16),
     ] {
         let source = directory.join(format!("{name}.fwp"));
-        let text = format!(
-            "import stats\nmain = array.generate {SIZE} int.to-float | {call} | echo\n"
-        );
+        let text =
+            format!("import stats\nmain = array.generate {SIZE} int.to-float | {call} | echo\n");
         std::fs::write(&source, text).unwrap();
         let executable = directory.join(format!("{name}.exe"));
         build("-O2", &source, &executable);

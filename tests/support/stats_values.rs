@@ -53,9 +53,7 @@ pub fn groups() -> Vec<Group> {
     for text in include_str!("../fixtures/stats_references.txt").lines() {
         let fields: Vec<&'static str> = text.split(' ').collect();
         let (count, input) = match fields[..] {
-            ["values", ref values @ ..] => {
-                (values.len(), line("values", values.iter().copied()))
-            }
+            ["values", ref values @ ..] => (values.len(), line("values", values.iter().copied())),
             ["nist", name] => {
                 let values = nist(name);
                 let mut input = "values".to_owned();

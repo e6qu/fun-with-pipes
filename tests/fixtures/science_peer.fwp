@@ -22,21 +22,17 @@ key = int.convert | option.unwrap-or 0
 repeat : I64 -> (I64 -> s -> s) -> s -> s
 repeat = fn repeats -> fn step -> fn state ->
     (0, state)
-    | loop (fn (i, state) -> i < repeats | match
-        False -> Stop state
-        True -> Again (i + 1, step i state))
+    | loop (fn (i, state) ->
+        i < repeats | match
+            False -> Stop state
+            True -> Again (i + 1, step i state))
 
 # Each repeat fills a new array from its own seed.
 fill : I64 -> I64 -> U64
 fill = fn size -> fn repeats ->
-    0 | repeat repeats (fn i -> fn check ->
-        i
-        | key
-        | prng.seed
-        | prng.f64s size
-        | .0
-        | at (size - 1)
-        | mix check)
+    0
+    | repeat repeats (fn i -> fn check ->
+        i | key | prng.seed | prng.f64s size | .0 | at (size - 1) | mix check)
 
 # Each repeat adds samples without storing them.
 normal-sum : I64 -> I64 -> U64
@@ -44,7 +40,8 @@ normal-sum = fn size -> fn repeats ->
     dist.normal 0.0 1.0 | match
         None -> prim.trap "invalid distribution"
         Some normal ->
-            0 | repeat repeats (fn i -> fn check ->
+            0
+            | repeat repeats (fn i -> fn check ->
                 (0.0, i | key | prng.seed)
                 | repeat size (fn _ -> fn (total, before) ->
                     let (x, after) = before | dist.sample normal
@@ -72,10 +69,8 @@ summary = fn xs -> fn repeats ->
                 None -> prim.trap "index out of range"
             in stats.summary xs | match
                 None -> prim.trap "no values"
-                Some { mean, sd, smallest, largest } -> (
-                    xs,
-                    mix (mix (mix (mix check mean) sd) smallest) largest,
-                ))
+                Some { mean, sd, smallest, largest } ->
+                    (xs, mix (mix (mix (mix check mean) sd) smallest) largest))
         | .1
 
 report : (I64 -> U64) -> I64 -> () ! {IO}

@@ -57,6 +57,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Pseudorandom numbers](#pseudorandom-numbers)
 - [Special functions](#special-functions)
 - [Probability distributions](#probability-distributions)
+- [Descriptive statistics](#descriptive-statistics)
 
 ## Prelude
 
@@ -3119,4 +3120,108 @@ Categorical = { weights: Array[F64], sums: Array[F64], total: F64 }
 # `[1.0, 2.0, 1.0] | dist.categorical`: weights need not add up to 1, but must
 # not be negative and must not all be zero.
 dist.categorical : List[F64] -> Option[Categorical]
+```
+
+## Descriptive statistics
+
+`lib/stats.fwp`
+
+Descriptive statistics of arrays of F64 values: `import stats`.
+
+    import stats
+    main =
+        [2.0, 4.0, 4.0, 5.0, 10.0]
+        | array.from-list
+        | fork (stats.mean | echo) (stats.median | echo)
+        | ignore
+
+| Function | Result |
+|---|---|
+| `xs \| stats.mean` | the average |
+| `xs \| stats.sd` | the standard deviation of a sample, with divisor `n - 1` |
+| `xs \| stats.quantile 0.9` | the value that nine tenths of the data do not exceed |
+| `xs \| stats.summary` | count, mean, deviation, smallest and largest value together |
+| `xs \| stats.correlation ys` | how closely two columns follow a line, from -1 to 1 |
+
+`None` means that there are too few values. A NaN among the values makes the
+result NaN. Rounding errors are carried along, so results stay accurate for
+long arrays and for values that differ only in their last digits, and they
+are the same on every platform.
+[Accuracy limits](measurements/science-foundations.md) are tested.
+
+```fwp
+import stats
+
+# The sum, almost as accurate as one rounding of the exact sum. No values give 0.
+stats.sum : Array[F64] -> F64
+
+# The average.
+stats.mean : Array[F64] -> Option[F64]
+
+# The variance estimated from a sample: squared distances from the mean,
+# added and divided by `n - 1`. It needs two values.
+stats.variance : Array[F64] -> Option[F64]
+
+# The standard deviation of a sample, the square root of `variance`.
+stats.sd : Array[F64] -> Option[F64]
+
+# The variance when the values are everything there is: the divisor is `n`.
+stats.population-variance : Array[F64] -> Option[F64]
+
+# The square root of `population-variance`.
+stats.population-sd : Array[F64] -> Option[F64]
+
+# How uneven the two sides are: 0 for symmetric data, positive with a long
+# upper tail. The average cube of the distance in standard deviations; NaN if
+# all values are equal.
+stats.skewness : Array[F64] -> Option[F64]
+
+# How heavy the tails are, compared with 0 for a normal distribution. The
+# average fourth power of the distance in standard deviations, minus 3; NaN if
+# all values are equal.
+stats.kurtosis : Array[F64] -> Option[F64]
+
+# `xs | stats.covariance ys`: the average product of the distances of `x` and
+# `y` from their means, with divisor `n - 1`. Different lengths are a trap.
+stats.covariance : Array[F64] -> Array[F64] -> Option[F64]
+
+# `xs | stats.correlation ys`: 1 when the points lie on a rising line, -1 on
+# a falling one, near 0 without a linear relation (Pearson's coefficient). NaN
+# if all values of a column are equal. Different lengths are a trap.
+stats.correlation : Array[F64] -> Array[F64] -> Option[F64]
+
+# What `summary` returns; `sd` is NaN for a single value.
+Summary = { count: I64, mean: F64, sd: F64, smallest: F64, largest: F64 }
+
+# Count, mean, standard deviation, smallest and largest value, faster than one
+# by one.
+stats.summary : Array[F64] -> Option[Summary]
+
+# `quantile` for values already in ascending order, such as the result of
+# `array.sort`. Sort once when you need several quantiles.
+stats.quantile-sorted : F64 -> Array[F64] -> Option[F64]
+
+# `xs | stats.quantile p`: the value at the share `p` of the sorted data, from
+# 0 for the smallest to 1 for the largest. Between two values it is on the
+# straight line that joins them. NaN unless `p` is from 0 to 1.
+stats.quantile : F64 -> Array[F64] -> Option[F64]
+
+# The middle value, or the average of the two middle ones.
+stats.median : Array[F64] -> Option[F64]
+
+# Bin `i` counts the values from `edges[i]` up to but excluding `edges[i + 1]`;
+# the last bin includes its upper edge. Values outside are counted too.
+Histogram = {
+    edges: Array[F64],
+    counts: Array[I64],
+    below: I64,
+    above: I64,
+    nan: I64,
+}
+
+# `xs | stats.histogram low high bins`: how many values fall into each of
+# `bins` equally wide intervals between `low` and `high`. No rounding moves a
+# value into a neighboring bin. `None` unless `low` is below `high`, both are
+# within 1e290 of zero, and `bins` is from 1 to 2^31.
+stats.histogram : F64 -> F64 -> I64 -> Array[F64] -> Option[Histogram]
 ```
