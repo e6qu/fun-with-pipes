@@ -750,6 +750,9 @@ eprint : String -> () ! {IO}
 
 # Write text on stderr without a newline (prompts, progress).
 ewrite : String -> () ! {IO}
+
+# Standard input, to its next line or its end. Reading waits for data; an input
+# that cannot be read, such as a directory, is a trap.
 read-line : () -> Option[String] ! {IO}
 read-all : () -> String ! {IO}
 read-lines : () -> List[String] ! {IO}

@@ -12,7 +12,10 @@ use std::time::Duration;
 const PROGRAMS: [(&str, &str); 4] = [
     ("all", "main = () | read-all | string.length | echo\n"),
     ("lines", "main = () | read-lines | length | echo\n"),
-    ("fold", "main = 0 | fold-lines (curry (.0 | add 1)) | echo\n"),
+    (
+        "fold",
+        "main = 0 | fold-lines (curry (.0 | add 1)) | echo\n",
+    ),
     ("secret", "main = () | term.read-secret | echo\n"),
 ];
 
