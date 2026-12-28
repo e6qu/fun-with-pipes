@@ -15,6 +15,10 @@
 //! Skipped when the `wasm32-wasip1` Rust target or node is missing. fwp.wasm
 //! is built once per run of this test binary, into target/wasm-fwp.
 
+#[allow(dead_code)]
+#[path = "support/special_values.rs"]
+mod special_values;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -227,6 +231,24 @@ fn golden_programs_under_node_wasi() {
 #[test]
 fn golden_programs_under_the_playground_wasi() {
     run_goldens(Host::Playground(512));
+}
+
+#[test]
+fn special_functions_agree_with_native_programs() {
+    let Some(w) = fwp_wasm() else { return };
+    let cases = special_values::cases();
+    let r = wasm(
+        w,
+        Host::NodeWasi,
+        &root().join("tests/fixtures"),
+        &["run", "special_values.fwp"],
+        special_values::input(&cases).as_bytes(),
+    );
+    assert_eq!((r.stderr.as_str(), r.code), ("", 0));
+    let results = special_values::results(&r.stdout);
+    assert_eq!(results.len(), cases.len());
+    let found = special_values::fingerprint(&results);
+    assert_eq!(found, special_values::FINGERPRINT, "{found:016x}");
 }
 
 #[test]

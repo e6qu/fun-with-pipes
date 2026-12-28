@@ -8,43 +8,14 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+#[path = "support/special_values.rs"]
+mod special_values;
+
+use special_values::{Case, FINGERPRINT, cases, fingerprint, input, results};
+
 /// Below this, incomplete gamma and beta results must only be finite and
 /// nonnegative.
 const SMALLEST_JUDGED: f64 = 1e-290;
-
-struct Case {
-    function: &'static str,
-    a: Option<f64>,
-    b: Option<f64>,
-    x: f64,
-    reference: f64,
-    /// The exact result minus `reference`, in units of its last place.
-    rest: f64,
-}
-
-fn decode(field: &str) -> Option<f64> {
-    (field != "-").then(|| f64::from_bits(u64::from_str_radix(field, 16).unwrap()))
-}
-
-fn cases() -> Vec<Case> {
-    include_str!("fixtures/special_references.txt")
-        .lines()
-        .map(|line| {
-            let fields: Vec<&'static str> = line.split(' ').collect();
-            let [function, a, b, x, reference, rest] = fields[..] else {
-                panic!("malformed reference: {line}");
-            };
-            Case {
-                function,
-                a: decode(a),
-                b: decode(b),
-                x: decode(x).unwrap(),
-                reference: decode(reference).unwrap(),
-                rest: rest.parse().unwrap(),
-            }
-        })
-        .collect()
-}
 
 /// The gap between neighboring F64 values at `x`.
 fn last_place(x: f64) -> f64 {
@@ -116,25 +87,14 @@ fn run(command: &mut Command, input: &str) -> Vec<u64> {
         String::from_utf8_lossy(&out.stderr)
     );
     writer.join().unwrap().unwrap();
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .lines()
-        .map(|line| line.parse().unwrap())
-        .collect()
+    results(&String::from_utf8(out.stdout).unwrap())
 }
 
 #[test]
 fn special_functions_meet_their_limits_identically_in_every_engine() {
     let cases = cases();
     assert_eq!(cases.len(), 5597);
-    let bits = |value: Option<f64>| value.unwrap_or(0.0).to_bits();
-    let input: String = cases
-        .iter()
-        .map(|c| {
-            let (a, b, x) = (bits(c.a), bits(c.b), c.x.to_bits());
-            format!("{} {a} {b} {x}\n", c.function)
-        })
-        .collect();
+    let input = input(&cases);
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/special_values.fwp");
     let fwp = env!("CARGO_BIN_EXE_fwp");
     let directory = fwp::cgen::TempDir::new("special").unwrap();
@@ -196,13 +156,7 @@ fn special_functions_meet_their_limits_identically_in_every_engine() {
             case.a, case.b, case.x
         ));
     }
-    // One number for all results, to compare platforms (FNV-1a).
-    let fingerprint = interpreted
-        .iter()
-        .flat_map(|bits| bits.to_le_bytes())
-        .fold(0xcbf29ce484222325u64, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
-        });
+    let fingerprint = fingerprint(&interpreted);
     report.push_str(&format!("fingerprint {fingerprint:016x}\n"));
     println!("{report}");
     if let Some(root) = std::env::var_os("FWP_PRNG_ARTIFACTS") {
@@ -214,5 +168,11 @@ fn special_functions_meet_their_limits_identically_in_every_engine() {
         "{} missed limits:\n{}",
         failures.len(),
         failures.join("\n")
+    );
+    // No input gives NaN, so one number stands for all results.
+    assert!(!interpreted.iter().any(|&bits| f64::from_bits(bits).is_nan()));
+    assert_eq!(
+        fingerprint, FINGERPRINT,
+        "results differ from other platforms: {fingerprint:016x}"
     );
 }
