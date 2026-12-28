@@ -85,11 +85,11 @@ fn read_flat(shapes: &Shapes, types: &[(String, MT)], locals: &mut Vec<MT>, e: E
     fn replace(e: Expr, fields: &[Expr]) -> Expr {
         match path_from(&e, 0).as_deref() {
             Some([]) => Expr::Record(fields.to_vec()),
-            Some([first, rest @ ..]) => rest
-                .iter()
-                .fold(fields[*first as usize].clone(), |r, k| {
+            Some([first, rest @ ..]) => {
+                rest.iter().fold(fields[*first as usize].clone(), |r, k| {
                     Expr::Field(Box::new(r), *k)
-                }),
+                })
+            }
             None => map(e, &mut |x| replace(x, fields)),
         }
     }
