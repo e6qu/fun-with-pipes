@@ -31,7 +31,7 @@ swap = fn (x, { low, high }) -> (x + 1, Range { low = high, high = low - x })
 settle : (I64, Range) -> (I64, Range)
 settle = match
     (0, range) -> (0, range)
-    (x, { high = 3 }) -> (0, Range { low = x, high = 4 })
+    (3, { high }) -> (0, Range { low = high, high = 4 })
     (x, { low, high }) -> (x - 1, Range { low = low, high = high + 1 })
 
 named : (String, (I64, Range)) -> (String, (I64, Range))
