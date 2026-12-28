@@ -1,0 +1,172 @@
+# Moments, limits, NaN inputs and invalid parameters of `dist`. Prints the
+# checks that fail, then the number of checks. See tests/dist.rs.
+import dist
+import prng
+
+infinity : F64
+infinity = 1.0 / 0.0
+
+lowest : F64
+lowest = 0.0 - infinity
+
+nan : F64
+nan = 0.0 / 0.0
+
+is-nan : F64 -> Bool
+is-nan = fn x -> not (x == x)
+
+# Equal, both NaN, or within a few units of the last place.
+same : F64 -> F64 -> Bool
+same = fn expected -> fn found ->
+    expected == found
+    | or (is-nan expected | and (is-nan found))
+    | or (abs (found - expected) <= 1.0e-14 * abs expected)
+
+# Checks of one distribution whose values run from `low` to `high`.
+check : String -> (F64, F64) -> (F64, F64) -> Option[d] -> List[(String, Bool)] where dist.Distribution[d], Dup[d]
+check = fn name -> fn (low, high) -> fn (center, spread) ->
+    match
+        None -> [(name, False)]
+        Some d -> [
+            ("mean", dist.mean d | same center),
+            ("variance", dist.variance d | same spread),
+            ("quantile of 0", dist.quantile 0.0 d | same low),
+            ("quantile of 1", dist.quantile 1.0 d | same high),
+            ("quantile below 0", dist.quantile -0.1 d | is-nan),
+            ("quantile above 1", dist.quantile 1.1 d | is-nan),
+            ("quantile of NaN", dist.quantile nan d | is-nan),
+            ("density at infinity", dist.density infinity d | same 0.0),
+            ("density at -infinity", dist.density lowest d | same 0.0),
+            ("ln-density at infinity", dist.ln-density infinity d | same lowest),
+            ("ln-density at -infinity", dist.ln-density lowest d | same lowest),
+            ("cumulative at infinity", dist.cumulative infinity d | same 1.0),
+            ("cumulative at -infinity", dist.cumulative lowest d | same 0.0),
+            ("upper-tail at infinity", dist.upper-tail infinity d | same 0.0),
+            ("upper-tail at -infinity", dist.upper-tail lowest d | same 1.0),
+            ("density of NaN", dist.density nan d | is-nan),
+            ("ln-density of NaN", dist.ln-density nan d | is-nan),
+            ("cumulative of NaN", dist.cumulative nan d | is-nan),
+            ("upper-tail of NaN", dist.upper-tail nan d | is-nan),
+        ] | map (first (fn what -> (name, what) | format "{}: {}"))
+
+rejected : String -> List[Option[d]] -> (String, Bool)
+rejected = fn name -> fn made -> (name, made | all option.is-none)
+
+# The only value that a distribution can give.
+always : String -> F64 -> Option[d] -> (String, Bool) where dist.Distribution[d]
+always = fn name -> fn value ->
+    match
+        None -> (name, False)
+        Some d -> (name, prng.seed 7 | dist.sample d | .0 | eq value)
+
+value : (d -> F64) -> Option[d] -> F64
+value = fn f -> option.map f | option.unwrap-or nan
+
+wrong : List[F64]
+wrong = [0.0, -1.0, nan, infinity]
+
+checks : () -> List[(String, Bool)]
+checks = fn () -> [
+    dist.uniform 1.0 3.0 | check "uniform" (1.0, 3.0) (2.0, 1.0 / 3.0),
+    dist.normal 100.0 15.0 | check "normal" (lowest, infinity) (100.0, 225.0),
+    dist.log-normal 0.0 1.0
+    | check "log-normal" (0.0, infinity) (1.6487212707001282, 4.670774270471605),
+    dist.exponential 4.0 | check "exponential" (0.0, infinity) (0.25, 0.0625),
+    dist.gamma 3.0 2.0 | check "gamma" (0.0, infinity) (6.0, 12.0),
+    dist.chi-squared 5.0 | check "chi-squared" (0.0, infinity) (5.0, 10.0),
+    dist.beta 2.0 3.0 | check "beta" (0.0, 1.0) (0.4, 0.04),
+    dist.student-t 5.0 | check "student-t 5" (lowest, infinity) (0.0, 5.0 / 3.0),
+    dist.student-t 2.0 | check "student-t 2" (lowest, infinity) (0.0, infinity),
+    dist.student-t 0.5 | check "student-t 0.5" (lowest, infinity) (nan, nan),
+    dist.cauchy 1.0 2.0 | check "cauchy" (lowest, infinity) (nan, nan),
+    dist.weibull 1.0 2.0 | check "weibull 1" (0.0, infinity) (2.0, 4.0),
+    dist.weibull 2.0 1.0
+    | check "weibull 2" (0.0, infinity) (0.886226925452758, 0.21460183660255172),
+    dist.bernoulli 0.25 | check "bernoulli" (0.0, 1.0) (0.25, 0.1875),
+    dist.binomial 10 0.3 | check "binomial" (0.0, 10.0) (3.0, 2.1),
+    dist.binomial 10 0.0 | check "binomial never" (0.0, 10.0) (0.0, 0.0),
+    dist.geometric 0.25 | check "geometric" (0.0, infinity) (3.0, 12.0),
+    dist.negative-binomial 3.0 0.25 | check "negative-binomial" (0.0, infinity) (9.0, 36.0),
+    dist.poisson 7.0 | check "poisson" (0.0, infinity) (7.0, 7.0),
+    dist.categorical [1.0, 2.0, 1.0] | check "categorical" (0.0, 2.0) (1.0, 0.5),
+    [
+        rejected "uniform" [
+            dist.uniform 1.0 1.0,
+            dist.uniform 2.0 1.0,
+            dist.uniform nan 1.0,
+            dist.uniform lowest 1.0,
+            dist.uniform -1.0e308 1.0e308,
+        ],
+        rejected "normal deviation" (wrong | map (dist.normal 0.0)),
+        rejected "normal center" [dist.normal nan 1.0, dist.normal infinity 1.0],
+        rejected "log-normal" (wrong | map (dist.log-normal 0.0)),
+        rejected "exponential" (wrong | map dist.exponential),
+        rejected "gamma shape" (wrong | map (fn x -> dist.gamma x 1.0)),
+        rejected "gamma scale" (wrong | map (dist.gamma 1.0)),
+        rejected "chi-squared" (wrong | map dist.chi-squared),
+        rejected "beta a" (wrong | map (fn x -> dist.beta x 1.0)),
+        rejected "beta b" (wrong | map (dist.beta 1.0)),
+        rejected "student-t" (wrong | map dist.student-t),
+        rejected "cauchy" (wrong | map (dist.cauchy 0.0)),
+        rejected "weibull shape" (wrong | map (fn x -> dist.weibull x 1.0)),
+        rejected "weibull scale" (wrong | map (dist.weibull 1.0)),
+        rejected "bernoulli" ([-0.1, 1.1, nan] | map dist.bernoulli),
+        rejected "binomial" [dist.binomial -1 0.5, dist.binomial 1 1.1, dist.binomial 1 nan],
+        rejected "geometric" ([0.0, 1.1, nan] | map dist.geometric),
+        rejected "negative-binomial" [
+            dist.negative-binomial 0.0 0.5,
+            dist.negative-binomial 1.0 0.0,
+            dist.negative-binomial 1.0 1.0,
+            dist.negative-binomial 1.0 nan,
+        ],
+        rejected "poisson" (wrong | map dist.poisson),
+        rejected "categorical" [
+            dist.categorical [],
+            dist.categorical [0.0, 0.0],
+            dist.categorical [1.0, -1.0],
+            dist.categorical [1.0, nan],
+            dist.categorical [1.0, infinity],
+        ],
+    ],
+    [
+        dist.bernoulli 0.0 | always "bernoulli never" 0.0,
+        dist.bernoulli 1.0 | always "bernoulli always" 1.0,
+        dist.binomial 0 0.5 | always "binomial without trials" 0.0,
+        dist.binomial 9 0.0 | always "binomial never" 0.0,
+        dist.binomial 9 1.0 | always "binomial always" 9.0,
+        dist.geometric 1.0 | always "geometric at once" 0.0,
+        dist.categorical [0.0, 0.0, 2.0] | always "categorical certain" 2.0,
+    ],
+    [
+        # Densities at the ends of the range.
+        ("gamma 0.5 at 0", dist.gamma 0.5 1.0 | value (dist.density 0.0) | same infinity),
+        ("gamma 1 at 0", dist.gamma 1.0 4.0 | value (dist.density 0.0) | same 0.25),
+        ("gamma 2 at 0", dist.gamma 2.0 1.0 | value (dist.density 0.0) | same 0.0),
+        ("beta 1 3 at 0", dist.beta 1.0 3.0 | value (dist.density 0.0) | same 3.0),
+        ("beta 3 1 at 1", dist.beta 3.0 1.0 | value (dist.density 1.0) | same 3.0),
+        ("weibull 1 at 0", dist.weibull 1.0 2.0 | value (dist.density 0.0) | same 0.5),
+        ("cauchy at its center", dist.cauchy 3.0 1.0 | value (dist.density 3.0) | same 0.3183098861837907),
+        ("cauchy median", dist.cauchy 3.0 1.0 | value (dist.quantile 0.5) | same 3.0),
+        # Whole-number distributions between and below their values.
+        ("poisson at 1.5", dist.poisson 2.0 | value (dist.density 1.5) | same 0.0),
+        ("poisson up to 1.5", dist.poisson 2.0 | value (dist.cumulative 1.5) | same 0.40600584970983794),
+        ("poisson at -1", dist.poisson 2.0 | value (dist.density -1.0) | same 0.0),
+        ("binomial beyond its trials", dist.binomial 4 0.5 | value (dist.density 5.0) | same 0.0),
+        ("binomial always, below", dist.binomial 4 1.0 | value (dist.cumulative 3.0) | same 0.0),
+        ("binomial always, all", dist.binomial 4 1.0 | value (dist.density 4.0) | same 1.0),
+        # Categorical arithmetic is exact here.
+        ("categorical density", dist.categorical [1.0, 0.0, 3.0] | value (dist.density 2.0) | same 0.75),
+        ("categorical beyond", dist.categorical [1.0, 0.0, 3.0] | value (dist.density 3.0) | same 0.0),
+        ("categorical cumulative", dist.categorical [1.0, 0.0, 3.0] | value (dist.cumulative 1.0) | same 0.25),
+        ("categorical upper", dist.categorical [1.0, 0.0, 3.0] | value (dist.upper-tail 0.0) | same 0.75),
+        ("categorical at a step", dist.categorical [1.0, 0.0, 3.0] | value (dist.quantile 0.25) | same 0.0),
+        ("categorical past a step", dist.categorical [1.0, 0.0, 3.0] | value (dist.quantile 0.26) | same 2.0),
+    ],
+] | flatten
+
+main =
+    let all-checks = () | checks
+    in [
+        all-checks | filter (.1 | not) | each (.0 | print),
+        all-checks | length | echo,
+    ] | ignore

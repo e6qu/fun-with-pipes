@@ -77,6 +77,7 @@ def main():
         shutil.copy2(ROOT / 'vendor/softfloat/LICENSE.txt', licenses / 'SoftFloat.txt')
         shutil.copy2(ROOT / 'vendor/gdtoa/LICENSE.txt', licenses / 'gdtoa.txt')
         shutil.copy2(ROOT / 'vendor/tlfloat/LICENSE.txt', licenses / 'TLFloat.txt')
+        shutil.copy2(ROOT / 'vendor/msun/LICENSE.txt', licenses / 'msun.txt')
         assert architecture(compiler) == arch
         source = work / 'smoke.fwp'
         source.write_text('main = [range 0 10 | sum | echo, 0.125f128 | add 0.25f128 | echo, 1.5f16 | echo] | ignore\n')

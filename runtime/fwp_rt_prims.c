@@ -3177,13 +3177,51 @@ static V fwp_p_ewrite(V s) {
     return FWP_UNIT;
 }
 
+#ifndef _WIN32
+#include <poll.h>
+#endif
+
+/* After a short read of standard input: 1 when more may come, 0 at its end.
+ * A pipe or socket in nonblocking mode reports "no data yet" as an error, so
+ * wait for data. Any other failure is a trap, never a silent end. */
+static int fwp_stdin_again(void) {
+    if (!ferror(stdin)) return 0;
+    int error = errno;
+    clearerr(stdin);
+    if (error == EINTR) return 1;
+    if (error == EBADF) return 0; /* started without a standard input */
+#ifndef _WIN32
+    if (error == EAGAIN) {
+        struct pollfd ready = {0, POLLIN, 0};
+        if (poll(&ready, 1, -1) >= 0 || errno == EINTR) return 1;
+    }
+#endif
+    fwp_trap("cannot read standard input");
+    return 0;
+}
+
+/* `n` bytes of standard input, or fewer at its end */
+static size_t fwp_stdin_read(void *buffer, size_t n) {
+    size_t count = 0;
+    do count += fread((char *)buffer + count, 1, n - count, stdin);
+    while (count < n && fwp_stdin_again());
+    return count;
+}
+
+static int fwp_stdin_getc(void) {
+    int c;
+    do c = fgetc(stdin);
+    while (c == EOF && fwp_stdin_again());
+    return c;
+}
+
 static V fwp_read_stdin_all(void) {
     fflush(stdout);
     fwp_buf b = {0};
     fwp_cleanup cleanup; fwp_cleanup_push(&cleanup, fwp_buf_release, &b);
     char tmp[65536];
     size_t n;
-    while ((n = fread(tmp, 1, sizeof tmp, stdin)) > 0) buf_put(&b, tmp, n);
+    while ((n = fwp_stdin_read(tmp, sizeof tmp)) > 0) buf_put(&b, tmp, n);
     V r = fwp_rc_fresh(fwp_str_lossy(b.d ? b.d : "", b.len));
     fwp_cleanup_pop(&cleanup);
     free(b.d);
@@ -3195,7 +3233,7 @@ static V fwp_p_read_line(void) {
     fwp_buf b = {0};
     fwp_cleanup buffer_cleanup; fwp_cleanup_push(&buffer_cleanup, fwp_buf_release, &b);
     int c, any = 0;
-    while ((c = fgetc(stdin)) != EOF) {
+    while ((c = fwp_stdin_getc()) != EOF) {
         any = 1;
         if (c == '\n') break;
         buf_putc(&b, (char)c);

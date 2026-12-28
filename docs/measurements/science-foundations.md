@@ -182,7 +182,9 @@ four maintained applications:
 Also report, without a limit, the added front-end time for importing each module.
 
 PR A2 changes generated code for all programs on purpose, so byte identity cannot
-apply to it. This rule was added on 2026-12-28, before its measurement: against
+apply to it. The same holds for PR B, whose standard-input repair changes the
+runtime text in every program: there, the C may differ only in that repair. The
+rule for A2 was added on 2026-12-28, before its measurement: against
 main `bcce8c2e`, the same applications keep the 2% time and 5% memory limits, each
 compiler must still print the same C as its identical copy, and changes in C size
 are reported.
@@ -214,6 +216,8 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
   [Four-session report](science-compile-cost-2026-12-28/README.md).
 - **Compile cost of PR A2: met** at `8ed7431c`, after `a838a3fe` missed the time
   limit for HTTP. [Both comparisons](loop-storage-compile-cost-2026-12-28/README.md).
+- **Compile cost of PR B: within limits** at `ac12e04a`; HTTP does not qualify in one
+  of four sessions. [Report](special-compile-cost-2026-12-28/README.md).
 - **PRNG statistics: met.** Both seeds pass every `prng` check, and every biased
   control fails, on Linux ARM64 and AMD64 with identical output (`81b35aa2`).
 - **Storage of PRNG loops: met by PR A2**, after PR A missed it. At `81b35aa2`,
@@ -224,6 +228,39 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
   800,200 for filling and 800,168 for shuffling: the 800,000-byte array and a
   fixed remainder. `tests/prng.rs` keeps 0, 8 and 8 bytes per element as limits.
   [How the compiler does it](../design.md#loop-values-without-heap-records).
+- **Special functions: met.** Interpreter, O1 and O2 give the same bits for 5,597
+  inputs on Linux ARM64 and AMD64. Worst errors:
+
+  | Function | Worst | Limit |
+  |---|---|---|
+  | `ln`, `exp` | 0.65 and 0.56 ulp | 1 ulp |
+  | `erf`, `erfc` | 0.63 and 0.81 ulp | 2 ulp |
+  | `ln-gamma` | 1.13 ulp | 4 ulp |
+  | `digamma` | 1.81 ulp | 8 ulp |
+  | `ln-beta` | 1.9e−15 | 1e−13 |
+  | `gamma-p`, `gamma-q`, `beta-inc`, parameters to 1e4 | 1.1e−13, 1.7e−13, 5.3e−14 | 1e−12 |
+  | The same three, parameters to 1e6 | below 1e−13 | 1e−11 |
+
+- **Distributions: met.** 500 inputs for each of the 15 distributions with
+  references; the categorical one is checked by exact arithmetic. No whole-number
+  quantile had to be excluded. Worst errors:
+
+  | Result | Worst | Limit |
+  |---|---|---|
+  | Density | 3.3e−13 (gamma) | 1e−12 |
+  | Cumulative | 4.2e−13 (log-normal) | 1e−12 |
+  | Upper tail | 2.4e−13 (gamma) | 1e−12 |
+  | Standard normal quantile | 6.0e−16 | 1e−15 |
+  | Other continuous quantiles | 1.3e−13 (log-normal) | 1e−11 |
+  | Whole-number quantiles | all exact | exact |
+
+- **Samplers: met.** All 16 distributions pass with three parameter sets and both
+  seeds; the two biased controls fail in both.
+
+Every distribution takes and returns F64, whole numbers included, so one trait
+serves all of them; the contract had left this open. `student-t` has no center or
+scale; `cauchy` has both. The exact reference values come from mpmath 1.4.1 at 60
+and 90 digits; a runner regenerates them and compares them with the committed files.
 
 ## Delivery
 

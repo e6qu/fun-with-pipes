@@ -4,12 +4,62 @@
 //! (`runtime/fwp_rt_sys.c`); errors are `IoError`s worded as C's
 //! `strerror` words them.
 
-use std::io::Write;
+use std::io::{BufRead, ErrorKind, Read, Write};
 
 use crate::h2::io_msg;
 use crate::interp::Ctl;
 use crate::ir::MT;
 use crate::value::{lossy, Value};
+
+/// Standard input that waits when no data is ready yet, which a pipe or
+/// socket set to nonblocking mode reports as an error.
+pub struct Input;
+
+impl Read for Input {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        when_ready(|| std::io::stdin().read(buffer))
+    }
+}
+
+fn when_ready<T>(mut read: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    loop {
+        match read() {
+            Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            result => return result,
+        }
+    }
+}
+
+fn input_failed(_: std::io::Error) -> Ctl {
+    Ctl::Trap("cannot read standard input".into())
+}
+
+/// All remaining bytes of a program's standard input.
+pub fn read_input() -> Result<Vec<u8>, Ctl> {
+    let mut bytes = Vec::new();
+    // Bytes read before a wait stay in the buffer.
+    when_ready(|| std::io::stdin().lock().read_to_end(&mut bytes)).map_err(input_failed)?;
+    Ok(bytes)
+}
+
+/// The next line of a program's standard input without its end, or `None`
+/// after the last one.
+pub fn read_input_line() -> Result<Option<Vec<u8>>, Ctl> {
+    let mut line = Vec::new();
+    when_ready(|| std::io::stdin().lock().read_until(b'\n', &mut line)).map_err(input_failed)?;
+    if line.is_empty() {
+        return Ok(None);
+    }
+    if line.ends_with(b"\n") {
+        line.pop();
+        if line.ends_with(b"\r") {
+            line.pop();
+        }
+    }
+    Ok(Some(line))
+}
 
 fn io_error(kind: &str, msg: String) -> Ctl {
     Ctl::Fail(
@@ -196,24 +246,14 @@ pub fn prim(sym: &str, a: &[Value], out: &mut dyn Write) -> Result<Value, Ctl> {
             let _ = out.flush();
             let _ = std::io::stderr().flush();
             let echo = tty::echo_off();
-            let mut line = Vec::new();
-            use std::io::BufRead;
-            let r = std::io::stdin().lock().read_until(b'\n', &mut line);
+            let line = read_input_line();
             if let Some(saved) = echo {
                 tty::restore(saved);
                 eprintln!();
             }
-            Ok(match r {
-                Ok(0) | Err(_) => Value::data(0, vec![]),
-                Ok(_) => {
-                    if line.ends_with(b"\n") {
-                        line.pop();
-                        if line.ends_with(b"\r") {
-                            line.pop();
-                        }
-                    }
-                    Value::data(1, vec![Value::str(&lossy(&line))])
-                }
+            Ok(match line? {
+                None => Value::data(0, vec![]),
+                Some(line) => Value::data(1, vec![Value::str(&lossy(&line))]),
             })
         }
         "process.run-input" => {

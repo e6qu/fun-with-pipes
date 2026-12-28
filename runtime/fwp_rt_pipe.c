@@ -474,7 +474,7 @@ static size_t fwp_pipe_read(unsigned char *buf, size_t n) {
         fwp_pi_pos += k;
         return k;
     }
-    return fread(buf, 1, n, stdin);
+    return fwp_stdin_read(buf, n);
 }
 
 /* The command owns both endpoints. Early parse/output failures must release
@@ -511,7 +511,7 @@ static void fwp_pipe_flush(void) { fflush(stdout); }
 static void fwp_pipe_out_end(void) { fflush(stdout); }
 static void fwp_pipe_in_offer(void) {}
 static int fwp_pipe_in_switch(const unsigned char *pl, size_t len) { (void)pl; (void)len; return 0; }
-static size_t fwp_pipe_read(unsigned char *buf, size_t n) { return fread(buf, 1, n, stdin); }
+static size_t fwp_pipe_read(unsigned char *buf, size_t n) { return fwp_stdin_read(buf, n); }
 static void fwp_pipe_finish(void) {}
 
 #endif

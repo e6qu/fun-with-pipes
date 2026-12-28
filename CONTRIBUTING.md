@@ -248,8 +248,9 @@ interpreter comparison alongside these harnesses.
   exact arithmetic and a scoped [gdtoa core](vendor/gdtoa/README.md) for exact
   decimal conversion under its Lucent license, plus Boost-licensed
   [TLFloat templates](vendor/tlfloat/README.md) for format-specific transcendental
-  functions. Their licenses and the recorded
-  source modifications accompany distributions.
+  functions. The library module `special` rewrites
+  [FreeBSD math library methods](vendor/msun/README.md) in fwp. Their licenses and
+  the recorded source modifications accompany distributions.
   Building the compiler requires C11, C++20 headers/compiler support and an
   archiver. `CC` and `AR` select the C toolchain; `CXX` can select the C++ compiler
   separately. `CC_<target_with_underscores>` and `CXX_<target_with_underscores>`

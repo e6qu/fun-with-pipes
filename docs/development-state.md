@@ -1,28 +1,49 @@
 # Current work
 
 Updated 2026-12-28. **Active project: science foundations (milestone 9)**, on
-branch `prng-loop-storage` from main `bcce8c2e`.
+branch `special-functions` from main `328eabe6`.
 
-**Next: pass all final gates for PR A2 of the
-[frozen contract](measurements/science-foundations.md), then merge it.** PR A2
-keeps the values of loops out of the heap, for all programs
-([design](design.md#loop-values-without-heap-records)). After it, PR B adds the
-special functions and distributions.
+**Next: pass all final gates for PR B of the
+[frozen contract](measurements/science-foundations.md), then merge it.** PR B adds
+the library modules `special` and `dist`. After it, PR C adds `stats`, the
+measurements against C, Rust, Swift and Go, and the Monte Carlo tutorial.
 
 | Check | Run | Result |
 |---|---|---|
-| Unit, golden, library, tools, ownership and loop tests | 52246831263 at `8ed7431c` | pass on Linux ARM64/AMD64 |
-| Storage of PRNG loops | 52246831263 | met: 0, 8 and 8 bytes per element, results included |
-| Fixed-seed statistics and biased controls | 52246831263 | pass; output identical to PR A's |
-| Compile cost against `bcce8c2e` | 52246835214 at `8ed7431c` | [met](measurements/loop-storage-compile-cost-2026-12-28/README.md); `a838a3fe` missed it |
+| Accuracy, engine agreement, samplers, golden, library, ownership and loop tests | 52311979722 at `ac12e04a` | pass on Linux ARM64/AMD64 |
+| Same results in WebAssembly, in Node and the playground | 52311974414 at `ac12e04a` | pass on Linux ARM64/AMD64 |
+| Compile cost against `328eabe6` | 52312072174 at `ac12e04a` | [within limits](measurements/special-compile-cost-2026-12-28/README.md); 2 of 64 comparisons do not qualify |
 
-Three failures were repaired on the way. At `3b332df4` a cancellation test ran until
-its 45-minute limit: it did not recognize the owner of a loop with captured
-values, so it never cancelled that loop. It now checks that owner, and stops at
-once if it recognizes none. At `5fdd4ad1` the compiler crashed because it
-simplified calls to new loops before adding those loops to the program. At
-`a838a3fe` compiling HTTP took 2.3–2.5% longer in three of four sessions; the new
-passes now skip functions they cannot change.
+First final run 52320506993 at `f4615e12`: both Linux jobs failed only
+`tests/pipe_ownership.rs`. It compiles `fwp_rt_pipe.c` without the runtime file
+that now holds the standard-input reader; the probe supplies its own since. The
+Intel Mac ownership job never received a machine.
+
+Still to report, without a limit: the front-end time of importing each module. PR C
+measures it together with `stats`.
+
+PR B also repairs an older bug in both engines. A program whose standard input
+is a pipe that does not block stopped at the first pause, as if the input had
+ended, and reported success: a WebAssembly run on ARM64 read 5,184 of 5,597 lines.
+Both engines now wait for more input, and a failed read stops the program with
+`cannot read standard input`. `tests/standard_input.rs` covers both.
+
+No time was measured for these functions and no speed is claimed. The incomplete
+gamma function needs up to about 7,500 steps when its parameter is near 1e6.
+
+## Delivered: loop values without heap storage (#292)
+
+[PR #292](https://github.com/e6qu/fun-with-pipes/pull/292) squash-merged on
+2026-12-28 as `328eabe6`; tested head `4fee0589` has the same tree. All nine
+production jobs (run 52248792390, third attempt: GitHub twice had no runner for one
+macOS job) and the documentation audit (52248792360) passed. PRNG loops now
+request 0, 8 and 8 bytes per element for summing, filling and shuffling, results
+included ([design](design.md#loop-values-without-heap-records)). Compile cost is
+[met](measurements/loop-storage-compile-cost-2026-12-28/README.md).
+
+On main, the documentation audit passed (52289467069). In CI run 52289467219
+every job passed except ARM64 macOS, which GitHub twice failed to start for lack of
+runners. It is requested again; the same tree passed that job before the merge.
 
 ## Delivered: seeded PRNGs (#291)
 
@@ -162,7 +183,7 @@ no further work on them is planned.
 | 6 | Implemented | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | Implemented | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
 | 8 | Implemented | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
-| 9 | In progress | Frozen contract | PRNGs, special functions, distributions, statistics, peers and tutorial |
+| 9 | In progress | Frozen contract; #291 PRNGs; #292 loops without heap storage | Special functions and distributions (PR B); statistics, peers and tutorial (PR C) |
 | 10 | Pending | Nothing | Eigenvalues, SVD, least squares, FFT and sparse matrices |
 | 11 | Pending | Nothing | Interpolation, quadrature, ODE solvers, root finding and optimizers |
 | 12 | Pending | Nothing | Wider benchmark coverage, then one structural ownership-cost change |

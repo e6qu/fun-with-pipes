@@ -49,8 +49,15 @@ pub const STD_SOURCES: &[(&str, &str)] = &[
 
 /// Library modules that are parsed and checked only when a program imports
 /// them: the module's name, its file and its source.
-pub const LIBRARY_MODULES: &[(&str, &str, &str)] =
-    &[("prng", "<std>/prng.fwp", include_str!("../lib/prng.fwp"))];
+pub const LIBRARY_MODULES: &[(&str, &str, &str)] = &[
+    ("prng", "<std>/prng.fwp", include_str!("../lib/prng.fwp")),
+    (
+        "special",
+        "<std>/special.fwp",
+        include_str!("../lib/special.fwp"),
+    ),
+    ("dist", "<std>/dist.fwp", include_str!("../lib/dist.fwp")),
+];
 
 /// Whether a module belongs to the library rather than to the user.
 pub fn is_library_module(name: &str) -> bool {
@@ -444,7 +451,7 @@ pub const STDIN_NAME: &str = "<stdin>";
 /// Read a program from standard input.
 pub fn read_stdin() -> std::io::Result<String> {
     let mut buf = Vec::new();
-    std::io::stdin().lock().read_to_end(&mut buf)?;
+    crate::sys::Input.read_to_end(&mut buf)?;
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 

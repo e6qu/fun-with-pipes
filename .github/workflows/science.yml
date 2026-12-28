@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  # Formatting and the generated library reference come back as one patch.
+  # Formatting and the library reference come back as one patch.
   generated:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
@@ -25,8 +25,10 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
+          # Later jobs need a library that compiles and passes its own tests.
+          target/debug/fwp test --std --interp
           git diff --binary > science-generated/generated.patch
           git diff --stat
       - uses: actions/upload-artifact@v7
@@ -35,17 +37,45 @@ jobs:
           name: science-generated
           path: science-generated/
 
+  # High-precision reference values, compared with the committed ones.
+  references:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Regenerate the reference values
+        run: |
+          set -euo pipefail
+          mkdir -p science-references
+          python3 -m venv "$RUNNER_TEMP/mpmath"
+          echo 'mpmath==1.4.1 --hash=sha256:dc4f0ea2304480d4a9a48a94c1020571558ade522b44a6912efac63a586e140f' > "$RUNNER_TEMP/mpmath.txt"
+          "$RUNNER_TEMP/mpmath/bin/pip" install --only-binary :all: --require-hashes -r "$RUNNER_TEMP/mpmath.txt"
+          "$RUNNER_TEMP/mpmath/bin/python" -I scripts/generate-science-references.py tests/fixtures
+          cp tests/fixtures/special_references.txt tests/fixtures/dist_references.txt science-references/
+          git status --short tests/fixtures
+          git diff --exit-code --stat tests/fixtures
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: science-references
+          path: science-references/
+
   checks:
+    needs: generated
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        part: [lint-and-unit, prng, golden, library, tools, ownership, loops]
+        part: [lint-and-unit, prng, special, dist, golden, library, tools, ownership, loops]
         include:
           - part: lint-and-unit
             tests: --lib
           - part: prng
             tests: --test prng
+          - part: special
+            tests: --test special --test standard_input
+          - part: dist
+            tests: --test dist
           - part: golden
             tests: --test golden_check --test golden_run
           - part: library

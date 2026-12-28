@@ -55,6 +55,8 @@ or through `scripts/local-guard.py` when local limits permit.
 - [SIMD](#simd)
 - [C interop](#c-interop)
 - [Pseudorandom numbers](#pseudorandom-numbers)
+- [Special functions](#special-functions)
+- [Probability distributions](#probability-distributions)
 
 ## Prelude
 
@@ -749,6 +751,9 @@ eprint : String -> () ! {IO}
 
 # Write text on stderr without a newline (prompts, progress).
 ewrite : String -> () ! {IO}
+
+# Standard input, to its next line or its end. Reading waits for data; an input
+# that cannot be read, such as a directory, is a trap.
 read-line : () -> Option[String] ! {IO}
 read-all : () -> String ! {IO}
 read-lines : () -> List[String] ! {IO}
@@ -2929,4 +2934,189 @@ prng.shuffle : Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
 
 # `count` elements at different positions, in the order they were picked.
 prng.sample : I64 -> Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
+```
+
+## Special functions
+
+`lib/special.fwp`
+
+Special functions with the same results on every platform: `import special`.
+
+Everything here is built from exact IEEE 754 operations, never from the
+platform's math library, so both engines and all targets agree bit for bit:
+
+    import special
+    main = 0.5 | special.erf | echo
+
+| Function | Meaning |
+|---|---|
+| `x \| special.ln-gamma` | logarithm of the gamma function; `gamma n` is `(n - 1)!` |
+| `x \| special.gamma-p a` | share of the gamma function's integral below `x` |
+| `x \| special.beta-inc a b` | share of the beta function's integral below `x` |
+
+Inputs outside a function's domain give NaN.
+[Accuracy limits](measurements/science-foundations.md) are tested.
+
+```fwp
+import special
+
+# The natural logarithm; negative input gives NaN and zero negative infinity.
+special.ln : F64 -> F64
+
+# `e` to the power `x`.
+special.exp : F64 -> F64
+
+# The error function: the chance that a normal number with variance 1/2 lies
+# within `x` of its mean.
+special.erf : F64 -> F64
+
+# `1 - erf x`, accurate also where it is tiny.
+special.erfc : F64 -> F64
+
+# The logarithm of the gamma function, for positive `x`.
+special.ln-gamma : F64 -> F64
+
+# The derivative of `ln-gamma`, for positive `x`.
+special.digamma : F64 -> F64
+
+# The logarithm of the beta function `gamma a * gamma b / gamma (a + b)`, for
+# positive parameters.
+special.ln-beta : F64 -> F64 -> F64
+
+# The regularized lower incomplete gamma function: the chance that a gamma
+# number with shape `a` and scale 1 is at most `x`.
+special.gamma-p : F64 -> F64 -> F64
+
+# `1 - gamma-p a x`, accurate also where it is tiny.
+special.gamma-q : F64 -> F64 -> F64
+
+# The regularized incomplete beta function: the chance that a beta number with
+# parameters `a` and `b` is at most `x`.
+special.beta-inc : F64 -> F64 -> F64 -> F64
+```
+
+## Probability distributions
+
+`lib/dist.fwp`
+
+Probability distributions: `import dist`.
+
+A distribution is a value, checked when it is made, so `None` reports wrong
+parameters and nothing later can fail:
+
+    import dist
+    import prng
+    main = [
+        dist.normal 100.0 15.0 | option.map (dist.cumulative 130.0) | echo,
+        dist.poisson 3.0
+        | option.map (fn d -> 7 | prng.seed | dist.sample d | .0)
+        | echo,
+    ] | ignore
+
+Every distribution has the same functions, those of `Distribution`. All
+values are F64, so one function serves them all: a Poisson sample is `3.0`,
+and the probability of 2.5 events is zero.
+
+| Function | Result |
+|---|---|
+| `d \| dist.density x` | probability density at `x`, or the probability of `x` for whole-number distributions |
+| `d \| dist.cumulative x` | probability of at most `x` |
+| `d \| dist.upper-tail x` | probability of more than `x`, accurate where it is tiny |
+| `d \| dist.quantile p` | smallest value whose cumulative probability reaches `p` |
+| `g \| dist.sample d` | a random value, and the next PRNG |
+
+Results are the same on every platform.
+[Accuracy limits](measurements/science-foundations.md) are tested.
+
+```fwp
+import dist
+
+trait Distribution[D] =
+    density : F64 -> D -> F64
+    # The logarithm of `density`, which stays finite far from the center.
+    ln-density : F64 -> D -> F64
+    cumulative : F64 -> D -> F64
+    upper-tail : F64 -> D -> F64
+    # NaN unless `p` is from 0 to 1.
+    quantile : F64 -> D -> F64
+    # The mean and variance are NaN where they do not exist.
+    mean : D -> F64
+    variance : D -> F64
+    sample : D -> prng.Prng -> (F64, prng.Prng)
+
+# Every value from `low` to `high` equally likely.
+Uniform = { low: F64, high: F64 }
+dist.uniform : F64 -> F64 -> Option[Uniform]
+
+# The normal distribution with a mean and a standard deviation.
+Normal = { center: F64, deviation: F64 }
+dist.normal : F64 -> F64 -> Option[Normal]
+
+# Numbers whose logarithm is normal, with the mean and the standard deviation
+# of that logarithm.
+LogNormal = { center: F64, deviation: F64 }
+dist.log-normal : F64 -> F64 -> Option[LogNormal]
+
+# Waiting times between independent events that happen `rate` times per unit.
+Exponential = { rate: F64 }
+dist.exponential : F64 -> Option[Exponential]
+
+# The gamma distribution: for a whole `shape`, the sum of that many
+# exponential numbers with mean `scale`.
+Gamma = { shape: F64, scale: F64 }
+dist.gamma : F64 -> F64 -> Option[Gamma]
+
+# The sum of the squares of `degrees` standard normal numbers.
+dist.chi-squared : F64 -> Option[Gamma]
+
+# The beta distribution on 0 to 1: with `a` successes and `b` failures seen,
+# where an unknown probability may lie.
+Beta = { a: F64, b: F64 }
+dist.beta : F64 -> F64 -> Option[Beta]
+
+# Student's t distribution, stretched by `scale` around `center`. Its tails
+# are heavier than the normal ones, most of all for few `degrees` of freedom.
+StudentT = { degrees: F64, center: F64, scale: F64 }
+dist.student-t : F64 -> Option[StudentT]
+
+# The Cauchy distribution: Student's t with one degree of freedom, so wide
+# that it has no mean.
+dist.cauchy : F64 -> F64 -> Option[StudentT]
+
+# Lifetimes whose rate of failure changes as a power of age: `x / scale` to the
+# power `shape` is exponential.
+Weibull = { shape: F64, scale: F64 }
+dist.weibull : F64 -> F64 -> Option[Weibull]
+
+# 1 with probability `p`, otherwise 0.
+Bernoulli = { p: F64 }
+dist.bernoulli : F64 -> Option[Bernoulli]
+
+# The number of successes in `trials` independent attempts that each succeed
+# with probability `p`.
+Binomial = { trials: F64, p: F64 }
+dist.binomial : I64 -> F64 -> Option[Binomial]
+
+# The number of failures before the first success, when each attempt succeeds
+# with probability `p`.
+Geometric = { p: F64 }
+dist.geometric : F64 -> Option[Geometric]
+
+# The number of events in one unit of time when `rate` are expected and they
+# happen independently.
+Poisson = { rate: F64 }
+dist.poisson : F64 -> Option[Poisson]
+
+# The number of failures before the success number `successes`, which need not
+# be whole, when each attempt succeeds with probability `p`.
+NegativeBinomial = { successes: F64, p: F64 }
+dist.negative-binomial : F64 -> F64 -> Option[NegativeBinomial]
+
+# The numbers from 0 with given chances. `sums` holds the running totals and
+# `total` the last one.
+Categorical = { weights: Array[F64], sums: Array[F64], total: F64 }
+
+# `[1.0, 2.0, 1.0] | dist.categorical`: weights need not add up to 1, but must
+# not be negative and must not all be zero.
+dist.categorical : List[F64] -> Option[Categorical]
 ```

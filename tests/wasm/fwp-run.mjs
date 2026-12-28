@@ -19,7 +19,7 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { WASI } from "node:wasi";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { readFileSync, writeSync } from "node:fs";
+import { writeSync } from "node:fs";
 import v8 from "node:v8";
 import process from "node:process";
 
@@ -45,8 +45,15 @@ if (isMainThread) {
   // the worker's own limit overrides for its main stack)
   v8.setFlagsFromString(`--wasm-stack-switching-stack-size=${Math.min(stackMb, 256) * 1024}`);
   v8.setFlagsFromString(`--stack-size=${Math.min(stackMb, 256) * 1024}`);
+  // Read as a stream: readFileSync fails when a pipe has no data yet.
+  let stdin = null;
+  if (mode === "shim") {
+    const chunks = [];
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    stdin = Buffer.concat(chunks);
+  }
   const worker = new Worker(new URL(import.meta.url), {
-    workerData: { mode, wasm, args, env: process.env, stdin: mode === "shim" ? readFileSync(0) : null },
+    workerData: { mode, wasm, args, env: process.env, stdin },
     resourceLimits: { stackSizeMb: stackMb },
     stdin: false,
   });

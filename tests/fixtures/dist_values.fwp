@@ -1,0 +1,55 @@
+# Evaluate `dist` on each line `distribution a b x p` of standard input, given as
+# F64 encodings. Prints the encodings of the density, its logarithm, both
+# shares at `x` and the quantile of `p`. See tests/dist.rs.
+import dist
+
+number : String -> F64
+number = parse-int | match
+    Some bits -> f64.from-bits bits
+    None -> prim.trap "not a number"
+
+results : F64 -> F64 -> Option[d] -> List[F64] where dist.Distribution[d]
+results = fn x -> fn p ->
+    match
+        None -> prim.trap "invalid parameters"
+        Some d -> [
+            dist.density x d,
+            dist.ln-density x d,
+            dist.cumulative x d,
+            dist.upper-tail x d,
+            dist.quantile p d,
+        ]
+
+whole : F64 -> I64
+whole = float.to-int | option.unwrap-or -1
+
+evaluate : String -> F64 -> F64 -> F64 -> F64 -> List[F64]
+evaluate = fn name -> fn a -> fn b -> fn x -> fn p ->
+    name | match
+        "uniform" -> dist.uniform a b | results x p
+        "normal" -> dist.normal a b | results x p
+        "log-normal" -> dist.log-normal a b | results x p
+        "exponential" -> dist.exponential a | results x p
+        "gamma" -> dist.gamma a b | results x p
+        "chi-squared" -> dist.chi-squared a | results x p
+        "beta" -> dist.beta a b | results x p
+        "student-t" -> dist.student-t a | results x p
+        "cauchy" -> dist.cauchy a b | results x p
+        "weibull" -> dist.weibull a b | results x p
+        "bernoulli" -> dist.bernoulli a | results x p
+        "binomial" -> dist.binomial (whole a) b | results x p
+        "geometric" -> dist.geometric a | results x p
+        "negative-binomial" -> dist.negative-binomial a b | results x p
+        "poisson" -> dist.poisson a | results x p
+        _ -> prim.trap "unknown distribution"
+
+answer : String -> List[F64]
+answer = words | match
+    Cons name (Cons a (Cons b (Cons x (Cons p Nil)))) ->
+        evaluate name (number a) (number b) (number x) (number p)
+    _ -> prim.trap "expected five words"
+
+main =
+    ()
+    | read-lines
+    | each (answer | map (f64.to-bits | show) | join " " | print)
