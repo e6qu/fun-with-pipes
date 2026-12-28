@@ -36,11 +36,36 @@ weighted = fn a -> fn b -> fn c -> fn d -> fn e -> fn f -> fn n ->
             True ->
                 Again (i + 1, total + sign * (a + b + c + d + e + f), 0 - sign))
 
+# a result of numbers with a pair inside, after a check that can trap
+multiple : I64 -> (I64, I64) -> (I64, (I64, I64))
+multiple = fn step -> fn start ->
+    step < 1 | match
+        True -> prim.trap "the step must be positive"
+        False ->
+            start
+            | loop (fn (x, tries) ->
+                x | rem step | eq 0 | match
+                    True -> Stop (x, (x + 1, tries))
+                    False -> Again (x + 1, tries + 1))
+
+summed : I64 -> I64 -> I64
+summed = fn step -> fn n ->
+    (0, 0, (1, 0))
+    | loop (fn (i, total, before) ->
+        i < n | match
+            False -> Stop total
+            True ->
+                let (found, after) = multiple step before
+                in Again (i + 1, total + found, after))
+
 main = [
+    (5, 0) | multiple 4 | echo,
+    3 | summed 4 | echo,
     4 | counted [1, 2, 3] | echo,
     100 | halved 10 | echo,
     3 | halved 10 | echo,
     2 | collected "ab" | echo,
     0 | collected "ab" | echo,
     3 | weighted 1 2 3 4 5 6 | echo,
+    1 | summed 0 | echo,
 ] | ignore

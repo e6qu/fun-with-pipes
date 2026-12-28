@@ -1,6 +1,11 @@
+(8, (9, 3))
+24
 12
 6
 3
 (["ab", "ab"], "ab")
 ([], "ab")
 21
+--- stderr
+fwp: trap: the step must be positive
+--- exit 101

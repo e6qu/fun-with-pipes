@@ -3,12 +3,14 @@
 //! `let (value, next) = draw state` often has a branch per case, each building
 //! `(value, { ... })`. The outer record is only read field by field, but its
 //! inner record would be allocated in every branch. When every branch shows
-//! its fields, bind one flat record instead, and rebuild the inner record only
-//! where it is used whole. Existing scalar replacement and loop-state slots
-//! then remove both. Fields are still computed once and in their order.
+//! its fields, or is a loop whose `Stop` does, bind one flat record instead,
+//! and rebuild the inner record only where it is used whole. Existing scalar
+//! replacement and loop-state slots then remove both. Fields are still
+//! computed once and in their order.
 
 use super::{only_fields, size, substitute, uses, Opt, MAX_BODY, ROUNDS};
 use crate::ir::*;
+use std::collections::HashMap;
 
 /// Most fields of the flat record: the widest record returned as a C struct.
 const MAX_FLAT: usize = 8;
@@ -28,10 +30,94 @@ pub(super) fn observable(prog: &Program, t: &MT) -> bool {
         || crate::resource::contains_channel(&prog.shapes, t)
 }
 
+/// Loops made for flat results, over every function of one round.
+#[derive(Default)]
+struct Loops {
+    made: Vec<Func>,
+    shapes: Vec<(MT, TypeShape)>,
+    /// By loop, step and layout: the new loop and step.
+    known: HashMap<(FuncId, FuncId, Vec<Option<u32>>), (FuncId, FuncId)>,
+}
+
 struct Split<'a> {
     prog: &'a Program,
+    loops: &'a mut Loops,
     locals: Vec<MT>,
     changed: bool,
+}
+
+/// The `Stop` payloads of the direct loop `e` calls, when all are records.
+fn stops<'p>(prog: &'p Program, e: &Expr) -> Option<Vec<&'p Vec<Expr>>> {
+    let Expr::Call(prim, args) = e else {
+        return None;
+    };
+    let [Expr::Func(step), _] = args.as_slice() else {
+        return None;
+    };
+    if !matches!(&prog.funcs.get(*prim)?.body, Body::Prim(s) if s == "loop") {
+        return None;
+    }
+    let step = prog.funcs.get(*step)?;
+    let Body::Expr(body) = &step.body else {
+        return None;
+    };
+    if step.arity != 1 || size(body) > MAX_BODY {
+        return None;
+    }
+    let mut found = Vec::new();
+    results(body, &mut found);
+    let mut records = Vec::new();
+    for e in found {
+        match e {
+            Expr::Construct(0, xs) if xs.len() == 1 => {}
+            Expr::Construct(1, xs) => match xs.as_slice() {
+                [Expr::Record(fields)] => records.push(fields),
+                _ => return None,
+            },
+            _ => return None,
+        }
+    }
+    (!records.is_empty()).then_some(records)
+}
+
+/// A call that never returns.
+fn trap(prog: &Program, e: &Expr) -> bool {
+    matches!(e, Expr::Call(id, _)
+        if matches!(prog.funcs.get(*id).map(|f| &f.body), Some(Body::Prim(s)) if s == "prim.trap"))
+}
+
+/// The fields of a shown record in their flat layout.
+fn flat_fields(fields: Vec<Expr>, parts: &[Part]) -> Vec<Expr> {
+    let mut flat = Vec::new();
+    for (field, part) in fields.into_iter().zip(parts) {
+        match (part.width, field) {
+            (None, field) => flat.push(field),
+            (Some(_), Expr::Record(inner)) => flat.extend(inner),
+            (Some(n), read) => flat.extend((0..n).map(|k| Expr::Field(Box::new(read.clone()), k))),
+        }
+    }
+    flat
+}
+
+/// A loop step whose `Stop` gives the flat layout.
+fn flat_stops(e: Expr, parts: &[Part]) -> Expr {
+    match e {
+        Expr::Let(l, v, b) => Expr::Let(l, v, Box::new(flat_stops(*b, parts))),
+        Expr::Trace(span, b) => Expr::Trace(span, Box::new(flat_stops(*b, parts))),
+        Expr::Match(s, arms) => Expr::Match(
+            s,
+            arms.into_iter()
+                .map(|(p, b)| (p, flat_stops(b, parts)))
+                .collect(),
+        ),
+        Expr::Construct(1, mut xs) => match xs.pop() {
+            Some(Expr::Record(fields)) => {
+                Expr::Construct(1, vec![Expr::Record(flat_fields(fields, parts))])
+            }
+            _ => unreachable!("every Stop was checked to hold a record"),
+        },
+        e => e,
+    }
 }
 
 /// `e` with `f` applied to each direct subexpression, in evaluation order.
@@ -127,34 +213,6 @@ fn whole_uses(e: &Expr, l: Local, i: u32) -> usize {
     }
 }
 
-/// `e` whose results, all shown records, become flat records.
-fn flatten(e: Expr, parts: &[Part]) -> Expr {
-    match e {
-        Expr::Let(l, v, b) => Expr::Let(l, v, Box::new(flatten(*b, parts))),
-        Expr::Trace(span, b) => Expr::Trace(span, Box::new(flatten(*b, parts))),
-        Expr::Match(s, arms) => Expr::Match(
-            s,
-            arms.into_iter()
-                .map(|(p, b)| (p, flatten(b, parts)))
-                .collect(),
-        ),
-        Expr::Record(fields) => {
-            let mut flat = Vec::new();
-            for (field, part) in fields.into_iter().zip(parts) {
-                match (part.width, field) {
-                    (None, field) => flat.push(field),
-                    (Some(_), Expr::Record(inner)) => flat.extend(inner),
-                    (Some(n), read) => {
-                        flat.extend((0..n).map(|k| Expr::Field(Box::new(read.clone()), k)))
-                    }
-                }
-            }
-            Expr::Record(flat)
-        }
-        _ => unreachable!("every result was checked to be a record"),
-    }
-}
-
 /// `e` reading the fields of `l` from the flat record `flat`.
 fn redirect(e: Expr, l: Local, flat: Local, parts: &[Part]) -> Expr {
     let read = |offset: u32| Expr::Field(Box::new(Expr::Local(flat)), offset);
@@ -189,12 +247,100 @@ impl Split<'_> {
         };
         self.changed = true;
         let flat = self.locals.len() as Local;
-        self.locals.push(MT::Record(fields));
+        let ty = MT::Record(fields);
+        self.locals.push(ty.clone());
+        let whole = self.locals[l as usize].clone();
         Expr::Let(
             flat,
-            Box::new(flatten(*v, &parts)),
+            Box::new(self.flatten(*v, &parts, &whole, &ty)),
             Box::new(redirect(*b, l, flat, &parts)),
         )
+    }
+
+    /// `e`, a value of type `whole`, whose results become records of type `flat`.
+    fn flatten(&mut self, e: Expr, parts: &[Part], whole: &MT, flat: &MT) -> Expr {
+        match e {
+            Expr::Let(l, v, b) => {
+                Expr::Let(l, v, Box::new(self.flatten(*b, parts, whole, flat)))
+            }
+            Expr::Trace(span, b) => {
+                Expr::Trace(span, Box::new(self.flatten(*b, parts, whole, flat)))
+            }
+            Expr::Match(s, arms) => Expr::Match(
+                s,
+                arms.into_iter()
+                    .map(|(p, b)| (p, self.flatten(b, parts, whole, flat)))
+                    .collect(),
+            ),
+            Expr::Record(fields) => Expr::Record(flat_fields(fields, parts)),
+            // Nothing after a trap runs; reading its result keeps the types.
+            e if trap(self.prog, &e) => {
+                let l = self.locals.len() as Local;
+                self.locals.push(whole.clone());
+                let fields = (0..parts.len() as u32)
+                    .map(|i| Expr::Field(Box::new(Expr::Local(l)), i))
+                    .collect();
+                let fields = Expr::Record(flat_fields(fields, parts));
+                Expr::Let(l, Box::new(e), Box::new(fields))
+            }
+            Expr::Call(prim, mut args) => {
+                let Expr::Func(step) = args[0] else {
+                    unreachable!("every result was checked")
+                };
+                let (prim, step) = self.flat_loop(prim, step, parts, flat);
+                args[0] = Expr::Func(step);
+                Expr::Call(prim, args)
+            }
+            _ => unreachable!("every result was checked"),
+        }
+    }
+
+    /// The loop `prim` and its `step`, giving a record of type `flat`.
+    fn flat_loop(
+        &mut self,
+        prim: FuncId,
+        step: FuncId,
+        parts: &[Part],
+        flat: &MT,
+    ) -> (FuncId, FuncId) {
+        let key = (prim, step, parts.iter().map(|p| p.width).collect::<Vec<_>>());
+        if let Some(known) = self.loops.known.get(&key) {
+            return *known;
+        }
+        let f = &self.prog.funcs[step];
+        let Body::Expr(body) = &f.body else {
+            unreachable!("the step was checked")
+        };
+        let state = f.locals[0].clone();
+        let result = MT::Con("std::Step".into(), vec![state.clone(), flat.clone()]);
+        self.loops.shapes.push((
+            result.clone(),
+            TypeShape::Adt(vec![
+                ("Again".into(), vec![state.clone()]),
+                ("Stop".into(), vec![flat.clone()]),
+            ]),
+        ));
+        let step_type = MT::Fun(Box::new(state.clone()), Box::new(result));
+        let base = self.prog.funcs.len() + self.loops.made.len();
+        self.loops.made.push(Func {
+            name: format!("{}-flat", f.name),
+            arity: 1,
+            locals: f.locals.clone(),
+            ty: step_type.clone(),
+            body: Body::Expr(flat_stops(body.clone(), parts)),
+        });
+        self.loops.made.push(Func {
+            name: self.prog.funcs[prim].name.clone(),
+            arity: 2,
+            locals: vec![step_type.clone(), state.clone()],
+            ty: MT::Fun(
+                Box::new(step_type),
+                Box::new(MT::Fun(Box::new(state), Box::new(flat.clone()))),
+            ),
+            body: Body::Prim("loop".into()),
+        });
+        self.loops.known.insert(key, (base + 1, base));
+        (base + 1, base)
     }
 
     /// The flat layout of local `l`, when splitting it is possible and removes
@@ -216,11 +362,19 @@ impl Split<'_> {
         let mut found = Vec::new();
         results(v, &mut found);
         let mut records = Vec::new();
+        let mut from_loop = false;
         for e in found {
             match e {
-                Expr::Record(xs) if xs.len() == fields.len() => records.push(xs),
-                _ => return None,
+                Expr::Record(xs) => records.push(xs),
+                e if trap(self.prog, e) => {}
+                e => {
+                    records.extend(stops(self.prog, e)?);
+                    from_loop = true;
+                }
             }
+        }
+        if records.iter().any(|xs| xs.len() != fields.len()) {
+            return None;
         }
         let mut parts = Vec::new();
         let mut types = Vec::new();
@@ -231,7 +385,7 @@ impl Split<'_> {
                 records.iter().all(|xs| match &xs[i] {
                     Expr::Record(ys) => ys.len() == fs.len(),
                     other => readable(other),
-                }) && records.iter().any(|xs| matches!(xs[i], Expr::Record(_)))
+                }) && (from_loop || records.iter().any(|xs| matches!(xs[i], Expr::Record(_))))
                     && whole_uses(b, l, i as u32) <= 1
             });
             split |= nested.is_some();
@@ -245,6 +399,8 @@ impl Split<'_> {
         // Releasing a resource is observable, so its owner keeps its layout.
         if !split
             || types.len() > MAX_FLAT
+            // A loop returns only values without owners as separate fields.
+            || (from_loop && types.iter().any(|t| crate::rc::needs_rc(shapes, t)))
             || !only_fields(b, l)
             || crate::resource::anchored(b, l)
             || observable(self.prog, ty)
@@ -306,9 +462,22 @@ fn read_state(e: Expr, shapes: &Shapes, plain: &dyn Fn(&MT) -> bool, locals: &[M
 
 /// Split nested records in every function that binds one.
 pub fn split(prog: &mut Program) {
+    // The steps made for flat results are functions of the next round.
+    let mut first = 0;
+    while first < prog.funcs.len() {
+        let count = prog.funcs.len();
+        round(prog, first);
+        first = count;
+    }
+}
+
+/// Split the functions from `first` on. Those made by an earlier round need
+/// their rebuilt records removed even when nothing else is split.
+fn round(prog: &mut Program, first: usize) {
     let mut done = Vec::new();
+    let mut loops = Loops::default();
     let program: &Program = prog;
-    for (id, f) in program.funcs.iter().enumerate() {
+    for (id, f) in program.funcs.iter().enumerate().skip(first) {
         let Body::Expr(body) = &f.body else { continue };
         let nested = |t: &MT| {
             record_fields(&program.shapes, t).is_some_and(|fs| {
@@ -321,14 +490,18 @@ pub fn split(prog: &mut Program) {
         }
         let mut split = Split {
             prog: program,
+            loops: &mut loops,
             locals: f.locals.clone(),
-            changed: false,
+            changed: first > 0,
         };
         let step = f.arity == 1
             && record_fields(&program.shapes, &f.locals[0]).is_some()
             && matches!(f.ty.params(1).1, MT::Con(name, _) if name == "std::Step");
         let mut body = split.expr(body.clone());
-        if !split.changed && !step {
+        let Split {
+            locals, changed, ..
+        } = split;
+        if !changed && !step {
             continue;
         }
         // Remove the rebuilt records that are only read by field. No budget:
@@ -337,12 +510,12 @@ pub fn split(prog: &mut Program) {
             funcs: &program.funcs,
             shapes: &program.shapes,
             current: id,
-            locals: split.locals,
+            locals,
             budget: 0,
             resource_locals: Vec::new(),
             exposed: None,
         };
-        if split.changed {
+        if changed {
             for _ in 0..ROUNDS {
                 body = o.expr(body, 0);
             }
@@ -356,6 +529,11 @@ pub fn split(prog: &mut Program) {
     for (id, body, locals) in done {
         prog.funcs[id].body = Body::Expr(body);
         prog.funcs[id].locals = locals;
+    }
+    let Loops { made, shapes, .. } = loops;
+    prog.funcs.extend(made);
+    for (ty, shape) in shapes {
+        prog.shapes.entry(ty).or_insert(shape);
     }
 }
 
@@ -380,8 +558,10 @@ mod tests {
         let int = MT::con("std::I64");
         let inner = pair(int.clone(), int.clone());
         let prog = Program::default();
+        let mut loops = Loops::default();
         let mut split = Split {
             prog: &prog,
+            loops: &mut loops,
             locals: vec![inner.clone(), pair(int, inner)],
             changed: false,
         };
