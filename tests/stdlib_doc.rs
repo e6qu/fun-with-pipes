@@ -43,6 +43,7 @@ const MODULES: &[(&str, &str)] = &[
 const IMPORTED: &[(&str, &str)] = &[
     ("prng", "Pseudorandom numbers"),
     ("special", "Special functions"),
+    ("dist", "Probability distributions"),
 ];
 
 fn is_comment(l: &str) -> bool {

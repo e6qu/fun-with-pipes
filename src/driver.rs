@@ -56,6 +56,7 @@ pub const LIBRARY_MODULES: &[(&str, &str, &str)] = &[
         "<std>/special.fwp",
         include_str!("../lib/special.fwp"),
     ),
+    ("dist", "<std>/dist.fwp", include_str!("../lib/dist.fwp")),
 ];
 
 /// Whether a module belongs to the library rather than to the user.

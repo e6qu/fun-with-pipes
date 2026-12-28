@@ -67,10 +67,15 @@ _product = fn a -> fn b ->
     in let d = _leading b
     in (p, (a - c) * (b - d) - (p - c * d - (a - c) * d - c * (b - d)))
 
+# internal
+#
+# A logarithm as `n * _ln2-high + f - half + rest`, from the largest term down.
+LnTerms = { n: F64, f: F64, half: F64, rest: F64 }
+
 # `ln (2^k * x)` for a positive normal `x`: write it as 2^n * (1 + f) with
 # 1 + f near 1, and use a series in f / (2 + f).
-_ln-scaled : F64 -> F64 -> F64
-_ln-scaled = fn k -> fn x ->
+_ln-terms : F64 -> F64 -> LnTerms
+_ln-terms = fn k -> fn x ->
     let bits = f64.to-bits x
     in let exponent = bits + 0x00095f6400000000 | bit.shr 52
     in let n = int.to-float exponent - 1023.0 + k
@@ -82,7 +87,12 @@ _ln-scaled = fn k -> fn x ->
     in let half = 0.5 * f * f
     in let r =
         (z * (0.6666666666666735 + w * (0.2857142874366239 + w * (0.1818357216161805 + w * 0.14798198605116586))) + w * (0.3999999999940942 + w * (0.22222198432149784 + w * 0.15313837699209373)))
-    in n * _ln2-high - (half - (s * (half + r) + n * _ln2-low) - f)
+    in LnTerms { n = n, f = f, half = half, rest = s * (half + r) + n * _ln2-low }
+
+_ln-scaled : F64 -> F64 -> F64
+_ln-scaled = fn k -> fn x ->
+    let { n, f, half, rest } = _ln-terms k x
+    in n * _ln2-high - (half - rest - f)
 
 # The natural logarithm; negative input gives NaN and zero negative infinity.
 ln : F64 -> F64
@@ -370,13 +380,27 @@ _excess = fn ratio -> fn m ->
             in
                 (s * (m - 2.0 * z * (0.3333333333333333 + z * (0.2 + z * (0.14285714285714285 + z * (0.1111111111111111 + z * (0.09090909090909091 + z * (0.07692307692307693 + z * (0.06666666666666667 + z * (0.058823529411764705 + z * (0.05263157894736842 + z * (0.047619047619047616 + z * (0.043478260869565216 + z * (0.04 + z * (0.037037037037037035 + z * (0.034482758620689655 + z * (0.03225806451612903 + z * (0.030303030303030304 + z * (0.02857142857142857 + z * 0.02702702702702703)))))))))))))))))))
 
+# The exponent of `_gamma-factor`.
+_gamma-exponent : F64 -> F64 -> F64
+_gamma-exponent = fn a -> fn x ->
+    a >= 8.0 | match
+        True -> 0.0 - a * _excess (x / a) ((x - a) / a) - _stirling a
+        False -> a * ln x - x - ln-gamma (a + 1.0)
+
 # `x^a * exp (-x) / gamma (a + 1)`.
 _gamma-factor : F64 -> F64 -> F64
 _gamma-factor = fn a -> fn x ->
-    a >= 8.0 | match
-        True ->
-            (exp (0.0 - a * _excess (x / a) ((x - a) / a) - _stirling a) / 2.5066282746310002 / sqrt a)
-        False -> exp (a * ln x - x - ln-gamma (a + 1.0))
+    let power = exp (_gamma-exponent a x)
+    in a >= 8.0 | match
+        True -> power / 2.5066282746310002 / sqrt a
+        False -> power
+
+_ln-gamma-factor : F64 -> F64 -> F64
+_ln-gamma-factor = fn a -> fn x ->
+    let power = _gamma-exponent a x
+    in a >= 8.0 | match
+        True -> power - 0.9189385332046728 - 0.5 * ln a
+        False -> power
 
 # `gamma-p` over its factor, as a power series.
 _gamma-series : F64 -> F64 -> F64
@@ -437,13 +461,18 @@ gamma-q = fn a -> fn x -> _gamma-shares a x | .1
 # add up to exactly 1.
 Split = { x: F64, x-rest: F64, y: F64, y-rest: F64 }
 
+# Treat `x` as exact and `y` as `1 - x` rounded.
+_split : F64 -> F64 -> Split
+_split = fn x -> fn y ->
+    Split { x = x, x-rest = 0.0, y = y, y-rest = 1.0 - max x y - min x y }
+
 _swap : Split -> Split
 _swap = fn { x, x-rest, y, y-rest } ->
     Split { x = y, x-rest = y-rest, y = x, y-rest = x-rest }
 
-# `x^a * y^b / beta a b`.
-_beta-factor : F64 -> F64 -> Split -> F64
-_beta-factor = fn a -> fn b -> fn { x, x-rest, y, y-rest } ->
+# The exponent of `_beta-factor`.
+_beta-exponent : F64 -> F64 -> Split -> F64
+_beta-exponent = fn a -> fn b -> fn { x, x-rest, y, y-rest } ->
     a >= 8.0 | and (b >= 8.0) | match
         True ->
             let n = a + b
@@ -453,14 +482,29 @@ _beta-factor = fn a -> fn b -> fn { x, x-rest, y, y-rest } ->
             in let m = p - q + (p-rest - q-rest + (x-rest * b - y-rest * a))
             in let power =
                 0.0 - a * _excess (x / a * n) (m / a) - b * _excess (y / b * n) (0.0 - m / b) - (_stirling a + _stirling b - _stirling n)
-            in exp power * sqrt (a * (b / n)) / 2.5066282746310002
+            in power
         False ->
             let ln-x = x < 0.5 | match { True -> ln x, False -> _ln-one-plus (0.0 - y) }
             in let ln-y = y < 0.5 | match { True -> ln y, False -> _ln-one-plus (0.0 - x) }
             in let powers = a * ln-x + b * ln-y
             in a <= b | match
-                True -> a * exp (powers - _ln-beta-small a b)
-                False -> b * exp (powers - _ln-beta-small b a)
+                True -> powers - _ln-beta-small a b
+                False -> powers - _ln-beta-small b a
+
+# `x^a * y^b / beta a b`.
+_beta-factor : F64 -> F64 -> Split -> F64
+_beta-factor = fn a -> fn b -> fn split ->
+    let power = exp (_beta-exponent a b split)
+    in a >= 8.0 | and (b >= 8.0) | match
+        True -> power * sqrt (a * (b / (a + b))) / 2.5066282746310002
+        False -> min a b * power
+
+_ln-beta-factor : F64 -> F64 -> Split -> F64
+_ln-beta-factor = fn a -> fn b -> fn split ->
+    let power = _beta-exponent a b split
+    in a >= 8.0 | and (b >= 8.0) | match
+        True -> power + 0.5 * ln (a * (b / (a + b))) - 0.9189385332046728
+        False -> power + ln (min a b)
 
 # `beta-inc` as its factor over a continued fraction with positive terms
 # (DiDonato and Morris).
@@ -495,12 +539,7 @@ _beta-shares = fn a -> fn b -> fn x -> fn y ->
             False -> y == 0.0 | match
                 True -> (1.0, 0.0)
                 False ->
-                    let split = Split {
-                        x = x,
-                        x-rest = 0.0,
-                        y = y,
-                        y-rest = 1.0 - max x y - min x y,
-                    }
+                    let split = _split x y
                     in x > (a + 0.5) / (a + b + 1.0) | match
                         True ->
                             let q = _beta-fraction b a (_swap split)
@@ -512,6 +551,38 @@ _beta-shares = fn a -> fn b -> fn x -> fn y ->
 # parameters `a` and `b` is at most `x`.
 beta-inc : F64 -> F64 -> F64 -> F64
 beta-inc = fn a -> fn b -> fn x -> _beta-shares a b x (1.0 - x) | .0
+
+# `exp x - 1` without losing a small `x`.
+_exp-minus-one : F64 -> F64
+_exp-minus-one = fn x ->
+    let u = exp x
+    in abs x < 0.5 | match
+        False -> u - 1.0
+        True -> u == 1.0 | match
+            True -> x
+            False -> (u - 1.0) * x / ln u
+
+# `(x / scale)^k` for a positive normal quotient. The logarithm is kept in two
+# parts, and includes the rounding error of the quotient, because a large `k`
+# multiplies both errors.
+_power : F64 -> F64 -> F64 -> F64
+_power = fn k -> fn scale -> fn x ->
+    let z = x / scale
+    in let (back, back-rest) = _product z scale
+    in let { n, f, half, rest } = _ln-terms 0.0 z
+    in let a = n * _ln2-high
+    in let first = a + f
+    in let second = a - first + f - (half - rest) + (x - back - back-rest) / x
+    in let high = first + second
+    in let low = first - high + second
+    in let (p, p-rest) = _product k high
+    in p > 709.7 | match
+        True -> exp p
+        False -> p < -745.0 | match
+            True -> 0.0
+            False ->
+                _exp-parts p (p-rest + k * low)
+                | (fn { value, error, exponent } -> _scale exponent (value + error))
 
 _near : F64 -> F64 -> Bool
 _near = fn expected -> fn x -> abs (x - expected) <= 1.0e-14 * abs expected
