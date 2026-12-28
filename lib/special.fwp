@@ -483,7 +483,7 @@ _beta-fraction = fn a -> fn b -> fn split ->
             in abs (change - 1.0) > 4.5e-16 | match
                 True -> Again (m + 1.0, above, below, product * change)
                 False -> Stop (product * change))
-        | div (_beta-factor a b split)
+        | (fn fraction -> _beta-factor a b split / fraction)
 
 # The shares of the beta integral below and above `x`, given `y = 1 - x`.
 _beta-shares : F64 -> F64 -> F64 -> F64 -> (F64, F64)
