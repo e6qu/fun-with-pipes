@@ -12,8 +12,8 @@ that requirement as not met and names the three compiler limits behind it.
 
 | Check | Run | Result |
 |---|---|---|
-| Golden values, library tests, inventory | 52175302370 at `9850dd2b` | pass on Linux ARM64/AMD64 |
-| Fixed-seed statistics and biased controls | 52178767935 at `81b35aa2` | pass; identical output on both |
+| Golden values, library tests, inventory | 52195344049 at `82e40eae` | pass on Linux ARM64/AMD64 |
+| Fixed-seed statistics and biased controls | 52195344049 at `82e40eae` | pass; identical output on both |
 | Compile cost, four sessions | 52176866359 at `7229abe3` | [met](measurements/science-compile-cost-2026-12-28/README.md) |
 | Storage of PRNG loops | 52178767935 | **not met**: 96–208 extra bytes per element |
 

@@ -87,7 +87,8 @@ skip : U64 -> Prng -> Prng
 skip = fn n -> fn { key, stream, position } ->
     let target = position + n
     in bit.and 1 target == 0 | match
-        True -> Prng { key = key, stream = stream, position = target, spare = 0 }
+        True ->
+            Prng { key = key, stream = stream, position = target, spare = 0 }
         False -> Prng {
             key = key,
             stream = stream,

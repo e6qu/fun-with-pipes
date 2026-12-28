@@ -6,7 +6,11 @@ fill = fn n -> 7 | prng.seed | prng.f64s n | .0 | array.fold add 0.0
 
 shuffle : I64 -> I64
 shuffle = fn n ->
-    7 | prng.seed | prng.shuffle (array.generate n id) | .0 | array.fold bit.xor 0
+    7
+    | prng.seed
+    | prng.shuffle (array.generate n id)
+    | .0
+    | array.fold bit.xor 0
 
 draw : I64 -> F64
 draw = fn n ->
