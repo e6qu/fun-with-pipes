@@ -1,0 +1,10 @@
+[-4, 9]
+[0, 0]
+[0, 0]
+[81, -4, 9]
+[24, -3, 10]
+[10, 0, 4]
+3-490
+--- stderr
+fwp: trap: arithmetic overflow in I64
+--- exit 101
