@@ -160,6 +160,23 @@ impl<'p> Opt<'p> {
             })
     }
 
+    // The same read from a record that may hold further records of numbers.
+    // Its owners are only those records. The application may move past the read
+    // when its arguments are plain locals: nothing is evaluated in between.
+    fn numeric_record_field(&self, expression: &Expr, args: &[Expr]) -> bool {
+        let Expr::Field(base, _) = expression else {
+            return false;
+        };
+        let Expr::Local(local) = &**base else {
+            return false;
+        };
+        args.iter().all(|arg| matches!(arg, Expr::Local(_)))
+            && self
+                .locals
+                .get(*local as usize)
+                .is_some_and(|ty| crate::fuse::numeric_state(self.shapes, ty))
+    }
+
     fn fresh(&mut self, ty: &MT) -> Local {
         self.locals.push(ty.clone());
         self.locals.len() as Local - 1
@@ -613,7 +630,9 @@ impl<'p> Opt<'p> {
             // then exposes the call in its body. Do not extend
             // resource lifetimes or move an application into a resource frame.
             Expr::Let(l, v, b)
-                if (self.pure(&v) || self.unowned_record_field(&v))
+                if (self.pure(&v)
+                    || self.unowned_record_field(&v)
+                    || self.numeric_record_field(&v, &args))
                     && !self.resource_locals.contains(&l)
                     && !crate::resource::anchored(&b, l)
                     && !crate::resource::may_hold_resource(
@@ -1007,9 +1026,8 @@ pub(crate) fn simplify(
     locals: Vec<MT>,
     expose: Option<FuncId>,
 ) -> (Expr, Vec<MT>) {
-    let expose = expose.filter(
-        |id| matches!(&funcs[*id].body, Body::Expr(callee) if size(callee) <= MAX_BODY),
-    );
+    let expose = expose
+        .filter(|id| matches!(&funcs[*id].body, Body::Expr(callee) if size(callee) <= MAX_BODY));
     let mut o = Opt {
         funcs,
         shapes,
@@ -1190,6 +1208,21 @@ fn bind_capture_value(
     Some(Expr::Local(local))
 }
 
+/// Whether a known callback returns a function before it has `n` arguments.
+fn staged(callback: &Expr, n: usize, funcs: &[Func]) -> bool {
+    let (id, captures) = match callback {
+        Expr::Func(id) => (*id, 0),
+        Expr::Apply(f, captures) => match &**f {
+            Expr::Func(id) => (*id, captures.len()),
+            _ => return false,
+        },
+        _ => return false,
+    };
+    funcs
+        .get(id)
+        .is_some_and(|f| (captures + 1..captures + n).contains(&(f.arity as usize)))
+}
+
 fn rewrite_hofs(
     e: &mut Expr,
     funcs: &[Func],
@@ -1245,6 +1278,19 @@ fn rewrite_hofs(
     let (callback, n) = match sym.as_str() {
         "run-state" | "grpc.with-tls" | "grpc.with-metadata" | "grpc.with-deadline" => (1, 1),
         "attempt" | "grpc.with-gzip" | "grpc.with-response-metadata" => (0, 1),
+        // The fold passes the state and the element together. A callback that
+        // takes the state apart first is entered in two stages; join them, so
+        // that the fold can keep a state of numbers in a loop's variables.
+        "array.fold"
+            if args.len() == 3
+                && prim_f.ty.params(2).0.get(1).is_some_and(|state| {
+                    record_fields(shapes, state).is_some()
+                        && crate::fuse::numeric_state(shapes, state)
+                })
+                && staged(&args[0], 2, funcs) =>
+        {
+            (0, 2)
+        }
         _ => {
             let Some(n) = hof_arity(sym) else { return };
             (0, n)
@@ -1278,14 +1324,16 @@ fn rewrite_hofs(
             if function.arity == 0 || function.arity as usize >= n {
                 return;
             }
-            let Body::Expr(Expr::Apply(returned, captures)) = &function.body else {
-                return;
-            };
-            let Expr::Func(returned) = &**returned else {
-                return;
-            };
-            if funcs[*returned].arity as usize != captures.len() + n - function.arity as usize {
-                return;
+            if sym != "array.fold" {
+                let Body::Expr(Expr::Apply(returned, captures)) = &function.body else {
+                    return;
+                };
+                let Expr::Func(returned) = &**returned else {
+                    return;
+                };
+                if funcs[*returned].arity as usize != captures.len() + n - function.arity as usize {
+                    return;
+                }
             }
         }
         _ => return,
@@ -1335,7 +1383,7 @@ fn rewrite_hofs(
             for _ in 0..ROUNDS {
                 body = o.expr(body, 0);
             }
-            if sym == "loop" {
+            if matches!(sym.as_str(), "loop" | "array.fold") {
                 body = expose_step(body, &mut o);
             }
             let h = base + made.len();
@@ -1592,7 +1640,7 @@ mod tests {
                     0,
                     vec![Expr::Const(crate::value::Value::F64(f64::from_bits(bits)))],
                 );
-                let (result, _) = simplify(&funcs, &Shapes::default(), call, vec![]);
+                let (result, _) = simplify(&funcs, &Shapes::default(), call, vec![], None);
                 if lanes > INLINE_SIZE as u64 {
                     assert!(matches!(result, Expr::Call(0, _)));
                     continue;

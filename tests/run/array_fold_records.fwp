@@ -14,34 +14,33 @@ nothing = const [] | array.from-list
 
 # A captured value and a record inside the state.
 weigh : I64 -> (I64, Range) -> I64 -> (I64, Range)
-weigh = fn weight -> fn (sum, range) -> fn x ->
-    (sum + weight * x, widen range x)
+weigh =
+    fn weight -> fn (sum, range) -> fn x -> (sum + weight * x, widen range x)
 
 start : Range
 start = Range { low = 0, high = 0 }
 
 # The second element overflows before the last one divides by zero.
 risky : (I64, I64) -> I64 -> (I64, I64)
-risky = fn (product, sum) -> fn x -> (product * 9223372036854775807, sum + 1 / x)
+risky =
+    fn (product, sum) -> fn x -> (product * 9223372036854775807, sum + 1 / x)
 
 collect : (String, I64) -> I64 -> (String, I64)
 collect = fn (text, count) -> fn x -> (concat (show x) text, count + 1)
 
-main =
-    [
-        () | numbers | array.fold widen start | show-range,
-        () | nothing | array.fold widen start | show-range,
-        start | show-range,
-        () | numbers | array.fold (weigh 10) (1, start) | show-weighed,
-        () | numbers | array.map (add 1) | array.fold (weigh 2) (0, start) | show-weighed,
-        array.generate 5 id | array.fold (weigh 1) (0, start) | show-weighed,
-        () | numbers | array.fold collect ("", 0) | .0,
-    ]
-    | each print
+main = [
+    () | numbers | array.fold widen start | show-range,
+    () | nothing | array.fold widen start | show-range,
+    start | show-range,
+    () | numbers | array.fold (weigh 10) (1, start) | show-weighed,
+    ()
     | numbers
-    | array.fold risky (1, 0)
-    | .1
-    | echo
+    | array.map (add 1)
+    | array.fold (weigh 2) (0, start)
+    | show-weighed,
+    array.generate 5 id | array.fold (weigh 1) (0, start) | show-weighed,
+    () | numbers | array.fold collect ("", 0) | .0,
+] | each print | numbers | array.fold risky (1, 0) | .1 | echo
 
 show-range : Range -> String
 show-range = fn { low, high } -> [low, high] | show

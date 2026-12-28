@@ -124,7 +124,7 @@ fn flat_stops(e: Expr, parts: &[Part]) -> Expr {
 }
 
 /// `e` with `f` applied to each direct subexpression, in evaluation order.
-pub(super) fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
+pub(crate) fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
     fn boxed(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Box<Expr> {
         Box::new(f(e))
     }
