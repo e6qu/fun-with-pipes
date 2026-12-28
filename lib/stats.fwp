@@ -276,7 +276,7 @@ _products = fn of-x -> fn of-y -> fn xs -> fn ys ->
         (0, 0.0, 0.0)
         | loop (fn (i, sum, sum-rest) ->
             i < length | match
-                False -> Stop (_result (Sum { value = sum, rest = sum-rest }))
+                False -> Stop (_result Sum { value = sum, rest = sum-rest })
                 True ->
                     let (dx, dx-rest) = _two-sum (_at i xs * x-scale) x-center
                     in let (dy, dy-rest) =
@@ -284,7 +284,7 @@ _products = fn of-x -> fn of-y -> fn xs -> fn ys ->
                     in let (product, error) = _two-product dx dy
                     in let small = error + (dx * dy-rest + dx-rest * dy)
                     in let { value, rest } =
-                        _add product (Sum { value = sum, rest = sum-rest })
+                        _add product Sum { value = sum, rest = sum-rest }
                     in Again (i + 1, value, rest + small))
     in sum - (of-x | .first) * (of-y | .first) / (of-x | .count)
 

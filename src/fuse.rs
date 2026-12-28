@@ -373,7 +373,9 @@ const MAX_LEAVES: usize = 8;
 /// The types of the numbers inside a state, in order.
 fn number_types(shapes: &Shapes, ty: &MT, out: &mut Vec<MT>) {
     match record_fields(shapes, ty) {
-        Some(fields) => fields.iter().for_each(|(_, t)| number_types(shapes, t, out)),
+        Some(fields) => fields
+            .iter()
+            .for_each(|(_, t)| number_types(shapes, t, out)),
         None => out.push(ty.clone()),
     }
 }
@@ -474,8 +476,16 @@ fn part_of(shapes: &Shapes, ty: &MT, path: &[u32], numbers: &[Expr]) -> Expr {
     };
     match (record_fields(shapes, ty), path) {
         (Some(fields), [first, rest @ ..]) => {
-            let skipped: usize = fields[..*first as usize].iter().map(|(_, t)| count(t)).sum();
-            part_of(shapes, &fields[*first as usize].1, rest, &numbers[skipped..])
+            let skipped: usize = fields[..*first as usize]
+                .iter()
+                .map(|(_, t)| count(t))
+                .sum();
+            part_of(
+                shapes,
+                &fields[*first as usize].1,
+                rest,
+                &numbers[skipped..],
+            )
         }
         (Some(fields), []) => {
             let mut start = 0;
@@ -518,12 +528,13 @@ fn read_numbers(shapes: &Shapes, e: Expr, l: Local, ty: &MT, numbers: &[Expr]) -
 fn separate_numbers(shapes: &Shapes, locals: &mut Vec<MT>, e: Expr) -> Expr {
     if let Expr::Let(l, v, b) = e {
         let ty = locals[l as usize].clone();
-        if !builds_record(&v)
-            || !numeric_state(shapes, &ty)
-            || crate::resource::anchored(&b, l)
-        {
+        if !builds_record(&v) || !numeric_state(shapes, &ty) || crate::resource::anchored(&b, l) {
             let v = separate_numbers(shapes, locals, *v);
-            return Expr::Let(l, Box::new(v), Box::new(separate_numbers(shapes, locals, *b)));
+            return Expr::Let(
+                l,
+                Box::new(v),
+                Box::new(separate_numbers(shapes, locals, *b)),
+            );
         }
         let mut binds = Vec::new();
         let mut numbers = Vec::new();
