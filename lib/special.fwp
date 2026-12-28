@@ -87,7 +87,12 @@ _ln-terms = fn k -> fn x ->
     in let half = 0.5 * f * f
     in let r =
         (z * (0.6666666666666735 + w * (0.2857142874366239 + w * (0.1818357216161805 + w * 0.14798198605116586))) + w * (0.3999999999940942 + w * (0.22222198432149784 + w * 0.15313837699209373)))
-    in LnTerms { n = n, f = f, half = half, rest = s * (half + r) + n * _ln2-low }
+    in LnTerms {
+        n = n,
+        f = f,
+        half = half,
+        rest = s * (half + r) + n * _ln2-low,
+    }
 
 _ln-scaled : F64 -> F64 -> F64
 _ln-scaled = fn k -> fn x ->
@@ -582,7 +587,8 @@ _power = fn k -> fn scale -> fn x ->
             True -> 0.0
             False ->
                 _exp-parts p (p-rest + k * low)
-                | (fn { value, error, exponent } -> _scale exponent (value + error))
+                | (fn { value, error, exponent } ->
+                    _scale exponent (value + error))
 
 _near : F64 -> F64 -> Bool
 _near = fn expected -> fn x -> abs (x - expected) <= 1.0e-14 * abs expected

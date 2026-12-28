@@ -92,19 +92,25 @@ _normal-quantile = fn p ->
     in abs q <= 0.425 | match
         True ->
             let r = 0.180625 - q * q
-            in q * (3.3871328727963665 + r * (133.14166789178438 + r * (1971.5909503065513 + r * (13731.69376550946 + r * (45921.95393154987 + r * (67265.7709270087 + r * (33430.57558358813 + r * (2509.0809287301227)))))))) / (1.0 + r * (42.31333070160091 + r * (687.1870074920579 + r * (5394.196021424751 + r * (21213.794301586597 + r * (39307.89580009271 + r * (28729.085735721943 + r * (5226.495278852854))))))))
+            in
+                (q * (3.3871328727963665 + r * (133.14166789178438 + r * (1971.5909503065513 + r * (13731.69376550946 + r * (45921.95393154987 + r * (67265.7709270087 + r * (33430.57558358813 + r * 2509.0809287301227))))))) / (1.0 + r * (42.31333070160091 + r * (687.1870074920579 + r * (5394.196021424751 + r * (21213.794301586597 + r * (39307.89580009271 + r * (28729.085735721943 + r * 5226.495278852854))))))))
         False ->
-            let tail = q < 0.0 | match { True -> p, False -> 1.0 - p }
+            let tail = q < 0.0 | match
+                True -> p
+                False -> 1.0 - p
             in let s = sqrt (0.0 - special.ln tail)
-            in let z = s <= 5.0 | match {
+            in let z = s <= 5.0 | match
                 True ->
                     let r = s - 1.6
-                    in (1.4234371107496835 + r * (4.630337846156546 + r * (5.769497221460691 + r * (3.6478483247632045 + r * (1.2704582524523684 + r * (0.2417807251774506 + r * (0.022723844989269184 + r * (0.0007745450142783414)))))))) / (1.0 + r * (2.053191626637759 + r * (1.6763848301838038 + r * (0.6897673349851 + r * (0.14810397642748008 + r * (0.015198666563616457 + r * (0.0005475938084995345 + r * (1.0507500716444169e-09)))))))),
+                    in
+                        ((1.4234371107496835 + r * (4.630337846156546 + r * (5.769497221460691 + r * (3.6478483247632045 + r * (1.2704582524523684 + r * (0.2417807251774506 + r * (0.022723844989269184 + r * 0.0007745450142783414))))))) / (1.0 + r * (2.053191626637759 + r * (1.6763848301838038 + r * (0.6897673349851 + r * (0.14810397642748008 + r * (0.015198666563616457 + r * (0.0005475938084995345 + r * 1.0507500716444169e-09))))))))
                 False ->
                     let r = s - 5.0
-                    in (6.657904643501103 + r * (5.463784911164114 + r * (1.7848265399172913 + r * (0.29656057182850487 + r * (0.026532189526576124 + r * (0.0012426609473880784 + r * (2.7115555687434876e-05 + r * (2.0103343992922881e-07)))))))) / (1.0 + r * (0.599832206555888 + r * (0.1369298809227358 + r * (0.014875361290850615 + r * (0.0007868691311456133 + r * (1.8463183175100548e-05 + r * (1.421511758316446e-07 + r * (2.0442631033899397e-15)))))))),
-            }
-            in q < 0.0 | match { True -> 0.0 - z, False -> z }
+                    in
+                        ((6.657904643501103 + r * (5.463784911164114 + r * (1.7848265399172913 + r * (0.29656057182850487 + r * (0.026532189526576124 + r * (0.0012426609473880784 + r * (2.7115555687434876e-05 + r * 2.0103343992922881e-07))))))) / (1.0 + r * (0.599832206555888 + r * (0.1369298809227358 + r * (0.014875361290850615 + r * (0.0007868691311456133 + r * (1.8463183175100548e-05 + r * (1.421511758316446e-07 + r * 2.0442631033899397e-15))))))))
+            in q < 0.0 | match
+                True -> 0.0 - z
+                False -> z
 
 # The positive `x` where a share reaches `target`: Newton's method on the
 # logarithms of both, kept inside the interval known to hold the answer.
@@ -117,10 +123,16 @@ _solve = fn rising -> fn target -> fn share -> fn start ->
         | loop (fn (count, low, high, x) ->
             let (value, slope) = share x
             in let below = (value < target) == rising
-            in let low = below | match { True -> x, False -> low }
-            in let high = below | match { True -> high, False -> x }
+            in let low = below | match
+                True -> x
+                False -> low
+            in let high = below | match
+                True -> high
+                False -> x
             in let size = (goal - special.ln value) * (value / slope)
-            in let step = rising | match { True -> size, False -> 0.0 - size }
+            in let step = rising | match
+                True -> size
+                False -> 0.0 - size
             in let next = x * special.exp step
             in value == target | or (count >= 200) | match
                 True -> Stop x
@@ -129,13 +141,11 @@ _solve = fn rising -> fn target -> fn share -> fn start ->
                     False -> next > low | and (next < high) | match
                         True -> Again (count + 1, low, high, next)
                         False ->
-                            let middle = low > 0.0 | match {
-                                True -> high < _infinity | match {
-                                    True -> sqrt low * sqrt high,
-                                    False -> x * 16.0,
-                                },
-                                False -> x / 16.0,
-                            }
+                            let middle = low > 0.0 | match
+                                True -> high < _infinity | match
+                                    True -> sqrt low * sqrt high
+                                    False -> x * 16.0
+                                False -> x / 16.0
                             in middle == x | or (middle == 0.0) | match
                                 True -> Stop middle
                                 False -> Again (count + 1, low, high, middle))
@@ -178,32 +188,44 @@ _lower-beta-point = fn a -> fn b -> fn p -> fn q ->
     p == 0.0 | match
         True -> 0.0
         False ->
-            let small = special.exp ((special.ln p + special.ln-beta a b + special.ln a) / a)
+            let small =
+                special.exp
+                    ((special.ln p + special.ln-beta a b + special.ln a) / a)
             in let center = a / (a + b)
-            in let start = small < 0.3 * center | match { True -> small, False -> min center 0.5 }
+            in let start = small < 0.3 * center | match
+                True -> small
+                False -> min center 0.5
             in start == 0.0 | match
                 True -> 0.0
                 False -> p <= 0.5 | match
-                    True -> _solve True p (_beta-share a b | (fn (below, _, slope) -> (below, slope))) start
-                    False -> _solve False q (_beta-share a b | (fn (_, above, slope) -> (above, slope))) start
+                    True ->
+                        _solve
+                            True
+                            p
+                            (_beta-share a b
+                                | (fn (below, _, slope) -> (below, slope)))
+                            start
+                    False ->
+                        _solve
+                            False
+                            q
+                            (_beta-share a b
+                                | (fn (_, above, slope) -> (above, slope)))
+                            start
 
 # The same point anywhere, as `(x, 1 - x)`, each accurate where it is small.
 _beta-point : F64 -> F64 -> F64 -> F64 -> (F64, F64)
 _beta-point = fn a -> fn b -> fn p -> fn q ->
     p <= special.beta-inc a b 0.5 | match
-        True ->
-            let x = _lower-beta-point a b p q
-            in (x, 1.0 - x)
-        False ->
-            let y = _lower-beta-point b a q p
-            in (1.0 - y, y)
+        True -> let x = _lower-beta-point a b p q in (x, 1.0 - x)
+        False -> let y = _lower-beta-point b a q p in (1.0 - y, y)
 
 # The smallest whole number from 0 that satisfies a condition which holds from
 # some number on: widen a range around `start`, then halve it.
 _first-whole : (F64 -> Bool) -> F64 -> F64
 _first-whole = fn holds -> fn start ->
     let from = max 0.0 (floor start)
-    in let (low, high) = holds from | match {
+    in let (low, high) = holds from | match
         True ->
             (1.0, from)
             | loop (fn (step, high) ->
@@ -212,15 +234,14 @@ _first-whole = fn holds -> fn start ->
                     True -> Stop (-1.0, high)
                     False -> holds low | match
                         True -> Again (step * 2.0, low)
-                        False -> Stop (low, high)),
+                        False -> Stop (low, high))
         False ->
             (1.0, from)
             | loop (fn (step, low) ->
                 let high = low + step
                 in holds high | match
                     True -> Stop (low, high)
-                    False -> Again (step * 2.0, high)),
-    }
+                    False -> Again (step * 2.0, high))
     in
         (low, high)
         | loop (fn (low, high) ->
@@ -236,14 +257,12 @@ _whole-quantile : (F64 -> F64) -> (F64 -> F64) -> F64 -> F64 -> F64
 _whole-quantile = fn below -> fn above -> fn start -> fn p ->
     p <= 0.5 | match
         True -> _first-whole (fn k -> below k >= p) start
-        False ->
-            let q = 1.0 - p
-            in _first-whole (fn k -> above k <= q) start
+        False -> let q = 1.0 - p in _first-whole (fn k -> above k <= q) start
 
 # Where a whole-number distribution's quantile probably is.
 _guess : F64 -> F64 -> F64 -> F64
-_guess = fn center -> fn spread -> fn p ->
-    center + sqrt spread * _normal-quantile p
+_guess =
+    fn center -> fn spread -> fn p -> center + sqrt spread * _normal-quantile p
 
 # Apply `inside` to a whole `x` from 0; other numbers have the value `outside`.
 _at-whole : F64 -> (F64 -> F64) -> F64 -> F64
@@ -289,8 +308,8 @@ impl Distribution[Uniform] =
         _between low high (fn p -> low + (high - low) * p) p
     mean = fn { low, high } -> low + (high - low) / 2.0
     variance = fn { low, high } -> (high - low) * (high - low) / 12.0
-    sample = fn { low, high } ->
-        prng.f64 | first (fn u -> low + (high - low) * u)
+    sample =
+        fn { low, high } -> prng.f64 | first (fn u -> low + (high - low) * u)
 
 # The normal distribution with a mean and a standard deviation.
 Normal = { center: F64, deviation: F64 }
@@ -315,7 +334,11 @@ impl Distribution[Normal] =
     upper-tail = fn x -> fn { center, deviation } ->
         _normal-tail ((x - center) / deviation)
     quantile = fn p -> fn { center, deviation } ->
-        _between (0.0 - _infinity) _infinity (fn p -> center + deviation * _normal-quantile p) p
+        _between
+            (0.0 - _infinity)
+            _infinity
+            (fn p -> center + deviation * _normal-quantile p)
+            p
     mean = .center
     variance = fn { deviation } -> deviation * deviation
     sample = fn { center, deviation } ->
@@ -334,10 +357,9 @@ log-normal = fn center -> fn deviation ->
 # the logarithm first.
 _log-distance : F64 -> F64 -> F64 -> F64
 _log-distance = fn center -> fn deviation -> fn x ->
-    let { n, f, half, rest } = x >= 2.2250738585072014e-308 | match {
-        True -> special._ln-terms 0.0 x,
-        False -> special._ln-terms -54.0 (x * 18014398509481984.0),
-    }
+    let { n, f, half, rest } = x >= 2.2250738585072014e-308 | match
+        True -> special._ln-terms 0.0 x
+        False -> special._ln-terms -54.0 (x * 18014398509481984.0)
     in (n * special._ln2-high - center + f - (half - rest)) / deviation
 
 impl Distribution[LogNormal] =
@@ -345,24 +367,34 @@ impl Distribution[LogNormal] =
         _positive x | match
             True ->
                 let z = _log-distance center deviation x
-                in special.exp (-0.5 * z * z) / deviation / 2.5066282746310002 / x
+                in
+                    (special.exp (-0.5 * z * z) / deviation / 2.5066282746310002 / x)
             False -> _unless-nan 0.0 x
     ln-density = fn x -> fn { center, deviation } ->
         _positive x | match
             True ->
                 let z = _log-distance center deviation x
-                in -0.5 * z * z - special.ln deviation - 0.9189385332046728 - special.ln x
+                in
+                    (-0.5 * z * z - special.ln deviation - 0.9189385332046728 - special.ln x)
             False -> _unless-nan (0.0 - _infinity) x
     cumulative = fn x -> fn { center, deviation } ->
         _positive x | match
             True -> _normal-tail (0.0 - _log-distance center deviation x)
-            False -> x > 0.0 | match { True -> 1.0, False -> _unless-nan 0.0 x }
+            False -> x > 0.0 | match
+                True -> 1.0
+                False -> _unless-nan 0.0 x
     upper-tail = fn x -> fn { center, deviation } ->
         _positive x | match
             True -> _normal-tail (_log-distance center deviation x)
-            False -> x > 0.0 | match { True -> 0.0, False -> _unless-nan 1.0 x }
+            False -> x > 0.0 | match
+                True -> 0.0
+                False -> _unless-nan 1.0 x
     quantile = fn p -> fn { center, deviation } ->
-        _between 0.0 _infinity (fn p -> special.exp (center + deviation * _normal-quantile p)) p
+        _between
+            0.0
+            _infinity
+            (fn p -> special.exp (center + deviation * _normal-quantile p))
+            p
     mean = fn { center, deviation } ->
         special.exp (center + deviation * deviation / 2.0)
     variance = fn { center, deviation } ->
@@ -396,7 +428,11 @@ impl Distribution[Exponential] =
             True -> special.exp (0.0 - rate * x)
             False -> _unless-nan 1.0 x
     quantile = fn p -> fn { rate } ->
-        _between 0.0 _infinity (fn p -> (0.0 - special._ln-one-plus (0.0 - p)) / rate) p
+        _between
+            0.0
+            _infinity
+            (fn p -> (0.0 - special._ln-one-plus (0.0 - p)) / rate)
+            p
     mean = fn { rate } -> 1.0 / rate
     variance = fn { rate } -> 1.0 / rate / rate
     sample = fn { rate } ->
@@ -415,7 +451,9 @@ gamma = fn shape -> fn scale ->
 # logarithm also represents the numbers near zero that small shapes give.
 _ln-gamma-sample : F64 -> prng.Prng -> (F64, prng.Prng)
 _ln-gamma-sample = fn shape -> fn state ->
-    let large = shape >= 1.0 | match { True -> shape, False -> shape + 1.0 }
+    let large = shape >= 1.0 | match
+        True -> shape
+        False -> shape + 1.0
     in let d = large - 0.3333333333333333
     in let c = 1.0 / sqrt (9.0 * d)
     in let (value, after) =
@@ -430,9 +468,11 @@ _ln-gamma-sample = fn shape -> fn state ->
                 True ->
                     let ln-v = 3.0 * special.ln w
                     in let v = w * w * w
-                    in special.ln second-uniform < 0.5 * x * x + d * (1.0 - v + ln-v) | match
-                        True -> Stop (special.ln d + ln-v, after)
-                        False -> Again after)
+                    in
+                        (special.ln second-uniform < 0.5 * x * x + d * (1.0 - v + ln-v))
+                        | match
+                            True -> Stop (special.ln d + ln-v, after)
+                            False -> Again after)
     in shape >= 1.0 | match
         True -> (value, after)
         False ->
@@ -452,7 +492,8 @@ impl Distribution[Gamma] =
                 False -> _unless-nan 0.0 x
     ln-density = fn x -> fn { shape, scale } ->
         _positive x | match
-            True -> special._ln-gamma-factor shape (x / scale) + special.ln shape - special.ln x
+            True ->
+                (special._ln-gamma-factor shape (x / scale) + special.ln shape - special.ln x)
             False -> x == 0.0 | match
                 True -> shape < 1.0 | match
                     True -> _infinity
@@ -511,7 +552,8 @@ impl Distribution[Beta] =
         x > 0.0 | and (x < 1.0) | match
             True ->
                 let y = 1.0 - x
-                in special._ln-beta-factor a b (special._split x y) - special.ln x - special.ln y
+                in
+                    (special._ln-beta-factor a b (special._split x y) - special.ln x - special.ln y)
             False -> x == 0.0 | match
                 True -> special.ln (_beta-end a b)
                 False -> x == 1.0 | match
@@ -520,17 +562,20 @@ impl Distribution[Beta] =
     cumulative = fn x -> fn { a, b } ->
         x >= 0.0 | and (x <= 1.0) | match
             True -> special.beta-inc a b x
-            False -> x > 1.0 | match { True -> 1.0, False -> _unless-nan 0.0 x }
+            False -> x > 1.0 | match
+                True -> 1.0
+                False -> _unless-nan 0.0 x
     upper-tail = fn x -> fn { a, b } ->
         x >= 0.0 | and (x <= 1.0) | match
             True -> special._beta-shares a b x (1.0 - x) | .1
-            False -> x > 1.0 | match { True -> 0.0, False -> _unless-nan 1.0 x }
+            False -> x > 1.0 | match
+                True -> 0.0
+                False -> _unless-nan 1.0 x
     quantile = fn p -> fn { a, b } ->
         _between 0.0 1.0 (fn p -> _beta-point a b p (1.0 - p) | .0) p
     mean = fn { a, b } -> a / (a + b)
-    variance = fn { a, b } ->
-        let sum = a + b
-        in a / sum * (b / sum) / (sum + 1.0)
+    variance =
+        fn { a, b } -> let sum = a + b in a / sum * (b / sum) / (sum + 1.0)
     sample = fn { a, b } -> fn state ->
         let (x, middle) = _ln-gamma-sample a state
         in let (y, after) = _ln-gamma-sample b middle
@@ -558,12 +603,8 @@ _student-point = fn degrees -> fn z ->
     let r = z / sqrt degrees
     in abs r > 1.0 | match
         True ->
-            let s = 1.0 / r
-            in let t = s * s
-            in (t / (1.0 + t), 1.0 / (1.0 + t))
-        False ->
-            let t = z * z / degrees
-            in (1.0 / (1.0 + t), t / (1.0 + t))
+            let s = 1.0 / r in let t = s * s in (t / (1.0 + t), 1.0 / (1.0 + t))
+        False -> let t = z * z / degrees in (1.0 / (1.0 + t), t / (1.0 + t))
 
 # The share beyond a positive `z`, on one side.
 _student-tail : F64 -> F64 -> F64
@@ -676,18 +717,22 @@ impl Distribution[Weibull] =
     cumulative = fn x -> fn { shape, scale } ->
         _positive x | match
             True ->
-                0.0 - special._exp-minus-one (0.0 - _weibull-power shape scale x)
-            False -> x > 0.0 | match { True -> 1.0, False -> _unless-nan 0.0 x }
+                (0.0 - special._exp-minus-one (0.0 - _weibull-power shape scale x))
+            False -> x > 0.0 | match
+                True -> 1.0
+                False -> _unless-nan 0.0 x
     upper-tail = fn x -> fn { shape, scale } ->
         _positive x | match
             True -> special.exp (0.0 - _weibull-power shape scale x)
-            False -> x > 0.0 | match { True -> 0.0, False -> _unless-nan 1.0 x }
+            False -> x > 0.0 | match
+                True -> 0.0
+                False -> _unless-nan 1.0 x
     quantile = fn p -> fn { shape, scale } ->
         _between
             0.0
             _infinity
             (fn p ->
-                scale * special.exp (special.ln (0.0 - special._ln-one-plus (0.0 - p)) / shape))
+                (scale * special.exp (special.ln (0.0 - special._ln-one-plus (0.0 - p)) / shape)))
             p
     mean = fn { shape, scale } ->
         scale * special.exp (special.ln-gamma (1.0 + 1.0 / shape))
@@ -698,7 +743,8 @@ impl Distribution[Weibull] =
             (scale * scale * special.exp (2.0 * first-moment) * special._exp-minus-one (second-moment - 2.0 * first-moment))
     sample = fn { shape, scale } ->
         prng.open-f64
-        | first (fn u -> scale * special.exp (special.ln (0.0 - special.ln u) / shape))
+        | first (fn u ->
+            scale * special.exp (special.ln (0.0 - special.ln u) / shape))
 
 # --------------------------------------------------------- whole numbers
 
@@ -755,7 +801,8 @@ Binomial = { trials: F64, p: F64 }
 binomial : I64 -> F64 -> Option[Binomial]
 binomial = fn trials -> fn p ->
     Binomial { trials = int.to-float trials, p = p }
-    | _when (trials >= 0 | and (trials <= 9007199254740992) | and (_probability p))
+    | _when
+        (trials >= 0 | and (trials <= 9007199254740992) | and (_probability p))
 
 # A probability by its logarithm or directly, for 0 < p < 1.
 _binomial-density : F64 -> F64 -> F64 -> F64
@@ -782,7 +829,8 @@ _binomial-shares = fn n -> fn p -> fn k ->
     k >= n | match
         True -> (1.0, 0.0)
         False ->
-            let (above, below) = special._beta-shares (k + 1.0) (n - k) p (1.0 - p)
+            let (above, below) =
+                special._beta-shares (k + 1.0) (n - k) p (1.0 - p)
             in (below, above)
 
 # The number of successes when only one is possible.
@@ -808,7 +856,11 @@ _binomial-by-steps = fn n -> fn p ->
                     True -> Stop k
                     False ->
                         let next = k + 1.0
-                        in Again (next, chance * ((n - k) / next * ratio), left - chance)))
+                        in Again (
+                            next,
+                            chance * ((n - k) / next * ratio),
+                            left - chance,
+                        )))
 
 # Many expected successes, for p up to one half: transformed rejection
 # (Hormann, algorithm BTRS).
@@ -831,9 +883,11 @@ _binomial-by-rejection = fn n -> fn p ->
                 True -> Stop (k, after)
                 False ->
                     let height = v * alpha / (a / (edge * edge) + b)
-                    in special.ln height <= _ln-binomial-density n p k - peak | match
-                        True -> Stop (k, after)
-                        False -> Again after)
+                    in
+                        special.ln height <= _ln-binomial-density n p k - peak
+                        | match
+                            True -> Stop (k, after)
+                            False -> Again after)
 
 _binomial-sample : F64 -> F64 -> prng.Prng -> (F64, prng.Prng)
 _binomial-sample = fn n -> fn p ->
@@ -899,7 +953,8 @@ impl Distribution[Binomial] =
                         _whole-quantile
                             (_binomial-shares trials p | .0)
                             (_binomial-shares trials p | .1)
-                            (_guess (trials * p) (trials * p * (1.0 - p)) q | min trials)
+                            (_guess (trials * p) (trials * p * (1.0 - p)) q
+                                | min trials)
                             q)
             q
     mean = fn { trials, p } -> trials * p
@@ -918,8 +973,7 @@ impl Distribution[Binomial] =
 Geometric = { p: F64 }
 
 geometric : F64 -> Option[Geometric]
-geometric = fn p ->
-    Geometric { p = p } | _when (p > 0.0 | and (p <= 1.0))
+geometric = fn p -> Geometric { p = p } | _when (p > 0.0 | and (p <= 1.0))
 
 # The logarithm of the probability of `count` failures in a row.
 _ln-failures : F64 -> F64 -> F64
@@ -934,7 +988,11 @@ impl Distribution[Geometric] =
     ln-density = fn x -> fn { p } ->
         _at-whole (0.0 - _infinity) (fn k -> special.ln p + _ln-failures p k) x
     cumulative = fn x -> fn { p } ->
-        _up-to 0.0 1.0 (fn k -> 0.0 - special._exp-minus-one (_ln-failures p (k + 1.0))) x
+        _up-to
+            0.0
+            1.0
+            (fn k -> 0.0 - special._exp-minus-one (_ln-failures p (k + 1.0)))
+            x
     upper-tail = fn x -> fn { p } ->
         _up-to 1.0 0.0 (fn k -> special.exp (_ln-failures p (k + 1.0))) x
     quantile = fn q -> fn { p } ->
@@ -946,7 +1004,8 @@ impl Distribution[Geometric] =
                     _infinity
                     (fn q ->
                         _whole-quantile
-                            (fn k -> 0.0 - special._exp-minus-one (_ln-failures p (k + 1.0)))
+                            (fn k ->
+                                (0.0 - special._exp-minus-one (_ln-failures p (k + 1.0))))
                             (fn k -> special.exp (_ln-failures p (k + 1.0)))
                             (special._ln-one-plus (0.0 - q) / special._ln-one-plus (0.0 - p) - 1.0)
                             q)
@@ -999,13 +1058,16 @@ _poisson-by-rejection = fn rate ->
         in let k = floor ((2.0 * a / edge + b) * u + rate + 0.43)
         in k < 0.0 | match
             True -> Again after
-            False -> edge >= 0.07 | and (v <= 0.9277 - 3.6224 / (b - 2.0)) | match
-                True -> Stop (k, after)
-                False ->
-                    let height = v * scale / (a / (edge * edge) + b)
-                    in special.ln height <= _ln-poisson-density rate k | match
-                        True -> Stop (k, after)
-                        False -> Again after)
+            False ->
+                edge >= 0.07 | and (v <= 0.9277 - 3.6224 / (b - 2.0)) | match
+                    True -> Stop (k, after)
+                    False ->
+                        let height = v * scale / (a / (edge * edge) + b)
+                        in
+                            special.ln height <= _ln-poisson-density rate k
+                            | match
+                                True -> Stop (k, after)
+                                False -> Again after)
 
 _poisson-sample : F64 -> prng.Prng -> (F64, prng.Prng)
 _poisson-sample = fn rate ->
@@ -1110,8 +1172,11 @@ Categorical = { weights: Array[F64], sums: Array[F64], total: F64 }
 categorical : List[F64] -> Option[Categorical]
 categorical = fn weights ->
     let values = array.from-list weights
-    in let sums = weights
-        | fold (fn (sums, sum) -> fn w -> (array.push (sum + w) sums, sum + w)) (array.make 0 0.0, 0.0)
+    in let sums =
+        weights
+        | fold
+            (fn (sums, sum) -> fn w -> (array.push (sum + w) sums, sum + w))
+            (array.make 0 0.0, 0.0)
         | .0
     in let total = weights | fold add 0.0
     in
@@ -1120,7 +1185,10 @@ categorical = fn weights ->
 
 _entry : Array[F64] -> F64 -> F64
 _entry = fn items -> fn k ->
-    k | float.to-int | option.and-then (fn i -> array.get i items) | option.unwrap-or 0.0
+    k
+    | float.to-int
+    | option.and-then (fn i -> array.get i items)
+    | option.unwrap-or 0.0
 
 _largest : Array[F64] -> F64
 _largest = fn items -> int.to-float (array.length items) - 1.0
@@ -1138,9 +1206,13 @@ _find-sum = fn reached -> fn sums ->
                 False -> Again (middle, high))
 
 impl Distribution[Categorical] =
-    density = fn x -> fn { weights, sums, total } -> _at-whole 0.0 (fn k -> _entry weights k / total) x
+    density = fn x -> fn { weights, sums, total } ->
+        _at-whole 0.0 (fn k -> _entry weights k / total) x
     ln-density = fn x -> fn { weights, sums, total } ->
-        _at-whole (0.0 - _infinity) (fn k -> special.ln (_entry weights k / total)) x
+        _at-whole
+            (0.0 - _infinity)
+            (fn k -> special.ln (_entry weights k / total))
+            x
     cumulative = fn x -> fn { weights, sums, total } ->
         _up-to 0.0 1.0 (fn k -> _entry sums (min k (_largest sums)) / total) x
     upper-tail = fn x -> fn { weights, sums, total } ->
@@ -1149,8 +1221,15 @@ impl Distribution[Categorical] =
             0.0
             (fn k ->
                 weights
-                | array.fold (fn (i, sum) -> fn w ->
-                    (i + 1.0, i > k | match { True -> sum + w, False -> sum })) (0.0, 0.0)
+                | array.fold
+                    (fn (i, sum) -> fn w ->
+                        (
+                            i + 1.0,
+                            i > k | match
+                                True -> sum + w
+                                False -> sum,
+                        ))
+                    (0.0, 0.0)
                 | .1
                 | (fn sum -> sum / total))
             x
@@ -1164,18 +1243,20 @@ impl Distribution[Categorical] =
         | .1
         | (fn sum -> sum / total)
     variance = fn { weights, sums, total } ->
-        let center = mean (Categorical { weights = weights, sums = sums, total = total })
+        let center =
+            mean Categorical { weights = weights, sums = sums, total = total }
         in
             weights
-            | array.fold (fn (i, sum) -> fn w ->
-                (i + 1.0, sum + (i - center) * (i - center) * w)) (0.0, 0.0)
+            | array.fold
+                (fn (i, sum) -> fn w ->
+                    (i + 1.0, sum + (i - center) * (i - center) * w))
+                (0.0, 0.0)
             | .1
             | (fn sum -> sum / total)
     sample = fn { weights, sums, total } ->
         prng.f64
         | first (fn u ->
-            let target = u * total
-            in _find-sum (fn sum -> sum > target) sums)
+            let target = u * total in _find-sum (fn sum -> sum > target) sums)
 
 _near : F64 -> F64 -> Bool
 _near = fn expected -> fn x -> abs (x - expected) <= 1.0e-13 * abs expected
@@ -1183,29 +1264,33 @@ _near = fn expected -> fn x -> abs (x - expected) <= 1.0e-13 * abs expected
 _checks : (d -> Bool) -> Option[d] -> Bool
 _checks = fn check -> option.map check | option.unwrap-or False
 
-test "dist rejects wrong parameters" =
-    [
-        normal 0.0 0.0 | option.is-none,
-        uniform 1.0 1.0 | option.is-none,
-        gamma -1.0 1.0 | option.is-none,
-        binomial -1 0.5 | option.is-none,
-        geometric 0.0 | option.is-none,
-        categorical [] | option.is-none,
-        categorical [1.0, -1.0] | option.is-none,
-    ]
-    | all id
+test "dist rejects wrong parameters" = [
+    normal 0.0 0.0 | option.is-none,
+    uniform 1.0 1.0 | option.is-none,
+    gamma -1.0 1.0 | option.is-none,
+    binomial -1 0.5 | option.is-none,
+    geometric 0.0 | option.is-none,
+    categorical [] | option.is-none,
+    categorical [1.0, -1.0] | option.is-none,
+] | all id
 test "dist normal" =
     normal 100.0 15.0 | _checks (cumulative 130.0 | _near 0.9772498680518208)
 test "dist normal quantile" =
     normal 0.0 1.0 | _checks (quantile 0.975 | _near 1.9599639845400543)
-test "dist exponential" = exponential 2.0 | _checks (upper-tail 3.0 | _near 0.0024787521766663585)
-test "dist chi-squared median" = chi-squared 2.0 | _checks (quantile 0.5 | _near 1.3862943611198906)
+test "dist exponential" =
+    exponential 2.0 | _checks (upper-tail 3.0 | _near 0.0024787521766663585)
+test "dist chi-squared median" =
+    chi-squared 2.0 | _checks (quantile 0.5 | _near 1.3862943611198906)
 test "dist cauchy" = cauchy 0.0 1.0 | _checks (cumulative 1.0 | _near 0.75)
 test "dist student-t with two degrees" =
     student-t 2.0 | _checks (density 0.0 | _near 0.3535533905932738)
 test "dist binomial" = binomial 4 0.5 | _checks (density 2.0 | _near 0.375)
-test "dist binomial between whole numbers" = binomial 4 0.5 | _checks (density 2.5 | eq 0.0)
-test "dist poisson" = poisson 3.0 | _checks (cumulative 2.0 | _near 0.42319008112684353)
-test "dist negative-binomial" = negative-binomial 2.0 0.5 | _checks (density 1.0 | _near 0.25)
+test "dist binomial between whole numbers" =
+    binomial 4 0.5 | _checks (density 2.5 | eq 0.0)
+test "dist poisson" =
+    poisson 3.0 | _checks (cumulative 2.0 | _near 0.42319008112684353)
+test "dist negative-binomial" =
+    negative-binomial 2.0 0.5 | _checks (density 1.0 | _near 0.25)
 test "dist categorical" =
-    categorical [1.0, 2.0, 1.0] | _checks (fn d -> (quantile 0.5 d, mean d, variance d) == (1.0, 1.0, 0.5))
+    categorical [1.0, 2.0, 1.0]
+    | _checks (fn d -> (quantile 0.5 d, mean d, variance d) == (1.0, 1.0, 0.5))
