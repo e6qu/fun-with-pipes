@@ -95,8 +95,8 @@ ln = fn x ->
                 False -> _nan
 
 # `ln (1 + x)` without losing a small `x`.
-_ln-1p : F64 -> F64
-_ln-1p = fn x ->
+_ln-one-plus : F64 -> F64
+_ln-one-plus = fn x ->
     let u = 1.0 + x
     in u == 1.0 | or (not (u < _infinity)) | match
         True -> x
@@ -315,9 +315,9 @@ _ln-beta-small = fn a -> fn b ->
     let sum = a + b
     in b >= 8.0 | match
         True ->
-            ln-gamma (a + 1.0) + (_stirling b - _stirling sum) + a - a * ln sum + (b - 0.5) * _ln-1p (0.0 - a / sum)
+            ln-gamma (a + 1.0) + (_stirling b - _stirling sum) + a - a * ln sum + (b - 0.5) * _ln-one-plus (0.0 - a / sum)
         False -> b < 1.0 | match
-            True -> ln-gamma (a + 1.0) + ln-gamma (b + 1.0) - ln-gamma (sum + 1.0) + _ln-1p (a / b)
+            True -> ln-gamma (a + 1.0) + ln-gamma (b + 1.0) - ln-gamma (sum + 1.0) + _ln-one-plus (a / b)
             False -> ln-gamma (a + 1.0) + (ln-gamma b - ln-gamma sum)
 
 _ln-beta-ordered : F64 -> F64 -> F64
@@ -326,7 +326,7 @@ _ln-beta-ordered = fn a -> fn b ->
         True -> _ln-beta-small a b - ln a
         False ->
             let ratio = a / b
-            in 0.9189385332046728 - 0.5 * ln b + (_stirling a + _stirling b - _stirling (a + b)) + (a - 0.5) * ln (ratio / (1.0 + ratio)) - b * _ln-1p ratio
+            in 0.9189385332046728 - 0.5 * ln b + (_stirling a + _stirling b - _stirling (a + b)) + (a - 0.5) * ln (ratio / (1.0 + ratio)) - b * _ln-one-plus ratio
 
 # The logarithm of the beta function `gamma a * gamma b / gamma (a + b)`, for
 # positive parameters.
@@ -427,12 +427,12 @@ _beta-factor = fn a -> fn b -> fn { x, x-rest, y, y-rest } ->
             in let (q, q-rest) = _product y a
             # How far `n * x` is from `a`, almost exactly.
             in let m = p - q + (p-rest - q-rest + (x-rest * b - y-rest * a))
-            in exp (0.0 - a * _excess (x / a * n) (m / a) - b * _excess (y / b * n) (0.0 - m / b) - (_stirling a + _stirling b - _stirling n))
-                / 2.5066282746310002
-                * sqrt (a * (b / n))
+            in let power =
+                0.0 - a * _excess (x / a * n) (m / a) - b * _excess (y / b * n) (0.0 - m / b) - (_stirling a + _stirling b - _stirling n)
+            in exp power * sqrt (a * (b / n)) / 2.5066282746310002
         False ->
-            let ln-x = x < 0.5 | match { True -> ln x, False -> _ln-1p (0.0 - y) }
-            in let ln-y = y < 0.5 | match { True -> ln y, False -> _ln-1p (0.0 - x) }
+            let ln-x = x < 0.5 | match { True -> ln x, False -> _ln-one-plus (0.0 - y) }
+            in let ln-y = y < 0.5 | match { True -> ln y, False -> _ln-one-plus (0.0 - x) }
             in let powers = a * ln-x + b * ln-y
             in a <= b | match
                 True -> a * exp (powers - _ln-beta-small a b)
