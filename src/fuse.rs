@@ -406,20 +406,20 @@ fn nested_state(shapes: &Shapes, ty: &MT, flat: &Expr, next: &mut u32) -> Expr {
 }
 
 /// Read the numbers of the nested state `whole`, in order.
-fn leaf_reads(shapes: &Shapes, ty: &MT, whole: Expr, out: &mut Vec<Expr>) {
+fn leaf_reads(shapes: &Shapes, ty: &MT, whole: &Expr, out: &mut Vec<Expr>) {
     match (record_fields(shapes, ty), whole) {
         (Some(fields), Expr::Const(Value::Record(values))) => {
             for ((_, t), value) in fields.iter().zip(values.iter()) {
-                leaf_reads(shapes, t, Expr::Const(value.clone()), out);
+                leaf_reads(shapes, t, &Expr::Const(value.clone()), out);
             }
         }
         (Some(fields), whole) => {
             for (i, (_, t)) in fields.iter().enumerate() {
                 let field = Expr::Field(Box::new(whole.clone()), i as u32);
-                leaf_reads(shapes, t, field, out);
+                leaf_reads(shapes, t, &field, out);
             }
         }
-        (None, whole) => out.push(whole),
+        (None, whole) => out.push(whole.clone()),
     }
 }
 
@@ -2108,7 +2108,7 @@ impl Fuser<'_> {
                 return whole;
             }
             let mut reads = Vec::new();
-            leaf_reads(shapes, &acc_ty, whole, &mut reads);
+            leaf_reads(shapes, &acc_ty, &whole, &mut reads);
             Expr::Record(reads)
         };
         let z = flatten(self.shapes, z);
