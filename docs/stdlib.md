@@ -1,7 +1,8 @@
 # Standard library
 
 A signature reference; start with [tutorials 1–5](tutorials/README.md).
-Modules below are available without an import. Signatures describe functions,
+Sections that begin with `import` need that line in the program; the others are
+always available. Signatures describe functions,
 not complete programs to paste into a file.
 
 | Notation | Meaning |
@@ -53,6 +54,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Balanced ternary](#balanced-ternary)
 - [SIMD](#simd)
 - [C interop](#c-interop)
+- [Pseudorandom numbers](#pseudorandom-numbers)
 
 ## Prelude
 
@@ -281,6 +283,13 @@ float.to-int : a -> Option[b] where Float[a], Integer[b]
 # Converting to the same float type preserves every bit, including NaN payloads.
 # Converting to a different type rounds to that destination format.
 float.convert : a -> b where Float[a], Float[b]
+
+# The IEEE 754 encoding of a float, and back: `1.0 | f64.to-bits` is
+# 0x3ff0000000000000. Both directions keep every bit, including NaN payloads.
+f64.to-bits : F64 -> U64
+f64.from-bits : U64 -> F64
+f32.to-bits : F32 -> U32
+f32.from-bits : U32 -> F32
 
 # Floating point. The elementary functions are methods of `Floating`, so
 # generic numeric code also works for dual and complex numbers.
@@ -2855,4 +2864,69 @@ ptr.write : a -> Ptr[a] -> () ! {Unsafe} where Numeric[a]
 # the NUL-terminated string at a pointer
 ptr.read-string : Ptr[a] -> String ! {Unsafe}
 ptr.address : Ptr[a] -> U64
+```
+
+## Pseudorandom numbers
+
+`lib/prng.fwp`
+
+Random numbers from an explicit seed: `import prng`.
+
+A PRNG is an ordinary value. Every draw returns the result together with
+the PRNG to use next, so equal seeds give equal numbers on every platform:
+
+    import prng
+    main = 7 | prng.seed | prng.u64 | .0 | echo
+
+| Operation | Result |
+|---|---|
+| `7 \| prng.seed` | a PRNG at the start of stream 0 |
+| `g \| prng.child 3` | the start of the fourth independent stream of `g` |
+| `g \| prng.f64` | a number from 0 up to but excluding 1, and the next PRNG |
+
+The algorithm is Philox4x32-10. It is not suitable for secrets.
+
+```fwp
+import prng
+
+# `position` counts the U64 numbers drawn. `spare` holds the second number of
+# the current block at odd positions and zero at even ones.
+Prng = { key: U64, stream: U64, position: U64, spare: U64 }
+
+# Stream 0 of a seed. Different seeds never share a stream.
+prng.seed : U64 -> Prng
+
+# A seed from the operating system's clock or `FWP_SEED`.
+prng.from-entropy : () -> Prng ! {Random}
+
+# Child `n` of a PRNG's stream, for `n` below 2^63. It does not depend on
+# how many numbers were drawn, and different `n` always give different streams.
+prng.child : U64 -> Prng -> Prng
+
+# The PRNG after `n` more `prng.u64` draws, without computing them.
+prng.skip : U64 -> Prng -> Prng
+
+# Any U64, each equally likely.
+prng.u64 : Prng -> (U64, Prng)
+
+# A multiple of 2^-53 from 0 up to but excluding 1.
+prng.f64 : Prng -> (F64, Prng)
+
+# Strictly between 0 and 1, for logarithms and quantiles.
+prng.open-f64 : Prng -> (F64, Prng)
+
+# The next `n` results of `prng.f64`.
+prng.f64s : I64 -> Prng -> (Array[F64], Prng)
+
+# From 0 up to but excluding `n`, each equally likely. Zero is a trap.
+prng.below : U64 -> Prng -> (U64, Prng)
+
+# Between `low` and `high`, including both: `g | prng.between 1 6` rolls a die.
+prng.between : I64 -> I64 -> Prng -> (I64, Prng)
+
+# All elements in a random order, each order equally likely.
+prng.shuffle : Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
+
+# `count` elements at different positions, in the order they were picked.
+prng.sample : I64 -> Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
 ```

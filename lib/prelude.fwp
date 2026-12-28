@@ -256,6 +256,12 @@ foreign "fwp" float.to-int : a -> Option[b] where Float[a], Integer[b]
 # Converting to the same float type preserves every bit, including NaN payloads.
 # Converting to a different type rounds to that destination format.
 foreign "fwp" float.convert : a -> b where Float[a], Float[b]
+# The IEEE 754 encoding of a float, and back: `1.0 | f64.to-bits` is
+# 0x3ff0000000000000. Both directions keep every bit, including NaN payloads.
+foreign "fwp" f64.to-bits : F64 -> U64
+foreign "fwp" f64.from-bits : U64 -> F64
+foreign "fwp" f32.to-bits : F32 -> U32
+foreign "fwp" f32.from-bits : U32 -> F32
 
 # Floating point. The elementary functions are methods of `Floating`, so
 # generic numeric code also works for dual and complex numbers.

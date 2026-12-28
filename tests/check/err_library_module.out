@@ -1,0 +1,3 @@
+check/mods/clash.fwp:1:1: error: `prng` is a library module, but `prng.fwp` also exists here; rename that file
+1 | import prng
+  | ^^^^^^

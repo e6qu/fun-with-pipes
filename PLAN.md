@@ -63,7 +63,7 @@ implementation; do not invent a universal language-overhead target.
 | 6 | Reduce repeated compiler type-copy work | Borrow inputs while finding unresolved variables and substituting resolved types, under the [frozen contract](docs/measurements/compiler-type-walks.md). Preserve inference, diagnostics, effects and exact C; verify copy reductions on four applications and compiler growth. Require qualified ordinary-build timing and memory results, then all final delivery gates. |
 | 7 | Reduce measured queued-service costs | Deliver [nested resource-owner borrowing](docs/measurements/nested-resource-owners.md), selected from verified CPU attribution, under its frozen correctness and measurement contract. Preserve delivery/cancellation/expiration/error results, verify whole-service time and working memory on both architectures, check the same mechanism in HTTP, and pass all final delivery gates. |
 | 8 | Remove remaining unnecessary resource-lifetime holds | Follow the [field-cost investigation](docs/measurements/resource-field-costs.md): identify exact original holders, count executed extra holds in the service and HTTP, freeze a worthwhile improvement, prove lifetime boundaries and measure ordinary time/memory/compiler cost. Deliver the coherent change with all final gates. |
-| 9 | Science foundations | Add random generators as values with explicit seeds and independent streams; ranges, shuffling and sampling; continuous and discrete distributions with density, cumulative, quantile and sampling functions; special functions; descriptive statistics with stable summation. Freeze accuracy limits against high-precision references, and statistical checks with fixed seeds, before implementation. Require identical interpreter/native streams on every native platform and WebAssembly. Compare sampling and summary time and memory with C, Rust, Swift and Go, adding the first Go peers. Measure the compile cost the new modules add to programs that do not import them. Deliver a Monte Carlo tutorial. |
+| 9 | Science foundations | Add pseudorandom number generators (PRNGs) as values with explicit seeds and independent streams; ranges, shuffling and sampling; continuous and discrete distributions with density, cumulative, quantile and sampling functions; special functions; descriptive statistics with stable summation. Freeze accuracy limits against high-precision references, and statistical checks with fixed seeds, before implementation. Require identical interpreter/native streams on every native platform and WebAssembly. Compare sampling and summary time and memory with C, Rust, Swift and Go, adding the first Go peers. Measure the compile cost the new modules add to programs that do not import them. Deliver a Monte Carlo tutorial. |
 | 10 | Linear algebra and transforms | With fwp's own kernels, add symmetric and general eigenvalues, SVD, least squares, pivoted factorizations and rank/condition estimates; FFT for arbitrary lengths; sparse matrices with iterative solvers. Cover F32 and F64 and state F128 coverage per routine. Freeze residual and orthogonality limits on standard test matrices. State which routines differentiate. Report cache, SIMD and `CpuParallel` scaling; compare with handwritten peers and cite one established library as a reference, not a parity promise. |
 | 11 | Numerical methods | Add interpolation and splines, quadrature, adaptive and stiff ODE solvers, root finding, and optimizers that use autodiff (quasi-Newton, nonlinear least squares, derivative-free). Tolerances and iteration limits are explicit parameters; results carry error estimates and stop reasons. Verify on problems with known solutions, compare with peers, and deliver orbit-integration and curve-fitting tutorials. |
 | 12 | Runtime ownership cost | First extend benchmark coverage: Go peers for existing programs, an allocation-heavy tree, string building, JSON and isolated startup. Then select one structural change from the count-lookup evidence and freeze a whole-program target: candidates are count storage reached without a metadata walk, omitted work for values proved uncounted, and cheaper cleanup registration. Preserve failure/cancellation, exact owner and physical-free checks. Verify on the service, HTTP, parser and word-frequency programs on both architectures. |
@@ -95,26 +95,23 @@ Rules for the library milestones:
 - **Order follows dependencies.** A later milestone may move earlier only by an
   explicit decision recorded in the handoff.
 
-## Current work: zero-cost foundations, before milestone 9
+## Current work: science foundations (milestone 9)
 
-The user put one consolidation PR ahead of milestone 9. It removes duplicated
-code and hidden intermediate lists that milestones 9–11 would otherwise build on:
+The [frozen contract](docs/measurements/science-foundations.md) fixes the PRNG,
+function list, accuracy limits, statistical checks, peers and compile-cost limits.
+Four PRs deliver it:
 
-- `array.zip-with` combines two arrays directly. Vector and matrix functions use
-  it instead of converting to lists; a fold over it builds no array.
-- `maximum` and `minimum` take one pass instead of sorting.
-- Distinct `FWP_SEED` values start distinct streams in both engines.
-- Unused array runtime functions and second base64 encoders are deleted.
+- **A:** modules loaded only on import, float bit access and PRNGs (`prng`).
+- **A2:** loops and returned pairs without heap storage, which samplers need.
+- **B:** special functions and distributions (`special`, `dist`).
+- **C:** statistics (`stats`), peer measurements and the Monte Carlo tutorial.
 
-## Next: science foundations (milestone 9)
+The earlier count-lookup candidate belongs to milestone 12.
 
-The user selected milestone 9 as the next project. No implementation has
-started. First freeze its contract: the generator algorithm and stream-splitting
-rule, the distribution and special-function list, accuracy limits and reference
-sources, the statistical checks, the peer programs including Go, and the
-compile-cost measurement. Historical acceptance below is preserved; it is not
-the next-action queue. The earlier count-lookup candidate now belongs to
-milestone 12.
+**Delivered in #290: zero-cost foundations.** Vector and matrix functions use
+`array.zip-with` without lists; `maximum` and `minimum` take one pass; every seed
+starts its own stream; duplicate array and base64 code is gone; native programs
+can use random numbers. No timing was measured.
 
 **Delivered in #288: [direct stopping traversal for service dispatch](docs/measurements/service-dispatch.md).**
 The user selected one substantial project with a 25% whole-service time target.

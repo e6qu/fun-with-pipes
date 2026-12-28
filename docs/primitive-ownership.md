@@ -156,6 +156,7 @@ boundary; declarations alone do not prove that a particular program meets those 
 | JSON/typed CSV/text/binary decoding | Descriptor Dup/Drop owns reconstructed children and partial field vectors; parse/read and typed CSV return OwnedTree. External protocol contexts remain separately unproved |
 | csv.parse / csv.parse-with | Counted String leaves and nested list spines; registered pending-field, partial-row and scratch cleanup; private spine reversal transfers existing owners |
 | cli.parse / cli.help | Borrow defaults and input strings; reconstruct owned flag records/positional lists, retain aliases, release displaced flags and partial values; help and diagnostics own their scratch/text |
+| f64.to-bits / f64.from-bits / f32.to-bits / f32.from-bits | Borrow one inline number and return its bits as another; no allocation |
 | Numeric I128/U128 results | Fresh leaf/aggregate ownership or explicitly retained selected aliases; scalar results remain inline |
 | grpc.with-gzip / with-deadline / with-metadata / with-tls | Borrow a synchronous unit-taking callback and transfer its typed result, including captured aliases; stack settings and constructor owners remain alive until return or unwind |
 | grpc.with-response-metadata | Borrow the callback, own its result and independent copied response headers; partial construction releases completed fields and the capture owner; inheriting child tasks keep separate capture references |

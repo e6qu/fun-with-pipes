@@ -16,7 +16,7 @@ from process_wait import run_capture
 
 
 def comparison(samples, name, contract):
-    assert contract in ('compiler-types', 'nested-resources', 'service-dispatch')
+    assert contract in ('compiler-types', 'nested-resources', 'service-dispatch', 'science-foundations')
     roles = ('reference', 'reference-copy', 'candidate', 'candidate-copy')
     assert len(samples) == 36 and {row['role'] for row in samples} == set(roles)
     for role in roles:
@@ -40,7 +40,7 @@ def main():
     parser.add_argument('--reference', type=Path, required=True)
     parser.add_argument('--candidate', type=Path, required=True)
     parser.add_argument('--reference-source', required=True)
-    parser.add_argument('--contract', choices=('compiler-types', 'nested-resources', 'service-dispatch'), required=True)
+    parser.add_argument('--contract', choices=('compiler-types', 'nested-resources', 'service-dispatch', 'science-foundations'), required=True)
     parser.add_argument('--phase', choices=('check', 'measure'), required=True)
     parser.add_argument('--session', type=int, choices=(0, 1, 2), required=True)
     parser.add_argument('--time', type=Path, required=True)
@@ -140,7 +140,7 @@ def main():
                     row['round'] = round_index
                     # A code-generation change may produce different C. Each
                     # compiler and its identical copy must still agree exactly.
-                    role_key = 'all' if args.contract == 'compiler-types' else role.removesuffix('-copy')
+                    role_key = 'all' if args.contract in ('compiler-types', 'science-foundations') else role.removesuffix('-copy')
                     if role_key not in emitted_c:
                         emitted_c[role_key] = cfile.read_bytes()
                         (directory/('retained.c' if role_key == 'all' else role_key+'.c')).write_bytes(emitted_c[role_key])

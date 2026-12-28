@@ -47,6 +47,24 @@ pub const STD_SOURCES: &[(&str, &str)] = &[
     ("<std>/ffi.fwp", include_str!("../lib/ffi.fwp")),
 ];
 
+/// Library modules that are parsed and checked only when a program imports
+/// them: the module's name, its file and its source.
+pub const LIBRARY_MODULES: &[(&str, &str, &str)] =
+    &[("prng", "<std>/prng.fwp", include_str!("../lib/prng.fwp"))];
+
+/// Whether a module belongs to the library rather than to the user.
+pub fn is_library_module(name: &str) -> bool {
+    name == "std" || LIBRARY_MODULES.iter().any(|(n, _, _)| *n == name)
+}
+
+/// A program that imports every library module, to run their tests.
+pub fn import_library_modules() -> String {
+    LIBRARY_MODULES
+        .iter()
+        .map(|(name, _, _)| format!("import {name}\n"))
+        .collect()
+}
+
 pub struct Compilation {
     pub sm: SourceMap,
     /// The file id of the root source in `sm`.
@@ -134,6 +152,21 @@ impl Loader {
         let file_name = format!("{}.fwp", name.replace('.', "/"));
         let path = dir.map(|d| d.join(&file_name));
         let canonical = path.as_deref().and_then(canonical_path);
+        if let Some((_, file, text)) = LIBRARY_MODULES.iter().find(|(n, _, _)| *n == name) {
+            if canonical.is_some() {
+                self.errors.push(Diagnostic::error(
+                    span,
+                    format!(
+                        "`{name}` is a library module, but `{file_name}` also exists here; rename that file"
+                    ),
+                ));
+            } else if self.loaded.insert(name.to_string(), None).is_none() {
+                if let Some(m) = self.parse(file, text, true) {
+                    self.add_module(name, m, None);
+                }
+            }
+            return;
+        }
         if let Some(prev) = self.loaded.get(name) {
             if prev.is_some() && canonical.is_some() && *prev != canonical {
                 self.errors.push(Diagnostic::error(

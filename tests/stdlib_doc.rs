@@ -39,6 +39,9 @@ const MODULES: &[(&str, &str)] = &[
     ("ffi", "C interop"),
 ];
 
+/// Modules a program must import; their names carry the module's prefix.
+const IMPORTED: &[(&str, &str)] = &[("prng", "Pseudorandom numbers")];
+
 fn is_comment(l: &str) -> bool {
     l.starts_with('#')
 }
@@ -69,7 +72,7 @@ fn summary_name(l: &str) -> Option<&str> {
     None
 }
 
-fn module_doc(text: &str) -> (String, String) {
+fn module_doc(text: &str, prefix: &str) -> (String, String) {
     let lines: Vec<&str> = text.lines().collect();
     let mut i = 0;
     let mut intro = String::new();
@@ -111,6 +114,9 @@ fn module_doc(text: &str) -> (String, String) {
                     body.push_str(c);
                     body.push('\n');
                 }
+                if name.starts_with(|c: char| c.is_ascii_lowercase()) {
+                    body.push_str(prefix);
+                }
                 body.push_str(l.strip_prefix("foreign \"fwp\" ").unwrap_or(l));
                 body.push('\n');
                 // the indented continuation of a type or trait
@@ -148,7 +154,8 @@ fn generate(root: &Path) -> String {
         r#"# Standard library
 
 A signature reference; start with [tutorials 1–5](tutorials/README.md).
-Modules below are available without an import. Signatures describe functions,
+Sections that begin with `import` need that line in the program; the others are
+always available. Signatures describe functions,
 not complete programs to paste into a file.
 
 | Notation | Meaning |
@@ -174,12 +181,18 @@ or through `scripts/local-guard.py` when local limits permit.
 
 "#,
     );
-    for (_, title) in MODULES {
+    for (_, title) in MODULES.iter().chain(IMPORTED) {
         out.push_str(&format!("- [{}](#{})\n", title, anchor(title)));
     }
-    for (file, title) in MODULES {
+    for (file, title) in MODULES.iter().chain(IMPORTED) {
+        let imported = IMPORTED.iter().any(|(name, _)| name == file);
+        let prefix = if imported {
+            format!("{file}.")
+        } else {
+            String::new()
+        };
         let text = std::fs::read_to_string(root.join("lib").join(format!("{}.fwp", file))).unwrap();
-        let (intro, body) = module_doc(&text);
+        let (intro, body) = module_doc(&text, &prefix);
         out.push_str(&format!("\n## {}\n\n", title));
         out.push_str(&format!("`lib/{}.fwp`\n\n", file));
         if !intro.trim().is_empty() {
@@ -187,6 +200,9 @@ or through `scripts/local-guard.py` when local limits permit.
             out.push_str("\n\n");
         }
         out.push_str("```fwp\n");
+        if imported {
+            out.push_str(&format!("import {file}\n\n"));
+        }
         out.push_str(&body);
         out.push_str("```\n");
     }
@@ -212,7 +228,11 @@ fn stdlib_doc_is_current() {
         .map(|n| n.trim_end_matches(".fwp").to_string())
         .collect();
     files.sort();
-    let mut listed: Vec<String> = MODULES.iter().map(|(f, _)| f.to_string()).collect();
+    let mut listed: Vec<String> = MODULES
+        .iter()
+        .chain(IMPORTED)
+        .map(|(f, _)| f.to_string())
+        .collect();
     listed.sort();
     assert_eq!(files, listed, "every lib file must be listed in MODULES");
     let doc = generate(root);

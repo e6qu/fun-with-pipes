@@ -1,0 +1,79 @@
+name: Science foundations
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # Formatting and the generated library reference come back as one patch.
+  generated:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format sources and regenerate the library reference
+        run: |
+          set -euo pipefail
+          mkdir -p science-generated
+          git rev-parse HEAD > science-generated/source.txt
+          cargo fmt --all
+          cargo build --bin fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp
+          FWP_BLESS=1 cargo test --test stdlib_doc
+          git diff --binary > science-generated/generated.patch
+          git diff --stat
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: science-generated
+          path: science-generated/
+
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        part: [lint-and-unit, prng, golden, library, tools]
+        include:
+          - part: lint-and-unit
+            tests: --lib
+          - part: prng
+            tests: --test prng
+          - part: golden
+            tests: --test golden_check --test golden_run
+          - part: library
+            tests: --test std_tests
+          - part: tools
+            tests: --test lint --test lsp --test repl
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: 2
+      RUST_TEST_THREADS: 2
+      FWP_PRNG_ARTIFACTS: ${{ github.workspace }}/science-evidence
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --keep-going --all-targets -- -D warnings
+        if: matrix.part == 'lint-and-unit'
+      - name: Library modules, PRNGs and existing programs
+        if: ${{ !cancelled() }}
+        run: cargo test --no-fail-fast ${{ matrix.tests }}
+      - name: Primitive ownership inventory
+        if: ${{ !cancelled() && matrix.part == 'library' }}
+        run: python3 scripts/check-primitive-inventory.py --baseline tests/fixtures/primitive-inventory-baseline.json --output science-evidence/inventory.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: science-checks-${{ matrix.runner }}-${{ matrix.part }}
+          path: science-evidence/
+          if-no-files-found: ignore

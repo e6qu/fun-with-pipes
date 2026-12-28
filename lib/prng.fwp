@@ -1,0 +1,276 @@
+# Random numbers from an explicit seed: `import prng`.
+#
+# A PRNG is an ordinary value. Every draw returns the result together with
+# the PRNG to use next, so equal seeds give equal numbers on every platform:
+#
+#     import prng
+#     main = 7 | prng.seed | prng.u64 | .0 | echo
+#
+# | Operation | Result |
+# |---|---|
+# | `7 \| prng.seed` | a PRNG at the start of stream 0 |
+# | `g \| prng.child 3` | the start of the fourth independent stream of `g` |
+# | `g \| prng.f64` | a number from 0 up to but excluding 1, and the next PRNG |
+#
+# The algorithm is Philox4x32-10. It is not suitable for secrets.
+
+# `position` counts the U64 numbers drawn. `spare` holds the second number of
+# the current block at odd positions and zero at even ones.
+Prng = { key: U64, stream: U64, position: U64, spare: U64 }
+
+# internal
+Words = { a: U64, b: U64, c: U64, d: U64 }
+
+_low : U64 -> U64
+_low = bit.and 0xffffffff
+
+_round : U64 -> U64 -> Words -> Words
+_round = fn left -> fn right -> fn { a, b, c, d } ->
+    let p = wrapping.mul 0xD2511F53 a
+    in let q = wrapping.mul 0xCD9E8D57 c
+    in Words {
+        a = bit.xor (bit.xor left b) (bit.shr 32 q),
+        b = _low q,
+        c = bit.xor (bit.xor right d) (bit.shr 32 p),
+        d = _low p,
+    }
+
+# Round `n` adds `n` times two fixed odd constants to the halves of the key.
+_step : U64 -> U64 -> Words -> Words
+_step = fn key -> fn n ->
+    _round
+        (_low (wrapping.add (wrapping.mul 0x9E3779B9 n) key))
+        (_low (wrapping.add (wrapping.mul 0xBB67AE85 n) (bit.shr 32 key)))
+
+# The two numbers that `key` gives for one counter.
+_block : U64 -> U64 -> U64 -> (U64, U64)
+_block = fn key -> fn stream -> fn index ->
+    Words {
+        a = _low index,
+        b = bit.shr 32 index,
+        c = _low stream,
+        d = bit.shr 32 stream,
+    }
+    | _step key 0
+    | _step key 1
+    | _step key 2
+    | _step key 3
+    | _step key 4
+    | _step key 5
+    | _step key 6
+    | _step key 7
+    | _step key 8
+    | _step key 9
+    | (fn { a, b, c, d } -> (bit.or a (bit.shl 32 b), bit.or c (bit.shl 32 d)))
+
+# Stream 0 of a seed. Different seeds never share a stream.
+seed : U64 -> Prng
+seed = fn key -> Prng { key = key, stream = 0, position = 0, spare = 0 }
+
+# A seed from the operating system's clock or `FWP_SEED`.
+from-entropy : () -> Prng ! {Random}
+from-entropy = random.u64 | seed
+
+# Child `n` of a PRNG's stream, for `n` below 2^63. It does not depend on
+# how many numbers were drawn, and different `n` always give different streams.
+child : U64 -> Prng -> Prng
+child = fn n -> fn { key, stream } ->
+    n < 0x8000000000000000 | match
+        False -> prim.trap "prng.child: the number must be below 2^63"
+        True ->
+            _block key stream (bit.or 0x8000000000000000 n)
+            | (fn (key, stream) ->
+                Prng { key = key, stream = stream, position = 0, spare = 0 })
+
+# The PRNG after `n` more `prng.u64` draws, without computing them.
+skip : U64 -> Prng -> Prng
+skip = fn n -> fn { key, stream, position } ->
+    let target = position + n
+    in bit.and 1 target == 0 | match
+        True ->
+            Prng { key = key, stream = stream, position = target, spare = 0 }
+        False -> Prng {
+            key = key,
+            stream = stream,
+            position = target,
+            spare = _block key stream (bit.shr 1 target) | .1,
+        }
+
+# Any U64, each equally likely.
+u64 : Prng -> (U64, Prng)
+u64 = fn { key, stream, position, spare } ->
+    let after = position + 1
+    in bit.and 1 position == 0 | match
+        False -> (
+            spare,
+            Prng { key = key, stream = stream, position = after, spare = 0 },
+        )
+        True ->
+            _block key stream (bit.shr 1 position)
+            | (fn (value, spare) ->
+                (
+                    value,
+                    Prng {
+                        key = key,
+                        stream = stream,
+                        position = after,
+                        spare = spare,
+                    },
+                ))
+
+_unit : U64 -> F64
+_unit = bit.shr 11 | int.to-float | mul 1.1102230246251565e-16
+
+# A multiple of 2^-53 from 0 up to but excluding 1.
+f64 : Prng -> (F64, Prng)
+f64 = u64 | first _unit
+
+# Strictly between 0 and 1, for logarithms and quantiles.
+open-f64 : Prng -> (F64, Prng)
+open-f64 =
+    u64
+    | first (bit.shr 12 | int.to-float | add 0.5 | mul 2.220446049250313e-16)
+
+# The next `n` results of `prng.f64`.
+f64s : I64 -> Prng -> (Array[F64], Prng)
+f64s = fn n -> fn state ->
+    (0, array.make n 0.0, state)
+    | loop (fn (i, values, before) ->
+        i < n | match
+            False -> Stop (values, before)
+            True ->
+                let (value, after) = f64 before
+                in Again (i + 1, _put i value values, after))
+
+_count : I64 -> U64
+_count = int.convert | match
+    Some n -> n
+    None -> prim.trap "prng: a count is negative"
+
+# The high and low halves of a 128-bit product.
+_wide-mul : U64 -> U64 -> (U64, U64)
+_wide-mul = fn x -> fn y ->
+    let x-low = _low x
+    in let x-high = bit.shr 32 x
+    in let y-low = _low y
+    in let y-high = bit.shr 32 y
+    in let middle = x-high * y-low + bit.shr 32 (x-low * y-low)
+    in let carry = x-low * y-high + _low middle
+    in (
+        x-high * y-high + bit.shr 32 middle + bit.shr 32 carry,
+        wrapping.mul x y,
+    )
+
+# From 0 up to but excluding `n`, each equally likely. Zero is a trap.
+below : U64 -> Prng -> (U64, Prng)
+below = fn n -> fn state ->
+    n == 0 | match {
+        True -> prim.trap "prng.below: the limit is zero",
+        False ->
+            state
+            | loop (fn before ->
+                let (value, after) = u64 before
+                in let (high, low) = _wide-mul value n
+                # The first test avoids almost every division.
+                in low < n | match {
+                    False -> Stop (high, after),
+                    True -> low < wrapping.sub n 0 % n | match {
+                        False -> Stop (high, after),
+                        True -> Again after,
+                    },
+                }),
+    }
+
+# I64 values as U64 in the same order: the smallest becomes 0.
+_ordered : I64 -> U64
+_ordered = fn x ->
+    x < 0 | match
+        True -> bit.xor 0x7fffffffffffffff (_count (bit.not x))
+        False -> bit.or 0x8000000000000000 (_count x)
+
+_from-ordered : U64 -> I64
+_from-ordered = fn x ->
+    x < 0x8000000000000000 | match
+        True -> bit.xor 0x7fffffffffffffff x | _signed | bit.not
+        False -> bit.and 0x7fffffffffffffff x | _signed
+
+_signed : U64 -> I64
+_signed = int.convert | match
+    Some n -> n
+    None -> prim.trap "prng: a value is out of range"
+
+# Between `low` and `high`, including both: `g | prng.between 1 6` rolls a die.
+between : I64 -> I64 -> Prng -> (I64, Prng)
+between = fn low -> fn high -> fn state ->
+    low > high | match
+        True -> prim.trap "prng.between: the lower limit is above the upper one"
+        False ->
+            let start = _ordered low
+            in let span = _ordered high - start
+            in
+                span == 0xffffffffffffffff
+                | (match
+                    True -> u64 state
+                    False -> below (span + 1) state)
+                | first (add start | _from-ordered)
+
+_item : I64 -> Array[a] -> a
+_item = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "prng: an index is out of range"
+
+_put : I64 -> a -> Array[a] -> Array[a]
+_put = fn i -> fn x ->
+    array.set i x | match
+        Some items -> items
+        None -> prim.trap "prng: an index is out of range"
+
+# Exchange each position from the last down to `stop` with a random one at or
+# below it.
+_exchange : I64 -> Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
+_exchange = fn stop -> fn items -> fn state ->
+    (array.length items - 1, items, state)
+    | loop (fn (last, items, before) ->
+        last < stop | match
+            True -> Stop (items, before)
+            False ->
+                let (pick, after) = below (_count last + 1) before
+                in let i = _signed pick
+                in let x = _item i items
+                in let y = _item last items
+                in Again (last - 1, items | _put i y | _put last x, after))
+
+# All elements in a random order, each order equally likely.
+shuffle : Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
+shuffle = _exchange 1
+
+# `count` elements at different positions, in the order they were picked.
+sample : I64 -> Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
+sample = fn count -> fn items ->
+    let length = array.length items
+    in count < 0 | or (count > length) | match
+        True -> prim.trap "prng.sample: the count must be from 0 to the length"
+        False ->
+            _exchange (length - count) items
+            | first (fn picked ->
+                array.generate count (fn i -> _item (length - 1 - i) picked))
+
+# The first two are published Random123 test vectors.
+test "prng block" = _block 0 0 0 | eq (0xe169c58d6627e8d5, 0x9b00dbd8bc57ac4c)
+test "prng block pi" =
+    _block 0x299f31d0a4093822 0x0370734413198a2e 0x85a308d3243f6a88
+    | eq (0x94fdccebd16cfe09, 0x24126ea15001e420)
+test "prng skip" =
+    7 | seed | u64 | .1 | u64 | .1 | u64 | .1 | eq (7 | seed | skip 3)
+test "prng child ignores the position" =
+    7 | seed | skip 5 | child 2 | eq (7 | seed | child 2)
+test "prng between one value" = 7 | seed | between -4 -4 | .0 | eq -4
+test "prng shuffle keeps every element" =
+    7
+    | seed
+    | shuffle (range 0 50 | array.from-list)
+    | .0
+    | array.sort
+    | array.to-list
+    | eq (range 0 50)

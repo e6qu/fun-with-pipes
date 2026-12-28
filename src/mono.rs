@@ -818,7 +818,7 @@ impl<'a> Mono<'a> {
         self.value_bindings = roots.values.iter().cloned().collect();
         self.remote = roots.remote.clone();
         for (m, _) in &roots.remote {
-            if !env.modules.contains_key(m) || m == "main" || m == "std" {
+            if !env.modules.contains_key(m) || m == "main" || crate::driver::is_library_module(m) {
                 return Err(Diagnostic::error(
                     Span::default(),
                     format!("`{}` is not an imported module", m),
@@ -839,10 +839,11 @@ impl<'a> Mono<'a> {
             }
         }
         for (i, b) in env.bindings.iter().enumerate() {
-            if b.module != "main" && b.module != "std" {
+            let library = crate::driver::is_library_module(&b.module);
+            if b.module != "main" && !library {
                 continue;
             }
-            let root = if b.module == "std" {
+            let root = if library {
                 roots.std_tests && b.test_name.is_some()
             } else if roots.entry.as_deref() == Some(b.name.as_str()) {
                 true
