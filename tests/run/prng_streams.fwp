@@ -1,0 +1,40 @@
+# PRNG streams, checked against a separate implementation of the contract.
+import prng
+
+draws : I64 -> (prng.Prng -> (a, prng.Prng)) -> prng.Prng -> List[a]
+draws = fn count -> fn draw -> fn state ->
+    range 0 count
+    | fold
+        (fn (values, before) -> fn _ ->
+            let (value, after) = draw before in (values | append [value], after))
+        ([], state)
+    | .0
+
+nine : () -> prng.Prng
+nine = const 9 | prng.seed
+
+dozen : () -> Array[I64]
+dozen = const (range 0 12) | array.from-list
+
+main = [
+    0 | prng.seed | draws 5 prng.u64 | echo,
+    18446744073709551615 | prng.seed | draws 5 prng.u64 | echo,
+    20261227 | prng.seed | draws 5 prng.u64 | echo,
+    # The block number carries into the second counter word.
+    () | nine | prng.skip 8589934591 | draws 4 prng.u64 | echo,
+    () | nine | prng.child 0 | draws 3 prng.u64 | echo,
+    () | nine | prng.child 9223372036854775807 | draws 3 prng.u64 | echo,
+    () | nine | prng.skip 5 | prng.child 4 | prng.child 7 | draws 3 prng.u64 | echo,
+    () | nine | draws 4 prng.f64 | map f64.to-bits | echo,
+    () | nine | draws 4 prng.open-f64 | map f64.to-bits | echo,
+    () | nine | prng.skip 3 | prng.f64s 5 | .0 | array.to-list | map f64.to-bits | echo,
+    () | nine | draws 12 (prng.below 6) | echo,
+    () | nine | draws 6 (prng.below 9223372036854775809) | echo,
+    () | nine | draws 12 (prng.between -3 3) | echo,
+    () | nine | draws 4 (prng.between -9223372036854775808 9223372036854775807) | echo,
+    () | nine | prng.shuffle (() | dozen) | .0 | array.to-list | echo,
+    () | nine | prng.sample 4 (() | dozen) | .0 | array.to-list | echo,
+    [-0.0, 1.0, 9221120237041090561u64 | f64.from-bits] | map f64.to-bits | echo,
+    [1.5f32, 2143289345u32 | f32.from-bits] | map f32.to-bits | echo,
+    () | nine | prng.f64s 5 | .1 | eq (() | nine | prng.skip 5) | echo,
+] | ignore

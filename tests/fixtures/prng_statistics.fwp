@@ -1,8 +1,8 @@
-# Fixed-seed statistics of rng, judged by tests/generators.rs. Names that start
+# Fixed-seed statistics of prng, judged by tests/prng.rs. Names that start
 # with `biased` are deliberate faults that the same tests must reject.
-import rng
+import prng
 
-Draw = rng.Rng -> (U64, rng.Rng)
+Draw = prng.Prng -> (U64, prng.Prng)
 
 index : U64 -> I64
 index = int.convert | option.unwrap-or -1
@@ -19,9 +19,9 @@ put = fn i -> fn x ->
         Some xs -> xs
         None -> prim.trap "index out of range"
 
-tally : I64 -> I64 -> Draw -> rng.Rng -> List[I64]
-tally = fn bins -> fn count -> fn draw -> fn generator ->
-    (count, array.make bins 0, generator)
+tally : I64 -> I64 -> Draw -> prng.Prng -> List[I64]
+tally = fn bins -> fn count -> fn draw -> fn state ->
+    (count, array.make bins 0, state)
     | loop (fn (left, counts, before) ->
         left == 0 | match
             True -> Stop counts
@@ -37,7 +37,7 @@ without-redraw : U64 -> U64
 without-redraw = fn x -> (x - x / 4 - min 1 (x % 4)) % 3
 
 # A shuffle of five elements as a number from 0 to 119.
-order : (Array[I64], rng.Rng) -> (U64, rng.Rng)
+order : (Array[I64], prng.Prng) -> (U64, prng.Prng)
 order = first (fn items ->
     let xs = array.to-list items
     in
@@ -55,17 +55,17 @@ five : () -> Array[I64]
 five = const (range 0 5) | array.from-list
 
 # Exchange every position with any position: a well-known biased shuffle.
-careless : rng.Rng -> (Array[I64], rng.Rng)
-careless = fn generator ->
+careless : prng.Prng -> (Array[I64], prng.Prng)
+careless = fn state ->
     range 0 5
     | fold
         (fn (items, before) -> fn i ->
-            let (pick, after) = rng.below 5 before
+            let (pick, after) = prng.below 5 before
             in let j = index pick
             in let x = at i items
             in let y = at j items
             in (items | put i y | put j x, after))
-        (() | five, generator)
+        (() | five, state)
 
 # The greatest distance between sorted values and the uniform distribution,
 # times the square root of their number.
@@ -92,13 +92,13 @@ correlation = fn xs -> fn ys ->
         | array.fold add 0.0
         | mul (12.0 / sqrt n)
 
-siblings : rng.Rng -> List[Array[F64]]
-siblings = fn generator ->
+siblings : prng.Prng -> List[Array[F64]]
+siblings = fn state ->
     range 0 64
     | map (fn i ->
-        generator
-        | rng.child (i | int.convert | option.unwrap-or 0)
-        | rng.f64s 100000
+        state
+        | prng.child (i | int.convert | option.unwrap-or 0)
+        | prng.f64s 100000
         | .0)
 
 worst-pair : List[Array[F64]] -> F64
@@ -122,41 +122,41 @@ line = fn seed -> fn name -> fn value ->
 
 report : U64 -> () ! {IO}
 report = fn seed ->
-    let g = rng.seed seed
+    let g = prng.seed seed
     in let streams = siblings g
     in let first-stream = streams | head | option.unwrap-or (array.make 0 0.0)
     in [
-        tally 3 1000000 (rng.below 3) g | show | line seed "below-3",
-        tally 6 1000000 (rng.below 6) g | show | line seed "below-6",
-        tally 1000 1000000 (rng.below 1000) g | show | line seed "below-1000",
-        tally 32 1000000 (rng.below 9223372036854775809 | first (bit.shr 58)) g
+        tally 3 1000000 (prng.below 3) g | show | line seed "below-3",
+        tally 6 1000000 (prng.below 6) g | show | line seed "below-6",
+        tally 1000 1000000 (prng.below 1000) g | show | line seed "below-1000",
+        tally 32 1000000 (prng.below 9223372036854775809 | first (bit.shr 58)) g
         | show
         | line seed "below-wide",
         # Three quarters of 2^64: without redrawing, one remainder is twice as
         # likely as each of the others.
-        tally 3 1000000 (rng.below 13835058055282163712 | first (rem 3)) g
+        tally 3 1000000 (prng.below 13835058055282163712 | first (rem 3)) g
         | show
         | line seed "below-remainder",
-        tally 3 1000000 (rng.u64 | first without-redraw) g
+        tally 3 1000000 (prng.u64 | first without-redraw) g
         | show
         | line seed "biased-remainder",
-        tally 6 1000000 (rng.below 7 | first (min 5)) g
+        tally 6 1000000 (prng.below 7 | first (min 5)) g
         | show
         | line seed "biased-6",
-        tally 120 1200000 (rng.shuffle (() | five) | order) g
+        tally 120 1200000 (prng.shuffle (() | five) | order) g
         | show
         | line seed "shuffle",
         tally 120 1200000 (careless | order) g
         | show
         | line seed "biased-shuffle",
-        g | rng.f64s 1000000 | .0 | distance | show | line seed "distance-f64",
+        g | prng.f64s 1000000 | .0 | distance | show | line seed "distance-f64",
         streams
         | fold (fn all -> fn xs -> array.append xs all) (array.make 0 0.0)
         | distance
         | show
         | line seed "distance-siblings",
         g
-        | rng.f64s 1000000
+        | prng.f64s 1000000
         | .0
         | array.map (fn x -> x * x)
         | distance

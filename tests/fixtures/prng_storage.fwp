@@ -1,0 +1,21 @@
+# Storage of PRNG loops; tests/prng.rs replaces SIZE.
+import prng
+
+fill : I64 -> F64
+fill = fn n -> 7 | prng.seed | prng.f64s n | .0 | array.fold add 0.0
+
+shuffle : I64 -> I64
+shuffle = fn n ->
+    7 | prng.seed | prng.shuffle (array.generate n id) | .0 | array.fold bit.xor 0
+
+draw : I64 -> F64
+draw = fn n ->
+    (0, 0.0, prng.seed 7)
+    | loop (fn (i, total, before) ->
+        i < n | match
+            False -> Stop total
+            True ->
+                let (value, after) = prng.f64 before
+                in Again (i + 1, total + value, after))
+
+main = SELECTED SIZE | echo

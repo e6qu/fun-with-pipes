@@ -25,7 +25,7 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/rng_streams.fwp tests/fixtures/generators.fwp tests/fixtures/generator_storage.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
           git diff --binary > science-generated/generated.patch
           git diff --stat
@@ -40,12 +40,12 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        part: [lint-and-unit, generators, golden, library, tools]
+        part: [lint-and-unit, prng, golden, library, tools]
         include:
           - part: lint-and-unit
             tests: --lib
-          - part: generators
-            tests: --test generators
+          - part: prng
+            tests: --test prng
           - part: golden
             tests: --test golden_check --test golden_run
           - part: library
@@ -57,7 +57,7 @@ jobs:
     env:
       CARGO_BUILD_JOBS: 2
       RUST_TEST_THREADS: 2
-      FWP_GENERATOR_ARTIFACTS: ${{ github.workspace }}/science-evidence
+      FWP_PRNG_ARTIFACTS: ${{ github.workspace }}/science-evidence
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -65,7 +65,7 @@ jobs:
           components: clippy
       - run: cargo clippy --keep-going --all-targets -- -D warnings
         if: matrix.part == 'lint-and-unit'
-      - name: Library modules, generators and existing programs
+      - name: Library modules, PRNGs and existing programs
         if: ${{ !cancelled() }}
         run: cargo test --no-fail-fast ${{ matrix.tests }}
       - name: Primitive ownership inventory

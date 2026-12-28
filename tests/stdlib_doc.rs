@@ -40,7 +40,7 @@ const MODULES: &[(&str, &str)] = &[
 ];
 
 /// Modules a program must import; their names carry the module's prefix.
-const IMPORTED: &[(&str, &str)] = &[("rng", "Random generators")];
+const IMPORTED: &[(&str, &str)] = &[("prng", "Pseudorandom numbers")];
 
 fn is_comment(l: &str) -> bool {
     l.starts_with('#')

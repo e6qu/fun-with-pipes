@@ -54,7 +54,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Balanced ternary](#balanced-ternary)
 - [SIMD](#simd)
 - [C interop](#c-interop)
-- [Random generators](#random-generators)
+- [Pseudorandom numbers](#pseudorandom-numbers)
 
 ## Prelude
 
@@ -2866,67 +2866,67 @@ ptr.read-string : Ptr[a] -> String ! {Unsafe}
 ptr.address : Ptr[a] -> U64
 ```
 
-## Random generators
+## Pseudorandom numbers
 
-`lib/rng.fwp`
+`lib/prng.fwp`
 
-Random numbers from an explicit seed: `import rng`.
+Random numbers from an explicit seed: `import prng`.
 
-A generator is an ordinary value. Every draw returns the result together with
-the generator to use next, so equal seeds give equal numbers on every platform:
+A PRNG is an ordinary value. Every draw returns the result together with
+the PRNG to use next, so equal seeds give equal numbers on every platform:
 
-    import rng
-    main = 7 | rng.seed | rng.u64 | .0 | echo
+    import prng
+    main = 7 | prng.seed | prng.u64 | .0 | echo
 
 | Operation | Result |
 |---|---|
-| `7 \| rng.seed` | a generator at the start of stream 0 |
-| `g \| rng.child 3` | the start of the fourth independent stream of `g` |
-| `g \| rng.f64` | a number from 0 up to but excluding 1, and the next generator |
+| `7 \| prng.seed` | a PRNG at the start of stream 0 |
+| `g \| prng.child 3` | the start of the fourth independent stream of `g` |
+| `g \| prng.f64` | a number from 0 up to but excluding 1, and the next PRNG |
 
 The algorithm is Philox4x32-10. It is not suitable for secrets.
 
 ```fwp
-import rng
+import prng
 
 # `position` counts the U64 numbers drawn. `spare` holds the second number of
 # the current block at odd positions and zero at even ones.
-Rng = { key: U64, stream: U64, position: U64, spare: U64 }
+Prng = { key: U64, stream: U64, position: U64, spare: U64 }
 
 # Stream 0 of a seed. Different seeds never share a stream.
-rng.seed : U64 -> Rng
+prng.seed : U64 -> Prng
 
 # A seed from the operating system's clock or `FWP_SEED`.
-rng.from-entropy : () -> Rng ! {Random}
+prng.from-entropy : () -> Prng ! {Random}
 
-# Child `n` of a generator's stream, for `n` below 2^63. It does not depend on
+# Child `n` of a PRNG's stream, for `n` below 2^63. It does not depend on
 # how many numbers were drawn, and different `n` always give different streams.
-rng.child : U64 -> Rng -> Rng
+prng.child : U64 -> Prng -> Prng
 
-# The generator after `n` more `rng.u64` draws, without computing them.
-rng.skip : U64 -> Rng -> Rng
+# The PRNG after `n` more `prng.u64` draws, without computing them.
+prng.skip : U64 -> Prng -> Prng
 
 # Any U64, each equally likely.
-rng.u64 : Rng -> (U64, Rng)
+prng.u64 : Prng -> (U64, Prng)
 
 # A multiple of 2^-53 from 0 up to but excluding 1.
-rng.f64 : Rng -> (F64, Rng)
+prng.f64 : Prng -> (F64, Prng)
 
 # Strictly between 0 and 1, for logarithms and quantiles.
-rng.open-f64 : Rng -> (F64, Rng)
+prng.open-f64 : Prng -> (F64, Prng)
 
-# The next `n` results of `rng.f64`.
-rng.f64s : I64 -> Rng -> (Array[F64], Rng)
+# The next `n` results of `prng.f64`.
+prng.f64s : I64 -> Prng -> (Array[F64], Prng)
 
 # From 0 up to but excluding `n`, each equally likely. Zero is a trap.
-rng.below : U64 -> Rng -> (U64, Rng)
+prng.below : U64 -> Prng -> (U64, Prng)
 
-# Between `low` and `high`, including both: `g | rng.between 1 6` rolls a die.
-rng.between : I64 -> I64 -> Rng -> (I64, Rng)
+# Between `low` and `high`, including both: `g | prng.between 1 6` rolls a die.
+prng.between : I64 -> I64 -> Prng -> (I64, Prng)
 
 # All elements in a random order, each order equally likely.
-rng.shuffle : Array[a] -> Rng -> (Array[a], Rng) where Dup[a]
+prng.shuffle : Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
 
 # `count` elements at different positions, in the order they were picked.
-rng.sample : I64 -> Array[a] -> Rng -> (Array[a], Rng) where Dup[a]
+prng.sample : I64 -> Array[a] -> Prng -> (Array[a], Prng) where Dup[a]
 ```

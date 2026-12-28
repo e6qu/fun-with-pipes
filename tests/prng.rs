@@ -1,4 +1,4 @@
-//! Fixed-seed statistics and storage of the `rng` library module. The limits
+//! Fixed-seed statistics and storage of the `prng` library module. The limits
 //! come from docs/measurements/science-foundations.md; a failure needs an
 //! explanation, not another seed.
 use std::collections::HashMap;
@@ -39,12 +39,12 @@ fn chi_squared(counts: &[f64]) -> f64 {
 
 #[test]
 fn fixed_seeds_pass_the_frozen_statistical_limits() {
-    let directory = fwp::cgen::TempDir::new("generators").unwrap();
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/generators.fwp");
-    let executable = directory.join("generators.exe");
+    let directory = fwp::cgen::TempDir::new("prng").unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/prng_statistics.fwp");
+    let executable = directory.join("prng.exe");
     build(&source, &executable);
     let output = String::from_utf8(checked(&mut Command::new(&executable)).stdout).unwrap();
-    if let Some(root) = std::env::var_os("FWP_GENERATOR_ARTIFACTS") {
+    if let Some(root) = std::env::var_os("FWP_PRNG_ARTIFACTS") {
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(Path::new(&root).join("statistics.txt"), &output).unwrap();
     }
@@ -103,16 +103,16 @@ fn fixed_seeds_pass_the_frozen_statistical_limits() {
 }
 
 #[test]
-fn generator_loops_release_storage_and_do_not_grow() {
+fn prng_loops_release_storage_and_do_not_grow() {
     const SIZE: u128 = 100_000;
-    let directory = fwp::cgen::TempDir::new("generator-storage").unwrap();
+    let directory = fwp::cgen::TempDir::new("prng-storage").unwrap();
     let mut failures = Vec::new();
     // Bytes requested per element when first measured, results included. The
     // contract requires 0, 8 and 16: these ceilings only stop growth until the
-    // compiler keeps generators and loop state out of the heap.
+    // compiler keeps PRNGs and loop state out of the heap.
     for (name, ceiling) in [("draw", 96), ("fill", 120), ("shuffle", 216)] {
         let source = directory.join(format!("{name}.fwp"));
-        let text = include_str!("fixtures/generator_storage.fwp")
+        let text = include_str!("fixtures/prng_storage.fwp")
             .replace("SELECTED SIZE", &format!("{name} {SIZE}"));
         std::fs::write(&source, text).unwrap();
         let executable = directory.join(format!("{name}.exe"));
@@ -120,7 +120,7 @@ fn generator_loops_release_storage_and_do_not_grow() {
         let output = checked(Command::new(&executable).env("FWP_ALLOC_STATS", "1"));
         let report = allocation_report::parse(&String::from_utf8_lossy(&output.stderr)).unwrap();
         println!("{name}: {report:?}");
-        if let Some(root) = std::env::var_os("FWP_GENERATOR_ARTIFACTS") {
+        if let Some(root) = std::env::var_os("FWP_PRNG_ARTIFACTS") {
             let root = Path::new(&root);
             std::fs::create_dir_all(root).unwrap();
             let emitted = checked(

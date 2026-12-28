@@ -1,7 +1,8 @@
 # Compile cost of library modules read on import
 
-**Programs that do not import `rng` compile to the same C, with no measurable
-extra time or memory.** Candidate `7229abe3`, reference main `875585be`,
+**Programs that do not import `prng` compile to the same C, with no measurable
+extra time or memory.** The measured commit still called the
+module `rng`. Candidate `7229abe3`, reference main `875585be`,
 [run 52176866359](https://github.com/e6qu/fun-with-pipes/actions/runs/52176866359),
 under the [frozen contract](../science-foundations.md#time-memory-and-compile-cost).
 

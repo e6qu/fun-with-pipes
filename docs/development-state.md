@@ -6,7 +6,7 @@ branch `science-foundations` from main `875585be`.
 **Next: pass all final gates for PR A of the
 [frozen contract](measurements/science-foundations.md), then merge it.** PR A
 delivers library modules read only when imported, F64/F32 bit access and
-`lib/rng.fwp`. After it, PR A2 removes the heap storage that generator loops still
+`lib/prng.fwp`. After it, PR A2 removes the heap storage that PRNG loops still
 use; the [contract records](measurements/science-foundations.md#results-so-far)
 that requirement as not met and names the three compiler limits behind it.
 
@@ -15,7 +15,7 @@ that requirement as not met and names the three compiler limits behind it.
 | Golden values, library tests, inventory | 52175302370 at `9850dd2b` | pass on Linux ARM64/AMD64 |
 | Fixed-seed statistics and biased controls | 52178767935 at `81b35aa2` | pass; identical output on both |
 | Compile cost, four sessions | 52176866359 at `7229abe3` | [met](measurements/science-compile-cost-2026-12-28/README.md) |
-| Storage of generator loops | 52178767935 | **not met**: 96–208 extra bytes per element |
+| Storage of PRNG loops | 52178767935 | **not met**: 96–208 extra bytes per element |
 
 The Philox4x32-10 rules were checked with a separate Python version: it reproduces
 all three published Random123 vectors, and 20,000 children of one parent differ.
@@ -148,7 +148,7 @@ no further work on them is planned.
 | 6 | Implemented | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | Implemented | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
 | 8 | Implemented | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
-| 9 | In progress | Frozen contract | Generators, special functions, distributions, statistics, peers and tutorial |
+| 9 | In progress | Frozen contract | PRNGs, special functions, distributions, statistics, peers and tutorial |
 | 10 | Pending | Nothing | Eigenvalues, SVD, least squares, FFT and sparse matrices |
 | 11 | Pending | Nothing | Interpolation, quadrature, ODE solvers, root finding and optimizers |
 | 12 | Pending | Nothing | Wider benchmark coverage, then one structural ownership-cost change |

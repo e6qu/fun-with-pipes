@@ -50,7 +50,7 @@ pub const STD_SOURCES: &[(&str, &str)] = &[
 /// Library modules that are parsed and checked only when a program imports
 /// them: the module's name, its file and its source.
 pub const LIBRARY_MODULES: &[(&str, &str, &str)] =
-    &[("rng", "<std>/rng.fwp", include_str!("../lib/rng.fwp"))];
+    &[("prng", "<std>/prng.fwp", include_str!("../lib/prng.fwp"))];
 
 /// Whether a module belongs to the library rather than to the user.
 pub fn is_library_module(name: &str) -> bool {

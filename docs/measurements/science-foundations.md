@@ -1,7 +1,7 @@
 # Science foundations: frozen contract
 
-Milestone 9 adds random generators, special functions, probability distributions
-and descriptive statistics. This contract was written on 2026-12-27, before any
+Milestone 9 adds pseudorandom number generators (PRNGs), special functions,
+probability distributions and descriptive statistics. This contract was written on 2026-12-27, before any
 implementation, against main `875585be`. A limit that is missed stays recorded as
 missed; it is not relaxed after seeing results.
 
@@ -9,25 +9,25 @@ missed; it is not relaxed after seeing results.
 
 | Module | Contents |
 |---|---|
-| `rng` | Generator values, child streams, uniform numbers, ranges, shuffle, sampling |
+| `prng` | PRNG values, child streams, uniform numbers, ranges, shuffle, sampling |
 | `special` | Gamma, beta and error functions; deterministic `ln` and `exp` |
 | `dist` | Distributions: density, cumulative, quantile, sampling |
 | `stats` | Sums, moments, quantiles, correlation, histograms |
 
 Today every bundled library file is parsed and checked on every start, whether a
 program uses it or not. These four are bundled with the compiler too, but are read
-only after `import rng` and so on. A bundled module may import another. If a
+only after `import prng` and so on. A bundled module may import another. If a
 program imports one of these names and also has a local file with that name,
 compilation stops with an error naming both; neither silently wins.
 
 The global `random.u64` and `random.f64` stay as the source of unpredictable
-numbers, with the `Random` effect. `rng.from-entropy` draws a seed from them.
+numbers, with the `Random` effect. `prng.from-entropy` draws a seed from them.
 Everything else in the four modules is pure.
 
 Function names below describe the required behavior. A spelling may change if
 the language rejects it; the change is recorded here.
 
-## Generator
+## PRNG
 
 **Philox4x32-10** (Salmon and others, 2011). It turns a 64-bit key and a 128-bit
 counter into 128 random bits, with no other state:
@@ -36,18 +36,18 @@ counter into 128 random bits, with no other state:
     counter  = (stream, block)          64 bits each, block in the low half
     output   = philox(key, counter)     two U64 numbers, low words first
 
-It suits fwp for three reasons. A generator is a small immutable value. Any
+It suits fwp for three reasons. A PRNG is a small immutable value. Any
 position can be reached directly, so later parallel work can give each piece its
 own numbers regardless of worker count. It needs only 32-bit products, which
 WebGPU also has.
 
 Rules:
 
-- `rng.seed s` has key `s`, stream 0 and position 0. No seed is altered.
+- `prng.seed s` has key `s`, stream 0 and position 0. No seed is altered.
 - Draw `n` is half `n mod 2` of block `n div 2`. A cached second half must not
   change any result. A stream gives 2^64 − 1 numbers; the next draw traps.
-- `rng.skip n` moves the position by `n` without computing the skipped numbers.
-- `rng.child i`, for `i` below 2^63, evaluates the parent's block `2^63 + i`; its
+- `prng.skip n` moves the position by `n` without computing the skipped numbers.
+- `prng.child i`, for `i` below 2^63, evaluates the parent's block `2^63 + i`; its
   two outputs are the child's key and stream. Ordinary draws use only blocks
   below 2^63, so they never expose these values.
 - A child depends on the parent's key and stream, not on its position: asking
@@ -61,13 +61,13 @@ Conversions:
 
 | Function | Definition |
 |---|---|
-| `rng.f64` | Top 53 bits times 2^−53: in [0, 1) |
-| `rng.open-f64` | (Top 52 bits + 0.5) times 2^−52: in (0, 1), for logarithms and quantiles |
-| `rng.below n` | Lemire's method: high half of the 128-bit product `x * n`; redraw while the low half is under `(2^64 − n) mod n`. Unbiased; zero traps |
-| `rng.between low high` | Inclusive I64 range, including the full range; `low > high` traps |
-| `rng.shuffle` | Fisher–Yates from the last element, using `rng.below` |
-| `rng.sample k` | First `k` picks of the same process, without replacement; `k` above the length traps |
-| `rng.f64s n` | Array of the next `n` values of `rng.f64`, and the generator after them |
+| `prng.f64` | Top 53 bits times 2^−53: in [0, 1) |
+| `prng.open-f64` | (Top 52 bits + 0.5) times 2^−52: in (0, 1), for logarithms and quantiles |
+| `prng.below n` | Lemire's method: high half of the 128-bit product `x * n`; redraw while the low half is under `(2^64 − n) mod n`. Unbiased; zero traps |
+| `prng.between low high` | Inclusive I64 range, including the full range; `low > high` traps |
+| `prng.shuffle` | Fisher–Yates from the last element, using `prng.below` |
+| `prng.sample k` | First `k` picks of the same process, without replacement; `k` above the length traps |
+| `prng.f64s n` | Array of the next `n` values of `prng.f64`, and the PRNG after them |
 
 ## Same results everywhere
 
@@ -130,7 +130,7 @@ parameters give `None` when the distribution is made; sampling cannot then fail.
 | Other continuous quantiles | 1e−11 relative, or a cumulative within 1e−11 relative of the request |
 | Discrete quantiles | Smallest value whose reference cumulative reaches the request; requests closer than 1e−12 relative to a step are excluded and counted |
 
-Normal sampling applies the normal quantile to one `rng.open-f64` value, so
+Normal sampling applies the normal quantile to one `prng.open-f64` value, so
 every normal number uses exactly one draw. The other samplers may use rejection,
 but none may call a platform math function.
 
@@ -156,8 +156,8 @@ chosen here, before any sampler exists: **20261227** and **9**.
 
 | Check | Size | Pass rule |
 |---|---|---|
-| Generator | The three published Random123 vectors for `philox4x32 10`, counters at every 32-bit carry | Exact |
-| `rng.below` for 3, 6, 1000 and 2^63 + 1 | 1,000,000 draws | Chi-squared p above 1e−6 |
+| PRNG | The three published Random123 vectors for `philox4x32 10`, counters at every 32-bit carry | Exact |
+| `prng.below` for 3, 6, 1000 and 2^63 + 1 | 1,000,000 draws | Chi-squared p above 1e−6 |
 | All orders of a 5-element shuffle | 1,200,000 shuffles | Chi-squared p above 1e−6 |
 | Continuous samplers, three parameter sets each | 1,000,000 draws | √n times the Kolmogorov–Smirnov distance below 2.69 (p about 1e−6) |
 | Discrete samplers, three parameter sets each | 1,000,000 draws | Chi-squared p above 1e−6, bins with expected count of at least 10 |
@@ -166,7 +166,7 @@ chosen here, before any sampler exists: **20261227** and **9**.
 Around 120 such tests give roughly one chance in 8,000 of a false failure. A
 failure must be explained; changing a seed is not a repair. Each kind of test also
 gets a deliberately biased sampler that must fail. These checks cover our
-conversions and samplers. The generator's own quality rests on its authors'
+conversions and samplers. The PRNG's own quality rests on its authors'
 published BigCrush results, which this milestone cites and does not repeat.
 
 ## Time, memory and compile cost
@@ -202,27 +202,29 @@ no starting point has been measured. Two structural requirements do apply:
 
 ## Results so far
 
+Runs before the rename call the module `rng`; its algorithm and seeds are unchanged.
+
 - **Compile cost: met** for all four applications.
   [Four-session report](science-compile-cost-2026-12-28/README.md).
-- **Generator statistics: met.** Both seeds pass every `rng` check, and every biased
+- **PRNG statistics: met.** Both seeds pass every `prng` check, and every biased
   control fails, on Linux ARM64 and AMD64 with identical output (`81b35aa2`).
-- **Storage of generator loops: not met.** At `81b35aa2`, summing draws requests 96
+- **Storage of PRNG loops: not met.** At `81b35aa2`, summing draws requests 96
   bytes per draw, filling an array 112 beyond its result, and shuffling 208 beyond
   its input. All of it is released. Generated code shows three compiler limits:
   a record inside a returned record is allocated; a loop step too large to inline
   stays a call; and a step that uses an outside value runs in the generic loop.
   PR A2 addresses them for all programs before any sampler is written. Until then
-  `tests/generators.rs` only prevents these costs from growing.
+  `tests/prng.rs` only prevents these costs from growing.
 
 ## Delivery
 
 | PR | Contents |
 |---|---|
-| A | This contract, modules loaded on import, bit primitives, `rng`, its checks and compile-cost measurement |
+| A | This contract, modules loaded on import, bit primitives, `prng`, its checks and compile-cost measurement |
 | A2 | Returned pairs, large loop steps and loop captures without heap storage, checked by the storage requirements above |
 | B | `special` and `dist`, reference data, accuracy and sampler checks |
 | C | `stats`, peer programs and measurements, Monte Carlo tutorial |
 
 Each PR passes the nine production jobs and the documentation audit. Not included:
 hypothesis tests, regression, multivariate distributions, a cryptographic
-generator, and F32 or F128 versions of these functions.
+PRNG, and F32 or F128 versions of these functions.
