@@ -1,0 +1,102 @@
+# Wrapping, bitwise and shift operations and conversions to floats for every
+# integer width, at the ends of each range. The expected output was computed
+# separately with Python's integers.
+operations : a -> a -> List[a] where Integer[a]
+operations = fn a -> fn b -> [
+    a | wrapping.add b,
+    a | wrapping.sub b,
+    a | wrapping.mul b,
+    a | bit.and b,
+    a | bit.or b,
+    a | bit.xor b,
+    a | bit.not,
+]
+
+shifts : U32 -> a -> List[a] where Integer[a]
+shifts = fn n -> fn a -> [
+    a | bit.shl 0,
+    a | bit.shl 1,
+    a | bit.shl n,
+    a | bit.shr 0,
+    a | bit.shr 1,
+    a | bit.shr n,
+]
+
+double-bits : a -> U64 where Integer[a]
+double-bits = fn a -> a | int.to-float | f64.to-bits
+
+single-bits : a -> U32 where Integer[a]
+single-bits = fn a -> a | int.to-float | f32.to-bits
+
+main = [
+    operations (-128i8) 127i8 | echo | ignore,
+    operations 127i8 127i8 | echo | ignore,
+    operations (-76i8) 93i8 | echo | ignore,
+    shifts 7 127i8 | echo | ignore,
+    shifts 7 (-76i8) | echo | ignore,
+    [double-bits (-128i8), double-bits 127i8, double-bits (-76i8)] | echo | ignore,
+    [single-bits (-128i8), single-bits 127i8, single-bits (-76i8)] | echo | ignore,
+    operations (-32768i16) 32767i16 | echo | ignore,
+    operations 32767i16 32767i16 | echo | ignore,
+    operations (-19276i16) 23901i16 | echo | ignore,
+    shifts 15 32767i16 | echo | ignore,
+    shifts 15 (-19276i16) | echo | ignore,
+    [double-bits (-32768i16), double-bits 32767i16, double-bits (-19276i16)] | echo | ignore,
+    [single-bits (-32768i16), single-bits 32767i16, single-bits (-19276i16)] | echo | ignore,
+    operations (-2147483648i32) 2147483647i32 | echo | ignore,
+    operations 2147483647i32 2147483647i32 | echo | ignore,
+    operations (-1263225676i32) 1566399837i32 | echo | ignore,
+    shifts 31 2147483647i32 | echo | ignore,
+    shifts 31 (-1263225676i32) | echo | ignore,
+    [double-bits (-2147483648i32), double-bits 2147483647i32, double-bits (-1263225676i32)] | echo | ignore,
+    [single-bits (-2147483648i32), single-bits 2147483647i32, single-bits (-1263225676i32)] | echo | ignore,
+    operations (-9223372036854775808i64) 9223372036854775807i64 | echo | ignore,
+    operations 9223372036854775807i64 9223372036854775807i64 | echo | ignore,
+    operations (-5425512962855750476i64) 6727636073941130589i64 | echo | ignore,
+    shifts 63 9223372036854775807i64 | echo | ignore,
+    shifts 63 (-5425512962855750476i64) | echo | ignore,
+    [double-bits (-9223372036854775808i64), double-bits 9223372036854775807i64, double-bits (-5425512962855750476i64)] | echo | ignore,
+    [single-bits (-9223372036854775808i64), single-bits 9223372036854775807i64, single-bits (-5425512962855750476i64)] | echo | ignore,
+    operations (-170141183460469231731687303715884105728i128) 170141183460469231731687303715884105727i128 | echo | ignore,
+    operations 170141183460469231731687303715884105727i128 170141183460469231731687303715884105727i128 | echo | ignore,
+    operations (-100083049094393665724521943362284768076i128) 124102980877048145498407209769233112413i128 | echo | ignore,
+    shifts 127 170141183460469231731687303715884105727i128 | echo | ignore,
+    shifts 127 (-100083049094393665724521943362284768076i128) | echo | ignore,
+    [double-bits (-170141183460469231731687303715884105728i128), double-bits 170141183460469231731687303715884105727i128, double-bits (-100083049094393665724521943362284768076i128)] | echo | ignore,
+    [single-bits (-170141183460469231731687303715884105728i128), single-bits 170141183460469231731687303715884105727i128, single-bits (-100083049094393665724521943362284768076i128)] | echo | ignore,
+    operations 0u8 255u8 | echo | ignore,
+    operations 255u8 255u8 | echo | ignore,
+    operations 180u8 93u8 | echo | ignore,
+    shifts 7 255u8 | echo | ignore,
+    shifts 7 180u8 | echo | ignore,
+    [double-bits 0u8, double-bits 255u8, double-bits 180u8] | echo | ignore,
+    [single-bits 0u8, single-bits 255u8, single-bits 180u8] | echo | ignore,
+    operations 0u16 65535u16 | echo | ignore,
+    operations 65535u16 65535u16 | echo | ignore,
+    operations 46260u16 23901u16 | echo | ignore,
+    shifts 15 65535u16 | echo | ignore,
+    shifts 15 46260u16 | echo | ignore,
+    [double-bits 0u16, double-bits 65535u16, double-bits 46260u16] | echo | ignore,
+    [single-bits 0u16, single-bits 65535u16, single-bits 46260u16] | echo | ignore,
+    operations 0u32 4294967295u32 | echo | ignore,
+    operations 4294967295u32 4294967295u32 | echo | ignore,
+    operations 3031741620u32 1566399837u32 | echo | ignore,
+    shifts 31 4294967295u32 | echo | ignore,
+    shifts 31 3031741620u32 | echo | ignore,
+    [double-bits 0u32, double-bits 4294967295u32, double-bits 3031741620u32] | echo | ignore,
+    [single-bits 0u32, single-bits 4294967295u32, single-bits 3031741620u32] | echo | ignore,
+    operations 0u64 18446744073709551615u64 | echo | ignore,
+    operations 18446744073709551615u64 18446744073709551615u64 | echo | ignore,
+    operations 13021231110853801140u64 6727636073941130589u64 | echo | ignore,
+    shifts 63 18446744073709551615u64 | echo | ignore,
+    shifts 63 13021231110853801140u64 | echo | ignore,
+    [double-bits 0u64, double-bits 18446744073709551615u64, double-bits 13021231110853801140u64] | echo | ignore,
+    [single-bits 0u64, single-bits 18446744073709551615u64, single-bits 13021231110853801140u64] | echo | ignore,
+    operations 0u128 340282366920938463463374607431768211455u128 | echo | ignore,
+    operations 340282366920938463463374607431768211455u128 340282366920938463463374607431768211455u128 | echo | ignore,
+    operations 240199317826544797738852664069483443380u128 124102980877048145498407209769233112413u128 | echo | ignore,
+    shifts 127 340282366920938463463374607431768211455u128 | echo | ignore,
+    shifts 127 240199317826544797738852664069483443380u128 | echo | ignore,
+    [double-bits 0u128, double-bits 340282366920938463463374607431768211455u128, double-bits 240199317826544797738852664069483443380u128] | echo | ignore,
+    [single-bits 0u128, single-bits 340282366920938463463374607431768211455u128, single-bits 240199317826544797738852664069483443380u128] | echo | ignore,
+] | ignore

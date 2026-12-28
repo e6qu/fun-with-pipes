@@ -1,0 +1,5 @@
+main = [
+    1u8 | bit.shl 7 | echo,
+    -128i8 | bit.shr 7 | echo,
+    1u8 | bit.shl 8 | echo,
+] | ignore
