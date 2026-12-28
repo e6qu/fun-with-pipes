@@ -19,10 +19,10 @@ pub(crate) mod scoped;
 mod stages;
 
 const INLINE_SIZE: usize = 40;
-const MAX_BODY: usize = 4000;
+pub(crate) const MAX_BODY: usize = 4000;
 const ROUNDS: usize = 4;
 
-fn size(e: &Expr) -> usize {
+pub(crate) fn size(e: &Expr) -> usize {
     match e {
         Expr::Trace(_, b)
         | Expr::Dup(_, b)

@@ -31,6 +31,7 @@ use crate::ir::*;
 use crate::value::Value;
 
 mod array_zip;
+pub(crate) mod states;
 
 /// The trap messages an expression can raise when it is evaluated; `None`
 /// when it may do anything else.
@@ -392,6 +393,17 @@ fn nested_leaves(shapes: &Shapes, ty: &MT) -> Option<Vec<MT>> {
     let mut leaves = Vec::new();
     number_types(shapes, ty, &mut leaves);
     (leaves.len() <= MAX_LEAVES).then_some(leaves)
+}
+
+/// The record type of `leaves`, in order.
+fn flat_type(leaves: Vec<MT>) -> MT {
+    MT::Record(
+        leaves
+            .into_iter()
+            .enumerate()
+            .map(|(i, ty)| (i.to_string(), ty))
+            .collect(),
+    )
 }
 
 /// The nested state of type `ty` whose numbers are the fields of `flat`.
@@ -2527,16 +2539,7 @@ impl Fuser<'_> {
         if let Producer::Zip { left, .. } = &producer {
             state.push(left.1.clone());
         }
-        state.push(match &leaves {
-            Some(leaves) => MT::Record(
-                leaves
-                    .iter()
-                    .enumerate()
-                    .map(|(i, ty)| (i.to_string(), ty.clone()))
-                    .collect(),
-            ),
-            None => acc_ty.clone(),
-        });
+        state.push(leaves.clone().map_or_else(|| acc_ty.clone(), flat_type));
         let mut fields: Vec<(String, MT)> = state
             .into_iter()
             .enumerate()
