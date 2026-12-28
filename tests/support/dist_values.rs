@@ -2,7 +2,7 @@
 //! every engine and platform must give for them.
 
 /// FNV-1a over the little-endian encodings of all results.
-pub const FINGERPRINT: u64 = 0;
+pub const FINGERPRINT: u64 = 0xfd5e0cc0a32dd8b1;
 
 pub struct Case {
     pub distribution: &'static str,

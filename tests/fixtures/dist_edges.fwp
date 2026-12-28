@@ -24,10 +24,10 @@ same = fn expected -> fn found ->
 
 # Checks of one distribution whose values run from `low` to `high`.
 check : String -> (F64, F64) -> (F64, F64) -> Option[d] -> List[(String, Bool)] where dist.Distribution[d], Dup[d]
-check = fn name -> fn (low, high) -> fn (center, spread) -> match
-    None -> [(name, False)]
-    Some d ->
-        [
+check = fn name -> fn (low, high) -> fn (center, spread) ->
+    match
+        None -> [(name, False)]
+        Some d -> [
             ("mean", dist.mean d | same center),
             ("variance", dist.variance d | same spread),
             ("quantile of 0", dist.quantile 0.0 d | same low),
@@ -47,17 +47,17 @@ check = fn name -> fn (low, high) -> fn (center, spread) -> match
             ("ln-density of NaN", dist.ln-density nan d | is-nan),
             ("cumulative of NaN", dist.cumulative nan d | is-nan),
             ("upper-tail of NaN", dist.upper-tail nan d | is-nan),
-        ]
-        | map (first (fn what -> (name, what) | format "{}: {}"))
+        ] | map (first (fn what -> (name, what) | format "{}: {}"))
 
 rejected : String -> List[Option[d]] -> (String, Bool)
 rejected = fn name -> fn made -> (name, made | all option.is-none)
 
 # The only value that a distribution can give.
 always : String -> F64 -> Option[d] -> (String, Bool) where dist.Distribution[d]
-always = fn name -> fn value -> match
-    None -> (name, False)
-    Some d -> (name, prng.seed 7 | dist.sample d | .0 | eq value)
+always = fn name -> fn value ->
+    match
+        None -> (name, False)
+        Some d -> (name, prng.seed 7 | dist.sample d | .0 | eq value)
 
 value : (d -> F64) -> Option[d] -> F64
 value = fn f -> option.map f | option.unwrap-or nan
