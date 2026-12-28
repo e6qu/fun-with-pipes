@@ -112,7 +112,10 @@ fn output(mut cmd: Command, dir: &Path, stdin: &[u8]) -> Run {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(stdin).unwrap();
+    // A program that fails early closes its input; its own message says why.
+    if let Err(e) = child.stdin.take().unwrap().write_all(stdin) {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+    }
     let out = child.wait_with_output().unwrap();
     Run {
         stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -237,18 +240,20 @@ fn golden_programs_under_the_playground_wasi() {
 fn special_functions_agree_with_native_programs() {
     let Some(w) = fwp_wasm() else { return };
     let cases = special_values::cases();
-    let r = wasm(
-        w,
-        Host::NodeWasi,
-        &root().join("tests/fixtures"),
-        &["run", "special_values.fwp"],
-        special_values::input(&cases).as_bytes(),
-    );
-    assert_eq!((r.stderr.as_str(), r.code), ("", 0));
-    let results = special_values::results(&r.stdout);
-    assert_eq!(results.len(), cases.len());
-    let found = special_values::fingerprint(&results);
-    assert_eq!(found, special_values::FINGERPRINT, "{found:016x}");
+    for host in [Host::NodeWasi, Host::Playground(512)] {
+        let r = wasm(
+            w,
+            host,
+            &root().join("tests/fixtures"),
+            &["run", "special_values.fwp"],
+            special_values::input(&cases).as_bytes(),
+        );
+        assert_eq!((r.stderr.as_str(), r.code), ("", 0));
+        let results = special_values::results(&r.stdout);
+        assert_eq!(results.len(), cases.len());
+        let found = special_values::fingerprint(&results);
+        assert_eq!(found, special_values::FINGERPRINT, "{found:016x}");
+    }
 }
 
 #[test]

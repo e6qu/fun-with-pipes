@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 #[path = "support/special_values.rs"]
 mod special_values;
 
-use special_values::{Case, FINGERPRINT, cases, fingerprint, input, results};
+use special_values::{cases, fingerprint, input, results, Case, FINGERPRINT};
 
 /// Below this, incomplete gamma and beta results must only be finite and
 /// nonnegative.
@@ -170,7 +170,9 @@ fn special_functions_meet_their_limits_identically_in_every_engine() {
         failures.join("\n")
     );
     // No input gives NaN, so one number stands for all results.
-    assert!(!interpreted.iter().any(|&bits| f64::from_bits(bits).is_nan()));
+    assert!(!interpreted
+        .iter()
+        .any(|&bits| f64::from_bits(bits).is_nan()));
     assert_eq!(
         fingerprint, FINGERPRINT,
         "results differ from other platforms: {fingerprint:016x}"
