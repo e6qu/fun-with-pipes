@@ -61,7 +61,11 @@ fn judge(case: &Case, result: f64) -> (String, f64, f64) {
     let name = case.function;
     let size = case.reference.abs();
     if size == 0.0 || size.is_infinite() {
-        let wrong = if result == case.reference { 0.0 } else { f64::INFINITY };
+        let wrong = if result == case.reference {
+            0.0
+        } else {
+            f64::INFINITY
+        };
         return (format!("{name}, exact"), wrong, 0.0);
     }
     let unit = last_place(case.reference);

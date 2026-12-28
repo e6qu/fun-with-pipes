@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  # Formatting and the generated library reference come back as one patch.
+  # Formatting, the library reference and special values come back as one patch.
   generated:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
@@ -18,7 +18,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: Format sources and regenerate the library reference
+      - name: Format sources, regenerate the library reference and special values
         run: |
           set -euo pipefail
           mkdir -p science-generated
@@ -27,6 +27,10 @@ jobs:
           cargo build --bin fwp
           target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
+          python3 -m venv "$RUNNER_TEMP/mpmath"
+          echo 'mpmath==1.4.1 --hash=sha256:dc4f0ea2304480d4a9a48a94c1020571558ade522b44a6912efac63a586e140f' > "$RUNNER_TEMP/mpmath.txt"
+          "$RUNNER_TEMP/mpmath/bin/pip" install --only-binary :all: --require-hashes -r "$RUNNER_TEMP/mpmath.txt"
+          "$RUNNER_TEMP/mpmath/bin/python" -I scripts/generate-special-references.py tests/fixtures/special_references.txt
           git diff --binary > science-generated/generated.patch
           git diff --stat
       - uses: actions/upload-artifact@v7

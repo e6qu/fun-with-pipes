@@ -8,18 +8,19 @@ number = parse-int | match
     None -> prim.trap "not a number"
 
 evaluate : String -> F64 -> F64 -> F64 -> F64
-evaluate = fn name -> fn a -> fn b -> name | match
-    "ln" -> special.ln
-    "exp" -> special.exp
-    "erf" -> special.erf
-    "erfc" -> special.erfc
-    "ln-gamma" -> special.ln-gamma
-    "digamma" -> special.digamma
-    "ln-beta" -> special.ln-beta a
-    "gamma-p" -> special.gamma-p a
-    "gamma-q" -> special.gamma-q a
-    "beta-inc" -> special.beta-inc a b
-    _ -> prim.trap "unknown function"
+evaluate = fn name -> fn a -> fn b ->
+    name | match
+        "ln" -> special.ln
+        "exp" -> special.exp
+        "erf" -> special.erf
+        "erfc" -> special.erfc
+        "ln-gamma" -> special.ln-gamma
+        "digamma" -> special.digamma
+        "ln-beta" -> special.ln-beta a
+        "gamma-p" -> special.gamma-p a
+        "gamma-q" -> special.gamma-q a
+        "beta-inc" -> special.beta-inc a b
+        _ -> prim.trap "unknown function"
 
 answer : String -> F64
 answer = words | match
@@ -27,4 +28,4 @@ answer = words | match
         evaluate name (number a) (number b) (number x)
     _ -> prim.trap "expected four words"
 
-main = read-lines | each (answer | f64.to-bits | echo)
+main = () | read-lines | each (answer | f64.to-bits | echo)
