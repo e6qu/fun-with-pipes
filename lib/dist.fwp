@@ -116,7 +116,7 @@ _solve = fn rising -> fn target -> fn share -> fn start ->
         (0, 0.0, _infinity, start)
         | loop (fn (count, low, high, x) ->
             let (value, slope) = share x
-            in let below = value < target == rising
+            in let below = (value < target) == rising
             in let low = below | match { True -> x, False -> low }
             in let high = below | match { True -> high, False -> x }
             in let size = (goal - special.ln value) * (value / slope)

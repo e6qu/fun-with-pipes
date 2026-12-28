@@ -27,6 +27,8 @@ jobs:
           cargo build --bin fwp
           target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
+          # Later jobs need a library that compiles and passes its own tests.
+          target/debug/fwp test --std --interp
           python3 -m venv "$RUNNER_TEMP/mpmath"
           echo 'mpmath==1.4.1 --hash=sha256:dc4f0ea2304480d4a9a48a94c1020571558ade522b44a6912efac63a586e140f' > "$RUNNER_TEMP/mpmath.txt"
           "$RUNNER_TEMP/mpmath/bin/pip" install --only-binary :all: --require-hashes -r "$RUNNER_TEMP/mpmath.txt"
@@ -40,6 +42,7 @@ jobs:
           path: science-generated/
 
   checks:
+    needs: generated
     strategy:
       fail-fast: false
       matrix:
