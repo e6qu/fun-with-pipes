@@ -482,7 +482,7 @@ pub fn exec_command(prog: &Program, cmd: &cli::Command, argv: &[String]) -> i32 
                 Some(e) => (true, e),
                 None => (false, last.clone()),
             };
-            let stdin: Box<dyn BufRead> = Box::new(std::io::BufReader::new(std::io::stdin()));
+            let stdin: Box<dyn BufRead> = Box::new(std::io::BufReader::new(crate::sys::Input));
             match open_input(stdin, &elem, prog) {
                 Err(e) => {
                     eprintln!("{}: {}", name, e);

@@ -51,7 +51,7 @@ jobs:
           - part: prng
             tests: --test prng
           - part: special
-            tests: --test special
+            tests: --test special --test standard_input
           - part: golden
             tests: --test golden_check --test golden_run
           - part: library

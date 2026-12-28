@@ -1143,7 +1143,7 @@ static int fwp_in_npend = 0, fwp_in_ppos = 0;
 
 static int fwp_getc(void) {
     if (fwp_in_ppos < fwp_in_npend) return fwp_in_pend[fwp_in_ppos++];
-    return fgetc(stdin);
+    return fwp_stdin_getc();
 }
 
 static int fwp_read_exact(unsigned char *buf, size_t n) {
@@ -1407,7 +1407,7 @@ static int fwp_exec_run(const fwp_exec_spec *s, int argc, char **argv, fwp_exec_
         /* input records from stdin; binary input starts with the magic */
         int binary = 0;
         setvbuf(stdin, 0, _IOFBF, 1 << 20);
-        fwp_in_npend = (int)fread(fwp_in_pend, 1, 4, stdin);
+        fwp_in_npend = (int)fwp_stdin_read(fwp_in_pend, 4);
         fwp_in_ppos = 0;
         if (fwp_in_npend == 4 && memcmp(fwp_in_pend, "FWP1", 4) == 0) {
             binary = 1;

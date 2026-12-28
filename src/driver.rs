@@ -450,7 +450,7 @@ pub const STDIN_NAME: &str = "<stdin>";
 /// Read a program from standard input.
 pub fn read_stdin() -> std::io::Result<String> {
     let mut buf = Vec::new();
-    std::io::stdin().lock().read_to_end(&mut buf)?;
+    crate::sys::Input.read_to_end(&mut buf)?;
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 

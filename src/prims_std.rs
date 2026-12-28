@@ -2,7 +2,7 @@
 //! strings, collections, bytes and console IO).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{BufRead, Read, Write};
+use std::io::Write;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -1006,25 +1006,14 @@ impl<'p> Interp<'p> {
                 }
                 "read-line" => {
                     let _ = self.out.lock().unwrap().flush();
-                    let mut line = Vec::new();
-                    match std::io::stdin().lock().read_until(b'\n', &mut line) {
-                        Ok(0) | Err(_) => none(),
-                        Ok(_) => {
-                            if line.ends_with(b"\n") {
-                                line.pop();
-                                if line.ends_with(b"\r") {
-                                    line.pop();
-                                }
-                            }
-                            some(Value::str(&lossy(&line)))
-                        }
+                    match crate::sys::read_input_line()? {
+                        None => none(),
+                        Some(line) => some(Value::str(&lossy(&line))),
                     }
                 }
                 "read-all" | "read-lines" => {
                     let _ = self.out.lock().unwrap().flush();
-                    let mut bytes = Vec::new();
-                    let _ = std::io::stdin().lock().read_to_end(&mut bytes);
-                    let s = lossy(&bytes);
+                    let s = lossy(&crate::sys::read_input()?);
                     if sym == "read-all" {
                         Value::str(&s)
                     } else {

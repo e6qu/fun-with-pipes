@@ -160,6 +160,7 @@
     "directory_report",
     "arc_execution",
     "console_ownership",
+    "standard_input",
     "float_math",
     "ad_tape_scopes",
     "autodiff_capacity_bounds",
