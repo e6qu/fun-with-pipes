@@ -44,6 +44,7 @@ const IMPORTED: &[(&str, &str)] = &[
     ("prng", "Pseudorandom numbers"),
     ("special", "Special functions"),
     ("dist", "Probability distributions"),
+    ("stats", "Descriptive statistics"),
 ];
 
 fn is_comment(l: &str) -> bool {

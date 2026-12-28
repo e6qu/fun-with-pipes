@@ -22,6 +22,9 @@ mod dist_values;
 #[path = "support/special_values.rs"]
 mod special_values;
 
+#[path = "support/stats_values.rs"]
+mod stats_values;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -277,6 +280,20 @@ fn distributions_agree_with_native_programs() {
         assert_eq!(results.len(), cases.len());
         let found = dist_values::fingerprint(&results);
         assert_eq!(found, dist_values::FINGERPRINT, "{found:016x}");
+    }
+}
+
+#[test]
+fn statistics_agree_with_native_programs() {
+    let Some(w) = fwp_wasm() else { return };
+    let groups = stats_values::groups();
+    let small = groups.iter().filter(|g| g.count <= stats_values::SMALL);
+    let input: String = small.map(|group| format!("{}\n", group.input)).collect();
+    for host in [Host::NodeWasi, Host::Playground(512)] {
+        let output = fixture_output(w, host, "stats_values.fwp", &input);
+        let results: Vec<u64> = output.lines().map(|line| line.parse().unwrap()).collect();
+        let found = stats_values::fingerprint(&results);
+        assert_eq!(found, stats_values::FINGERPRINT, "{found:016x}");
     }
 }
 
