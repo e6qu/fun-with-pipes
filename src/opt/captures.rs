@@ -61,8 +61,7 @@ impl Rewrite {
             Expr::Local(l) if l == self.captures => self.whole(),
             Expr::Local(l) => Expr::Local(l - self.captures),
             Expr::Field(r, j)
-                if self.spread.is_some()
-                    && matches!(*r, Expr::Local(l) if l == self.captures) =>
+                if self.spread.is_some() && matches!(*r, Expr::Local(l) if l == self.captures) =>
             {
                 read(0, self.captures + j)
             }
@@ -137,10 +136,9 @@ fn extend(
 /// Bodies whose locals this pass may renumber.
 fn plain_body(e: &Expr) -> bool {
     match e {
-        Expr::ResourceRegion { .. }
-        | Expr::Dup(..)
-        | Expr::Drop(..)
-        | Expr::BorrowGlobal(..) => false,
+        Expr::ResourceRegion { .. } | Expr::Dup(..) | Expr::Drop(..) | Expr::BorrowGlobal(..) => {
+            false
+        }
         Expr::Local(_) | Expr::Const(_) | Expr::Func(_) => true,
         Expr::Trace(_, b) | Expr::Field(b, _) => plain_body(b),
         Expr::Call(_, a) | Expr::Construct(_, a) | Expr::Record(a) => a.iter().all(plain_body),
