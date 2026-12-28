@@ -1061,6 +1061,12 @@ the rest of it. A loop returns separate fields only when none of them has an
 owner; other results keep their record. Records holding resources or channels
 keep their layout, because their release is observable.
 
+`xs | array.fold step seed` uses the same path when its state is a record of
+numbers, or of such records: `src/fuse.rs` writes it as a loop over the positions
+of `xs`. For example, a running sum with its rounding error needs no allocation per
+element. A state with an owner, a callback with effects and a callback that may not
+end keep the ordinary fold.
+
 ## Measuring integer text without building it
 
 `show | string.length` asks how many characters an integer's decimal display

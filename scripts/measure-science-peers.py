@@ -81,7 +81,7 @@ def build(output, fwp, environment):
         'c': ['gcc', '-O2', '-std=gnu11', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror',
               source / 'science_peer.c', '-lm', '-o', first['c']],
         'rust': ['rustc', '--edition=2021', '-O', '-D', 'warnings', source / 'science_peer.rs', '-o', first['rust']],
-        'swift': ['swiftc', '-O', '-warnings-as-errors', source / 'science_peer.swift', '-o', first['swift']],
+        'swift': ['swiftc', '-O', '-warnings-as-errors', source / 'science_peer.swift', '-lm', '-o', first['swift']],
         'go': ['go', 'build', '-o', first['go'], source / 'science_peer.go'],
     }
     for name, command in commands.items():

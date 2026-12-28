@@ -189,6 +189,10 @@ main `bcce8c2e`, the same applications keep the 2% time and 5% memory limits, ea
 compiler must still print the same C as its identical copy, and changes in C size
 are reported.
 
+PR C also keeps the state of a fold over an array out of the heap, which again
+changes generated code on purpose. It follows the rule of A2, against main after
+PR B; this was added before its measurement.
+
 **Peers.** C, Rust, Swift and Go programs implement the same algorithms and must
 print the same bits. These are the first Go peers. Four workloads:
 

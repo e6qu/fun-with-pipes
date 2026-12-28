@@ -22,6 +22,7 @@ mod dist_values;
 #[path = "support/special_values.rs"]
 mod special_values;
 
+#[allow(dead_code)]
 #[path = "support/stats_values.rs"]
 mod stats_values;
 

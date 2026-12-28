@@ -318,6 +318,22 @@ fn zip_map_element(shapes: &Shapes, ty: &MT) -> bool {
         })
 }
 
+/// A fold's state that a loop keeps in its own fields: a number, or a record
+/// of such states. It owns nothing.
+fn numeric_state(shapes: &Shapes, ty: &MT) -> bool {
+    fn check(shapes: &Shapes, ty: &MT, depth: usize) -> bool {
+        unboxed_numeric(ty)
+            || depth > 0
+                && record_fields(shapes, ty).is_some_and(|fields| {
+                    !fields.is_empty()
+                        && fields
+                            .iter()
+                            .all(|(_, field)| check(shapes, field, depth - 1))
+                })
+    }
+    check(shapes, ty, 3)
+}
+
 fn numeric_literal_list(mut expression: &Expr) -> Option<Vec<Value>> {
     let mut values = Vec::new();
     loop {
@@ -1842,7 +1858,16 @@ impl Fuser<'_> {
                     right: (a[2].clone(), inputs[2].clone()),
                 }
             }
-            e if array && !stages.is_empty() => Producer::Array(e.clone()),
+            // A fold with a record as its state would allocate that record for
+            // every element; as a loop it keeps the fields in variables.
+            e if array
+                && (!stages.is_empty()
+                    || kind == "fold"
+                        && !unboxed_numeric(&cparams[1])
+                        && numeric_state(self.shapes, &cparams[1])) =>
+            {
+                Producer::Array(e.clone())
+            }
             _ if array => return None,
             Expr::Call(id, a)
                 if !stages.is_empty()
@@ -1912,7 +1937,10 @@ impl Fuser<'_> {
             }
             _ => None,
         };
-        if traps.len() > usize::from(kind != "find") {
+        // Only joined stages can reorder two traps. A fold of an existing array
+        // calls its one function in the same order either way.
+        let single = stages.is_empty() && matches!(&producer, Producer::Array(_));
+        if !single && traps.len() > usize::from(kind != "find") {
             return None;
         }
         if matches!(&producer, Producer::Generated(_) | Producer::Zip { .. }) {
@@ -1936,6 +1964,7 @@ impl Fuser<'_> {
             Producer::Zip { right, .. } => right.1.clone(),
             Producer::List(e) | Producer::Array(e) => match self.ty_in(&self.locals, e) {
                 Some(t) => t,
+                None if single => cparams[2].clone(),
                 None => {
                     let (id, caps) = fns.last()?;
                     let (ps, _) = funcs[*id].ty.params(caps.len() + 1);
@@ -1970,7 +1999,10 @@ impl Fuser<'_> {
                     return None;
                 }
             }
-            if kind == "fold" && (!unboxed_numeric(&cparams[1]) || !unboxed_numeric(&result_ty)) {
+            if kind == "fold"
+                && (!numeric_state(self.shapes, &cparams[1])
+                    || !numeric_state(self.shapes, &result_ty))
+            {
                 return None;
             }
         }

@@ -4,7 +4,7 @@
 
 /// FNV-1a over the little-endian encodings of the results for all data of at
 /// most `SMALL` values.
-pub const FINGERPRINT: u64 = 0;
+pub const FINGERPRINT: u64 = 0x5ffc0449a05fb54c;
 
 /// The interpreter takes too long for more values.
 pub const SMALL: usize = 10_000;

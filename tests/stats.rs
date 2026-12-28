@@ -175,15 +175,15 @@ fn statistics_allocate_nothing_for_each_value() {
     let directory = fwp::cgen::TempDir::new("stats-storage").unwrap();
     let mut failures = Vec::new();
     let mut report = String::new();
-    // Bytes requested per value: only the array itself, which `quantile` may
-    // copy to sort it.
+    // Bytes requested per value: only the array itself. `quantile` also sorts
+    // it, and `array.sort` needs two more words for each value.
     for (name, call, ceiling) in [
         ("sum", "stats.sum", 8),
         ("sd", "stats.sd", 8),
         ("kurtosis", "stats.kurtosis", 8),
         ("summary", "stats.summary | option.map (fn { sd } -> sd)", 8),
         ("correlation", "(fn xs -> stats.correlation xs xs)", 8),
-        ("quantile", "stats.quantile 0.9", 16),
+        ("quantile", "stats.quantile 0.9", 24),
     ] {
         let source = directory.join(format!("{name}.fwp"));
         let text =
