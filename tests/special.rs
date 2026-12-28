@@ -1,7 +1,7 @@
 //! Accuracy of the `special` library module on frozen inputs, and identical
 //! results from the interpreter and both native optimization levels. Limits
 //! come from docs/measurements/science-foundations.md; a missed limit is
-//! repaired or recorded, never relaxed. `scripts/generate-special-references.py`
+//! repaired or recorded, never relaxed. `scripts/generate-science-references.py`
 //! writes the references.
 use std::collections::BTreeMap;
 use std::io::Write;

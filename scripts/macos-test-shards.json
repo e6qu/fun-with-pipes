@@ -21,6 +21,7 @@
     "golden_check",
     "prng",
     "special",
+    "dist",
     "services",
     "hash_ownership",
     "integer_output",
