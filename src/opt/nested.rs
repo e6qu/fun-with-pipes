@@ -166,6 +166,41 @@ pub(super) fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
     }
 }
 
+/// Whether `f` holds for `e` or any expression inside it. Passes ask this
+/// before copying a body, since most functions have nothing for them to change.
+pub(super) fn any(e: &Expr, f: &dyn Fn(&Expr) -> bool) -> bool {
+    let all = |xs: &[Expr]| xs.iter().any(|x| any(x, f));
+    f(e) || match e {
+        Expr::Local(_) | Expr::Const(_) | Expr::Func(_) => false,
+        Expr::Trace(_, b)
+        | Expr::Dup(_, b)
+        | Expr::Drop(_, b)
+        | Expr::BorrowGlobal(_, _, b)
+        | Expr::ResourceRegion { body: b, .. }
+        | Expr::Field(b, _) => any(b, f),
+        Expr::Call(_, a) | Expr::Construct(_, a) | Expr::Record(a) => all(a),
+        Expr::Apply(g, a) => any(g, f) || all(a),
+        Expr::SetFields(r, s) => any(r, f) || s.iter().any(|(_, x)| any(x, f)),
+        Expr::Let(_, v, b) => any(v, f) || any(b, f),
+        Expr::Match(s, arms) => any(s, f) || arms.iter().any(|(_, b)| any(b, f)),
+    }
+}
+
+/// Whether a result of `e` shows a record inside a record, or is a loop's.
+/// Only such a value can be split; this needs no type lookup.
+fn shows_nested(prog: &Program, e: &Expr) -> bool {
+    match e {
+        Expr::Let(_, _, b) | Expr::Trace(_, b) => shows_nested(prog, b),
+        Expr::Match(_, arms) => arms.iter().any(|(_, b)| shows_nested(prog, b)),
+        Expr::Record(xs) => xs.iter().any(|x| matches!(x, Expr::Record(_))),
+        Expr::Call(id, args) => {
+            matches!(args.as_slice(), [Expr::Func(_), _])
+                && matches!(&prog.funcs[*id].body, Body::Prim(s) if s == "loop")
+        }
+        _ => false,
+    }
+}
+
 fn is_local(e: &Expr, l: Local) -> bool {
     matches!(e, Expr::Local(x) if *x == l)
 }
@@ -484,6 +519,12 @@ fn round(prog: &mut Program, first: usize) {
     let program: &Program = prog;
     for (id, f) in program.funcs.iter().enumerate().skip(first) {
         let Body::Expr(body) = &f.body else { continue };
+        let step = f.arity == 1
+            && matches!(&f.ty, MT::Fun(_, r) if matches!(&**r, MT::Con(name, _) if name == "std::Step"));
+        let binds = |e: &Expr| matches!(e, Expr::Let(_, v, _) if shows_nested(program, v));
+        if first == 0 && !step && !any(body, &binds) {
+            continue;
+        }
         let nested = |t: &MT| {
             record_fields(&program.shapes, t).is_some_and(|fs| {
                 fs.iter()
@@ -499,9 +540,7 @@ fn round(prog: &mut Program, first: usize) {
             locals: f.locals.clone(),
             changed: first > 0,
         };
-        let step = f.arity == 1
-            && record_fields(&program.shapes, &f.locals[0]).is_some()
-            && matches!(f.ty.params(1).1, MT::Con(name, _) if name == "std::Step");
+        let step = step && record_fields(&program.shapes, &f.locals[0]).is_some();
         let body = split.expr(body.clone());
         if split.changed || step {
             found.push((id, body, split.locals, split.changed, step));

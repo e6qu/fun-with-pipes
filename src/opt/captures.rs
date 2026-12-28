@@ -5,7 +5,7 @@
 //! loop with its state in locals. So `(limit, state...)` becomes the state,
 //! each `Again` passes `limit` on unchanged, and `Stop` is the same.
 
-use super::nested::{map, observable, readable, results};
+use super::nested::{any, map, observable, readable, results};
 use super::{size, MAX_BODY};
 use crate::ir::*;
 use std::collections::HashMap;
@@ -315,7 +315,12 @@ pub fn close(prog: &mut Program) {
     let mut done = Vec::new();
     for (id, f) in program.funcs.iter().enumerate() {
         let Body::Expr(body) = &f.body else { continue };
-        if size(body) > MAX_BODY {
+        let captured = |e: &Expr| {
+            matches!(e, Expr::Call(prim, args)
+                if matches!(args.as_slice(), [Expr::Apply(..), _])
+                    && matches!(&program.funcs[*prim].body, Body::Prim(s) if s == "loop"))
+        };
+        if !any(body, &captured) || size(body) > MAX_BODY {
             continue;
         }
         let mut locals = f.locals.clone();
