@@ -206,6 +206,7 @@ reported rather than forbidden. Also report the time to import each module.
   | `10e3609b` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52592648241)) | no change to LU; other processors | 2.08, **0.76**, **0.68** | 1.22, **0.60**, **0.50** |
   | `9f358c3a` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52595783444)) | one loop that finds the next pivot while it eliminates | 1.54, **0.67**, **0.55** | **1.04**, **0.52**, **0.42** |
   | `e5102c4c` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52598409365)) | no change to LU's algorithm; other processors | 1.91, **0.71**, **0.65** | 1.30, **0.50**, **0.48** |
+  | `32fa07e6` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52600725982)) | no change to LU | 1.90, **0.71**, **0.65** | 1.26, **0.66**, **0.57** |
 
   `5845d2cb` was meant to read the owner count once for each loop, but the compiler
   rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
@@ -231,7 +232,8 @@ reported rather than forbidden. Also report the time to import each module.
   Unchanged code at `c000fa45` gave 1.56 there on a Xeon 6975P-C, so the ratio at
   that size depends on the processor. At `9f358c3a`: 1.17, **0.90** and **0.92** on
   ARM64, and 1.56, **0.98** and **1.01** on AMD64. At `e5102c4c`: **1.06**, **0.92**
-  and **0.94**, and 1.56, **0.96** and **0.99**.
+  and **0.94**, and 1.56, **0.96** and **0.99**. At `32fa07e6`, on an EPYC 7763:
+  **1.06**, **0.92** and **0.95**, and 1.105, **1.08** and **1.03**.
 - **Accuracy, F64 and F32: within every limit** at `d292383b`
   ([run 52549130251](https://github.com/e6qu/fun-with-pipes/actions/runs/52549130251),
   Linux ARM64 and AMD64): 330 cases at O1 and O2, and the 278 of up to 33 rows in
@@ -243,8 +245,15 @@ reported rather than forbidden. Also report the time to import each module.
   and the 441 of up to 33 rows in the interpreter. The largest F128 value is 0.161
   of its limit, and all 939 damaged results were noticed. This run also has the
   matrix of ones and the scaled reflections described below.
-- **Derivatives: written, not run yet.** `scripts/check-linear-derivatives.py`
-  compares LU, solve, determinant, inverse, Cholesky, QR and least squares with exact
+- **Derivatives: within the limit** at `32fa07e6`
+  ([run 52600755496](https://github.com/e6qu/fun-with-pipes/actions/runs/52600755496),
+  Linux ARM64 and AMD64), after a repair of the checker that has not run there yet.
+  Of 88 cases at O1 and O2, and 56 of up to 13 rows in the interpreter, the largest
+  difference is 4.5e−15, with a limit of 1e−12. The checker itself failed on one
+  case: the derivative of a 1 by 1 orthogonal factor is zero, which the library
+  gave, but 100 digits left a tiny remainder that the checker divided by. It now
+  uses the error itself where the exact derivative is zero.
+  `scripts/check-linear-derivatives.py` compares LU, solve, determinant, inverse, Cholesky, QR and least squares with exact
   derivatives, for a random direction and conditions up to 47. The contract does not
   say what its relative difference is taken over: the check uses the norm of the
   error of a whole result over the norm of the exact one.
@@ -278,7 +287,9 @@ reported rather than forbidden. Also report the time to import each module.
   bytes, and 682,464 with the orthogonal factor: the first state of that loop was
   still built as a record. Without it, at `e5102c4c`
   ([run 52598409365](https://github.com/e6qu/fun-with-pipes/actions/runs/52598409365)): 2.69,
-  **0.85** and **0.67**, and 2.85, 1.78 and 1.14. A first
+  **0.85** and **0.67**, and 2.85, 1.78 and 1.14. Working on a contiguous copy of each
+  column, at `32fa07e6` ([run 52600725982](https://github.com/e6qu/fun-with-pipes/actions/runs/52600725982)):
+  2.77, **0.86** and **0.66**, and 2.49, 1.77 and **1.05**. A first
   comparison at `c000fa45` was void: the programs factored different matrices, which
   their check values showed.
 - **LU at size 8, by instruction** (same run, AMD64): retaining and releasing the

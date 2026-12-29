@@ -3,17 +3,17 @@
 Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: bring size 8, and QR at 64 and 256 on AMD64, within 1.10 times C** under the
+**Next: bring size 8, and QR at 64 on AMD64, within 1.10 times C** under the
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
 has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 
-| Part | State at `e5102c4c` |
+| Part | State at `32fa07e6` |
 |---|---|
-| LU time (run 52598409365) | within the limit at 64 and 256; size 8 takes 1.91 times C on ARM64 and 1.30 on AMD64 |
-| Cholesky time (same run) | within the limit, except size 8 on AMD64: 1.56 |
-| QR time (same run) | within the limit at 64 and 256 on ARM64 only (AMD64: 1.78, 1.14); size 8 takes 2.7–2.9 times C |
-| Tests, accuracy and storage (run 52598438022) | all 24 jobs pass; every measured quantity is within its limit |
-| Not tested yet | QR that works on a copy of each column; accuracy of derivatives |
+| LU time (run 52600725982) | within the limit at 64 and 256; size 8 takes 1.90 times C on ARM64 and 1.26 on AMD64 |
+| Cholesky time (same run) | within the limit, except size 8 on AMD64: 1.105 here, 1.56 on another processor |
+| QR time (same run) | within the limit at 256, and at 64 on ARM64 (AMD64: 1.77); size 8 takes 2.5–2.8 times C |
+| Tests, accuracy and storage (run 52600755496) | 22 of 24 jobs pass; the derivative checker failed on an exact zero in the other two and is repaired; every library result is within its limit |
+| Not tested yet | the repaired derivative checker; identity and triangle without integer divisions; time of `determinant` and `inverse` |
 
 Then: size 100 in the interpreter, and deletion of the old copies once the
 limits hold.

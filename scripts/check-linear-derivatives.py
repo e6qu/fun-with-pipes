@@ -6,8 +6,9 @@
 
 COMMAND runs tests/fixtures/linear_derivatives.fwp. The exact derivatives come
 from formulas in 100-digit arithmetic. The relative difference is that of a whole
-result: the norm of the error over the norm of the exact derivative. Every result
-is also damaged on purpose, and the check of the damaged result must fail. The
+result: the norm of the error over the norm of the exact derivative, or the norm of
+the error itself where the exact derivative is zero. Every result is also damaged
+on purpose, and the check of the damaged result must fail. The
 self-test compares the formulas with differences over a step of 1e-30.
 """
 import argparse
@@ -170,10 +171,14 @@ def signed(exact, q_slope, r_slope, q, r):
     exact[1] = [[s * x for x in row] for s, row in zip(signs, r_slope)]
 
 
-def difference(found, exact):
+def scale(exact):
+    """The norm, or 1 for a zero that 100 digits leave as a tiny remainder."""
     size = norm(exact)
-    error = norm(plus(found, exact, -ONE))
-    return error / size if size else error
+    return size if size > Decimal("1e-80") else ONE
+
+
+def difference(found, exact):
+    return norm(plus(found, exact, -ONE)) / scale(exact)
 
 
 NAMES = {"lu": ("solution", "determinant", "inverse"), "cholesky": ("triangle",), "qr": ("q", "r", "nearest solution")}
@@ -214,11 +219,10 @@ def run(answer, largest):
             if share > LIMIT:
                 problems.append(f"{label}: {name} differs by {float(share):.3g}, limit {float(LIMIT):.3g}")
             i, j = max(((i, j) for i in range(len(f)) for j in range(len(f[0]))), key=lambda at: abs(f[at[0]][at[1]]))
-            if norm(e):
-                controls += 1
-                f[i][j] += norm(e) * 3 * LIMIT
-                if difference(f, e) <= LIMIT:
-                    problems.append(f"{label}: damage to {name} was not noticed")
+            controls += 1
+            f[i][j] += scale(e) * 3 * LIMIT
+            if difference(f, e) <= LIMIT:
+                problems.append(f"{label}: damage to {name} was not noticed")
     report = [f"{len(every)} cases, {controls} damaged results, condition at most {float(condition):.1f}"]
     for (routine, name), (share, label) in sorted(worst.items()):
         report.append(f"{routine} {name}: at most {float(share):.3g}, limit {float(LIMIT):.0e} ({label})")

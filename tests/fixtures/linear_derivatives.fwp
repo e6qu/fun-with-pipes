@@ -32,11 +32,7 @@ moving = fn xs ->
     in array.generate half (fn i -> dual (at i xs) (at (i + half) xs))
 
 part : Array[Dual[F64]] -> String
-part =
-    array.to-list
-    | map (.eps | f64.to-bits | show)
-    | append [";"]
-    | join " "
+part = array.to-list | map (.eps | f64.to-bits | show) | append [";"] | join " "
 
 found : Option[a] -> a
 found = match
@@ -47,8 +43,7 @@ slopes : String -> I64 -> I64 -> Array[Dual[F64]] -> String
 slopes = fn routine -> fn rows -> fn cols -> fn xs ->
     let count = rows * cols
     in let a = xs | array.slice 0 count
-    in let b =
-        xs | array.slice count (array.length xs - count) | vector.wrap
+    in let b = xs | array.slice count (array.length xs - count) | vector.wrap
     in routine | match
         "lu" ->
             let factors = a | matrix.square rows | linear.lu | found

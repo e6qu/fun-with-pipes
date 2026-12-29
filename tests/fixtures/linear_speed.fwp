@@ -2,9 +2,11 @@
 #
 #     linear_speed ROUTINE SIZE REPEATS ROUNDS
 #
-# with `lu` (factor and solve) or `cholesky` as the routine. It prints one line for each round: the nanoseconds of the C routine, those of the
-# library, and those of the C routine again. Each repeat changes the matrix, and
-# all three must give the same bits.
+# with `lu` (factor and solve), `determinant`, `inverse` or `cholesky` as the
+# routine. It prints one line for each round: the nanoseconds of the C routine,
+# those of the library, and those of the C routine again. Each repeat changes the
+# matrix, and all three must give the same bits. Only the C routine for `inverse`
+# rounds differently, because it eliminates in another order.
 import linear
 import prng
 
@@ -28,6 +30,28 @@ with-library = fn n -> fn a -> fn b ->
     | matrix.square n
     | linear.lu
     | option.map (fn factors -> b | vector.wrap | linear.solve factors | .data)
+    | total
+
+determinant-with-c : I64 -> Array[F64] -> Array[F64] -> F64
+determinant-with-c = fn n -> fn a -> fn _ -> a | linalg.det n
+
+determinant-with-library : I64 -> Array[F64] -> Array[F64] -> F64
+determinant-with-library = fn n -> fn a -> fn _ ->
+    a
+    | matrix.square n
+    | linear.lu
+    | option.map linear.determinant
+    | option.unwrap-or 0.0
+
+inverse-with-c : I64 -> Array[F64] -> Array[F64] -> F64
+inverse-with-c = fn n -> fn a -> fn _ -> a | linalg.inverse n | total
+
+inverse-with-library : I64 -> Array[F64] -> Array[F64] -> F64
+inverse-with-library = fn n -> fn a -> fn _ ->
+    a
+    | matrix.square n
+    | linear.lu
+    | option.map (linear.inverse | .data)
     | total
 
 cholesky-with-c : I64 -> Array[F64] -> Array[F64] -> F64
@@ -62,27 +86,41 @@ number = parse-int | match
     Some n -> n
     None -> prim.trap "not a number"
 
-compare : (() -> U64) -> (() -> U64) -> () ! {IO}
-compare = fn with-c -> fn with-library ->
+# `same` tells whether the C routine and the library must give the same bits.
+compare : Bool -> (() -> U64) -> (() -> U64) -> () ! {IO}
+compare = fn same -> fn with-c -> fn with-library ->
     let (first-check, first-time) = timed with-c
     in let (check, time) = timed with-library
     in let (last-check, last-time) = timed with-c
-    in check == first-check | and (check == last-check) | match
+    in not same | or (check == first-check) | and (first-check == last-check) | match
         False -> prim.trap "the results differ"
         True -> [show first-time, show time, show last-time] | join " " | print
 
 round : String -> I64 -> I64 -> Array[F64] -> Array[F64] -> () ! {IO}
 round = fn routine -> fn n -> fn repeats -> fn a -> fn b ->
-    routine == "lu" | match
-        True ->
+    routine | match
+        "lu" ->
             compare
+                True
                 (fn _ -> work (with-c n) 1 repeats a b)
                 (fn _ -> work (with-library n) 1 repeats a b)
-        # The first element of m mᵀ is at most n, so this stays positive definite.
-        False ->
+        "determinant" ->
             compare
+                True
+                (fn _ -> work (determinant-with-c n) 1 repeats a b)
+                (fn _ -> work (determinant-with-library n) 1 repeats a b)
+        "inverse" ->
+            compare
+                False
+                (fn _ -> work (inverse-with-c n) 1 repeats a b)
+                (fn _ -> work (inverse-with-library n) 1 repeats a b)
+        # The first element of m mᵀ is at most n, so this stays positive definite.
+        "cholesky" ->
+            compare
+                True
                 (fn _ -> work (cholesky-with-c n) n repeats a b)
                 (fn _ -> work (cholesky-with-library n) n repeats a b)
+        _ -> prim.trap "unknown routine"
 
 main = () | args | match
     Cons routine (Cons size (Cons repeats (Cons rounds Nil))) ->
@@ -90,9 +128,9 @@ main = () | args | match
         in let repeats = number repeats
         in let (random, state) = 20261229 | prng.seed | prng.f64s (n * n)
         in let (b, _) = prng.f64s n state
-        in let a = routine == "lu" | match
-            True -> random
-            False ->
+        in let a = routine == "cholesky" | match
+            False -> random
+            True ->
                 let m = matrix.square n random
                 in m | matmul (transpose m) | .data
         in range 0 (number rounds) | each (fn _ -> round routine n repeats a b)

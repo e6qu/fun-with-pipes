@@ -28,10 +28,12 @@ jobs:
           lscpu > linear-speed/host.txt
           run() { linear-speed/program "$1" "$2" "$3" 15 | tee "linear-speed/$1-$2.txt"; }
           run lu 8 200000; run lu 64 1500; run lu 256 25
+          run determinant 8 200000; run determinant 64 1500; run determinant 256 25
+          run inverse 8 100000; run inverse 64 500; run inverse 256 8
           run cholesky 8 300000; run cholesky 64 3000; run cholesky 256 50
           python3 - <<'PY'
           from statistics import median
-          for routine in ('lu', 'cholesky'):
+          for routine in ('lu', 'determinant', 'inverse', 'cholesky'):
               for n in (8, 64, 256):
                   rows = [list(map(int, line.split())) for line in open(f'linear-speed/{routine}-{n}.txt')]
                   print(routine, n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
@@ -77,8 +79,9 @@ jobs:
             echo "== line $line"
             awk -F: -v a="$line" '$2 >= a && $2 <= a + 8' linear-speed/vector.txt | sort -u | head -40
           done
-      # Where the instructions of a small system go; this has no limit.
-      - name: Profile size 8
+      # Where the instructions of a small system go, and those of a larger QR; this
+      # has no limit.
+      - name: Profile
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
@@ -90,9 +93,10 @@ jobs:
             callgrind_annotate linear-speed/$name.callgrind > linear-speed/$name-profile.txt
             head -60 linear-speed/$name-profile.txt
           }
-          # The three routines are independent.
+          # The profiles are independent.
           for routine in lu cholesky; do profile $routine linear-speed/program $routine 8 2000 1 & jobs+=($!); done
           profile qr linear-speed/qr 8 2000 & jobs+=($!)
+          profile qr-64 linear-speed/qr 64 30 & jobs+=($!)
           for job in "${jobs[@]}"; do wait "$job"; done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

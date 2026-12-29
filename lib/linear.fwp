@@ -224,12 +224,12 @@ _less-row = fn size -> fn factor -> fn r -> fn i ->
 # the columns `b` of the identity; whole rows are eliminated at a time.
 inverse : Lu[t, n] -> Matrix[t, n, n] where Pivot[t]
 inverse = fn { size, data, order } ->
-    array.generate
-        (size * size)
-        (fn at ->
-            _at (at / size) order == at % size | match
-                True -> one
-                False -> zero)
+    # The identity with its rows in the order of the pivots.
+    (0, array.make (size * size) zero)
+    | loop (fn (i, x) ->
+        i < size | match
+            False -> Stop x
+            True -> Again (i + 1, _put (i * size + _at i order) one x))
     | (fn x ->
         (0, 0, x)
         | loop (fn (i, r, x) ->
@@ -496,21 +496,21 @@ qr = fn { rows, cols, data } ->
 orthogonal : Qr[t, m, n] -> Matrix[t, m, _k] where Pivot[t]
 orthogonal = fn { rows, cols, data, scales } ->
     let steps = array.length scales
-    in let start =
-        array.generate
-            ((rows + 1) * steps)
-            (fn i ->
-                i / steps == i % steps | match
-                    True -> one
-                    False -> zero)
     in
-        (steps - 1, start, array.make rows zero)
+        # Each step first sets its own element of the identity to one: the steps
+        # before it do not read that column. The last row holds intermediate sums.
+        (
+            steps - 1,
+            array.make ((rows + 1) * steps) zero,
+            array.make rows zero,
+        )
         | loop (fn (k, q, v) ->
             k < 0 | match
                 True -> Stop q
                 False ->
                     let v = _column rows cols k (k + 1) data v
                     in let scale = _at k scales
+                    in let q = _put (k * steps + k) one q
                     in Again (k - 1, _reflect rows steps k k v scale q, v))
         | array.slice 0 (rows * steps)
         | (fn data -> Matrix { rows, cols = steps, data })
@@ -522,13 +522,21 @@ triangular = fn { cols, data, scales } ->
     in Matrix {
         rows,
         cols,
+        # Clear the start of each row after the first.
         data =
-            array.generate
-                (rows * cols)
-                (fn i ->
-                    i % cols < i / cols | match
-                        True -> zero
-                        False -> _at i data),
+            (1, array.slice 0 (rows * cols) data)
+            | loop (fn (i, r) ->
+                i < rows | match
+                    False -> Stop r
+                    True -> Again (
+                        i + 1,
+                        r
+                        | array.update-from
+                            (fn _ -> fn _ -> zero)
+                            (i * cols)
+                            (i * cols)
+                            i,
+                    )),
     }
 
 # Both factors, `(q, r)`, with sizes that agree: `q | matmul r` is the matrix.
