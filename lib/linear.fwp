@@ -1,0 +1,180 @@
+# Matrix factorizations and solving equations: `import linear`.
+#
+#     import linear
+#     main =
+#         let a = matrix [[4.0, 1.0], [1.0, 3.0]]
+#         in linear.lu a | match
+#             None -> "singular" | print
+#             Some factors -> vector [1.0, 2.0] | linear.solve factors | echo
+#
+# | Function | Result |
+# |---|---|
+# | `a \| linear.lu` | the factors of a square matrix; `None` when a pivot is zero |
+# | `b \| linear.solve factors` | the vector `x` with `a x = b` |
+# | `factors \| linear.determinant` | the determinant of `a` |
+#
+# Factoring takes most of the work, so one `linear.lu` serves any number of
+# right sides. The functions accept F32, F64, F128 and `Dual` elements, and
+# give the same bits on every platform.
+# [Accuracy limits](measurements/linear-algebra.md) are tested.
+
+# Numbers that elimination can choose pivots from.
+trait Pivot[T] : Field[T], Neg[T], Dup[T] =
+    # `x | exceeds y` tells whether the size of `x` is above that of `y`.
+    exceeds : T -> T -> Bool
+    vanishes : T -> Bool
+
+impl Pivot[F32] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    vanishes = fn x -> x == 0.0f32
+
+impl Pivot[F64] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    vanishes = fn x -> x == 0.0
+
+impl Pivot[F128] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    vanishes = fn x -> x == 0.0f128
+
+# The derivative does not take part in choosing a pivot.
+impl Pivot[Dual[t]] where Pivot[t] =
+    exceeds = fn y -> fn x -> x | .re | exceeds (y | .re)
+    vanishes = .re | vanishes
+
+_at : I64 -> Array[a] -> a
+_at = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "linear: an index is out of range"
+
+_put : I64 -> a -> Array[a] -> Array[a]
+_put = fn i -> fn x ->
+    array.set i x | match
+        Some items -> items
+        None -> prim.trap "linear: an index is out of range"
+
+# The elements of a square matrix, after checking that none is missing.
+_square : Matrix[t, n, n] -> (I64, Array[t])
+_square = fn { rows, cols, data } ->
+    rows == cols | and (array.length data == rows * cols) | match
+        True -> (rows, data)
+        False -> prim.trap "linear: the data does not fill a square matrix"
+
+# ------------------------------------------------------------------- LU
+
+# The factors of a square matrix. `data` holds U on and above the diagonal and
+# the multipliers of L below it. Row `i` of the factors was row `order[i]` of
+# the matrix; `odd` tells whether that took an odd number of exchanges.
+Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
+
+# The row at or below `k` with the largest element in column `k`.
+_pivot-row : I64 -> I64 -> Array[t] -> I64 where Pivot[t]
+_pivot-row = fn n -> fn k -> fn data ->
+    (k + 1, k)
+    | loop (fn (i, best) ->
+        i < n | match
+            False -> Stop best
+            True ->
+                let larger = _at (i * n + k) data | exceeds (_at (best * n + k) data)
+                in Again (i + 1, larger | match { True -> i, False -> best }))
+
+_exchange : I64 -> I64 -> Array[a] -> Array[a] where Dup[a]
+_exchange = fn i -> fn j -> fn items ->
+    let x = _at i items in let y = _at j items in items | _put i y | _put j x
+
+_exchange-rows : I64 -> I64 -> I64 -> Array[a] -> Array[a] where Dup[a]
+_exchange-rows = fn n -> fn i -> fn k -> fn data ->
+    (0, data)
+    | loop (fn (j, data) ->
+        j < n | match
+            False -> Stop data
+            True -> Again (j + 1, data | _exchange (i * n + j) (k * n + j)))
+
+# Subtract a multiple of row `k` from row `i`, right of column `k`, and keep
+# the multiplier in column `k`.
+_eliminate-row : I64 -> I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
+_eliminate-row = fn n -> fn k -> fn i -> fn data ->
+    let factor = _at (i * n + k) data / _at (k * n + k) data
+    in
+        (k + 1, _put (i * n + k) factor data)
+        | loop (fn (j, data) ->
+            j < n | match
+                False -> Stop data
+                True ->
+                    let x = _at (i * n + j) data - factor * _at (k * n + j) data
+                    in Again (j + 1, _put (i * n + j) x data))
+
+_eliminate : I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
+_eliminate = fn n -> fn k -> fn data ->
+    (k + 1, data)
+    | loop (fn (i, data) ->
+        i < n | match
+            False -> Stop data
+            True -> Again (i + 1, _eliminate-row n k i data))
+
+# Gaussian elimination with partial pivoting. `None` when a pivot is zero,
+# which means that the matrix is singular.
+lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
+lu = fn a ->
+    let (n, data) = _square a
+    in
+        (0, data, array.generate n id, False)
+        | loop (fn (k, data, order, odd) ->
+            k < n | match
+                False -> Stop (Some (Lu { size = n, data, order, odd }))
+                True ->
+                    let p = _pivot-row n k data
+                    in _at (p * n + k) data | vanishes | match
+                        True -> Stop None
+                        False ->
+                            p == k | match
+                                True -> Again (k + 1, _eliminate n k data, order, odd)
+                                False -> Again (
+                                    k + 1,
+                                    data | _exchange-rows n k p | _eliminate n k,
+                                    _exchange k p order,
+                                    not odd,
+                                ))
+
+# `start` less the products of row `i` of the factors and `x`, over the
+# columns from `from` to before `to`.
+_reduce : I64 -> Array[t] -> I64 -> I64 -> I64 -> Array[t] -> t -> t where Pivot[t]
+_reduce = fn n -> fn data -> fn i -> fn from -> fn to -> fn x -> fn start ->
+    (from, start)
+    | loop (fn (j, sum) ->
+        j < to | match
+            False -> Stop sum
+            True -> Again (j + 1, sum - _at (i * n + j) data * _at j x))
+
+# `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
+solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
+solve = fn { size, data, order } -> fn b ->
+    let b = b | .data
+    in array.length b == size | match
+        False -> prim.trap "linear.solve: the vector has another size"
+        True ->
+            (0, array.generate size (fn i -> _at (_at i order) b))
+            | loop (fn (i, x) ->
+                i < size | match
+                    False -> Stop x
+                    True ->
+                        let value = _reduce size data i 0 i x (_at i x)
+                        in Again (i + 1, _put i value x))
+            | (fn x -> (size - 1, x))
+            | loop (fn (i, x) ->
+                i < 0 | match
+                    True -> Stop x
+                    False ->
+                        let rest = _reduce size data i (i + 1) size x (_at i x)
+                        in Again (i - 1, _put i (rest / _at (i * size + i) data) x))
+            | vector.wrap
+
+# The determinant of the matrix that was factored. A matrix without factors
+# has determinant zero.
+determinant : Lu[t, n] -> t where Pivot[t]
+determinant = fn { size, data, odd } ->
+    (0, odd | match { True -> neg one, False -> one })
+    | loop (fn (i, product) ->
+        i < size | match
+            False -> Stop product
+            True -> Again (i + 1, product * _at (i * size + i) data))

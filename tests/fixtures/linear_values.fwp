@@ -1,0 +1,72 @@
+# Solutions and determinants from `linear` for fixed pseudorandom matrices, as
+# bits. The F64 ones must equal those of the routines `linear` is to replace.
+import linear
+import prng
+
+bits : Array[F64] -> String
+bits = array.to-list | map (f64.to-bits | show) | join " "
+
+same : String -> String -> String
+same = fn old -> fn new ->
+    old == new | match
+        True -> new
+        False -> ["different:", old, "and", new] | join " "
+
+numbers : I64 -> I64 -> (Array[F64], Array[F64])
+numbers = fn seed -> fn n ->
+    let (a, state) = seed | int.convert | option.unwrap-or 0 | prng.seed | prng.f64s (n * n)
+    in (a, prng.f64s n state | .0)
+
+solutions : I64 -> I64 -> String
+solutions = fn seed -> fn n ->
+    let (a, b) = numbers seed n
+    in let old = b | linalg.lu-solve n a | option.map bits | option.unwrap-or "none"
+    in let factors = a | matrix.square n | linear.lu
+    in let new = factors
+        | option.map (fn f -> b | vector.wrap | linear.solve f | .data | bits)
+        | option.unwrap-or "none"
+    in let determinant = factors | option.map linear.determinant | option.unwrap-or 0.0
+    in
+        [
+            same old new,
+            same (a | linalg.det n | f64.to-bits | show) (determinant | f64.to-bits | show),
+        ]
+        | join " "
+
+# The derivative of the first unknown with respect to the first element.
+slope : I64 -> F64
+slope = fn n ->
+    let (a, b) = numbers 10 n
+    in a
+        | array.map dual.const
+        | array.set 0 (a | array.get 0 | option.unwrap-or 0.0 | dual.var)
+        | option.unwrap-or (array.make 0 (dual.const 0.0))
+        | matrix.square n
+        | linear.lu
+        | option.map (fn f ->
+            b
+            | array.map dual.const
+            | vector.wrap
+            | linear.solve f
+            | .data
+            | array.get 0
+            | option.map .eps
+            | option.unwrap-or 0.0)
+        | option.unwrap-or 0.0
+
+main = [
+    [1, 2, 3, 8, 33]
+    | each (fn n -> [20261229, 10] | each (fn seed -> solutions seed n | print)),
+    slope 8 | f64.to-bits | show | print,
+    [[1.0, 2.0], [2.0, 4.0]] | matrix | linear.lu | option.is-some | show | print,
+    [[2.0f32, 1.0f32], [1.0f32, 3.0f32]]
+    | matrix
+    | linear.lu
+    | option.map linear.determinant
+    | echo,
+    [[2.0f128, 1.0f128], [1.0f128, 3.0f128]]
+    | matrix
+    | linear.lu
+    | option.map linear.determinant
+    | echo,
+] | ignore

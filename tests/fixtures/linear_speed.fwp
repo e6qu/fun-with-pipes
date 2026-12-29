@@ -1,0 +1,71 @@
+# `linear.lu` and `linear.solve` against the C routine they are to replace:
+#
+#     linear_speed SIZE REPEATS ROUNDS
+#
+# prints one line for each round: the nanoseconds of the C routine, those of the
+# library, and those of the C routine again. Each repeat changes the matrix, and
+# all three must give the same bits.
+import linear
+import prng
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+at : I64 -> Array[F64] -> F64
+at = fn i -> array.get i | option.unwrap-or 0.0
+
+total : Option[Array[F64]] -> F64
+total = match
+    None -> prim.trap "singular"
+    Some x -> x | array.fold add 0.0
+
+with-c : I64 -> Array[F64] -> Array[F64] -> F64
+with-c = fn n -> fn a -> fn b -> b | linalg.lu-solve n a | total
+
+with-library : I64 -> Array[F64] -> Array[F64] -> F64
+with-library = fn n -> fn a -> fn b ->
+    a | matrix.square n | linear.lu | option.map (fn factors ->
+        b | vector.wrap | linear.solve factors | .data)
+    | total
+
+work : (Array[F64] -> Array[F64] -> F64) -> I64 -> Array[F64] -> Array[F64] -> U64
+work = fn solve -> fn repeats -> fn a -> fn b ->
+    (0, a, 0)
+    | loop (fn (i, a, check) ->
+        i < repeats | match
+            False -> Stop check
+            True ->
+                let a = array.set 0 (int.to-float (i % 7 + 1)) a | match
+                    Some a -> a
+                    None -> prim.trap "index out of range"
+                in Again (i + 1, a, mix check (solve a b)))
+
+timed : (() -> U64) -> (U64, I64) ! {IO}
+timed = fn run ->
+    let start = time.monotonic () | duration.nanos
+    in let check = run ()
+    in let stop = time.monotonic () | duration.nanos
+    in (check, stop - start)
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+round : I64 -> I64 -> Array[F64] -> Array[F64] -> () ! {IO}
+round = fn n -> fn repeats -> fn a -> fn b ->
+    let (first-check, first-time) = timed (fn _ -> work (with-c n) repeats a b)
+    in let (check, time) = timed (fn _ -> work (with-library n) repeats a b)
+    in let (last-check, last-time) = timed (fn _ -> work (with-c n) repeats a b)
+    in check == first-check | and (check == last-check) | match
+        False -> prim.trap "the results differ"
+        True -> [show first-time, show time, show last-time] | join " " | print
+
+main = () | args | match
+    Cons size (Cons repeats (Cons rounds Nil)) ->
+        let n = number size
+        in let repeats = number repeats
+        in let (a, state) = 20261229 | prng.seed | prng.f64s (n * n)
+        in let (b, _) = prng.f64s n state
+        in range 0 (number rounds) | each (fn _ -> round n repeats a b)
+    _ -> prim.trap "expected a size, a number of repeats and a number of rounds"

@@ -1,0 +1,43 @@
+name: Linear algebra speed
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # The library's LU against the C routine it is to replace, in one program.
+  lu:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked --bin fwp
+      - name: Build and time
+        run: |
+          set -euo pipefail
+          mkdir -p linear-speed
+          target/release/fwp build -O2 tests/fixtures/linear_speed.fwp -o linear-speed/program
+          target/release/fwp build -O2 --emit-c tests/fixtures/linear_speed.fwp -o linear-speed/program.c
+          lscpu > linear-speed/host.txt
+          linear-speed/program 8 200000 15 | tee linear-speed/8.txt
+          linear-speed/program 64 1500 15 | tee linear-speed/64.txt
+          linear-speed/program 256 25 15 | tee linear-speed/256.txt
+          python3 - <<'PY'
+          from statistics import median
+          for n in (8, 64, 256):
+              rows = [list(map(int, line.split())) for line in open(f'linear-speed/{n}.txt')]
+              print(n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
+                    'C again/C %.3f' % median(c / a for a, b, c in rows))
+          PY
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: linear-speed-${{ matrix.runner }}
+          path: linear-speed/
