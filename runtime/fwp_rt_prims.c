@@ -2387,19 +2387,18 @@ static V fwp_p_array_exchange_typed(V from, V to, V count, V a, void (*dup)(V),
                                     void (*drop_array)(V), const fwp_desc *elem) {
     if (from == to && fwp_array_ranges_inside(fwp_array_len(a), from, to, count)) return a;
     a = fwp_array_ranges_begin("array.exchange", from, to, count, a, dup, drop_array, elem);
-    size_t stride = fwp_array_stride(elem), bytes = (size_t)count * stride, i = 0;
+    size_t stride = fwp_array_stride(elem), bytes = (size_t)count * stride;
+    size_t words = bytes / sizeof(V) * sizeof(V);
     unsigned char *data = (unsigned char *)(uintptr_t)fwp_array_data(a);
     unsigned char *x = data + (size_t)from * stride, *y = data + (size_t)to * stride;
-    unsigned char s[32], t[32];
-    for (; bytes - i >= sizeof s; i += sizeof s) {
-        memcpy(s, x + i, sizeof s); memcpy(t, y + i, sizeof t);
-        memcpy(x + i, t, sizeof t); memcpy(y + i, s, sizeof s);
+    /* The ranges are the same or apart. */
+#pragma omp simd
+    for (size_t i = 0; i < words; i += sizeof(V)) {
+        V s, t;
+        memcpy(&s, x + i, sizeof s); memcpy(&t, y + i, sizeof t);
+        memcpy(x + i, &t, sizeof t); memcpy(y + i, &s, sizeof s);
     }
-    for (; bytes - i >= sizeof(V); i += sizeof(V)) {
-        memcpy(s, x + i, sizeof(V)); memcpy(t, y + i, sizeof(V));
-        memcpy(x + i, t, sizeof(V)); memcpy(y + i, s, sizeof(V));
-    }
-    for (; i < bytes; i++) { unsigned char byte = x[i]; x[i] = y[i]; y[i] = byte; }
+    for (size_t i = words; i < bytes; i++) { unsigned char byte = x[i]; x[i] = y[i]; y[i] = byte; }
     return a;
 }
 static V fwp_p_array_update_from_typed(V f, V from, V to, V count, V a, void (*dup)(V),

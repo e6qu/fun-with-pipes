@@ -1,0 +1,40 @@
+# QR by the library: `linear_qr_speed SIZE REPEATS` prints a check of the bits of
+# both factors and the nanoseconds taken. linear_qr_speed.c does the same work.
+import linear
+import prng
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+factored : I64 -> Array[F64] -> U64 -> U64
+factored = fn n -> fn a -> fn check ->
+    let (q, r) = a | matrix.square n | linear.qr | linear.orthogonal-triangular
+    in let check = mix check (q | .data | array.fold add 0.0)
+    in mix check (r | .data | array.fold add 0.0)
+
+work : I64 -> I64 -> Array[F64] -> U64
+work = fn n -> fn repeats -> fn a ->
+    (0, a, 0)
+    | loop (fn (i, a, check) ->
+        i < repeats | match
+            False -> Stop check
+            True ->
+                let a = array.set 0 (int.to-float (i % 7 + 1)) a | match
+                    Some a -> a
+                    None -> prim.trap "index out of range"
+                in Again (i + 1, a, factored n a check))
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+main = () | args | match
+    Cons size (Cons repeats Nil) ->
+        let n = number size
+        in let (a, _) = 20261229 | prng.seed | prng.f64s (n * n)
+        in let start = time.monotonic () | duration.nanos
+        in let check = work n (number repeats) a
+        in let stop = time.monotonic () | duration.nanos
+        in [show check, show (stop - start)] | join " " | print
+    _ -> prim.trap "expected a size and a number of repeats"

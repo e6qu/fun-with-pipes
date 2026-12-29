@@ -3,20 +3,20 @@
 Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: bring size 8 and Cholesky within 1.10 times C** under the
+**Next: bring LU and Cholesky at size 8 within 1.10 times C** under the
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
-has LU, Cholesky, QR and least squares; no PR is open yet.
+has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 
-| Part | State |
+| Part | State at `d4d9c597` |
 |---|---|
-| LU time at `5e02e098` (run 52565274208) | sizes 64 and 256 within the limit; size 8 takes 2.39 times C on ARM64 and 1.14 on AMD64 |
-| Cholesky time | 1.07–1.71 times C at `f7b3e822`; slower at `5e02e098`, where clearing a row called a closure |
-| Tests at `f7b3e822` (run 52562162890) | all 24 jobs pass, with `linear.inverse` |
-| Accuracy (same run) | F64 and F32 within every limit |
-| Not tested yet | functions without captures joined for range operations (`src/opt.rs`); QR reflections from scaled columns; F128 and a matrix of ones in the accuracy check |
+| LU time (run 52575636466) | sizes 64 and 256 within the limit; size 8 takes 1.63 times C on ARM64 and 1.35 on AMD64 |
+| Cholesky time (same run) | within the limit, except size 8 on AMD64: 1.14 |
+| Tests (run 52575666709) | all 24 jobs pass |
+| Accuracy (same run) | F64, F32 and F128 within every limit |
+| Not tested yet | storage test, QR time against C, and `array.exchange` swapping by words |
 
-Then: size 100 in the interpreter, storage tests, QR time, and deletion of the
-old copies once the limits hold.
+Then: size 100 in the interpreter, and deletion of the old copies once the
+limits hold.
 
 ## Delivered: statistics and faster numeric loops (#294)
 

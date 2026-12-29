@@ -201,6 +201,7 @@ reported rather than forbidden. Also report the time to import each module.
   | `6df784dc` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52557620959)) | the same without a closure | 2.06, **0.84**, **0.60** | 1.68, **0.61**, **0.44** |
   | `f7b3e822` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52562130752)) | loops step by element position | 2.35, **0.79**, **0.70** | 1.27, **0.61**, **0.51** |
   | `5e02e098` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52565274208)) | array stores always inlined | 2.39, **0.78**, **0.70** | 1.14, **0.53**, **0.42** |
+  | `d4d9c597` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52575636466)) | the same on ARM64, where GCC had left one out | 1.63, **0.71**, **0.56** | 1.35, **0.62**, **0.57** |
 
   `5845d2cb` was meant to read the owner count once for each loop, but the compiler
   rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
@@ -221,12 +222,19 @@ reported rather than forbidden. Also report the time to import each module.
   1.14, and 1.40, 1.25 and **1.07**. Only the last is within the limit.
   Clearing the rest of each row at once, at `5e02e098`, was slower: 3.25, 2.15 and
   1.31, and 2.61, 2.12 and 1.40, because its function captures nothing and the
-  optimizer left it in two stages.
+  optimizer left it in two stages. In one stage, at `d4d9c597`: **1.10**, **0.90** and
+  **0.93**, and 1.14, **1.08** and **1.04**. Only size 8 on AMD64 still misses the limit.
 - **Accuracy, F64 and F32: within every limit** at `d292383b`
   ([run 52549130251](https://github.com/e6qu/fun-with-pipes/actions/runs/52549130251),
   Linux ARM64 and AMD64): 330 cases at O1 and O2, and the 278 of up to 33 rows in
   the interpreter. The largest value is 0.21 of its limit. All 604 results damaged
-  on purpose were noticed. F128 and size 100 in the interpreter are open.
+  on purpose were noticed. Size 100 in the interpreter is open.
+- **Accuracy, F128: within every limit** at `d4d9c597`
+  ([run 52575666709](https://github.com/e6qu/fun-with-pipes/actions/runs/52575666709),
+  Linux ARM64 and AMD64), together with F64 and F32 again: 525 cases at O1 and O2,
+  and the 441 of up to 33 rows in the interpreter. The largest F128 value is 0.161
+  of its limit, and all 939 damaged results were noticed. This run also has the
+  matrix of ones and the scaled reflections described below.
 - **Two corrections to the accuracy check.** With repeated columns, rounding can
   leave a small pivot, so LU gives factors for some matrices (38 of 201 random
   ones in plain Python). Those cases now accept either answer and check any factors.

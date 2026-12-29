@@ -37,6 +37,36 @@ jobs:
                   print(routine, n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
                         'C again/C %.3f' % median(c / a for a, b, c in rows))
           PY
+      # The old C routine uses another algorithm, so QR has a C program of its own.
+      # Each measurement is a process; C runs before and after the library.
+      - name: Time QR
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          source=tests/fixtures/linear_qr_speed
+          target/release/fwp build -O2 $source.fwp -o linear-speed/qr
+          target/release/fwp build -O2 --emit-c $source.fwp -o linear-speed/qr.c
+          # The library's programs choose the same instructions when they start.
+          arch=; if [ "$(uname -m)" = x86_64 ]; then arch=-march=x86-64-v3; fi
+          gcc -O2 $arch -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror $source.c -o linear-speed/qr-c -lm
+          gcc --version | head -1
+          python3 - <<'PY'
+          import subprocess
+          from statistics import median
+          def run(program, *args):
+              check, time = subprocess.run([f'linear-speed/{program}', *map(str, args)], check=True, text=True, capture_output=True).stdout.split()
+              return check, int(time)
+          for n, repeats in ((8, 60000), (64, 500), (256, 8)):
+              rows = []
+              for _ in range(15):
+                  results = [run(program, n, repeats) for program in ('qr-c', 'qr', 'qr-c')]
+                  assert len({check for check, _ in results}) == 1, results
+                  rows.append([time for _, time in results])
+              with open(f'linear-speed/qr-{n}.txt', 'w') as out:
+                  out.writelines(' '.join(map(str, row)) + '\n' for row in rows)
+              print('qr', n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
+                    'C again/C %.3f' % median(c / a for a, b, c in rows))
+          PY
       # Which row updates the compiler turned into vector instructions, or why not.
       - name: Vector instructions
         run: |

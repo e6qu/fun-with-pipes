@@ -1,0 +1,49 @@
+# Storage of matrix factorizations; tests/linear.rs replaces SIZE. Each routine
+# gets a matrix that nobody else holds.
+import linear
+import prng
+
+numbers : I64 -> Array[F64]
+numbers = fn count -> 7 | prng.seed | prng.f64s count | .0
+
+pseudorandom : I64 -> Matrix[F64, n, n]
+pseudorandom = fn n -> n * n | numbers | matrix.square n
+
+# Symmetric, with a large diagonal.
+definite : I64 -> Matrix[F64, n, n]
+definite = fn n ->
+    array.generate
+        (n * n)
+        (fn at ->
+            at / n == at % n | match
+                True -> int.to-float n
+                False -> 0.5)
+    | matrix.square n
+
+total : Matrix[F64, m, n] -> F64
+total = .data | array.fold add 0.0
+
+found : Option[a] -> a
+found = match
+    Some x -> x
+    None -> prim.trap "no result"
+
+only-matrix : I64 -> F64
+only-matrix = pseudorandom | total
+
+only-lu : I64 -> F64
+only-lu = pseudorandom | linear.lu | found | linear.determinant
+
+only-inverse : I64 -> F64
+only-inverse = pseudorandom | linear.lu | found | linear.inverse | total
+
+only-cholesky : I64 -> F64
+only-cholesky = definite | linear.cholesky | found | total
+
+only-qr : I64 -> F64
+only-qr = pseudorandom | linear.qr | linear.triangular | total
+
+only-orthogonal : I64 -> F64
+only-orthogonal = pseudorandom | linear.qr | linear.orthogonal | total
+
+main = SIZE | SELECTED | f64.to-bits | echo

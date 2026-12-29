@@ -4,6 +4,9 @@
 use std::path::Path;
 use std::process::Command;
 
+#[path = "support/allocation_report.rs"]
+mod allocation_report;
+
 fn output(command: &mut Command) -> String {
     let out = command.output().unwrap();
     assert!(
@@ -95,4 +98,51 @@ fn factorizations_agree_in_every_engine() {
         );
         assert_eq!(output(&mut Command::new(&executable)), expected, "{level}");
     }
+}
+
+#[test]
+fn factorizations_allocate_results_and_vectors_only() {
+    const SIZE: u128 = 200;
+    let directory = fwp::cgen::TempDir::new("linear-storage").unwrap();
+    let requested = |name: &str| {
+        let source = directory.join(format!("{name}.fwp"));
+        let text = include_str!("fixtures/linear_storage.fwp")
+            .replace("SIZE | SELECTED", &format!("{SIZE} | {name}"));
+        std::fs::write(&source, text).unwrap();
+        let executable = directory.join(format!("{name}.exe"));
+        output(
+            Command::new(env!("CARGO_BIN_EXE_fwp"))
+                .args(["build", "-O2"])
+                .arg(&source)
+                .arg("-o")
+                .arg(&executable),
+        );
+        let run = Command::new(&executable)
+            .env("FWP_ALLOC_STATS", "1")
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{name}: {run:?}");
+        let report = allocation_report::parse(&String::from_utf8_lossy(&run.stderr)).unwrap();
+        assert_eq!(report.live, 0, "{name}: {report:?}");
+        report.allocated
+    };
+    // Every program makes one matrix. Beyond it, a routine may request its
+    // result matrices, four vectors, and small records of a fixed size.
+    let matrix_only = requested("only-matrix");
+    let mut failures = Vec::new();
+    for (name, results) in [
+        ("lu", 1),
+        ("inverse", 2),
+        ("cholesky", 1),
+        ("qr", 2),
+        ("orthogonal", 2),
+    ] {
+        let bytes = requested(&format!("only-{name}")).saturating_sub(matrix_only);
+        println!("{name}: {bytes} bytes");
+        let limit = 8 * (results * SIZE * SIZE + 4 * SIZE) + 4096;
+        if bytes > limit {
+            failures.push(format!("{name}: {bytes} bytes over {limit}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
 }
