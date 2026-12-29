@@ -235,9 +235,8 @@ fn separate(prog: &Program, layout: &Layout, locals: &[MT], e: &Expr) -> bool {
     let nested =
         |e: &Expr| matches!(e, Expr::Record(xs) if xs.iter().any(|x| matches!(x, Expr::Record(_))));
     // A direct loop, whose own state and result become flat too.
-    let looped = |id: FuncId, args: &[Expr]| {
-        matches!(args, [Expr::Func(_), _]) && is_loop(prog, id)
-    };
+    let looped =
+        |id: FuncId, args: &[Expr]| matches!(args, [Expr::Func(_), _]) && is_loop(prog, id);
     let shown = |v: &Expr| {
         let mut found = Vec::new();
         results(v, &mut found);

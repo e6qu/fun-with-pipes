@@ -187,10 +187,24 @@ fn measured_workloads_do_not_allocate_for_each_element() {
         .collect();
     assert!(passes.len() >= 6, "{} array passes", passes.len());
     for pass in passes {
-        if pass.contains("fwp_rc_dup(") {
-            let name = pass.lines().next().unwrap();
-            failures.push(format!("counted references: {name}"));
+        let name = pass.lines().next().unwrap();
+        // The array's field in the state, and every name the step gives it.
+        let index = name.split("Array[").next().unwrap().matches(',').count();
+        let mut names = vec![format!("st->v{index}")];
+        for line in pass.lines().map(str::trim) {
+            if let Some((left, right)) = line.trim_end_matches(';').split_once(" = ") {
+                if names.iter().any(|name| name == right) {
+                    names.push(left.trim_start_matches("V ").to_owned());
+                }
+            }
+            if names
+                .iter()
+                .any(|name| line.contains(&format!("fwp_rc_dup({name})")))
+            {
+                failures.push(format!("counted references to the array: {name}"));
+            }
         }
+        assert!(names.len() > 1, "the array is not read: {name}");
     }
     for (workload, ceiling) in [("fill", 8), ("normal", 0), ("shuffle", 0), ("summary", 0)] {
         let [one, two] = ["1", "2"].map(|repeats| {
