@@ -79,9 +79,9 @@ weak_channels = {
     'channel.downgrade': 'Channel[a] -> WeakChannel[a] ! {Async}',
     'channel.upgrade': 'WeakChannel[a] -> Option[Channel[a]] ! {Async}',
 }
-assert len(rows) == len(baseline['rows']) + 5 + len(scalar_math) + len(float_bits) + len(weak_channels) + 5 - len(removed_symbols)
+assert len(rows) == len(baseline['rows']) + 6 + len(scalar_math) + len(float_bits) + len(weak_channels) + 5 - len(removed_symbols)
 assert len({(row['file'], row['declared']) for row in rows}) == len(rows)
-assert len({row['symbol'] for row in rows}) == baseline['distinctSymbols'] + 5 + len(scalar_math) + len(float_bits) + len(weak_channels) + 5 - len(removed_symbols)
+assert len({row['symbol'] for row in rows}) == baseline['distinctSymbols'] + 6 + len(scalar_math) + len(float_bits) + len(weak_channels) + 5 - len(removed_symbols)
 assert sum(row['aliased'] for row in rows) == 40
 raw_symbols = {'mem.alloc', 'mem.free', 'mem.string', 'ptr.cast', 'ptr.at',
                'ptr.read', 'ptr.write', 'ptr.read-string', 'ptr.address'}
@@ -107,6 +107,7 @@ new_keys |= {('lib/prelude.fwp', name) for name in float_bits}
 new_keys.add(('lib/list.fwp', 'last'))
 new_keys.add(('lib/list.fwp', 'list._fold-until'))
 new_keys.add(('lib/collections.fwp', 'array.zip-with'))
+new_keys.add(('lib/collections.fwp', 'array.update-from'))
 leaf_symbols = {'json.encode', 'json.write', 'url.encode', 'int.to-hex', 'cli.help', 'zlib.gzip', 'zlib.gzip-chunk', 'zlib.deflate', 'ws.accept', 'ws.deflate', 'ws.key', 'zlib.gzip-end', 'ws.close-payload', 'ws.frame'}
 removed_keys = {('lib/tensor.fwp', symbol) for symbol in removed_symbols}
 assert removed_keys <= set(baseline_rows)
@@ -227,6 +228,12 @@ for row in rows:
             aliased=False, bucket='contract',
             signature='(s -> a -> Step[s, s] ! e) -> s -> List[a] -> s ! e where Dup[s], Dup[a]',
             contract='Some(Contract { arguments: [Borrow, Borrow, Borrow], result: OwnedTree, callback: Some(Borrowed(0)), aliases: [0, 1, 2] })')
+        continue
+    if row['symbol'] == 'array.update-from':
+        assert row == dict(file='lib/collections.fwp', declared='array.update-from', symbol='array.update-from',
+            aliased=False, bucket='contract',
+            signature='(a -> a -> a ! e) -> I64 -> I64 -> I64 -> Array[a] -> Array[a] ! e',
+            contract='Some(Contract { arguments: [Borrow, Borrow, Borrow, Borrow, Consume], result: ArrayOperation { consumed: Some(4) }, callback: Some(Borrowed(0)), aliases: [0, 4] })')
         continue
     if row['symbol'] == 'array.zip-with':
         assert row == dict(file='lib/collections.fwp', declared='array.zip-with', symbol='array.zip-with',
@@ -424,7 +431,7 @@ for row in rows:
     changed_symbols.add(row['symbol'])
 assert changed_symbols == raw_symbols | leaf_symbols | set(bundle_contracts) | set(service_scopes) | {'trim', 'trim-start', 'trim-end', 'lower', 'upper', 'replace', 'task.spawn', 'task.within', 'channel.send', 'http2.serve', 'grpc._force', 'map.empty', 'set.empty', 'ad.tape', 'ad.push', 'ad.backward', 'list.ap', 'list.flat-map', 'get', 'put', 'modify', 'run-state', 'fail', 'parse-int', 'parse-float', 'array.sort', 'array.from-list'}
 expected_counts = dict(baseline['counts'])
-expected_counts['contract'] += len(raw_symbols) + 28 + len(owned_tapes) + len(scalar_math) + len(float_bits) + len(weak_channels)
+expected_counts['contract'] += len(raw_symbols) + 29 + len(owned_tapes) + len(scalar_math) + len(float_bits) + len(weak_channels)
 expected_counts['runtime_or_specialization_review'] -= len(raw_symbols) + 22
 for key in removed_keys:
     expected_counts[baseline_rows[key]['bucket']] -= 1

@@ -2302,6 +2302,48 @@ static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
 
     return result;
 }
+/* Consume the array and return it, or a copy when it is shared, after checking
+ * both ranges of array.update-from. */
+static V fwp_array_update_begin(V from, V to, V count, V a, void (*dup)(V),
+                                void (*drop_array)(V), const fwp_desc *elem) {
+    fwp_value_owner owner = {a, drop_array}; fwp_cleanup cleanup;
+    fwp_value_protect(&owner, &cleanup);
+    int64_t first = (int64_t)from, target = (int64_t)to, n = (int64_t)count;
+    uint64_t length = fwp_array_len(a);
+    if (first < 0 || target < 0 || n < 0 || (uint64_t)n > length
+        || (uint64_t)first > length - (uint64_t)n || (uint64_t)target > length - (uint64_t)n)
+        fwp_trap("array.update-from: a range is outside the array");
+    if (first != target && (first > target ? first - target : target - first) < n)
+        fwp_trap("array.update-from: the ranges overlap");
+    if (fwp_array_is_view(a) || fwp_rc_unique_mut(a) != 1) {
+        owner.value = fwp_array_typed_copy(a, 0, dup, elem);
+        drop_array(a);
+    }
+    return fwp_value_finish(&owner, &cleanup);
+}
+static V fwp_p_array_update_from_typed(V f, V from, V to, V count, V a, void (*dup)(V),
+                                       void (*drop_element)(V), void (*drop_array)(V),
+                                       const fwp_desc *elem) {
+    fwp_value_owner owner = {fwp_array_update_begin(from, to, count, a, dup, drop_array, elem), drop_array};
+    fwp_cleanup cleanup; fwp_value_protect(&owner, &cleanup);
+    uint32_t owned = elem->kind == K_F128 ? 2 : 0;
+    for (size_t i = 0; i < (size_t)count; i++) {
+        size_t target = (size_t)to + i;
+        V args[] = {fwp_array_load(owner.value, (size_t)from + i, elem), fwp_array_load(owner.value, target, elem)};
+        if (owned) {
+            args[0] = fwp_array_retain(args[0], NULL, elem);
+            fwp_value_owner pending = {args[0], elem->drop};
+            fwp_cleanup pending_cleanup; fwp_value_protect(&pending, &pending_cleanup);
+            args[1] = fwp_array_retain(args[1], NULL, elem);
+            (void)fwp_value_finish(&pending, &pending_cleanup);
+        }
+        V next = fwp_apply_borrowed_prefix(f, 2, args, owned);
+        V previous = fwp_array_load(owner.value, target, elem);
+        fwp_array_store_owned(owner.value, target, next, elem);
+        if (drop_element && elem->kind != K_F128) drop_element(previous);
+    }
+    return fwp_value_finish(&owner, &cleanup);
+}
 static V fwp_p_array_push_typed(V x, V a, void (*dup)(V),
                                void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
     (void)drop_element;

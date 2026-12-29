@@ -24,6 +24,18 @@ fn factorizations_agree_in_every_engine() {
     assert_eq!(lines.len(), 14, "{expected}");
     assert_eq!(lines[11..], ["False", "Some 5.0", "Some 5.0"]);
     let directory = fwp::cgen::TempDir::new("linear").unwrap();
+    // Row updates of F64 and F32 matrices check once for each row.
+    let generated = directory.join("linear.c");
+    output(
+        Command::new(fwp)
+            .args(["build", "--emit-c"])
+            .arg(&source)
+            .arg("-o")
+            .arg(&generated),
+    );
+    let generated = std::fs::read_to_string(&generated).unwrap();
+    let direct = generated.matches("/* direct numeric array update;").count();
+    assert!(direct >= 2, "{direct} direct row updates");
     for level in ["-O1", "-O2"] {
         let executable = directory.join(format!("linear{level}.exe"));
         output(

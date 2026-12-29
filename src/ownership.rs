@@ -658,6 +658,12 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             None,
             &[1, 2],
         ),
+        "array.update-from" => (
+            &[B, B, B, B, C],
+            ResultOwnership::ArrayOperation { consumed: Some(4) },
+            Some(Callback::Borrowed(0)),
+            &[0, 4],
+        ),
         "array.push" => (
             &[B, C],
             ResultOwnership::ArrayOperation { consumed: Some(1) },
@@ -1045,6 +1051,7 @@ mod tests {
         assert_eq!(last.aliases, &[0]);
         assert!(primitive("array.map").unwrap().borrows_callback());
         assert!(primitive("array.zip-with").unwrap().borrows_callback());
+        assert!(primitive("array.update-from").unwrap().borrows_callback());
         assert!(primitive("map.map-values").unwrap().borrows_callback());
         assert!(primitive("unknown").is_none());
     }

@@ -102,13 +102,13 @@ _eliminate-row : I64 -> I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
 _eliminate-row = fn n -> fn k -> fn i -> fn data ->
     let factor = _at (i * n + k) data / _at (k * n + k) data
     in
-        (k + 1, _put (i * n + k) factor data)
-        | loop (fn (j, data) ->
-            j < n | match
-                False -> Stop data
-                True ->
-                    let x = _at (i * n + j) data - factor * _at (k * n + j) data
-                    in Again (j + 1, _put (i * n + j) x data))
+        data
+        | _put (i * n + k) factor
+        | array.update-from
+            (fn above -> fn x -> x - factor * above)
+            (k * n + k + 1)
+            (i * n + k + 1)
+            (n - k - 1)
 
 _eliminate : I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
 _eliminate = fn n -> fn k -> fn data ->

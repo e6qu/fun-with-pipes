@@ -6210,6 +6210,82 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         }
     }
 
+    /// `array.update-from` with a known function of plain numbers: the ranges
+    /// and the owner are checked once, then a loop the C compiler can vectorize.
+    fn array_update(
+        &mut self,
+        args: &[Expr],
+        tail: bool,
+        call_key: *const Expr,
+    ) -> Option<String> {
+        let [callback, from, to, count, input] = args else {
+            return None;
+        };
+        if !matches!(callback, Expr::Func(_) | Expr::Local(_) | Expr::Apply(_, _)) {
+            return None;
+        }
+        let (step, captures) = self.callback_origin(callback)?;
+        let function = &self.g.prog.funcs[step];
+        let (parameters, _) = function.ty.params(captures + 2);
+        if function.arity as usize != captures + 2
+            || parameters.len() != captures + 2
+            || parameters.iter().any(|ty| scalar(ty).is_none())
+        {
+            return None;
+        }
+        let element = parameters[captures].clone();
+        let word = match scalar(&element)? {
+            Scalar::F64 | Scalar::Signed(64) | Scalar::Unsigned(64) => "V",
+            Scalar::F32 => "uint32_t",
+            _ => return None,
+        };
+        // Captures come first in argument order; all are plain numbers.
+        let values = match callback {
+            Expr::Func(_) => Vec::new(),
+            Expr::Local(l) => match self.callback_captures.get(l) {
+                Some(values) => values.clone(),
+                None => (0..captures)
+                    .map(|j| format!("CLO(l{l})->a[{j}]"))
+                    .collect(),
+            },
+            Expr::Apply(_, values) => self.args(values),
+            _ => unreachable!(),
+        };
+        let mut arguments: Vec<String> = values.into_iter().map(|v| self.bind(v)).collect();
+        let [from, to, count, input] = [from, to, count, input].map(|e| {
+            let value = self.expr(e);
+            self.bind(value)
+        });
+        let descriptor = self.g.desc(&element);
+        // Without packed arrays an F32 fills the low half of a wider slot.
+        let stride = format!("fwp_array_stride({descriptor})");
+        let drop = self.g.value_drop(&MT::Con("std::Array".into(), vec![element]));
+        self.tail_tokens(tail);
+        let owner_cleanup = self.begin_call(call_key);
+        let [array, owner, cleanup, source, target, index, x, y] = [(); 8].map(|()| self.fresh());
+        self.line("/* direct numeric array update; one check for the whole range */");
+        self.line(&format!("V {array} = fwp_array_update_begin({from}, {to}, {count}, {input}, NULL, {drop}, {descriptor});"));
+        self.line(&format!("fwp_value_owner {owner} = {{{array}, {drop}}}; fwp_cleanup {cleanup}; fwp_value_protect(&{owner}, &{cleanup});"));
+        self.line(&format!("const unsigned char *{source} = fwp_array_data({array}) + (size_t){from} * {stride};"));
+        self.line(&format!("unsigned char *{target} = (unsigned char *)(uintptr_t)fwp_array_data({array}) + (size_t){to} * {stride};"));
+        self.line(&format!(
+            "for (size_t {index} = 0; {index} < (size_t){count}; {index}++) {{"
+        ));
+        self.indent += 1;
+        self.line(&format!("{word} {x}, {y};"));
+        for (value, data) in [(&x, &source), (&y, &target)] {
+            self.line(&format!("__builtin_memcpy(&{value}, {data} + {index} * {stride}, sizeof({word}));"));
+        }
+        arguments.extend([format!("(V){x}"), format!("(V){y}")]);
+        self.line(&format!("{y} = ({word})f{step}({});", arguments.join(", ")));
+        self.line(&format!("__builtin_memcpy({target} + {index} * {stride}, &{y}, sizeof({word}));"));
+        self.indent -= 1;
+        self.line("}");
+        let result = self.bind(format!("fwp_value_finish(&{owner}, &{cleanup})"));
+        self.end_call(owner_cleanup);
+        Some(result)
+    }
+
     // Return an evaluated value. Inline loops must protect caller owners before
     // emitting their work, just as ordinary call expressions do at bind_call.
     fn owned_hof(
@@ -6318,6 +6394,9 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             let result = self.bind(format!("fwp_array_builder_finish(&{builder}, &{cleanup})"));
             self.end_call(owner_cleanup);
             return Some(result);
+        }
+        if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.update-from") {
+            return self.array_update(args, tail, call_key);
         }
         if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.fold") {
             let [Expr::Func(callback), initial, input] = args else {
@@ -9586,7 +9665,10 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                     });
                                     element = Some(ty);
                                 }
-                                if matches!(sym.as_str(), "array.set" | "array.push") {
+                                if matches!(
+                                    sym.as_str(),
+                                    "array.set" | "array.push" | "array.update-from"
+                                ) {
                                     let ty = element.as_ref().unwrap();
                                     args.push(if crate::rc::needs_rc(&self.prog.shapes, ty) {
                                         format!("fwp_drop{}", self.drop_id(ty))
@@ -9596,7 +9678,11 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                 }
                                 if matches!(
                                     sym.as_str(),
-                                    "array.set" | "array.push" | "array.sort" | "array.from-list"
+                                    "array.set"
+                                        | "array.push"
+                                        | "array.update-from"
+                                        | "array.sort"
+                                        | "array.from-list"
                                 ) {
                                     let array = &func.locals[func.arity as usize - 1];
                                     args.push(format!("fwp_drop{}", self.drop_id(array)));

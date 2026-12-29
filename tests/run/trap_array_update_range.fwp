@@ -1,0 +1,6 @@
+# So does a range that ends outside the array.
+main =
+    [1.0, 2.0, 3.0]
+    | array.from-list
+    | array.update-from (fn y -> fn x -> x + y) 0 2 2
+    | echo

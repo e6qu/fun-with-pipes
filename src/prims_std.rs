@@ -786,6 +786,23 @@ impl<'p> Interp<'p> {
                         some(Value::Array(Rc::new(v)))
                     }
                 }
+                "array.update-from" => {
+                    let f = a[0].clone();
+                    let mut v = arr(&a[4]).to_vec();
+                    let length = v.len() as i128;
+                    let [from, to, count] = [1, 2, 3].map(|i| i128::from(int(&a[i])));
+                    if from < 0 || to < 0 || count < 0 || from.max(to) + count > length {
+                        return trap("array.update-from: a range is outside the array");
+                    }
+                    if from != to && (from - to).abs() < count {
+                        return trap("array.update-from: the ranges overlap");
+                    }
+                    for k in 0..count {
+                        let (from, to) = ((from + k) as usize, (to + k) as usize);
+                        v[to] = self.apply(f.clone(), vec![v[from].clone(), v[to].clone()])?;
+                    }
+                    Value::Array(Rc::new(v))
+                }
                 "array.push" => {
                     let mut v = arr(&a[1]).to_vec();
                     v.push(a[0].clone());

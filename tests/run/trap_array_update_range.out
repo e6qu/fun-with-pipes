@@ -1,0 +1,3 @@
+--- stderr
+fwp: trap: array.update-from: a range is outside the array
+--- exit 101
