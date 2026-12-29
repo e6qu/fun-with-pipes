@@ -509,8 +509,9 @@ struct Gen<'p> {
     /// Known left folds whose flat numeric accumulator stays in worker fields.
     record_folds: Vec<FuncId>,
     owned_right_fold_callbacks: Vec<FuncId>,
-    /// Definitions of `fwp_update<i>` (`FnGen::float_update`), without repeats.
-    updates: Vec<String>,
+    /// Definitions of `fwp_range<i>` (`FnGen::float_range`) without repeats, as
+    /// the text before and after the name.
+    ranges: Vec<(&'static str, String)>,
 }
 
 /// Whether `e` is local `x`, under reference count changes.
@@ -3705,6 +3706,11 @@ fn keeps_array_owner(prog: &Program, e: &Expr, locals: &[MT]) -> bool {
                                 plain
                             }
                             "array.get" | "array.length" | "prim.trap" => true,
+                            // Reads both arrays. A function that captures an array
+                            // is a partial application, which is refused below.
+                            "array.fold-pairs" => {
+                                !self.counted(self.prog.funcs[*id].ty.params(xs.len()).1)
+                            }
                             _ => false,
                         },
                         _ => false,
@@ -6329,11 +6335,18 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         matches!(&self.g.prog.funcs[id].body, Body::Expr(body) if walk(&self.g.prog.funcs, body))
     }
 
-    /// The number of the C function that updates one range from another with a
-    /// `float_arithmetic` body. Inside a large function GCC 15 reshapes this
-    /// loop until it can no longer use vector instructions, and keeps the
-    /// captured numbers in memory, so the loop has a function of its own.
-    fn float_update(&mut self, body: &Expr, kind: NativeNumber, captures: usize) -> usize {
+    /// The number of the C function that runs a `float_arithmetic` body over two
+    /// ranges: it updates the second one, or with `fold` returns the result of
+    /// folding over their pairs. Inside a large function GCC 15 reshapes an
+    /// update loop until it can no longer use vector instructions, and keeps
+    /// the captured numbers in memory, so that one always stays a function.
+    fn float_range(
+        &mut self,
+        body: &Expr,
+        kind: NativeNumber,
+        captures: usize,
+        fold: bool,
+    ) -> usize {
         let number = kind.c_type();
         let descriptor = match kind {
             NativeNumber::F32 => "K_F32",
@@ -6342,41 +6355,132 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         let out = std::mem::take(&mut self.out);
         let tmp = std::mem::replace(&mut self.tmp, 0);
         let indent = std::mem::replace(&mut self.indent, 1);
+        let arguments: &[&str] = if fold { &["z", "x", "y"] } else { &["x", "y"] };
         let mut names: HashMap<Local, String> = (0..captures)
-            .map(|i| (i as Local, format!("c{i}")))
+            .map(|i| format!("c{i}"))
+            .chain(arguments.iter().map(|name| name.to_string()))
+            .enumerate()
+            .map(|(local, name)| (local as Local, name))
             .collect();
-        names.insert(captures as Local, "x".into());
-        names.insert(captures as Local + 1, "y".into());
         self.line(&format!(
             "const size_t stride = fwp_array_stride(&(const fwp_desc){{.kind = {descriptor}}});"
         ));
-        // The ranges are the same or apart, so no element depends on another.
+        // Updated ranges are the same or apart, so no element depends on another.
         // At O2, GCC uses vector instructions here only when it is told so.
-        self.line("#pragma omp simd");
+        if !fold {
+            self.line("#pragma omp simd");
+        }
         self.line("for (size_t i = 0; i < count; i++) {");
         self.indent += 1;
         self.line(&format!("{number} x, y;"));
         self.line("__builtin_memcpy(&x, from + i * stride, sizeof x);");
         self.line("__builtin_memcpy(&y, to + i * stride, sizeof y);");
         let value = self.float_expression(body, kind, &mut names);
-        self.line(&format!("y = {value};"));
-        self.line("__builtin_memcpy(to + i * stride, &y, sizeof y);");
+        if fold {
+            self.line(&format!("z = {value};"));
+        } else {
+            self.line(&format!("y = {value};"));
+            self.line("__builtin_memcpy(to + i * stride, &y, sizeof y);");
+        }
         self.indent -= 1;
         self.line("}");
+        if fold {
+            self.line("return z;");
+        }
         let lines = std::mem::replace(&mut self.out, out);
         self.tmp = tmp;
         self.indent = indent;
         let captured: String = (0..captures).map(|i| format!(", {number} c{i}")).collect();
-        let update = format!(
-            "(const unsigned char *from, unsigned char *to, size_t count{captured}) {{\n{lines}}}\n"
+        let (result, target, start) = match (fold, kind) {
+            (false, _) => ("__attribute__((noinline)) void", "unsigned char", ""),
+            (true, NativeNumber::F32) => ("float", "const unsigned char", ", float z"),
+            (true, _) => ("double", "const unsigned char", ", double z"),
+        };
+        let range = (
+            result,
+            format!("(const unsigned char *from, {target} *to, size_t count{captured}{start}) {{\n{lines}}}\n"),
         );
-        match self.g.updates.iter().position(|known| *known == update) {
+        match self.g.ranges.iter().position(|known| *known == range) {
             Some(i) => i,
             None => {
-                self.g.updates.push(update);
-                self.g.updates.len() - 1
+                self.g.ranges.push(range);
+                self.g.ranges.len() - 1
             }
         }
+    }
+
+    /// `array.fold-pairs` with a known function of F32 or F64 numbers: both
+    /// ranges are checked once, and neither array is counted.
+    fn array_fold_pairs(
+        &mut self,
+        args: &[Expr],
+        tail: bool,
+        call_key: *const Expr,
+    ) -> Option<String> {
+        let [callback, numbers @ ..] = args else {
+            return None;
+        };
+        if numbers.len() != 6 || !matches!(callback, Expr::Func(_) | Expr::Local(_) | Expr::Apply(_, _))
+        {
+            return None;
+        }
+        let (step, captures) = self.callback_origin(callback)?;
+        let function = self.g.prog.funcs[step].clone();
+        let element = function.locals.first()?.clone();
+        let kind = match scalar(&element)? {
+            Scalar::F64 => NativeNumber::F64,
+            Scalar::F32 => NativeNumber::F32,
+            _ => return None,
+        };
+        if function.arity as usize != captures + 3
+            || function.locals.iter().any(|ty| *ty != element)
+            || !self.float_arithmetic(step)
+        {
+            return None;
+        }
+        let Body::Expr(body) = &function.body else {
+            return None;
+        };
+        // Captures come first in argument order; all are plain numbers.
+        let values = match callback {
+            Expr::Func(_) => Vec::new(),
+            Expr::Local(l) => match self.callback_captures.get(l) {
+                Some(values) => values.clone(),
+                None => (0..captures)
+                    .map(|j| format!("CLO(l{l})->a[{j}]"))
+                    .collect(),
+            },
+            Expr::Apply(_, values) => self.args(values),
+            _ => unreachable!(),
+        };
+        let captured: Vec<String> = values.into_iter().map(|v| self.bind(v)).collect();
+        let bound: Vec<String> = numbers
+            .iter()
+            .map(|e| {
+                let value = self.expr(e);
+                self.bind(value)
+            })
+            .collect();
+        let [start, i, ys, j, count, xs] = bound.as_slice() else {
+            unreachable!()
+        };
+        self.tail_tokens(tail);
+        let owner_cleanup = self.begin_call(call_key);
+        self.line("/* direct numeric fold over two ranges; one check for each */");
+        self.line(&format!(
+            "fwp_array_pairs_check({i}, {ys}, {j}, {count}, {xs});"
+        ));
+        let stride = format!("fwp_array_stride({})", self.g.desc(&element));
+        let range = self.float_range(body, kind, captures, true);
+        let list: Vec<String> = [(ys, j), (xs, i)]
+            .into_iter()
+            .map(|(array, at)| format!("fwp_array_data({array}) + (size_t){at} * {stride}"))
+            .chain(std::iter::once(format!("(size_t){count}")))
+            .chain(captured.iter().chain([start]).map(|v| kind.decode_word(v)))
+            .collect();
+        let result = self.bind(kind.to_word(&format!("fwp_range{range}({})", list.join(", "))));
+        self.end_call(owner_cleanup);
+        Some(result)
     }
 
     /// The result of a `float_arithmetic` body in C, on `double` or `float`
@@ -6490,13 +6594,13 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             _ => None,
         };
         if let (Some(kind), Body::Expr(body)) = (float, &function.body) {
-            let update = self.float_update(body, kind, captures);
+            let range = self.float_range(body, kind, captures, false);
             let numbers = arguments.iter().map(|value| kind.decode_word(value));
             let list: Vec<String> = [source, target, format!("(size_t){count}")]
                 .into_iter()
                 .chain(numbers)
                 .collect();
-            self.line(&format!("fwp_update{update}({});", list.join(", ")));
+            self.line(&format!("fwp_range{range}({});", list.join(", ")));
         } else {
             if !guarded {
                 self.line("#pragma omp simd");
@@ -6639,6 +6743,9 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         }
         if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.update-from") {
             return self.array_update(args, tail, call_key);
+        }
+        if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.fold-pairs") {
+            return self.array_fold_pairs(args, tail, call_key);
         }
         if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.fold") {
             let [Expr::Func(callback), initial, input] = args else {
@@ -9889,6 +9996,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                         | "array.map"
                                         | "array.zip-with"
                                         | "array.fold"
+                                        | "array.fold-pairs"
                                 ) {
                                     let ty = if sym == "array.make" {
                                         func.locals[1].clone()
@@ -9980,7 +10088,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                         self.value_drop(func.ty.params(func.arity as usize).1),
                                     );
                                 }
-                                if sym == "array.fold" {
+                                if matches!(sym.as_str(), "array.fold" | "array.fold-pairs") {
                                     args.push(self.value_drop(&func.locals[1]));
                                 }
                                 s = format!(
@@ -11665,7 +11773,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         owned_fold_callbacks: Vec::new(),
         record_folds: Vec::new(),
         owned_right_fold_callbacks: Vec::new(),
-        updates: Vec::new(),
+        ranges: Vec::new(),
     };
     representation.count("functions", prog.funcs.len());
     drop(representation);
@@ -12488,11 +12596,8 @@ static const fwp_exec_spec exec_spec{i} = {{
         }
     }
     out.push_str(&record_fold_defs);
-    for (i, update) in g.updates.iter().enumerate() {
-        let _ = writeln!(
-            out,
-            "static __attribute__((noinline)) void fwp_update{i}{update}"
-        );
+    for (i, (result, rest)) in g.ranges.iter().enumerate() {
+        let _ = writeln!(out, "static {result} fwp_range{i}{rest}");
     }
     for id in g.owned_fold_callbacks.clone() {
         let ty = prog.funcs[id].ty.params(2).0[0].clone();

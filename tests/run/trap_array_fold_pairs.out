@@ -1,0 +1,3 @@
+--- stderr
+fwp: trap: array.fold-pairs: a range is outside its array
+--- exit 101

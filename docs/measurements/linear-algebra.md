@@ -196,6 +196,7 @@ reported rather than forbidden. Also report the time to import each module.
   | `b985084e` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52517497223)) | vector row updates; `solve` as single loops | 14.67, 4.95, 1.88 | 7.57, 5.47, 3.14 |
   | `c5626bc5` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52529288580)) | loop state stays in locals when a step ends in nested matches | 2.31, **0.89**, **0.62** | 2.07, 1.50, 1.32 |
   | `0e7234ae` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52537886366)) | matrices copied as one block; row updates on floating-point variables | 2.62, **0.87**, **0.72** | 1.28, 1.44, 1.68 |
+  | `b212768f` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52544746335)) | each row update in a C function of its own | 2.66, **0.99**, **0.75** | 1.67, **0.62**, **0.48** |
 
   `5845d2cb` was meant to read the owner count once for each loop, but the compiler
   rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
@@ -203,6 +204,11 @@ reported rather than forbidden. Also report the time to import each module.
   compiler left the nested matches of a loop step in functions of their own, so the
   loops of `solve` allocated their state for every element. At `c5626bc5` the row
   update uses vector instructions on ARM64 (GCC 13) but not on AMD64 (GCC 15).
+  At `b212768f` it uses them on both, so only size 8 still misses the limit.
+- **Cholesky time: missed** at `b212768f` (same run), against a C program with the
+  same loops: 2.34, 3.63 and 3.38 times C on ARM64, and 1.88, 4.13 and 4.10 on
+  AMD64, at sizes 8, 64 and 256. The loop over columns checks the range of both
+  elements and all index arithmetic for every product it subtracts.
 
 ## Delivery
 

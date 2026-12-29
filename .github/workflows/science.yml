@@ -25,7 +25,7 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/fixtures/linear_speed.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/fixtures/linear_speed.fwp tests/fixtures/linear_accuracy.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
           # Later jobs need a library that compiles and passes its own tests.
           target/debug/fwp test --std --interp
@@ -112,6 +112,24 @@ jobs:
       - name: Library modules, PRNGs and existing programs
         if: ${{ !cancelled() }}
         run: cargo test --no-fail-fast ${{ matrix.tests }}
+      - name: Accuracy of matrix factorizations
+        if: ${{ !cancelled() && matrix.part == 'linear' }}
+        run: |
+          set -euo pipefail
+          mkdir -p science-evidence
+          source=tests/fixtures/linear_accuracy.fwp
+          for level in O1 O2; do target/debug/fwp build -$level $source -o science-evidence/accuracy-$level; done
+          check() { python3 -I scripts/check-linear-accuracy.py --report science-evidence/accuracy-$1.txt "${@:2}"; }
+          status=0
+          check python --self-test || status=1
+          # The interpreter copies an array for each write, which is slow for 100 rows.
+          check interpreter --largest 33 -- target/debug/fwp run --interp $source || status=1
+          check O2-small --largest 33 -- science-evidence/accuracy-O2 || status=1
+          check O1 -- science-evidence/accuracy-O1 || status=1
+          check O2 -- science-evidence/accuracy-O2 || status=1
+          cmp science-evidence/accuracy-O1.txt science-evidence/accuracy-O2.txt || status=1
+          cmp science-evidence/accuracy-interpreter.txt science-evidence/accuracy-O2-small.txt || status=1
+          exit $status
       - name: Primitive ownership inventory
         if: ${{ !cancelled() && matrix.part == 'library' }}
         run: python3 scripts/check-primitive-inventory.py --baseline tests/fixtures/primitive-inventory-baseline.json --output science-evidence/inventory.json

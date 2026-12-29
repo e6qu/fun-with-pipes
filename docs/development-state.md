@@ -3,12 +3,19 @@
 Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: bring LU within 1.10 times C** under the
-[frozen contract](measurements/linear-algebra.md). LU is written in `lib/linear.fwp`
-and agrees with the old routines bit for bit. `array.update-from`, which checks a
-whole row once, brought it from 5–12 to 1.25–4.1 times C (run 52479029693).
-`array.exchange` for row exchanges and a direct path for `array.set` follow; then
-repeat the comparison. Cholesky, QR and least squares follow once LU is fast.
+**Next: bring size 8 and Cholesky within 1.10 times C** under the
+[frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
+has LU, Cholesky, QR and least squares; no PR is open yet.
+
+| Part | State at `b212768f` |
+|---|---|
+| LU time (run 52544746335) | sizes 64 and 256 within the limit; size 8 takes 2.66 times C on ARM64 and 1.67 on AMD64 |
+| Cholesky time (same run) | 1.88–4.13 times C; `array.fold-pairs`, one range check for each sum of products, is written but not measured |
+| Tests (run 52544777050) | 22 of 24 jobs pass; both `linear` jobs failed on the expected text `Some -1.0`, which fwp prints as `Some (-1.0)` |
+| Accuracy | `scripts/check-linear-accuracy.py` passes its self-test; not yet run on the library |
+
+Then: `linear.inverse`, F128 accuracy, storage tests, QR time, and deletion of the
+old copies once the limits hold.
 
 ## Delivered: statistics and faster numeric loops (#294)
 

@@ -95,9 +95,7 @@ main = () | args | match
             False ->
                 let m = matrix.square n random
                 in m | matmul (transpose m) | .data
-        in
-            range 0 (number rounds)
-            | each (fn _ -> round routine n repeats a b)
+        in range 0 (number rounds) | each (fn _ -> round routine n repeats a b)
     _ ->
         prim.trap
             "expected a routine, a size, a number of repeats and a number of rounds"

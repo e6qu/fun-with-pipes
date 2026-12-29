@@ -1,0 +1,6 @@
+# A range that leaves the second array stops the program.
+main =
+    [1, 2, 3]
+    | array.from-list
+    | array.fold-pairs (fn sum -> fn y -> fn x -> sum + x * y) 0 0 (array.make 2 1) 0 3
+    | echo

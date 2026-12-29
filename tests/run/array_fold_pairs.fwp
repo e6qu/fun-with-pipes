@@ -1,0 +1,58 @@
+# array.fold-pairs over plain, small, wide and boxed elements.
+numbers : () -> Array[F64]
+numbers = fn _ -> [1.0, 2.0, 3.0, 10.0, 20.0, 30.0] | array.from-list
+
+product : I64 -> I64 -> I64 -> Array[F64] -> Array[F64] -> F64
+product = fn i -> fn j -> fn count -> fn ys ->
+    array.fold-pairs (fn sum -> fn y -> fn x -> sum + x * y) 0.0 i ys j count
+
+# A captured number and an order that matters.
+weighted : F64 -> Array[F64] -> F64
+weighted = fn weight -> fn xs ->
+    xs
+    | array.fold-pairs
+        (fn rest -> fn y -> fn x -> rest / 2.0 - weight * (x - y))
+        1.0
+        3
+        xs
+        0
+        3
+
+main = [
+    () | numbers | product 0 3 3 (numbers ()) | echo,
+    () | numbers | weighted 0.5 | echo,
+    # empty ranges, also at the end
+    () | numbers | product 6 6 0 (numbers ()) | echo,
+    [1, 2, 3, 4]
+    | array.from-list
+    | array.fold-pairs (fn sum -> fn y -> fn x -> sum * 10 + x - y) 7 1 (array.make 3 1) 0 3
+    | echo,
+    [1.5f32, 2.5f32]
+    | array.from-list
+    | array.fold-pairs (fn sum -> fn y -> fn x -> sum + x * y) 0.5f32 0 (array.make 2 2.0f32) 0 2
+    | echo,
+    [1.0f128, 3.0f128]
+    | array.from-list
+    | array.fold-pairs (fn sum -> fn y -> fn x -> sum + x / y) 0.0f128 0 (array.make 2 2.0f128) 0 2
+    | echo,
+    # another type for the result, which owns storage
+    ["a", "b", "c"]
+    | array.from-list
+    | array.fold-pairs (fn all -> fn y -> fn x -> Cons (concat y x) all) [] 1 (array.make 2 "-") 0 2
+    | echo,
+    # slices share their storage with the whole array
+    () | numbers | array.slice 1 4 | product 0 0 4 (() | numbers | array.slice 2 4) | echo,
+    # effects happen in order
+    [1, 2]
+    | array.from-list
+    | array.fold-pairs
+        (fn sum -> fn y -> fn x ->
+            let _ = [sum, y, x] | echo
+            in sum + x)
+        0
+        0
+        (array.make 2 9)
+        0
+        2
+    | echo,
+] | ignore

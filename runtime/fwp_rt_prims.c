@@ -2522,6 +2522,32 @@ static V fwp_p_array_fold_typed(V f, V z, V a, const fwp_desc *elem, void (*drop
 
     return fwp_value_finish(&owner, &cleanup);
 }
+static inline void fwp_array_pairs_check(V i, V ys, V j, V count, V xs) {
+    if (!fwp_array_ranges_inside(fwp_array_len(xs), i, i, count)
+        || !fwp_array_ranges_inside(fwp_array_len(ys), j, j, count))
+        fwp_trap("array.fold-pairs: a range is outside its array");
+}
+static V fwp_p_array_fold_pairs_typed(V f, V z, V i, V ys, V j, V count, V xs,
+                                      const fwp_desc *elem, void (*drop_accumulator)(V)) {
+    fwp_value_owner owner = {z, drop_accumulator}; fwp_cleanup cleanup;
+    fwp_value_protect(&owner, &cleanup);
+    fwp_array_pairs_check(i, ys, j, count, xs);
+    int wide = elem->kind == K_F128;
+    for (size_t k = 0; k < (size_t)count; k++) {
+        V args[] = {0, fwp_array_load(ys, (size_t)j + k, elem), fwp_array_load(xs, (size_t)i + k, elem)};
+        if (wide) {
+            args[1] = fwp_array_retain(args[1], NULL, elem);
+            fwp_value_owner pending = {args[1], elem->drop};
+            fwp_cleanup pending_cleanup; fwp_value_protect(&pending, &pending_cleanup);
+            args[2] = fwp_array_retain(args[2], NULL, elem);
+            (void)fwp_value_finish(&pending, &pending_cleanup);
+        }
+        args[0] = owner.value;
+        owner.value = 0;
+        owner.value = fwp_apply_borrowed_prefix(f, 3, args, wide ? 3 : 1);
+    }
+    return fwp_value_finish(&owner, &cleanup);
+}
 static V fwp_p_array_slice_typed(V start, V len, V a, void (*dup)(V), const fwp_desc *elem) {
     size_t n = fwp_array_len(a), first = fwp_count_arg(start);
     if (first > n) first = n;

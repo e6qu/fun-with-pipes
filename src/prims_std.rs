@@ -867,6 +867,25 @@ impl<'p> Interp<'p> {
                     }
                     acc
                 }
+                "array.fold-pairs" => {
+                    let f = a[0].clone();
+                    let mut acc = a[1].clone();
+                    let (ys, xs) = (arr(&a[3]), arr(&a[6]));
+                    let [i, j, count] = [2, 4, 5].map(|n| i128::from(int(&a[n])));
+                    if i < 0
+                        || j < 0
+                        || count < 0
+                        || i + count > xs.len() as i128
+                        || j + count > ys.len() as i128
+                    {
+                        return trap("array.fold-pairs: a range is outside its array");
+                    }
+                    for k in 0..count {
+                        let (x, y) = (&xs[(i + k) as usize], &ys[(j + k) as usize]);
+                        acc = self.apply(f.clone(), vec![acc, y.clone(), x.clone()])?;
+                    }
+                    acc
+                }
                 "array.slice" => {
                     let v = arr(&a[2]);
                     let start = count_arg(&a[0]).min(v.len());

@@ -723,6 +723,12 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             Some(Callback::Borrowed(0)),
             &[0, 1, 2],
         ),
+        "array.fold-pairs" => (
+            &[B, C, B, B, B, B, B],
+            ResultOwnership::ArrayOperation { consumed: Some(1) },
+            Some(Callback::Borrowed(0)),
+            &[0, 1, 3, 6],
+        ),
         "array.slice" => (
             &[B, B, B],
             ResultOwnership::ArrayOperation { consumed: None },
@@ -1058,6 +1064,7 @@ mod tests {
         assert!(primitive("array.map").unwrap().borrows_callback());
         assert!(primitive("array.zip-with").unwrap().borrows_callback());
         assert!(primitive("array.update-from").unwrap().borrows_callback());
+        assert!(primitive("array.fold-pairs").unwrap().borrows_callback());
         assert!(primitive("map.map-values").unwrap().borrows_callback());
         assert!(primitive("unknown").is_none());
     }

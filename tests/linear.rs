@@ -41,7 +41,7 @@ fn factorizations_agree_in_every_engine() {
     }
     assert_eq!(
         lines[34..],
-        ["Some [1000.0, 2000.0]", "None", "Some -1.0"],
+        ["Some [1000.0, 2000.0]", "None", "Some (-1.0)"],
         "least squares"
     );
     let directory = fwp::cgen::TempDir::new("linear").unwrap();
@@ -57,6 +57,11 @@ fn factorizations_agree_in_every_engine() {
     let generated = std::fs::read_to_string(&generated).unwrap();
     let direct = generated.matches("/* direct numeric array update;").count();
     assert!(direct >= 2, "{direct} direct row updates");
+    // So do the sums of products in Cholesky and in solving.
+    let sums = generated
+        .matches("/* direct numeric fold over two ranges;")
+        .count();
+    assert!(sums >= 2, "{sums} direct sums of products");
     // And look up the owner of the matrix once for each column, not each row:
     // the definition in the runtime and at least the F64 and F32 loops.
     let known = generated.matches("fwp_array_set_known(").count();

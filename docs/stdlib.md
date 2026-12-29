@@ -3258,7 +3258,7 @@ Matrix factorizations and solving equations: `import linear`.
 | `factors \| linear.determinant` | the determinant of `a` |
 | `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
 | `a \| linear.qr` | the factors of any matrix by Householder reflections |
-| `factors \| linear.orthogonal`, `linear.triangular` | `q` and `r` with `q r = a` |
+| `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
 | `b \| linear.least-squares factors` | the `x` that makes `a x` nearest to `b`; `None` when columns of `a` depend on each other |
 
 Factoring takes most of the work, so one `linear.lu` serves any number of
@@ -3304,8 +3304,7 @@ linear.cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Flo
 Qr[T, M, N] = { rows: I64, cols: I64, data: Array[T], scales: Array[T] }
 
 # Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
-# for every matrix. Read the factors with `linear.orthogonal` and
-# `linear.triangular`.
+# for every matrix. Read the factors with `linear.orthogonal-triangular`.
 linear.qr : Matrix[t, m, n] -> Qr[t, m, n] where Pivot[t], Floating[t]
 
 # The orthogonal columns: as many as the smaller size of the matrix.
@@ -3313,6 +3312,9 @@ linear.orthogonal : Qr[t, m, n] -> Matrix[t, m, _k] where Pivot[t]
 
 # The upper triangular factor, with a row for each orthogonal column.
 linear.triangular : Qr[t, m, n] -> Matrix[t, _k, n] where Pivot[t]
+
+# Both factors, `(q, r)`, with sizes that agree: `q | matmul r` is the matrix.
+linear.orthogonal-triangular : Qr[t, m, n] -> (Matrix[t, m, _k], Matrix[t, _k, n]) where Pivot[t]
 
 # `b | linear.least-squares factors` is the `x` that makes `a x` nearest to `b`,
 # for the factors of `a`. `None` when the columns of `a` are not independent.

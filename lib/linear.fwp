@@ -70,11 +70,10 @@ _square = fn { rows, cols, data } ->
         True -> (rows, data)
         False -> prim.trap "linear: the data does not fill a square matrix"
 
-# The first element of the next row, or zero after the last row.
-_or-zero : Option[t] -> t where Pivot[t]
-_or-zero = match
-    Some x -> x
-    None -> zero
+# `xs | _less-products start i ys j count` is `start` less the products of `count`
+# elements of `xs`, from `i` on, and `ys`, from `j` on, one after the other.
+_less-products : t -> I64 -> Array[t] -> I64 -> I64 -> Array[t] -> t where Pivot[t]
+_less-products = array.fold-pairs (fn rest -> fn y -> fn x -> rest - x * y)
 
 # ------------------------------------------------------------------- LU
 
@@ -149,31 +148,24 @@ lu = fn a ->
                                 False -> not odd,
                         ))
 
-# Element `i` of `b` in the order of the factors, or zero after the last one.
-_ordered : I64 -> Array[I64] -> Array[t] -> t where Pivot[t]
-_ordered = fn i -> fn order -> fn b ->
-    array.get i order | match
-        Some from -> _at from b
-        None -> zero
-
 # Solve `u x = b` in place, for the upper triangle `u` of the first `size` rows.
-# `rest` is what remains of element `i` after subtracting the products so far.
 _back-substitute : I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
 _back-substitute = fn size -> fn data -> fn x ->
-    let last = x | array.get (size - 1) | _or-zero
-    in
-        (size - 1, size, last, x)
-        | loop (fn (i, j, rest, x) ->
-            i < 0 | match
-                True -> Stop x
-                False -> j < size | match
-                    True ->
-                        let product = _at (i * size + j) data * _at j x
-                        in Again (i, j + 1, rest - product, x)
-                    False ->
-                        let next = x | array.get (i - 1) | _or-zero
-                        in let value = rest / _at (i * size + i) data
-                        in Again (i - 1, i, next, _put i value x))
+    (size - 1, x)
+    | loop (fn (i, x) ->
+        i < 0 | match
+            True -> Stop x
+            False ->
+                let rest =
+                    x
+                    | _less-products
+                        (_at i x)
+                        (i + 1)
+                        data
+                        (i * size + i + 1)
+                        (size - i - 1)
+                in let value = rest / _at (i * size + i) data
+                in Again (i - 1, _put i value x))
 
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
 solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
@@ -182,20 +174,15 @@ solve = fn { size, data, order } -> fn b ->
     in array.length b == size | match
         False -> prim.trap "linear.solve: the vector has another size"
         True ->
-            (0, 0, _ordered 0 order b, array.make size zero)
-            | loop (fn (i, j, rest, x) ->
+            (0, array.make size zero)
+            | loop (fn (i, x) ->
                 i < size | match
                     False -> Stop x
-                    True -> j < i | match
-                        True ->
-                            let product = _at (i * size + j) data * _at j x
-                            in Again (i, j + 1, rest - product, x)
-                        False -> Again (
-                            i + 1,
-                            0,
-                            _ordered (i + 1) order b,
-                            _put i rest x,
-                        ))
+                    True ->
+                        let start = _at (_at i order) b
+                        in let rest =
+                            x | _less-products start 0 data (i * size) i
+                        in Again (i + 1, _put i rest x))
             | _back-substitute size data
             | vector.wrap
 
@@ -221,55 +208,40 @@ determinant = fn { size, data, odd } ->
 cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t]
 cholesky = fn a ->
     let (n, data) = _square a
-    in let first = data | array.get 0 | _or-zero
     in
-        # One loop over row `i`, column `j` and the products `k` of an element.
-        # `rest` is what remains of the element after subtracting them.
-        (0, 0, 0, first, data)
-        | loop (fn (i, j, k, rest, data) ->
+        # One loop over row `i` and column `j`.
+        (0, 0, data)
+        | loop (fn (i, j, data) ->
             i < n | match
                 False -> Stop (Some (matrix.square n data))
-                True -> k < j | match
-                    True ->
-                        let product =
-                            _at (i * n + k) data * _at (j * n + k) data
-                        in Again (i, j, k + 1, rest - product, data)
-                    False -> j < i | match
-                        True ->
-                            let value = rest / _at (j * n + j) data
-                            in let next = _at (i * n + j + 1) data
-                            in Again (
-                                i,
-                                j + 1,
-                                0,
-                                next,
-                                _put (i * n + j) value data,
-                            )
-                        False -> j == i | match
-                            True -> positive rest | match
-                                False -> Stop None
-                                True -> Again (
-                                    i,
-                                    j + 1,
-                                    j + 1,
-                                    zero,
-                                    _put (i * n + i) (sqrt rest) data,
-                                )
-                            # Right of the diagonal.
-                            False -> j < n | match
-                                True -> Again (
-                                    i,
-                                    j + 1,
-                                    j + 1,
-                                    zero,
-                                    _put (i * n + j) zero data,
-                                )
-                                False ->
-                                    let next =
-                                        data
-                                        | array.get ((i + 1) * n)
-                                        | _or-zero
-                                    in Again (i + 1, 0, 0, next, data))
+                True -> j < n | match
+                    False -> Again (i + 1, 0, data)
+                    True -> i < j | match
+                        True -> Again (i, j + 1, _put (i * n + j) zero data)
+                        False ->
+                            let rest =
+                                data
+                                | _less-products
+                                    (_at (i * n + j) data)
+                                    (i * n)
+                                    data
+                                    (j * n)
+                                    j
+                            in j < i | match
+                                True ->
+                                    let value = rest / _at (j * n + j) data
+                                    in Again (
+                                        i,
+                                        j + 1,
+                                        _put (i * n + j) value data,
+                                    )
+                                False -> positive rest | match
+                                    False -> Stop None
+                                    True -> Again (
+                                        i,
+                                        j + 1,
+                                        _put (i * n + j) (sqrt rest) data,
+                                    ))
 
 # ------------------------------------------------------------------- QR
 
@@ -468,10 +440,8 @@ triangular = fn { cols, data, scales } ->
 
 # Both factors, `(q, r)`, with sizes that agree: `q | matmul r` is the matrix.
 orthogonal-triangular : Qr[t, m, n] -> (Matrix[t, m, _k], Matrix[t, _k, n]) where Pivot[t]
-orthogonal-triangular = fn factors -> (
-    factors | orthogonal | matrix.cast,
-    factors | triangular | matrix.cast,
-)
+orthogonal-triangular = fn factors ->
+    (factors | orthogonal | matrix.cast, factors | triangular | matrix.cast)
 
 # Reflect one vector by reflection `k` of the factors.
 _reflect-vector : I64 -> I64 -> I64 -> Array[t] -> t -> Array[t] -> Array[t] where Pivot[t]
