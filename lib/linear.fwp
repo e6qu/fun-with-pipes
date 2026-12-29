@@ -211,28 +211,33 @@ cholesky = fn a ->
         | loop (fn (i, j, data) ->
             i < n | match
                 False -> Stop (Some (matrix.square n data))
-                True -> (j < n, i < j) | match
-                    (False, _) -> Again (i + 1, 0, data)
-                    (_, True) -> Again (i, j + 1, _put (i * n + j) zero data)
-                    _ ->
-                        let rest =
-                            _less-products
-                                j
-                                data
-                                (i * n)
-                                data
-                                (j * n)
-                                (_at (i * n + j) data)
-                        in j < i | match
-                            True ->
-                                let value = rest / _at (j * n + j) data
-                                in Again (i, j + 1, _put (i * n + j) value data)
-                            False -> positive rest | match
-                                False -> Stop None
+                True -> j < n | match
+                    False -> Again (i + 1, 0, data)
+                    True -> i < j | match
+                        True -> Again (i, j + 1, _put (i * n + j) zero data)
+                        False ->
+                            let rest =
+                                _less-products
+                                    j
+                                    data
+                                    (i * n)
+                                    data
+                                    (j * n)
+                                    (_at (i * n + j) data)
+                            in j < i | match
                                 True ->
-                                    let value = sqrt rest
+                                    let value = rest / _at (j * n + j) data
                                     in Again (
                                         i,
                                         j + 1,
                                         _put (i * n + j) value data,
-                                    ))
+                                    )
+                                False -> positive rest | match
+                                    False -> Stop None
+                                    True ->
+                                        let value = sqrt rest
+                                        in Again (
+                                            i,
+                                            j + 1,
+                                            _put (i * n + j) value data,
+                                        ))
