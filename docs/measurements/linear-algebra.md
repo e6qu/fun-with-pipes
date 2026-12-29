@@ -163,6 +163,27 @@ peak memory by at most 5% for the four maintained applications, against main bef
 each PR. Deleting primitives shortens the runtime text, so changes in C size are
 reported rather than forbidden. Also report the time to import each module.
 
+## Results so far
+
+- **LU agreement: met** at `87ac47f8`
+  ([run 52470336217](https://github.com/e6qu/fun-with-pipes/actions/runs/52470336217),
+  Linux ARM64 and AMD64). Interpreter, O1 and O2 give the same bits, and solutions
+  and determinants equal those of the old routines.
+- **LU time: missed** at `87ac47f8`
+  ([run 52470806099](https://github.com/e6qu/fun-with-pipes/actions/runs/52470806099)).
+  Median of 15 rounds in one program that alternates both routines:
+
+  | Size | ARM64 (Neoverse-V3) | AMD64 (Xeon 8573C) | Limit |
+  |---|---|---|---|
+  | 8 | 5.71 times C | 5.21 times C | 1.10 |
+  | 64 | 8.00 | 10.63 | 1.10 |
+  | 256 | 8.15 | 12.29 | 1.10 |
+
+  The old copies therefore stay for now. In the generated C, the row update checks
+  the range, looks up the reference count and sets up cleanup for every element it
+  writes, and checks its index arithmetic for overflow. None of this can become
+  vector instructions.
+
 ## Delivery
 
 | PR | Contents |

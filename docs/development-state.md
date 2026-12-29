@@ -3,11 +3,12 @@
 Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: write `lib/linear.fwp` with LU, then measure it against the existing C
-routine at sizes 8, 64 and 256** under the
-[frozen contract](measurements/linear-algebra.md). That comparison decides whether
-the compiler needs work before Cholesky, QR and least squares follow. Nothing is
-implemented yet.
+**Next: give row updates one range check and one ownership check for each row
+instead of each element, then repeat the LU comparison** under the
+[frozen contract](measurements/linear-algebra.md). LU is written in `lib/linear.fwp`
+and agrees with the old routines bit for bit, but takes 5–12 times as long as C
+against a limit of 1.10. Cholesky, QR and least squares follow once the row update
+is fast.
 
 ## Delivered: statistics and faster numeric loops (#294)
 
