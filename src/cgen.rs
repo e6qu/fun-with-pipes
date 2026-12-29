@@ -12883,7 +12883,13 @@ pub(crate) fn preprocess_linked_sources(
         .arg(opt)
         .args(parallel_codegen(&cc.0, opt, c_source))
         // Keep line markers: they distinguish includes and translation units.
-        .args(["-std=gnu11", "-ffp-contract=off", "-fopenmp-simd", "-w", "-E"])
+        .args([
+            "-std=gnu11",
+            "-ffp-contract=off",
+            "-fopenmp-simd",
+            "-w",
+            "-E",
+        ])
         .args(inputs);
     let output = command
         .output()
@@ -13052,11 +13058,18 @@ pub fn compile_fat(c_source: &str, output: &std::path::Path, opt: &str) -> Resul
     for (i, (_, flags, _)) in variants.iter().enumerate() {
         let obj = dir.join(format!("fat-{}.o", i));
         let mut cmd = cc_command(&cc);
-        cmd.args([opt, "-std=gnu11", "-ffp-contract=off", "-fopenmp-simd", "-w", "-c"])
-            .arg(format!("-Dmain=fwp_variant_{}", i))
-            // Each variant embeds its own runtime, including the assembly
-            // entry on Darwin and musl; those symbols must not collide.
-            .arg(format!("-Dfwp_ctx_swap=fwp_ctx_swap_{}", i));
+        cmd.args([
+            opt,
+            "-std=gnu11",
+            "-ffp-contract=off",
+            "-fopenmp-simd",
+            "-w",
+            "-c",
+        ])
+        .arg(format!("-Dmain=fwp_variant_{}", i))
+        // Each variant embeds its own runtime, including the assembly
+        // entry on Darwin and musl; those symbols must not collide.
+        .arg(format!("-Dfwp_ctx_swap=fwp_ctx_swap_{}", i));
         if !flags.is_empty() {
             cmd.arg(flags);
         }
@@ -13247,7 +13260,14 @@ pub fn compile_for(
         let target_flag = "--target=wasm32-wasi";
         let result = run_cc(
             std::process::Command::new(&cc)
-                .args([target_flag, opt, "-std=gnu11", "-ffp-contract=off", "-fopenmp-simd", "-w"])
+                .args([
+                    target_flag,
+                    opt,
+                    "-std=gnu11",
+                    "-ffp-contract=off",
+                    "-fopenmp-simd",
+                    "-w",
+                ])
                 .args(["-mllvm", "-wasm-enable-sjlj", "-c", "-o"])
                 .arg(&obj)
                 .arg(&c_path),
@@ -13328,7 +13348,13 @@ pub fn compile_for(
                 };
                 run_cc(
                     cc_command(&cc)
-                        .args([opt, "-std=gnu11", "-ffp-contract=off", "-fopenmp-simd", "-w"])
+                        .args([
+                            opt,
+                            "-std=gnu11",
+                            "-ffp-contract=off",
+                            "-fopenmp-simd",
+                            "-w",
+                        ])
                         .args([flag.as_str(), "-Wno-missing-profile", "-c", "-o"])
                         .arg(&obj)
                         .arg(&src),

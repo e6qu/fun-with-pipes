@@ -183,8 +183,8 @@ reported rather than forbidden. Also report the time to import each module.
   the range, looks up the reference count and sets up cleanup for every element it
   writes, and checks its index arithmetic for overflow. None of this can become
   vector instructions.
-- **LU time in later rounds: still missed**, except at size 256 on AMD64 in the last
-  one. Times C at sizes 8, 64 and 256. Runners differ between rounds, so compare a
+- **LU time in later rounds: still missed**, except at size 256 on AMD64 at
+  `5845d2cb`. Times C at sizes 8, 64 and 256. Runners differ between rounds, so compare a
   row with C and not with the row above it:
 
   | Commit | Change | ARM64 | AMD64 |
@@ -192,10 +192,14 @@ reported rather than forbidden. Also report the time to import each module.
   | `78a8fd8a` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52479029693)) | `array.update-from` for row updates | 4.10, 1.87, 1.25 | 2.54, 2.22, 1.44 |
   | `5dd2e9a2` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52487425012)) | `array.exchange`, direct `array.set` | 5.64, 1.63, 1.17 | 3.03, 1.63, 1.18 |
   | `5845d2cb` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52502517961)) | no effective change to LU | 5.50, 1.61, 1.15 | 3.41, 1.33, 1.05 |
+  | `07b13d24` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52511820946)) | owner count read once for each loop; one elimination step | 3.58, 1.41, 1.12 | 1.72, 1.64, 1.49 |
+  | `b985084e` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52517497223)) | vector row updates; `solve` as single loops | 14.67, 4.95, 1.88 | 7.57, 5.47, 3.14 |
 
   `5845d2cb` was meant to read the owner count once for each loop, but the compiler
   rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
-  therefore show how much the runners vary.
+  therefore show how much the runners vary. `b985084e` is slower because the
+  compiler left the nested matches of a loop step in functions of their own, so the
+  loops of `solve` allocated their state for every element.
 
 ## Delivery
 

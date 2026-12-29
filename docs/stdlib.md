@@ -3284,6 +3284,8 @@ Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
 linear.lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
 
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
+# Each half is one loop over the elements of its triangle. `rest` is what remains
+# of element `i` after subtracting the products so far.
 linear.solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
 
 # The determinant of the matrix that was factored. A matrix without factors

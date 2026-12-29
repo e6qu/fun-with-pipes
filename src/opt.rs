@@ -21,6 +21,8 @@ mod stages;
 const INLINE_SIZE: usize = 40;
 pub(crate) const MAX_BODY: usize = 4000;
 const ROUNDS: usize = 4;
+/// Most functions whose bodies one loop step takes over (`expose_step`).
+const MAX_EXPOSED: usize = 16;
 
 pub(crate) fn size(e: &Expr) -> usize {
     match e {
@@ -1384,7 +1386,7 @@ fn rewrite_hofs(
                 body = o.expr(body, 0);
             }
             if matches!(sym.as_str(), "loop" | "array.fold") {
-                body = expose_step(body, &mut o);
+                body = expose_step(body, sym == "loop", &mut o);
             }
             let h = base + made.len();
             // Reserve the identity before descending, so a repeated callback
@@ -1420,32 +1422,44 @@ fn rewrite_hofs(
     }
 }
 
-/// The function whose call gives the result of `e`, after its bindings.
-fn result_call(e: &Expr) -> Option<FuncId> {
+/// The functions whose calls give the result of `e`, after its bindings and,
+/// with `arms`, at the end of its match arms.
+fn result_calls(e: &Expr, arms: bool, out: &mut Vec<FuncId>) {
     match e {
-        Expr::Let(_, _, b) | Expr::Trace(_, b) => result_call(b),
-        Expr::Call(id, _) => Some(*id),
-        _ => None,
+        Expr::Let(_, _, b) | Expr::Trace(_, b) => result_calls(b, arms, out),
+        Expr::Match(_, branches) if arms => {
+            for (_, b) in branches {
+                result_calls(b, arms, out);
+            }
+        }
+        Expr::Call(id, _) => out.push(*id),
+        _ => {}
     }
 }
 
 /// A loop step that only calls a larger function hides the `Again` and `Stop`
 /// it returns, so the loop would allocate its state and every step result.
 /// Give the step that function's body. The step is entered from one loop, and
-/// the loop keeps its own safe point per iteration.
-fn expose_step(mut body: Expr, o: &mut Opt<'_>) -> Expr {
-    for _ in 0..ROUNDS {
-        let Some(id) = result_call(&body) else {
+/// the loop keeps its own safe point per iteration. With `arms`, do so too for
+/// calls at the end of match arms: every nested `match` is such a function.
+fn expose_step(mut body: Expr, arms: bool, o: &mut Opt<'_>) -> Expr {
+    let mut kept = Vec::new();
+    for _ in 0..MAX_EXPOSED {
+        let mut ids = Vec::new();
+        result_calls(&body, arms, &mut ids);
+        let room = MAX_BODY.saturating_sub(size(&body));
+        let next = ids.into_iter().find(|id| {
+            !kept.contains(id)
+                && matches!(o.funcs.get(*id).map(|f| &f.body),
+                    Some(Body::Expr(callee)) if size(callee) <= room)
+        });
+        let Some(id) = next else {
             break;
         };
-        match o.funcs.get(id).map(|f| &f.body) {
-            Some(Body::Expr(callee)) if size(callee) <= MAX_BODY => {}
-            _ => break,
-        }
         o.exposed = Some(id);
         body = o.expr(body, 0);
         if o.exposed.take().is_some() {
-            break;
+            kept.push(id);
         }
     }
     body

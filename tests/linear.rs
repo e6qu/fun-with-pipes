@@ -53,6 +53,12 @@ fn factorizations_agree_in_every_engine() {
     // the definition in the runtime and at least the F64 and F32 loops.
     let known = generated.matches("fwp_array_set_known(").count();
     assert!(known > 2, "{known} writes to an array the loop owns");
+    // Nested matches in a step must not hide its results: such a loop would
+    // allocate its state for every element.
+    assert!(
+        !generated.contains("V step = fwp_owned_entry"),
+        "a loop calls its step as a function value"
+    );
     for level in ["-O1", "-O2"] {
         let executable = directory.join(format!("linear{level}.exe"));
         output(
