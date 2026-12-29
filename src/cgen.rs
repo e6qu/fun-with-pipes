@@ -6420,7 +6420,8 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         let [callback, numbers @ ..] = args else {
             return None;
         };
-        if numbers.len() != 6 || !matches!(callback, Expr::Func(_) | Expr::Local(_) | Expr::Apply(_, _))
+        if numbers.len() != 6
+            || !matches!(callback, Expr::Func(_) | Expr::Local(_) | Expr::Apply(_, _))
         {
             return None;
         }

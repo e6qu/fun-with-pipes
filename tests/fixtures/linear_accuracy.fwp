@@ -31,7 +31,8 @@ narrow = fn word ->
         None -> prim.trap "not a number"
 
 part : (t -> String) -> Array[t] -> String
-part = fn encode -> fn xs -> xs | array.to-list | map encode | append [";"] | join " "
+part = fn encode -> fn xs ->
+    xs | array.to-list | map encode | append [";"] | join " "
 
 or-none : Option[String] -> String
 or-none = option.unwrap-or "none ;"
@@ -43,12 +44,12 @@ factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
             a
             | matrix.square rows
             | linear.lu
-            | option.map (fn factors -> [
-                factors | .order | part show,
-                factors | .data | part encode,
-                b | vector.wrap | linear.solve factors | .data | part encode,
-            ]
-                | join " ")
+            | option.map (fn factors ->
+                [
+                    factors | .order | part show,
+                    factors | .data | part encode,
+                    b | vector.wrap | linear.solve factors | .data | part encode,
+                ] | join " ")
             | or-none
         "cholesky" ->
             a
@@ -67,8 +68,7 @@ factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
                 | linear.least-squares factors
                 | option.map (.data | part encode)
                 | or-none,
-            ]
-                | join " "
+            ] | join " "
         _ -> prim.trap "unknown routine"
 
 answer : List[String] -> String

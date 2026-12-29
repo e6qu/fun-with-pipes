@@ -647,6 +647,12 @@ array.update-from : (a -> a -> a ! e) -> I64 -> I64 -> I64 -> Array[a] -> Array[
 # those starting at `j`, under the same rules for the two ranges.
 array.exchange : I64 -> I64 -> I64 -> Array[a] -> Array[a]
 array.fold : (b -> a -> b ! e) -> b -> Array[a] -> b ! e
+
+# `xs | array.fold-pairs f start i ys j count` folds over `count` pairs, one
+# element of each array: `f` takes the result so far, `ys[j + k]` and `xs[i + k]`.
+# Both ranges must lie in their arrays; otherwise the program stops. With `f` as
+# `fn sum -> fn y -> fn x -> sum + x * y` this is the dot product of two ranges.
+array.fold-pairs : (b -> a -> a -> b ! e) -> b -> I64 -> Array[a] -> I64 -> I64 -> Array[a] -> b ! e
 array.slice : I64 -> I64 -> Array[a] -> Array[a]
 array.append : Array[a] -> Array[a] -> Array[a]
 array.sort : Array[a] -> Array[a] where Ord[a]

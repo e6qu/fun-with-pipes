@@ -2,5 +2,11 @@
 main =
     [1, 2, 3]
     | array.from-list
-    | array.fold-pairs (fn sum -> fn y -> fn x -> sum + x * y) 0 0 (array.make 2 1) 0 3
+    | array.fold-pairs
+        (fn sum -> fn y -> fn x -> sum + x * y)
+        0
+        0
+        (array.make 2 1)
+        0
+        3
     | echo

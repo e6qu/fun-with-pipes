@@ -7,12 +7,13 @@ Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
 has LU, Cholesky, QR and least squares; no PR is open yet.
 
-| Part | State at `b212768f` |
+| Part | State |
 |---|---|
-| LU time (run 52544746335) | sizes 64 and 256 within the limit; size 8 takes 2.66 times C on ARM64 and 1.67 on AMD64 |
-| Cholesky time (same run) | 1.88–4.13 times C; `array.fold-pairs`, one range check for each sum of products, is written but not measured |
-| Tests (run 52544777050) | 22 of 24 jobs pass; both `linear` jobs failed on the expected text `Some -1.0`, which fwp prints as `Some (-1.0)` |
-| Accuracy | `scripts/check-linear-accuracy.py` passes its self-test; not yet run on the library |
+| LU time at `b212768f` (run 52544746335) | sizes 64 and 256 within the limit; size 8 takes 2.66 times C on ARM64 and 1.67 on AMD64 |
+| Cholesky time (same run) | 1.88–4.13 times C |
+| `array.fold-pairs` at `d292383b` (run 52549087896) | much slower, because its function stayed in two stages; `hof_arity` in `src/opt.rs` now joins them, not measured yet |
+| Tests at `d292383b` (run 52549130251) | 22 of 24 jobs pass; both `linear` jobs report that no sum of products takes the direct path |
+| Accuracy (same run) | F64 and F32 within every limit; F128 and size 100 in the interpreter are open |
 
 Then: `linear.inverse`, F128 accuracy, storage tests, QR time, and deletion of the
 old copies once the limits hold.

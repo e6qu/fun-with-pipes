@@ -1057,6 +1057,7 @@ pub fn hof_arity(sym: &str) -> Option<usize> {
             Some(1)
         }
         "fold" | "fold-right" | "list._fold-until" | "zip-with" => Some(2),
+        "array.fold-pairs" => Some(3),
         _ => None,
     }
 }
