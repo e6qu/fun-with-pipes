@@ -269,7 +269,11 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
   ([run 52399225711](https://github.com/e6qu/fun-with-pipes/actions/runs/52399225711)).
   The peer program for normal samples requests 128 bytes per sample; its peak stays
   at 176 bytes. A first repair, for states with a record inside a record, passed a
-  simpler test program but did not reach a loop inside another loop's step.
+  simpler test program but did not reach a loop inside another loop's step. A
+  second one still missed at `e1d6779c`
+  ([run 52406358523](https://github.com/e6qu/fun-with-pipes/actions/runs/52406358523)):
+  the inner loop reads its captured values from the outer loop's state.
+  `tests/prng.rs` now measures the peer program itself.
 - **Samplers: met.** All 16 distributions pass with three parameter sets and both
   seeds; the two biased controls fail in both.
 

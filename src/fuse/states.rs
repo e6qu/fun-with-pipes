@@ -1,11 +1,14 @@
-//! Keep a loop's nested state of numbers in variables.
+//! Keep the records of numbers in a loop's state in variables.
 //!
-//! `loop step (0, (total, prng))` has a record inside a field of its state, as
-//! any helper that repeats a given step does. The field becomes one flat record
-//! of its numbers, which a direct loop keeps in variables. `Stop` rebuilds the
-//! original value once. A step that would still build the nested record in every
-//! iteration, for example to pass it to a function that is not inlined, keeps
-//! its state.
+//! `loop step (0, xs, (sum, rest))` has a record inside its state, and so has
+//! any helper that repeats a given step. Its numbers become fields of the state
+//! itself: `(0, xs, sum, rest)`. A direct loop keeps each field in a variable, so
+//! `xs` moves to the next iteration without changing its reference count.
+//!
+//! A state that would get too many fields keeps its records, but a record inside
+//! such a record becomes flat. `Stop` rebuilds the original value once. A step
+//! that would still build a record in every iteration, for example to pass a
+//! nested one to a function that is not inlined, keeps its state.
 
 use super::*;
 use crate::opt::nested::{any, map, observable, readable, results};
@@ -26,6 +29,59 @@ struct States<'a> {
     changed: bool,
 }
 
+/// How the flat state stores the fields of the original one.
+struct Layout {
+    /// The numbers of each field that is flattened.
+    numbers: Vec<Option<Vec<MT>>>,
+    /// Whether those numbers are fields of the state itself, not of a record.
+    spread: bool,
+}
+
+impl Layout {
+    fn new(shapes: &Shapes, state: &MT) -> Option<Self> {
+        let types = record_fields(shapes, state)?;
+        let numbers: Vec<_> = types
+            .iter()
+            .map(|(_, ty)| {
+                record_fields(shapes, ty)
+                    .filter(|fields| !fields.is_empty() && numeric_state(shapes, ty))?;
+                let mut leaves = Vec::new();
+                number_types(shapes, ty, &mut leaves);
+                Some(leaves)
+            })
+            .collect();
+        let width: usize = numbers
+            .iter()
+            .map(|n| n.as_ref().map_or(1, Vec::len))
+            .sum();
+        let spread = width <= MAX_LEAVES;
+        let numbers = if spread {
+            numbers
+        } else {
+            types
+                .iter()
+                .map(|(_, ty)| nested_leaves(shapes, ty))
+                .collect()
+        };
+        numbers
+            .iter()
+            .any(Option::is_some)
+            .then_some(Self { numbers, spread })
+    }
+
+    fn state(&self, types: &[(String, MT)]) -> MT {
+        let mut fields = Vec::new();
+        for ((_, ty), numbers) in types.iter().zip(&self.numbers) {
+            match numbers {
+                None => fields.push(ty.clone()),
+                Some(numbers) if self.spread => fields.extend(numbers.iter().cloned()),
+                Some(numbers) => fields.push(flat_type(numbers.clone())),
+            }
+        }
+        flat_type(fields)
+    }
+}
+
 fn field(l: Local, i: usize) -> Expr {
     Expr::Field(Box::new(Expr::Local(l)), i as u32)
 }
@@ -37,11 +93,12 @@ fn bind(e: Expr, binds: Vec<(Local, Expr)>) -> Expr {
         .fold(e, |body, (l, v)| Expr::Let(l, Box::new(v), Box::new(body)))
 }
 
-/// The state `e` with its nested fields flat. What it computes is bound first,
+/// The state `e` in its flat layout. What it computes is bound first,
 /// in evaluation order.
 fn flat_state(
     shapes: &Shapes,
     state: &MT,
+    layout: &Layout,
     locals: &mut Vec<MT>,
     e: Expr,
     binds: &mut Vec<(Local, Expr)>,
@@ -49,7 +106,7 @@ fn flat_state(
     let values = match e {
         Expr::Let(l, v, b) => {
             binds.push((l, *v));
-            return flat_state(shapes, state, locals, *b, binds);
+            return flat_state(shapes, state, layout, locals, *b, binds);
         }
         Expr::Record(values) => values,
         e => {
@@ -62,26 +119,36 @@ fn flat_state(
     };
     let types = record_fields(shapes, state).unwrap_or_default();
     let mut fields = Vec::new();
-    for ((_, ty), value) in types.iter().zip(values) {
-        fields.push(if nested_leaves(shapes, ty).is_some() {
+    for (((_, ty), value), flat) in types.iter().zip(values).zip(&layout.numbers) {
+        if flat.is_some() {
             let mut numbers = Vec::new();
             take_numbers(shapes, locals, ty, value, binds, &mut numbers);
-            Expr::Record(numbers)
+            if layout.spread {
+                fields.extend(numbers);
+            } else {
+                fields.push(Expr::Record(numbers));
+            }
         } else if matches!(value, Expr::Const(_)) || readable(&value) {
-            value
+            fields.push(value);
         } else {
             let l = locals.len() as Local;
             locals.push(ty.clone());
             binds.push((l, value));
-            Expr::Local(l)
-        });
+            fields.push(Expr::Local(l));
+        }
     }
     Expr::Record(fields)
 }
 
-/// `e` reading the original state from the flat one, both local 0. Each nested
+/// `e` reading the original state from the flat one, both local 0. Each flattened
 /// field has a local of its original type, which `separate_numbers` removes.
-fn read_flat(shapes: &Shapes, types: &[(String, MT)], locals: &mut Vec<MT>, e: Expr) -> Expr {
+fn read_flat(
+    shapes: &Shapes,
+    types: &[(String, MT)],
+    layout: &Layout,
+    locals: &mut Vec<MT>,
+    e: Expr,
+) -> Expr {
     fn replace(e: Expr, fields: &[Expr]) -> Expr {
         match path_from(&e, 0).as_deref() {
             Some([]) => Expr::Record(fields.to_vec()),
@@ -95,34 +162,48 @@ fn read_flat(shapes: &Shapes, types: &[(String, MT)], locals: &mut Vec<MT>, e: E
     }
     let mut binds = Vec::new();
     let mut fields = Vec::new();
-    for (j, (_, ty)) in types.iter().enumerate() {
-        fields.push(if nested_leaves(shapes, ty).is_some() {
-            let l = locals.len() as Local;
-            locals.push(ty.clone());
-            binds.push((l, nested_state(shapes, ty, &field(0, j), &mut 0)));
-            Expr::Local(l)
+    let mut next = 0;
+    for ((_, ty), flat) in types.iter().zip(&layout.numbers) {
+        if flat.is_none() {
+            fields.push(field(0, next as usize));
+            next += 1;
+            continue;
+        }
+        let value = if layout.spread {
+            nested_state(shapes, ty, &Expr::Local(0), &mut next)
         } else {
-            field(0, j)
-        });
+            next += 1;
+            nested_state(shapes, ty, &field(0, next as usize - 1), &mut 0)
+        };
+        let l = locals.len() as Local;
+        locals.push(ty.clone());
+        binds.push((l, value));
+        fields.push(Expr::Local(l));
     }
     bind(replace(e, &fields), binds)
 }
 
 /// The step with a flat state in every `Again`.
-fn flat_again(shapes: &Shapes, state: &MT, locals: &mut Vec<MT>, e: Expr) -> Expr {
+fn flat_again(
+    shapes: &Shapes,
+    state: &MT,
+    layout: &Layout,
+    locals: &mut Vec<MT>,
+    e: Expr,
+) -> Expr {
     match e {
-        Expr::Let(l, v, b) => Expr::Let(l, v, Box::new(flat_again(shapes, state, locals, *b))),
-        Expr::Trace(span, b) => Expr::Trace(span, Box::new(flat_again(shapes, state, locals, *b))),
+        Expr::Let(l, v, b) => Expr::Let(l, v, Box::new(flat_again(shapes, state, layout, locals, *b))),
+        Expr::Trace(span, b) => Expr::Trace(span, Box::new(flat_again(shapes, state, layout, locals, *b))),
         Expr::Match(s, arms) => Expr::Match(
             s,
             arms.into_iter()
-                .map(|(p, b)| (p, flat_again(shapes, state, locals, b)))
+                .map(|(p, b)| (p, flat_again(shapes, state, layout, locals, b)))
                 .collect(),
         ),
         Expr::Construct(0, mut next) => {
             let next = next.pop().expect("Again holds the next state");
             let mut binds = Vec::new();
-            let flat = flat_state(shapes, state, locals, next, &mut binds);
+            let flat = flat_state(shapes, state, layout, locals, next, &mut binds);
             bind(Expr::Construct(0, vec![flat]), binds)
         }
         e => e,
@@ -150,16 +231,35 @@ fn producer(prog: &Program, locals: &[MT], e: &Expr) -> Option<FuncId> {
     found.get()
 }
 
-/// Whether no iteration has to build a nested record of numbers on the heap.
-fn separate(shapes: &Shapes, locals: &[MT], e: &Expr) -> bool {
+/// Whether no iteration has to build a record of numbers on the heap.
+fn separate(shapes: &Shapes, layout: &Layout, locals: &[MT], e: &Expr) -> bool {
     let nested =
         |e: &Expr| matches!(e, Expr::Record(xs) if xs.iter().any(|x| matches!(x, Expr::Record(_))));
+    let shown = |v: &Expr| {
+        let mut found = Vec::new();
+        results(v, &mut found);
+        // Branches that each show the record are split by a later pass.
+        found.iter().all(|e| matches!(e, Expr::Record(_)))
+    };
+    let called = |mut v: &Expr| {
+        while let Expr::Trace(_, b) = v {
+            v = b;
+        }
+        matches!(v, Expr::Call(..))
+    };
     !any(e, &|e| match e {
-        Expr::Let(l, v, _) if nested_leaves(shapes, &locals[*l as usize]).is_some() => {
-            let mut found = Vec::new();
-            results(v, &mut found);
-            // Branches that each show the record are split by a later pass.
-            builds_record(v) || !found.iter().all(|e| matches!(e, Expr::Record(_)))
+        Expr::Let(l, v, _) => {
+            let ty = &locals[*l as usize];
+            if nested_leaves(shapes, ty).is_some() {
+                builds_record(v) || !shown(v)
+            } else {
+                // A call returns a flat record of numbers without storing it.
+                layout.spread
+                    && record_fields(shapes, ty).is_some()
+                    && numeric_state(shapes, ty)
+                    && !called(v)
+                    && !shown(v)
+            }
         }
         Expr::Call(_, args) | Expr::Apply(_, args) => args.iter().any(nested),
         _ => false,
@@ -184,7 +284,9 @@ impl States<'_> {
         let start = args.pop().expect("a loop has a start");
         let state = self.prog.funcs[prim].ty.params(2).0[1].clone();
         let mut binds = Vec::new();
-        let start = flat_state(&self.prog.shapes, &state, locals, start, &mut binds);
+        let shapes = &self.prog.shapes;
+        let layout = Layout::new(shapes, &state).expect("a flat loop has a flat state");
+        let start = flat_state(shapes, &state, &layout, locals, start, &mut binds);
         bind(
             Expr::Call(flat_prim, vec![Expr::Func(flat_step), start]),
             binds,
@@ -209,11 +311,9 @@ impl States<'_> {
         };
         let state = f.locals.first()?.clone();
         let types = record_fields(shapes, &state)?;
+        let layout = Layout::new(shapes, &state)?;
         if f.arity != 1
             || crate::opt::size(body) > crate::opt::MAX_BODY
-            || !types
-                .iter()
-                .any(|(_, t)| nested_leaves(shapes, t).is_some())
             || observable(self.prog, &state)
         {
             return None;
@@ -226,25 +326,16 @@ impl States<'_> {
         {
             return None;
         }
-        let flat = MT::Record(
-            types
-                .iter()
-                .enumerate()
-                .map(|(i, (_, t))| {
-                    let ty = nested_leaves(shapes, t).map_or_else(|| t.clone(), flat_type);
-                    (i.to_string(), ty)
-                })
-                .collect(),
-        );
+        let flat = layout.state(types);
         let mut locals = f.locals.clone();
         locals[0] = flat.clone();
-        let body = read_flat(shapes, types, &mut locals, body.clone());
-        let body = flat_again(shapes, &state, &mut locals, body);
+        let body = read_flat(shapes, types, &layout, &mut locals, body.clone());
+        let body = flat_again(shapes, &state, &layout, &mut locals, body);
         let called = producer(self.prog, &locals, &body);
         let (body, mut locals) =
             crate::opt::simplify(&self.prog.funcs, shapes, body, locals, called);
         let body = separate_numbers(shapes, &mut locals, body);
-        if !separate(shapes, &locals, &body) {
+        if !separate(shapes, &layout, &locals, &body) {
             return None;
         }
         let result = self.prog.funcs[prim].ty.params(2).1.clone();
@@ -295,10 +386,8 @@ pub fn flatten(prog: &mut Program) {
                 matches!(e, Expr::Call(prim, args)
                     if matches!(args.as_slice(), [Expr::Func(_), _])
                         && is_loop(program, *prim)
-                        && record_fields(&program.shapes, program.funcs[*prim].ty.params(2).0[1])
-                            .is_some_and(|fields| fields
-                                .iter()
-                                .any(|(_, t)| nested_leaves(&program.shapes, t).is_some())))
+                        && Layout::new(&program.shapes, program.funcs[*prim].ty.params(2).0[1])
+                            .is_some())
             };
             if !any(body, &candidate) || crate::opt::size(body) > crate::opt::MAX_BODY {
                 continue;

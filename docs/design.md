@@ -1053,7 +1053,7 @@ records in that exchange out of the heap, after specialization and fusion:
 |---|---|---|
 | Expose the step (`src/opt.rs`) | A large step stays a call and returns a record | Its body is placed in the loop once, at any size |
 | Close over captures (`src/opt/captures.rs`) | A step using outside values runs in the generic loop | Those values become leading state fields, up to eight in all |
-| Flatten nested states (`src/fuse/states.rs`) | A state `(i, (total, prng))` builds its inner records in every iteration | One field holds up to eight numbers; `Stop` rebuilds the original value once |
+| Flatten states (`src/fuse/states.rs`) | A state `(i, xs, (sum, rest))` builds its inner records or counts references to `xs` in every iteration | `(i, xs, sum, rest)`, up to eight fields; `xs` moves on uncounted. A wider state keeps one flat record of up to eight numbers per field. `Stop` rebuilds the original value once |
 | Split nested records (`src/opt/nested.rs`) | `(value, (a, b))` allocates `(a, b)` in every branch | One flat `(value, a, b)`; the inner record is rebuilt only where it is used whole |
 | Return fields (`src/cgen.rs`) | `Stop (a, b)` allocates its record | The loop returns a C struct of up to eight fields |
 

@@ -161,20 +161,32 @@ fn measured_workloads_do_not_allocate_for_each_element() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/science_peer.fwp");
     let executable = directory.join("peer.exe");
     build(&source, &executable);
-    if let Some(root) = std::env::var_os("FWP_PRNG_ARTIFACTS") {
-        let root = Path::new(&root);
-        std::fs::create_dir_all(root).unwrap();
-        let emitted = checked(
-            Command::new(env!("CARGO_BIN_EXE_fwp"))
-                .env("FWP_DUMP_IR", "all")
-                .args(["build", "-O2", "--emit-c"])
-                .arg(&source)
-                .arg("-o")
-                .arg(root.join("science_peer.c")),
-        );
-        std::fs::write(root.join("science_peer.ir"), emitted.stderr).unwrap();
-    }
+    let root = std::env::var_os("FWP_PRNG_ARTIFACTS")
+        .map_or_else(|| directory.join("emitted"), std::path::PathBuf::from);
+    std::fs::create_dir_all(&root).unwrap();
+    let emitted = checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .env("FWP_DUMP_IR", "all")
+            .args(["build", "-O2", "--emit-c"])
+            .arg(&source)
+            .arg("-o")
+            .arg(root.join("science_peer.c")),
+    );
+    std::fs::write(root.join("science_peer.ir"), emitted.stderr).unwrap();
+    let code = std::fs::read_to_string(root.join("science_peer.c")).unwrap();
     let mut failures = Vec::new();
+    // A pass over an array must not count references to it for each element.
+    let folds: Vec<_> = code
+        .split("/* loop of fused")
+        .skip(1)
+        .map(|rest| rest.split("\n}\n").next().unwrap())
+        .collect();
+    assert!(folds.len() >= 4, "{} array passes", folds.len());
+    for fold in folds {
+        if fold.contains("fwp_rc_dup(") {
+            failures.push(format!("counted references: {}", fold.lines().next().unwrap()));
+        }
+    }
     for (workload, ceiling) in [("fill", 8), ("normal", 0), ("shuffle", 0), ("summary", 0)] {
         let [one, two] = ["1", "2"].map(|repeats| {
             let output = checked(

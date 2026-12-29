@@ -276,7 +276,7 @@ impl Close<'_> {
         let Expr::Func(h) = **h else { return e };
         if !captures
             .iter()
-            .all(|c| matches!(c, Expr::Local(_) | Expr::Const(_)))
+            .all(|c| matches!(c, Expr::Const(_)) || readable(c))
         {
             return e;
         }
