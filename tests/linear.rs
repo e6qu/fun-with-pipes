@@ -49,7 +49,8 @@ fn factorizations_agree_in_every_engine() {
     let generated = std::fs::read_to_string(&generated).unwrap();
     let direct = generated.matches("/* direct numeric array update;").count();
     assert!(direct >= 2, "{direct} direct row updates");
-    // And look up the owner of the matrix once for each column, not each row.
+    // And look up the owner of the matrix once for each column, not each row:
+    // the definition in the runtime and at least the F64 and F32 loops.
     let known = generated.matches("fwp_array_set_known(").count();
     assert!(known > 2, "{known} writes to an array the loop owns");
     for level in ["-O1", "-O2"] {

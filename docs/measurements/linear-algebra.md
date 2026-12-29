@@ -183,6 +183,19 @@ reported rather than forbidden. Also report the time to import each module.
   the range, looks up the reference count and sets up cleanup for every element it
   writes, and checks its index arithmetic for overflow. None of this can become
   vector instructions.
+- **LU time in later rounds: still missed**, except at size 256 on AMD64 in the last
+  one. Times C at sizes 8, 64 and 256. Runners differ between rounds, so compare a
+  row with C and not with the row above it:
+
+  | Commit | Change | ARM64 | AMD64 |
+  |---|---|---|---|
+  | `78a8fd8a` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52479029693)) | `array.update-from` for row updates | 4.10, 1.87, 1.25 | 2.54, 2.22, 1.44 |
+  | `5dd2e9a2` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52487425012)) | `array.exchange`, direct `array.set` | 5.64, 1.63, 1.17 | 3.03, 1.63, 1.18 |
+  | `5845d2cb` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52502517961)) | no effective change to LU | 5.50, 1.61, 1.15 | 3.41, 1.33, 1.05 |
+
+  `5845d2cb` was meant to read the owner count once for each loop, but the compiler
+  rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
+  therefore show how much the runners vary.
 
 ## Delivery
 

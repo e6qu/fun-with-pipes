@@ -3256,6 +3256,7 @@ Matrix factorizations and solving equations: `import linear`.
 | `a \| linear.lu` | the factors of a square matrix; `None` when a pivot is zero |
 | `b \| linear.solve factors` | the vector `x` with `a x = b` |
 | `factors \| linear.determinant` | the determinant of `a` |
+| `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
 
 Factoring takes most of the work, so one `linear.lu` serves any number of
 right sides. The functions accept F32, F64, F128 and `Dual` elements, and
@@ -3270,6 +3271,8 @@ trait Pivot[T] : Field[T], Neg[T], Dup[T] =
     # `x | exceeds y` tells whether the size of `x` is above that of `y`.
     exceeds : T -> T -> Bool
     vanishes : T -> Bool
+    # False for a NaN.
+    positive : T -> Bool
 
 # The factors of a square matrix. `data` holds U on and above the diagonal and
 # the multipliers of L below it. Row `i` of the factors was row `order[i]` of
@@ -3286,4 +3289,8 @@ linear.solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
 # The determinant of the matrix that was factored. A matrix without factors
 # has determinant zero.
 linear.determinant : Lu[t, n] -> t where Pivot[t]
+
+# The lower triangular `l` with `l lᵀ = a`, for a symmetric `a`; only its lower
+# triangle is read. `None` when `a` is not positive definite.
+linear.cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t]
 ```

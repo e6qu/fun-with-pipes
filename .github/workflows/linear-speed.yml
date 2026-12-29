@@ -36,6 +36,14 @@ jobs:
               print(n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
                     'C again/C %.3f' % median(c / a for a, b, c in rows))
           PY
+      # Where the instructions of a small system go; this has no limit.
+      - name: Profile size 8
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq valgrind
+          valgrind --tool=callgrind --callgrind-out-file=linear-speed/callgrind.out linear-speed/program 8 2000 1
+          callgrind_annotate linear-speed/callgrind.out > linear-speed/profile.txt
+          head -60 linear-speed/profile.txt
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

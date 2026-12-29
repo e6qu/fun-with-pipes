@@ -3630,6 +3630,20 @@ fn invariant_f64_arrays(prog: &Program, e: &Expr, locals: &[MT], arity: usize) -
     }).collect()
 }
 
+/// A match arm that retains the only field of the matched variant and then drops
+/// that variant: the variant, the field and the rest of the arm.
+fn moved_payload<'e>(scrut: &Expr, pat: &Pat, body: &'e Expr) -> Option<(Local, Local, &'e Expr)> {
+    let (Expr::Local(parent), Pat::Construct(_, fields), Expr::Dup(kept, after)) =
+        (scrut, pat, body)
+    else {
+        return None;
+    };
+    let ([Pat::Bind(field)], Expr::Drop(dropped, rest)) = (fields.as_slice(), &**after) else {
+        return None;
+    };
+    (kept == field && dropped == parent && parent != field).then_some((*parent, *field, &**rest))
+}
+
 /// Whether a loop step writes to an array of plain numbers and nowhere gives an
 /// array another owner. The array it wrote last then still has one owner at its
 /// next write, also in later iterations, so that its count is read only once.
@@ -3655,11 +3669,16 @@ fn keeps_array_owner(prog: &Program, e: &Expr, locals: &[MT]) -> bool {
                 Expr::Local(_) | Expr::Const(_) | Expr::Func(_) => true,
                 Expr::Let(_, value, body) => self.keeps(value) && self.keeps(body),
                 Expr::Match(value, arms) => {
-                    self.keeps(value) && arms.iter().all(|(_, e)| self.keeps(e))
+                    // Taking the field out of a variant that ends there leaves as
+                    // many owners as before.
+                    self.keeps(value)
+                        && arms.iter().all(|(pat, body)| {
+                            self.keeps(moved_payload(value, pat, body).map_or(body, |m| m.2))
+                        })
                 }
-                Expr::Trace(_, body)
-                | Expr::Drop(_, body)
-                | Expr::ResourceRegion { body, .. } => self.keeps(body),
+                Expr::Trace(_, body) | Expr::Drop(_, body) | Expr::ResourceRegion { body, .. } => {
+                    self.keeps(body)
+                }
                 Expr::Dup(l, body) => {
                     let ty = &self.locals[*l as usize];
                     (matches!(ty, MT::Fun(..)) || !self.counted(ty)) && self.keeps(body)
@@ -5576,28 +5595,17 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         // sequence retains that field and immediately drops the variant,
         // transfer its owner instead. No operation or other child intervenes.
         // Keep the original nodes: later unwind plans use their addresses.
-        let (Expr::Local(parent), Pat::Construct(_, fields), Expr::Dup(kept, after_dup)) =
-            (scrut, pat, body)
-        else {
-            return (known, body);
-        };
-        let [Pat::Bind(field)] = fields.as_slice() else {
-            return (known, body);
-        };
-        if kept == field
-            && parent != field
-            && self.vlocals.contains_key(parent)
-            && !self.resource_slots.contains_key(parent)
-            && !self.resource_slots.contains_key(field)
-        {
-            if let Expr::Drop(dropped, rest) = &**after_dup {
-                if dropped == parent {
-                    self.line("/* move matched variant payload */");
-                    return (known, rest);
-                }
+        match moved_payload(scrut, pat, body) {
+            Some((parent, field, rest))
+                if self.vlocals.contains_key(&parent)
+                    && !self.resource_slots.contains_key(&parent)
+                    && !self.resource_slots.contains_key(&field) =>
+            {
+                self.line("/* move matched variant payload */");
+                (known, rest)
             }
+            _ => (known, body),
         }
-        (known, body)
     }
 
     fn arm_end(&mut self, known: Option<Local>, after: &mut [bool]) {
@@ -6370,11 +6378,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         let owner_cleanup = self.begin_call(call_key);
         let [array, owner, cleanup, source, target, index, x, y] = [(); 8].map(|()| self.fresh());
         self.line("/* direct numeric array update; one check for the whole range */");
-        let known = if self.known_array() {
-            "known"
-        } else {
-            "NULL"
-        };
+        let known = if self.known_array() { "known" } else { "NULL" };
         self.line(&format!("V {array} = fwp_array_ranges_known(\"array.update-from\", {from}, {to}, {count}, {input}, {drop}, {descriptor}, {known});"));
         let guarded = !self.float_arithmetic(step);
         if guarded {

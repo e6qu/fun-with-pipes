@@ -138,17 +138,17 @@ lu = fn a ->
                     let p = _pivot-row n k data
                     in _at (p * n + k) data | vanishes | match
                         True -> Stop None
-                        False -> p == k | match
-                            True ->
-                                Again (k + 1, _eliminate n k data, order, odd)
-                            False -> Again (
-                                k + 1,
-                                data
-                                | array.exchange (k * n) (p * n) n
-                                | _eliminate n k,
-                                array.exchange k p 1 order,
-                                not odd,
-                            ))
+                        # Exchanging a row with itself changes nothing.
+                        False -> Again (
+                            k + 1,
+                            data
+                            | array.exchange (k * n) (p * n) n
+                            | _eliminate n k,
+                            array.exchange k p 1 order,
+                            p == k | match
+                                True -> odd
+                                False -> not odd,
+                        ))
 
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
 solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
