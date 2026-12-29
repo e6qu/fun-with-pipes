@@ -3,18 +3,17 @@
 Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: bring LU and Cholesky at size 8 within 1.10 times C** under the
+**Next: bring size 8, and QR at 64 and 256 on AMD64, within 1.10 times C** under the
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
 has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 
-| Part | State at `9f358c3a` |
+| Part | State at `e5102c4c` |
 |---|---|
-| LU time (run 52595783444) | within the limit, except size 8 on ARM64: 1.54 |
-| Cholesky time (same run) | within the limit at 64 and 256; size 8 takes 1.17 times C on ARM64 and 1.56 on AMD64 |
-| QR time (same run) | size 256 within the limit; size 64 only on ARM64 (AMD64: 1.64); size 8 takes 2.6–2.8 times C |
-| Storage (run 52595814879) | LU, inverse and Cholesky within the limit; QR over it by 2–5 percent, which fails the `linear` test |
-| Other tests (same run) | 22 of 24 jobs pass, with LU's new loop |
-| Not tested yet | first loop states of more than eight values without a record (`src/cgen.rs`), for QR |
+| LU time (run 52598409365) | within the limit at 64 and 256; size 8 takes 1.91 times C on ARM64 and 1.30 on AMD64 |
+| Cholesky time (same run) | within the limit, except size 8 on AMD64: 1.56 |
+| QR time (same run) | within the limit at 64 and 256 on ARM64 only (AMD64: 1.78, 1.14); size 8 takes 2.7–2.9 times C |
+| Tests, accuracy and storage (run 52598438022) | all 24 jobs pass; every measured quantity is within its limit |
+| Not tested yet | QR that works on a copy of each column; accuracy of derivatives |
 
 Then: size 100 in the interpreter, and deletion of the old copies once the
 limits hold.

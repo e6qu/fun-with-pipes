@@ -41,18 +41,17 @@ static void qr(size_t n, const double *a, double **q_out, double **r_out) {
     for (size_t k = 0; k < n; k++) {
         double size = 0.0, sum = 0.0;
         scales[k] = 0.0;
+        for (size_t i = k; i < n; i++) v[i] = data[i * n + k];
         for (size_t i = k; i < n; i++)
-            if (fabs(data[i * n + k]) > size) size = fabs(data[i * n + k]);
+            if (fabs(v[i]) > size) size = fabs(v[i]);
         if (size == 0.0) continue;
-        for (size_t i = k; i < n; i++) {
-            double x = data[i * n + k] / size;
-            sum = sum + x * x;
-        }
-        double length = sqrt(sum), head = data[k * n + k] / size;
+        for (size_t i = k; i < n; i++) v[i] = v[i] / size;
+        for (size_t i = k; i < n; i++) sum = sum + v[i] * v[i];
+        double length = sqrt(sum), head = v[k];
         double diagonal = head > 0.0 ? -length : length;
         double scale = (diagonal - head) / diagonal, by = head - diagonal;
-        for (size_t i = k + 1; i < n; i++)
-            v[i] = data[i * n + k] = data[i * n + k] / size / by;
+        for (size_t i = k + 1; i < n; i++) v[i] = v[i] / by;
+        for (size_t i = k + 1; i < n; i++) data[i * n + k] = v[i];
         data[k * n + k] = size * diagonal;
         reflect(n, n, k, k + 1, v, scale, data, sums);
         scales[k] = scale;

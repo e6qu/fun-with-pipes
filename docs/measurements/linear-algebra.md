@@ -205,6 +205,7 @@ reported rather than forbidden. Also report the time to import each module.
   | `c000fa45` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52589409373)) | `array.exchange` swaps words in one loop | 1.62, **0.69**, **0.55** | 1.41, **0.45**, **0.42** |
   | `10e3609b` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52592648241)) | no change to LU; other processors | 2.08, **0.76**, **0.68** | 1.22, **0.60**, **0.50** |
   | `9f358c3a` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52595783444)) | one loop that finds the next pivot while it eliminates | 1.54, **0.67**, **0.55** | **1.04**, **0.52**, **0.42** |
+  | `e5102c4c` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52598409365)) | no change to LU's algorithm; other processors | 1.91, **0.71**, **0.65** | 1.30, **0.50**, **0.48** |
 
   `5845d2cb` was meant to read the owner count once for each loop, but the compiler
   rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
@@ -229,7 +230,8 @@ reported rather than forbidden. Also report the time to import each module.
   **0.93**, and 1.14, **1.08** and **1.04**. Only size 8 on AMD64 still misses the limit.
   Unchanged code at `c000fa45` gave 1.56 there on a Xeon 6975P-C, so the ratio at
   that size depends on the processor. At `9f358c3a`: 1.17, **0.90** and **0.92** on
-  ARM64, and 1.56, **0.98** and **1.01** on AMD64.
+  ARM64, and 1.56, **0.98** and **1.01** on AMD64. At `e5102c4c`: **1.06**, **0.92**
+  and **0.94**, and 1.56, **0.96** and **0.99**.
 - **Accuracy, F64 and F32: within every limit** at `d292383b`
   ([run 52549130251](https://github.com/e6qu/fun-with-pipes/actions/runs/52549130251),
   Linux ARM64 and AMD64): 330 cases at O1 and O2, and the 278 of up to 33 rows in
@@ -241,6 +243,11 @@ reported rather than forbidden. Also report the time to import each module.
   and the 441 of up to 33 rows in the interpreter. The largest F128 value is 0.161
   of its limit, and all 939 damaged results were noticed. This run also has the
   matrix of ones and the scaled reflections described below.
+- **Derivatives: written, not run yet.** `scripts/check-linear-derivatives.py`
+  compares LU, solve, determinant, inverse, Cholesky, QR and least squares with exact
+  derivatives, for a random direction and conditions up to 47. The contract does not
+  say what its relative difference is taken over: the check uses the norm of the
+  error of a whole result over the norm of the exact one.
 - **Two corrections to the accuracy check.** With repeated columns, rounding can
   leave a small pivot, so LU gives factors for some matrices (38 of 201 random
   ones in plain Python). Those cases now accept either answer and check any factors.
@@ -251,8 +258,9 @@ reported rather than forbidden. Also report the time to import each module.
   reflection now comes from the column divided by its largest element, which keeps
   every case of that version within 0.16 of the limit.
 
-- **Storage, F64 at 200 rows: LU, inverse and Cholesky within the limit; QR over it**
-  at `c000fa45` ([run 52589439994](https://github.com/e6qu/fun-with-pipes/actions/runs/52589439994),
+- **Storage, F64 at 200 rows: within every limit** at `e5102c4c`
+  ([run 52598438022](https://github.com/e6qu/fun-with-pipes/actions/runs/52598438022),
+  Linux ARM64 and AMD64, O2). QR was over it before: at `c000fa45` ([run 52589439994](https://github.com/e6qu/fun-with-pipes/actions/runs/52589439994),
   Linux ARM64 and AMD64, O2). Bytes requested beyond the matrix itself: LU 1,888,
   inverse 321,896, Cholesky 0. LU and Cholesky reuse the storage of the matrix. QR
   took 669,440 and QR with its orthogonal factor 695,264, over a limit of 650,496.
@@ -268,7 +276,9 @@ reported rather than forbidden. Also report the time to import each module.
   `9f358c3a` ([run 52595783444](https://github.com/e6qu/fun-with-pipes/actions/runs/52595783444)):
   2.62, **0.75** and **0.56**, and 2.82, 1.64 and **1.02**. QR still requested 663,040
   bytes, and 682,464 with the orthogonal factor: the first state of that loop was
-  still built as a record. A first
+  still built as a record. Without it, at `e5102c4c`
+  ([run 52598409365](https://github.com/e6qu/fun-with-pipes/actions/runs/52598409365)): 2.69,
+  **0.85** and **0.67**, and 2.85, 1.78 and 1.14. A first
   comparison at `c000fa45` was void: the programs factored different matrices, which
   their check values showed.
 - **LU at size 8, by instruction** (same run, AMD64): retaining and releasing the

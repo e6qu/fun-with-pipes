@@ -332,45 +332,36 @@ cholesky = fn a ->
 # intermediate sums. `scales` holds each `s`; it is zero for a zero column.
 Qr[T, M, N] = { rows: I64, cols: I64, data: Array[T], scales: Array[T] }
 
-# The largest element of column `k` from row `k` down.
-_largest : I64 -> I64 -> I64 -> Array[t] -> t where Pivot[t]
-_largest = fn rows -> fn cols -> fn k -> fn data ->
-    let end = rows * cols
-    in
-        (k * cols + k, zero)
-        | loop (fn (at, best) ->
-            at < end | match
-                False -> Stop best
-                True ->
-                    let x = _at at data
-                    in Again (
-                        at + cols,
-                        x | exceeds best | match
-                            True -> x
-                            False -> best,
-                    ))
+# The largest of the first `rows` elements of `xs`, from position `k` on.
+_largest : I64 -> I64 -> Array[t] -> t where Pivot[t]
+_largest = fn rows -> fn k -> fn xs ->
+    (k, zero)
+    | loop (fn (i, best) ->
+        i < rows | match
+            False -> Stop best
+            True ->
+                let x = _at i xs
+                in x | exceeds best | match
+                    True -> Again (i + 1, x)
+                    False -> Again (i + 1, best))
 
-# The length of that part of the column divided by `size`, the size of its largest
-# element. This keeps the squares in range.
-_length : I64 -> I64 -> I64 -> t -> Array[t] -> t where Pivot[t], Floating[t]
-_length = fn rows -> fn cols -> fn k -> fn size -> fn data ->
-    let end = rows * cols
-    in
-        (k * cols + k, zero)
-        | loop (fn (at, sum) ->
-            at < end | match
-                False -> Stop (sqrt sum)
-                True ->
-                    let x = _at at data / size in Again (at + cols, sum + x * x))
-
-# Column `k` below the diagonal, from `data` into `v`.
-_column : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
-_column = fn rows -> fn cols -> fn k -> fn data -> fn v ->
-    (k + 1, (k + 1) * cols + k, v)
+# Copy column `k` from row `first` down, from `data` into `v`.
+_column : I64 -> I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
+_column = fn rows -> fn cols -> fn k -> fn first -> fn data -> fn v ->
+    (first, first * cols + k, v)
     | loop (fn (i, at, v) ->
         i < rows | match
             False -> Stop v
             True -> Again (i + 1, at + cols, _put i (_at at data) v))
+
+# Copy `v` into column `k` below the diagonal.
+_put-column : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
+_put-column = fn rows -> fn cols -> fn k -> fn v -> fn data ->
+    (k + 1, (k + 1) * cols + k, data)
+    | loop (fn (i, at, data) ->
+        i < rows | match
+            False -> Stop data
+            True -> Again (i + 1, at + cols, _put at (_at i v) data))
 
 # Reflect the columns of `data` from `first` on, below row `k`. The row after the
 # last one collects `v · x` for every column.
@@ -424,20 +415,6 @@ _reflect = fn rows -> fn cols -> fn k -> fn first -> fn v -> fn scale ->
                                 count,
                         ))
 
-# Divide column `k` below the diagonal by both numbers, which gives the
-# direction `v`. Their product could be too small to be accurate.
-_divide-column : I64 -> I64 -> I64 -> t -> t -> Array[t] -> Array[t] where Pivot[t]
-_divide-column = fn rows -> fn cols -> fn k -> fn size -> fn by -> fn data ->
-    let end = rows * cols
-    in
-        ((k + 1) * cols + k, data)
-        | loop (fn (at, data) ->
-            at < end | match
-                False -> Stop data
-                True ->
-                    let value = _at at data / size / by
-                    in Again (at + cols, _put at value data))
-
 # Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
 # for every matrix. Read the factors with `linear.orthogonal-triangular`.
 qr : Matrix[t, m, n] -> Qr[t, m, n] where Pivot[t], Floating[t]
@@ -456,7 +433,10 @@ qr = fn { rows, cols, data } ->
                 k < steps | match
                     False -> Stop Qr { rows, cols, data, scales }
                     True ->
-                        let largest = _largest rows cols k data
+                        # Work on a copy of the column, whose elements are next to
+                        # each other.
+                        let v = _column rows cols k k data v
+                        in let largest = _largest rows k v
                         in vanishes largest | match
                             True -> Again (k + 1, data, scales, v)
                             False ->
@@ -466,24 +446,45 @@ qr = fn { rows, cols, data } ->
                                 let size = positive largest | match
                                     True -> largest
                                     False -> neg largest
-                                in let length = _length rows cols k size data
-                                in let head = _at (k * cols + k) data / size
+                                in let count = rows - k
+                                in let v =
+                                    v
+                                    | array.update-from
+                                        (fn _ -> fn x -> x / size)
+                                        k
+                                        k
+                                        count
+                                in let length =
+                                    v
+                                    | array.fold-pairs
+                                        (fn sum -> fn y -> fn x -> sum + x * y)
+                                        zero
+                                        k
+                                        v
+                                        k
+                                        count
+                                    | sqrt
+                                in let head = _at k v
                                 # The sign that adds sizes instead of
                                 # cancelling digits.
                                 in let diagonal = positive head | match
                                     True -> neg length
                                     False -> length
                                 in let scale = (diagonal - head) / diagonal
+                                # The product of `size` and `by` could be too
+                                # small to be accurate, so divide twice.
+                                in let by = head - diagonal
+                                in let v =
+                                    v
+                                    | array.update-from
+                                        (fn _ -> fn x -> x / by)
+                                        (k + 1)
+                                        (k + 1)
+                                        (count - 1)
                                 in let data =
                                     data
-                                    | _divide-column
-                                        rows
-                                        cols
-                                        k
-                                        size
-                                        (head - diagonal)
+                                    | _put-column rows cols k v
                                     | _put (k * cols + k) (size * diagonal)
-                                in let v = _column rows cols k data v
                                 in Again (
                                     k + 1,
                                     _reflect rows cols k (k + 1) v scale data,
@@ -508,7 +509,7 @@ orthogonal = fn { rows, cols, data, scales } ->
             k < 0 | match
                 True -> Stop q
                 False ->
-                    let v = _column rows cols k data v
+                    let v = _column rows cols k (k + 1) data v
                     in let scale = _at k scales
                     in Again (k - 1, _reflect rows steps k k v scale q, v))
         | array.slice 0 (rows * steps)
