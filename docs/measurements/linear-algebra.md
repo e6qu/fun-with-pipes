@@ -203,6 +203,7 @@ reported rather than forbidden. Also report the time to import each module.
   | `5e02e098` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52565274208)) | array stores always inlined | 2.39, **0.78**, **0.70** | 1.14, **0.53**, **0.42** |
   | `d4d9c597` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52575636466)) | the same on ARM64, where GCC had left one out | 1.63, **0.71**, **0.56** | 1.35, **0.62**, **0.57** |
   | `c000fa45` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52589409373)) | `array.exchange` swaps words in one loop | 1.62, **0.69**, **0.55** | 1.41, **0.45**, **0.42** |
+  | `10e3609b` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52592648241)) | no change to LU; other processors | 2.08, **0.76**, **0.68** | 1.22, **0.60**, **0.50** |
 
   `5845d2cb` was meant to read the owner count once for each loop, but the compiler
   rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
@@ -252,11 +253,21 @@ reported rather than forbidden. Also report the time to import each module.
   at `c000fa45` ([run 52589439994](https://github.com/e6qu/fun-with-pipes/actions/runs/52589439994),
   Linux ARM64 and AMD64, O2). Bytes requested beyond the matrix itself: LU 1,888,
   inverse 321,896, Cholesky 0. LU and Cholesky reuse the storage of the matrix. QR
-  took 669,440 and QR with its orthogonal factor 695,264, over a limit of 650,496:
-  two loops of `_reflect` got their first state from a function, and the compiler
-  put that state in a new record for every reflection.
-- **QR time: not measured yet.** At `c000fa45` the two programs factored different
-  matrices, which their check values showed.
+  took 669,440 and QR with its orthogonal factor 695,264, over a limit of 650,496.
+  At `10e3609b` ([run 52592677590](https://github.com/e6qu/fun-with-pipes/actions/runs/52592677590))
+  they still took 666,240 and 688,864. One loop of `_reflect` needs nine values, and
+  the compiler kept at most eight in variables: above that it built a record for
+  every reflection and retained three arrays for every row.
+- **QR time: missed** at `10e3609b`
+  ([run 52592648241](https://github.com/e6qu/fun-with-pipes/actions/runs/52592648241)),
+  against a C program with the same formulas, for both factors: 5.21, 1.26 and
+  **0.76** times C on ARM64 (Neoverse-N2), and 4.88, 2.78 and 1.34 on AMD64 (EPYC
+  9V74), at sizes 8, 64 and 256. The same loop is the known cause so far. A first
+  comparison at `c000fa45` was void: the programs factored different matrices, which
+  their check values showed.
+- **LU at size 8, by instruction** (same run, AMD64): retaining and releasing the
+  matrix around each search for a pivot takes about 1,050 instructions for each
+  system, a tenth of the library's work.
 
 ## Delivery
 

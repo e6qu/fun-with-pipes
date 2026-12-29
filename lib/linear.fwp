@@ -86,47 +86,21 @@ Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
 # The loops below step from one row to the next by adding `n` to the position of
 # an element, so that a small matrix does not spend its time on index arithmetic.
 
-# The row at or below `k` with the largest element in column `k`.
-_pivot-row : I64 -> I64 -> Array[t] -> I64 where Pivot[t]
-_pivot-row = fn n -> fn k -> fn data ->
-    let at = k * n + k
-    in
-        (k + 1, at + n, k, _at at data)
-        | loop (fn (i, at, best, largest) ->
-            i < n | match
-                False -> Stop best
-                True ->
-                    let x = _at at data
-                    in x | exceeds largest | match
-                        True -> Again (i + 1, at + n, i, x)
-                        False -> Again (i + 1, at + n, best, largest))
-
-# Subtract multiples of row `k` from the rows below it, right of column `k`,
-# and keep the multipliers in column `k`.
-_eliminate : I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
-_eliminate = fn n -> fn k -> fn data ->
-    let start = k * n + k
-    in let pivot = _at start data
-    in let right = start + 1
-    in let width = n - k - 1
-    in let end = n * n
-    in
-        (start + n, data)
-        | loop (fn (at, data) ->
-            at < end | match
-                False -> Stop data
-                True ->
-                    let factor = _at at data / pivot
-                    in Again (
-                        at + n,
-                        data
-                        | _put at factor
-                        | array.update-from
-                            (fn above -> fn x -> x - factor * above)
-                            right
-                            (at + 1)
-                            width,
-                    ))
+# The first row with the largest element in column 0.
+_first-pivot : I64 -> Array[t] -> I64 where Pivot[t]
+_first-pivot = fn n -> fn data ->
+    n == 0 | match
+        True -> 0
+        False ->
+            (1, n, 0, _at 0 data)
+            | loop (fn (i, at, best, largest) ->
+                i < n | match
+                    False -> Stop best
+                    True ->
+                        let x = _at at data
+                        in x | exceeds largest | match
+                            True -> Again (i + 1, at + n, i, x)
+                            False -> Again (i + 1, at + n, best, largest))
 
 # Gaussian elimination with partial pivoting. `None` when a pivot is zero,
 # which means that the matrix is singular.
@@ -134,25 +108,74 @@ lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
 lu = fn a ->
     let (n, data) = _square a
     in
-        (0, data, array.generate n id, False)
-        | loop (fn (k, data, order, odd) ->
-            k < n | match
-                False -> Stop (Some Lu { size = n, data, order, odd })
+        # One loop over columns and the rows below their pivots, which also looks
+        # for the next pivot. `k` is the column of that pivot, and `best` the first
+        # row with the largest element in it so far. `at` is the position of that
+        # column in row `i`, and `above` its position in the last pivot's row.
+        (0, n, 0, 0, one, _first-pivot n data, zero, data, array.generate n id, False)
+        | loop (fn (k, i, at, above, pivot, best, largest, data, order, odd) ->
+            i < n | match
                 True ->
-                    let p = _pivot-row n k data
-                    in _at (p * n + k) data | vanishes | match
-                        True -> Stop None
-                        # Exchanging a row with itself changes nothing.
+                    # Subtract a multiple of the pivot's row from row `i`, and
+                    # keep the multiplier in the column of the pivot.
+                    let factor = _at (at - 1) data / pivot
+                    in let data =
+                        data
+                        | _put (at - 1) factor
+                        | array.update-from
+                            (fn y -> fn x -> x - factor * y)
+                            above
+                            at
+                            (n - k)
+                    in let x = _at at data
+                    in i == k | or (x | exceeds largest) | match
+                        True -> Again (
+                            k,
+                            i + 1,
+                            at + n,
+                            above,
+                            pivot,
+                            i,
+                            x,
+                            data,
+                            order,
+                            odd,
+                        )
                         False -> Again (
-                            k + 1,
-                            data
-                            | array.exchange (k * n) (p * n) n
-                            | _eliminate n k,
-                            array.exchange k p 1 order,
-                            p == k | match
-                                True -> odd
-                                False -> not odd,
-                        ))
+                            k,
+                            i + 1,
+                            at + n,
+                            above,
+                            pivot,
+                            best,
+                            largest,
+                            data,
+                            order,
+                            odd,
+                        )
+                False -> k < n | match
+                    False -> Stop (Some Lu { size = n, data, order, odd })
+                    True ->
+                        let row = k * n
+                        in let other = best * n
+                        in let pivot = _at (other + k) data
+                        in vanishes pivot | match
+                            True -> Stop None
+                            # Exchanging a row with itself changes nothing.
+                            False -> Again (
+                                k + 1,
+                                k + 1,
+                                row + n + k + 1,
+                                row + k + 1,
+                                pivot,
+                                best,
+                                largest,
+                                data | array.exchange row other n,
+                                order | array.exchange k best 1,
+                                best == k | match
+                                    True -> odd
+                                    False -> not odd,
+                            ))
 
 # Solve `u x = b` in place, for the upper triangle `u` of the first `size` rows.
 _back-substitute : I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
@@ -338,8 +361,7 @@ _length = fn rows -> fn cols -> fn k -> fn size -> fn data ->
             at < end | match
                 False -> Stop (sqrt sum)
                 True ->
-                    let x = _at at data / size
-                    in Again (at + cols, sum + x * x))
+                    let x = _at at data / size in Again (at + cols, sum + x * x))
 
 # Column `k` below the diagonal, from `data` into `v`.
 _column : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]

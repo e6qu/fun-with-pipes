@@ -3705,6 +3705,14 @@ fn keeps_array_owner(prog: &Program, e: &Expr, locals: &[MT]) -> bool {
                                 self.writes |= plain;
                                 plain
                             }
+                            // It changes the only owner's array in place, or gives
+                            // a copy with one owner, which is not the array this
+                            // loop wrote and so has its count read again.
+                            "array.exchange" => {
+                                let array = &self.prog.funcs[*id].locals[xs.len() - 1];
+                                matches!(array, MT::Con(name, element)
+                                    if name == "std::Array" && element.len() == 1 && scalar(&element[0]).is_some())
+                            }
                             "array.get" | "array.length" | "prim.trap" => true,
                             // Reads both arrays. A function that captures an array
                             // is a partial application, which is refused below.

@@ -10,8 +10,10 @@ use super::{size, MAX_BODY};
 use crate::ir::*;
 use std::collections::HashMap;
 
-/// Most fields of the new state: the widest record passed as separate values.
-const MAX_STATE: usize = 8;
+/// Most fields of the new state. A direct loop keeps each in a C variable, so the
+/// limit is not that of a record passed as a C struct. Above it, every iteration
+/// builds a record for the original state and retains the captured owners.
+const MAX_STATE: usize = 16;
 
 /// The step without captures, and how it stores the original state.
 #[derive(Clone)]

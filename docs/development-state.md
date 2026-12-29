@@ -7,15 +7,15 @@ Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
 has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 
-| Part | State at `c000fa45` |
+| Part | State at `10e3609b` |
 |---|---|
-| LU time (run 52589409373) | sizes 64 and 256 within the limit; size 8 takes 1.62 times C on ARM64 and 1.41 on AMD64 |
-| Cholesky time (same run) | within the limit, except size 8 on AMD64: 1.56, and 1.14 on another processor |
-| Storage (run 52589439994) | LU, inverse and Cholesky within the limit; QR over it, which fails the `linear` test |
-| QR time (run 52589409373) | failed: the two programs factored different matrices |
-| Other tests (run 52589439994) | 22 of 24 jobs pass |
+| LU time (run 52592648241) | sizes 64 and 256 within the limit; size 8 takes 2.08 times C on ARM64 and 1.22 on AMD64 |
+| Cholesky time (same run) | within the limit, except size 8 on AMD64: 1.45 |
+| QR time (same run) | only size 256 on ARM64 is within the limit; size 8 takes about 5 times C |
+| Storage (run 52592677590) | LU, inverse and Cholesky within the limit; QR over it, which fails the `linear` test |
+| Other tests (same run) | 22 of 24 jobs pass |
 | Accuracy (run 52575666709, at `d4d9c597`) | F64, F32 and F128 within every limit |
-| Not tested yet | repairs for both failures: `_reflect` without boxed loop states, and one formula for both matrices |
+| Not tested yet | up to 16 values of a loop in variables (`src/opt/captures.rs`), for QR; LU that looks for the next pivot while it eliminates |
 
 Then: size 100 in the interpreter, and deletion of the old copies once the
 limits hold.
