@@ -176,15 +176,20 @@ fn measured_workloads_do_not_allocate_for_each_element() {
     let code = std::fs::read_to_string(root.join("science_peer.c")).unwrap();
     let mut failures = Vec::new();
     // A pass over an array must not count references to it for each element.
-    let folds: Vec<_> = code
-        .split("/* loop of fused")
+    let passes: Vec<_> = code
+        .split("/* loop of ")
         .skip(1)
         .map(|rest| rest.split("\n}\n").next().unwrap())
+        .filter(|pass| {
+            let state = pass.split(" -> ").next().unwrap();
+            state.contains(": (I64, Array[") || state.contains(": (I64, I64, Array[")
+        })
         .collect();
-    assert!(folds.len() >= 4, "{} array passes", folds.len());
-    for fold in folds {
-        if fold.contains("fwp_rc_dup(") {
-            failures.push(format!("counted references: {}", fold.lines().next().unwrap()));
+    assert!(passes.len() >= 6, "{} array passes", passes.len());
+    for pass in passes {
+        if pass.contains("fwp_rc_dup(") {
+            let name = pass.lines().next().unwrap();
+            failures.push(format!("counted references: {name}"));
         }
     }
     for (workload, ceiling) in [("fill", 8), ("normal", 0), ("shuffle", 0), ("summary", 0)] {

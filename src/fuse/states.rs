@@ -15,12 +15,21 @@ use crate::opt::nested::{any, map, observable, readable, results};
 
 type LoopKey = (FuncId, FuncId);
 
+/// A loop with a flat state.
+#[derive(Clone, Copy)]
+struct FlatLoop {
+    prim: FuncId,
+    step: FuncId,
+    /// Which layout its state has, as in `Layout`.
+    spread: bool,
+}
+
 #[derive(Default)]
 struct Loops {
     made: Vec<Func>,
     shapes: Vec<(MT, TypeShape)>,
     /// The new loop and step, or `None` when the original must stay.
-    known: HashMap<LoopKey, Option<LoopKey>>,
+    known: HashMap<LoopKey, Option<FlatLoop>>,
 }
 
 struct States<'a> {
@@ -38,13 +47,15 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(shapes: &Shapes, state: &MT) -> Option<Self> {
+    fn new(shapes: &Shapes, state: &MT, spread: bool) -> Option<Self> {
         let types = record_fields(shapes, state)?;
         let numbers: Vec<_> = types
             .iter()
             .map(|(_, ty)| {
-                record_fields(shapes, ty)
-                    .filter(|fields| !fields.is_empty() && numeric_state(shapes, ty))?;
+                if !spread {
+                    return nested_leaves(shapes, ty);
+                }
+                record_fields(shapes, ty).filter(|_| numeric_state(shapes, ty))?;
                 let mut leaves = Vec::new();
                 number_types(shapes, ty, &mut leaves);
                 Some(leaves)
@@ -54,18 +65,7 @@ impl Layout {
             .iter()
             .map(|n| n.as_ref().map_or(1, Vec::len))
             .sum();
-        let spread = width <= MAX_LEAVES;
-        let numbers = if spread {
-            numbers
-        } else {
-            types
-                .iter()
-                .map(|(_, ty)| nested_leaves(shapes, ty))
-                .collect()
-        };
-        numbers
-            .iter()
-            .any(Option::is_some)
+        (numbers.iter().any(Option::is_some) && (!spread || width <= MAX_LEAVES))
             .then_some(Self { numbers, spread })
     }
 
@@ -184,16 +184,17 @@ fn read_flat(
 }
 
 /// The step with a flat state in every `Again`.
-fn flat_again(
-    shapes: &Shapes,
-    state: &MT,
-    layout: &Layout,
-    locals: &mut Vec<MT>,
-    e: Expr,
-) -> Expr {
+fn flat_again(shapes: &Shapes, state: &MT, layout: &Layout, locals: &mut Vec<MT>, e: Expr) -> Expr {
     match e {
-        Expr::Let(l, v, b) => Expr::Let(l, v, Box::new(flat_again(shapes, state, layout, locals, *b))),
-        Expr::Trace(span, b) => Expr::Trace(span, Box::new(flat_again(shapes, state, layout, locals, *b))),
+        Expr::Let(l, v, b) => Expr::Let(
+            l,
+            v,
+            Box::new(flat_again(shapes, state, layout, locals, *b)),
+        ),
+        Expr::Trace(span, b) => Expr::Trace(
+            span,
+            Box::new(flat_again(shapes, state, layout, locals, *b)),
+        ),
         Expr::Match(s, arms) => Expr::Match(
             s,
             arms.into_iter()
@@ -242,7 +243,7 @@ fn separate(shapes: &Shapes, layout: &Layout, locals: &[MT], e: &Expr) -> bool {
         found.iter().all(|e| matches!(e, Expr::Record(_)))
     };
     let called = |mut v: &Expr| {
-        while let Expr::Trace(_, b) = v {
+        while let Expr::Trace(_, b) | Expr::Let(_, _, b) = v {
             v = b;
         }
         matches!(v, Expr::Call(..))
@@ -276,7 +277,7 @@ impl States<'_> {
             [Expr::Func(step), _] if is_loop(self.prog, prim) => Some(*step),
             _ => None,
         };
-        let Some((flat_prim, flat_step)) = direct.and_then(|step| self.flat_loop(prim, step))
+        let Some(flat) = direct.and_then(|step| self.flat_loop(prim, step))
         else {
             return Expr::Call(prim, args);
         };
@@ -285,24 +286,26 @@ impl States<'_> {
         let state = self.prog.funcs[prim].ty.params(2).0[1].clone();
         let mut binds = Vec::new();
         let shapes = &self.prog.shapes;
-        let layout = Layout::new(shapes, &state).expect("a flat loop has a flat state");
+        let layout = Layout::new(shapes, &state, flat.spread).expect("a flat loop has a flat state");
         let start = flat_state(shapes, &state, &layout, locals, start, &mut binds);
         bind(
-            Expr::Call(flat_prim, vec![Expr::Func(flat_step), start]),
+            Expr::Call(flat.prim, vec![Expr::Func(flat.step), start]),
             binds,
         )
     }
 
-    fn flat_loop(&mut self, prim: FuncId, step: FuncId) -> Option<LoopKey> {
+    fn flat_loop(&mut self, prim: FuncId, step: FuncId) -> Option<FlatLoop> {
         if let Some(known) = self.loops.known.get(&(prim, step)) {
             return *known;
         }
-        let made = self.make(prim, step);
+        let made = [true, false]
+            .into_iter()
+            .find_map(|spread| self.make(prim, step, spread));
         self.loops.known.insert((prim, step), made);
         made
     }
 
-    fn make(&mut self, prim: FuncId, step: FuncId) -> Option<LoopKey> {
+    fn make(&mut self, prim: FuncId, step: FuncId, spread: bool) -> Option<FlatLoop> {
         // A step made in this round is looked at in the next one.
         let f = self.prog.funcs.get(step)?;
         let shapes = &self.prog.shapes;
@@ -311,7 +314,7 @@ impl States<'_> {
         };
         let state = f.locals.first()?.clone();
         let types = record_fields(shapes, &state)?;
-        let layout = Layout::new(shapes, &state)?;
+        let layout = Layout::new(shapes, &state, spread)?;
         if f.arity != 1
             || crate::opt::size(body) > crate::opt::MAX_BODY
             || observable(self.prog, &state)
@@ -363,7 +366,11 @@ impl States<'_> {
             ty: fun2(&step_type, &flat, &result),
             body: Body::Prim("loop".into()),
         });
-        Some((base + 1, base))
+        Some(FlatLoop {
+            prim: base + 1,
+            step: base,
+            spread,
+        })
     }
 }
 
@@ -386,8 +393,10 @@ pub fn flatten(prog: &mut Program) {
                 matches!(e, Expr::Call(prim, args)
                     if matches!(args.as_slice(), [Expr::Func(_), _])
                         && is_loop(program, *prim)
-                        && Layout::new(&program.shapes, program.funcs[*prim].ty.params(2).0[1])
-                            .is_some())
+                        && [true, false].into_iter().any(|spread| {
+                            let state = program.funcs[*prim].ty.params(2).0[1];
+                            Layout::new(&program.shapes, state, spread).is_some()
+                        }))
             };
             if !any(body, &candidate) || crate::opt::size(body) > crate::opt::MAX_BODY {
                 continue;

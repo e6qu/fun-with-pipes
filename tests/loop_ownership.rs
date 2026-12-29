@@ -478,7 +478,7 @@ main = [
         };
         let f64_id = step_id("step64");
         let f32_id = step_id("step32");
-        let nested_id = step_id("nested-floats");
+        let nested_id = step_id("nested-floats-numbers");
         let scalar_id = step_id("scalar-float");
         assert!(code.contains(&format!(
             "typedef struct {{ V v0; double v1; }} fwp_loop_state{f64_id};"
