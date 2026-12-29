@@ -1,14 +1,22 @@
 # Current work
 
-Updated 2026-12-29. **Active project: science foundations (milestone 9)**, on
-branch `stats` from main `e5ab8778`.
+Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
+10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: pass all final gates for PR C of the
-[frozen contract](measurements/science-foundations.md), then merge it.** PR C adds
-the library module `stats`, the measurements against C, Rust, Swift and Go, the
-Monte Carlo tutorial, and the compiler changes those measurements asked for. It
-completes milestone 9; milestone 10 (linear algebra and transforms) follows and
-starts with a frozen contract.
+**Next: write `lib/linear.fwp` with LU, then measure it against the existing C
+routine at sizes 8, 64 and 256** under the
+[frozen contract](measurements/linear-algebra.md). That comparison decides whether
+the compiler needs work before Cholesky, QR and least squares follow. Nothing is
+implemented yet.
+
+## Delivered: statistics and faster numeric loops (#294)
+
+[PR #294](https://github.com/e6qu/fun-with-pipes/pull/294) squash-merged on
+2026-12-29 as `cef215c5`; tested head `02fd5a96` has the same tree. It completes
+milestone 9. All nine production jobs (run 52440338233, fifth attempt: GitHub had no
+ARM64 Mac for the ownership job before) and the documentation audit (52440338125)
+passed, and the complete logs were searched. Main's runs are 52469979174 (CI) and
+52469979160 (audit); record their results here.
 
 | Check at `a6cce346` | Run | Result |
 |---|---|---|
@@ -16,6 +24,8 @@ starts with a frozen contract.
 | Same results in WebAssembly, in Node and the playground | 52435245021 | pass on Linux ARM64/AMD64 |
 | Four workloads against C, Rust, Swift and Go | 52435241030 | [same results; 1.01–2.28 times C's time](measurements/science-peers-2026-12-29/README.md) |
 | Compile cost against `e5ab8778` | 52435249139 | [within limits](measurements/stats-compile-cost-2026-12-29/README.md); word counting does not qualify on AMD64 |
+
+After `a6cce346` only documents and the position of one `mod` line changed.
 
 Open: shuffling takes about twice C's time and normal samples 1.5–1.7 times. The
 cause is not established; do not repeat the unchanged measurement.
@@ -32,9 +42,9 @@ It also repairs standard input in both engines: a program reading from a pipe th
 does not block stopped at the first pause and reported success. Both now wait, and a
 failed read stops the program. `tests/standard_input.rs` covers this.
 
-On main, the documentation audit passed (52405673850). In CI run 52405673844 seven
-jobs passed; the Intel Mac job passed its tests but could not upload two result
-files, and the ARM64 Mac job got no machine. Both were requested again.
+On main, the documentation audit passed (52405673850). In CI run 52405673844 every job
+passed except ARM64 macOS, which got no machine in two attempts; #294's run on main
+covers the same job.
 
 ## Delivered: loop values without heap storage (#292)
 
@@ -188,8 +198,8 @@ no further work on them is planned.
 | 6 | Implemented | #275 borrowed types; application speed/memory targets; all gates | Four noisy growth comparisons |
 | 7 | Implemented | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
 | 8 | Implemented | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
-| 9 | In progress | Frozen contract; #291 PRNGs; #292 loops without heap storage | Special functions and distributions (PR B); statistics, peers and tutorial (PR C) |
-| 10 | Pending | Nothing | Eigenvalues, SVD, least squares, FFT and sparse matrices |
+| 9 | Implemented | #291 PRNGs; #292 loops without heap storage; #293 special functions and distributions; #294 statistics, peers and tutorial; all gates | Unqualified peer and word-counting comparisons |
+| 10 | In progress | Frozen contract | Factorizations and least squares (PR A); eigenvalues and SVD (B); Fourier (C); sparse matrices and peers (D) |
 | 11 | Pending | Nothing | Interpolation, quadrature, ODE solvers, root finding and optimizers |
 | 12 | Pending | Nothing | Wider benchmark coverage, then one structural ownership-cost change |
 | 13 | Pending | Nothing | Hash collections, text, encodings, dates and exact numbers |

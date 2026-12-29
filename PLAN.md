@@ -95,16 +95,20 @@ Rules for the library milestones:
 - **Order follows dependencies.** A later milestone may move earlier only by an
   explicit decision recorded in the handoff.
 
-## Current work: science foundations (milestone 9)
+## Current work: linear algebra and transforms (milestone 10)
 
-The [frozen contract](docs/measurements/science-foundations.md) fixes the PRNG,
-function list, accuracy limits, statistical checks, peers and compile-cost limits.
-Four PRs deliver it:
+The [frozen contract](docs/measurements/linear-algebra.md) fixes the routines, number
+types, accuracy, storage, peers and compile-cost limits. Four PRs deliver it:
 
-- **A (merged, #291):** modules loaded only on import, float bit access and PRNGs (`prng`).
-- **A2 (merged, #292):** loops and returned pairs without heap storage, which samplers need.
-- **B (merged, #293):** special functions and distributions (`special`, `dist`).
-- **C:** statistics (`stats`), peer measurements and the Monte Carlo tutorial.
+- **A:** LU, Cholesky, QR and least squares, written once in fwp; the separate Rust
+  and C copies are deleted if the fwp versions meet the contract's time limit.
+- **B:** symmetric and general eigenvalues, singular values, rank and condition.
+- **C:** Fourier transforms of any length.
+- **D:** sparse matrices and solvers, workers, peer measurements and a tutorial.
+
+**Delivered in #291–294: science foundations (milestone 9).** PRNGs, special
+functions, distributions and statistics, under their own
+[contract](docs/measurements/science-foundations.md).
 
 The earlier count-lookup candidate belongs to milestone 12.
 
