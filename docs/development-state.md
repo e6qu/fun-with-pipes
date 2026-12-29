@@ -1,35 +1,40 @@
 # Current work
 
-Updated 2026-12-28. **Active project: science foundations (milestone 9)**, on
-branch `special-functions` from main `328eabe6`.
+Updated 2026-12-29. **Active project: science foundations (milestone 9)**, on
+branch `stats` from main `e5ab8778`.
 
-**Next: pass all final gates for PR B of the
-[frozen contract](measurements/science-foundations.md), then merge it.** PR B adds
-the library modules `special` and `dist`. After it, PR C adds `stats`, the
-measurements against C, Rust, Swift and Go, and the Monte Carlo tutorial.
+**Next: pass all final gates for PR C of the
+[frozen contract](measurements/science-foundations.md), then merge it.** PR C adds
+the library module `stats`, the measurements against C, Rust, Swift and Go, the
+Monte Carlo tutorial, and the compiler changes those measurements asked for. It
+completes milestone 9; milestone 10 (linear algebra and transforms) follows and
+starts with a frozen contract.
 
-| Check | Run | Result |
+| Check at `a6cce346` | Run | Result |
 |---|---|---|
-| Accuracy, engine agreement, samplers, golden, library, ownership and loop tests | 52311979722 at `ac12e04a` | pass on Linux ARM64/AMD64 |
-| Same results in WebAssembly, in Node and the playground | 52311974414 at `ac12e04a` | pass on Linux ARM64/AMD64 |
-| Compile cost against `328eabe6` | 52312072174 at `ac12e04a` | [within limits](measurements/special-compile-cost-2026-12-28/README.md); 2 of 64 comparisons do not qualify |
+| Accuracy, engine agreement, storage, golden, library, ownership and loop tests | 52435237264 | pass on Linux ARM64/AMD64 |
+| Same results in WebAssembly, in Node and the playground | 52435245021 | pass on Linux ARM64/AMD64 |
+| Four workloads against C, Rust, Swift and Go | 52435241030 | [same results; 1.01–2.28 times C's time](measurements/science-peers-2026-12-29/README.md) |
+| Compile cost against `e5ab8778` | 52435249139 | [within limits](measurements/stats-compile-cost-2026-12-29/README.md); word counting does not qualify on AMD64 |
 
-First final run 52320506993 at `f4615e12`: both Linux jobs failed only
-`tests/pipe_ownership.rs`. It compiles `fwp_rt_pipe.c` without the runtime file
-that now holds the standard-input reader; the probe supplies its own since. The
-Intel Mac ownership job never received a machine.
+Open: shuffling takes about twice C's time and normal samples 1.5–1.7 times. The
+cause is not established; do not repeat the unchanged measurement.
 
-Still to report, without a limit: the front-end time of importing each module. PR C
-measures it together with `stats`.
+## Delivered: special functions and distributions (#293)
 
-PR B also repairs an older bug in both engines. A program whose standard input
-is a pipe that does not block stopped at the first pause, as if the input had
-ended, and reported success: a WebAssembly run on ARM64 read 5,184 of 5,597 lines.
-Both engines now wait for more input, and a failed read stops the program with
-`cannot read standard input`. `tests/standard_input.rs` covers both.
+[PR #293](https://github.com/e6qu/fun-with-pipes/pull/293) squash-merged on
+2026-12-28 as `e5ab8778`; tested head `97ab07d5` has the same tree. All nine
+production jobs (run 52343162374, seventh attempt: GitHub had no ARM64 Mac for the
+ownership job before) and the documentation audit (52343162077) passed. Compile
+cost is [within limits](measurements/special-compile-cost-2026-12-28/README.md).
 
-No time was measured for these functions and no speed is claimed. The incomplete
-gamma function needs up to about 7,500 steps when its parameter is near 1e6.
+It also repairs standard input in both engines: a program reading from a pipe that
+does not block stopped at the first pause and reported success. Both now wait, and a
+failed read stops the program. `tests/standard_input.rs` covers this.
+
+On main, the documentation audit passed (52405673850). In CI run 52405673844 seven
+jobs passed; the Intel Mac job passed its tests but could not upload two result
+files, and the ARM64 Mac job got no machine. Both were requested again.
 
 ## Delivered: loop values without heap storage (#292)
 

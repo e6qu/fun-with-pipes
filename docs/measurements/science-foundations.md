@@ -265,15 +265,21 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
   its nested state for each element. Now each requests the array and less than 600
   bytes; `tests/stats.rs` keeps the limit. `quantile` sorts, which needs 16 more
   bytes per value.
-- **Storage of sampling: missed** at `90dcb712` and `39a1dab3`
-  ([run 52399225711](https://github.com/e6qu/fun-with-pipes/actions/runs/52399225711)).
-  The peer program for normal samples requests 128 bytes per sample; its peak stays
-  at 176 bytes. A first repair, for states with a record inside a record, passed a
-  simpler test program but did not reach a loop inside another loop's step. A
-  second one still missed at `e1d6779c`
-  ([run 52406358523](https://github.com/e6qu/fun-with-pipes/actions/runs/52406358523)):
-  the inner loop reads its captured values from the outer loop's state.
-  `tests/prng.rs` now measures the peer program itself.
+- **Storage of sampling: met** at `a6cce346`
+  ([run 52435237264](https://github.com/e6qu/fun-with-pipes/actions/runs/52435237264), Linux ARM64 and AMD64), after three misses.
+  The peer program for normal samples requested 128 bytes per sample at `90dcb712`,
+  `39a1dab3` and `e1d6779c`: a loop inside another loop's step allocated its state.
+  Now 100,000 samples request 176 bytes in total. The first repairs had passed a
+  simpler test program, so `tests/prng.rs` now measures the peer program itself.
+- **Statistics: met.** Interpreter, O1 and O2 give the same bits on Linux ARM64 and
+  AMD64. The worst error is 0.31 of its limit.
+- **Peers: measured** at `a6cce346`. All five languages give the same checksums.
+  fwp takes 1.01–2.28 times as long as C. [Report](science-peers-2026-12-29/README.md).
+- **Compile cost of PR C: within limits** at `a6cce346` in every qualified comparison;
+  word counting does not qualify on AMD64.
+  [Report](stats-compile-cost-2026-12-29/README.md).
+- **Import cost:** 5–6 ms for `prng`, 13–15 for `stats`, 29–30 for `special` and 68–73
+  for `dist`.
 - **Samplers: met.** All 16 distributions pass with three parameter sets and both
   seeds; the two biased controls fail in both.
 

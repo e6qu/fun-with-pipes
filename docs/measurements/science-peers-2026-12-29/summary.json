@@ -1,0 +1,6401 @@
+{
+ "run": 52435241030,
+ "sessions": [
+  {
+   "source": "a6cce3467f8c1dfaa6b979f1a03a55cb9b67e396",
+   "session": 1,
+   "architecture": "x86_64",
+   "cpu": [
+    "AMD EPYC 9V74 80-Core Processor"
+   ],
+   "versions": {
+    "c": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "swift": "Swift version 6.4.2 (swift-6.4.2-RELEASE)",
+    "go": "go version go1.27.4 linux/amd64"
+   },
+   "commands": {
+    "fwp": "fwp build -O2 science_peer.fwp -o fwp",
+    "c": "gcc -O2 -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror science_peer.c -lm -o c",
+    "rust": "rustc --edition=2021 -O -D warnings science_peer.rs -o rust",
+    "swift": "swiftc -O -warnings-as-errors science_peer.swift -lm -o swift",
+    "go": "go build -o go science_peer.go"
+   },
+   "importNs": {
+    "none": 231509960,
+    "none-copy": 231051334,
+    "prng": 237746633,
+    "special": 260225456,
+    "dist": 303000770,
+    "stats": 245388251
+   },
+   "results": [
+    {
+     "workload": "fill",
+     "size": 1000,
+     "repeats": 50000,
+     "checksum": "877264403151501677",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8640,
+        "peak": 8272,
+        "rssKiB": 2324
+       },
+       "two": {
+        "bytes": 16912,
+        "peak": 8272,
+        "rssKiB": 2284
+       },
+       "repeat": {
+        "bytes": 8272
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1924
+       },
+       "two": {
+        "requests": 3,
+        "bytes": 20096,
+        "peak": 8008,
+        "rssKiB": 2108
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11898,
+        "peak": 8816,
+        "rssKiB": 2088
+       },
+       "two": {
+        "requests": 18,
+        "bytes": 19898,
+        "peak": 8816,
+        "rssKiB": 2192
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 91213,
+        "peak": 83344,
+        "rssKiB": 9864
+       },
+       "two": {
+        "requests": 70,
+        "bytes": 99245,
+        "peak": 83344,
+        "rssKiB": 9744
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "two": {
+        "requests": 173,
+        "bytes": 128024,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8192
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 580581510.5,
+        "c": 437857560.0,
+        "rust": 417338151.0,
+        "swift": 391088040.5,
+        "go": 502876370.5,
+        "fwp-copy": 575678303.0,
+        "c-copy": 437662667.0,
+        "rust-copy": 417243324.0,
+        "swift-copy": 390775066.5,
+        "go-copy": 502803697.0
+       },
+       "copies": {
+        "fwp": 1.0085172699308766,
+        "c": 1.000445304145624,
+        "rust": 1.0002272702630468,
+        "swift": 1.0008009057558436,
+        "go": 1.0001445365267472
+       },
+       "fwpOver": {
+        "c": 1.3206545980804623,
+        "rust": 1.385436710657878,
+        "swift": 1.4788519923091856,
+        "go": 1.1497292736191174
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 582177071.0,
+        "c": 438928368.0,
+        "rust": 418525737.5,
+        "swift": 394650191.5,
+        "go": 505358228.5,
+        "fwp-copy": 577215342.0,
+        "c-copy": 438751512.5,
+        "rust-copy": 418469408.5,
+        "swift-copy": 394344689.5,
+        "go-copy": 505051563.0
+       },
+       "copies": {
+        "fwp": 1.008595975607315,
+        "c": 1.0004030880691266,
+        "rust": 1.0001346072110788,
+        "swift": 1.0007747080362293,
+        "go": 1.0006071964180814
+       },
+       "fwpOver": {
+        "c": 1.3209741259415824,
+        "rust": 1.3851841537441842,
+        "swift": 1.469454924131504,
+        "go": 1.1474477214624261
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 581764000.0,
+        "c": 438628500.0,
+        "rust": 418180500.0,
+        "swift": 394361000.0,
+        "go": 539053000.0,
+        "fwp-copy": 576929000.0,
+        "c-copy": 438404000.0,
+        "rust-copy": 418125000.0,
+        "swift-copy": 394065000.0,
+        "go-copy": 539288000.0
+       },
+       "copies": {
+        "fwp": 1.0083805806260389,
+        "c": 1.0005120847437523,
+        "rust": 1.000132735426009,
+        "swift": 1.0007511451156534,
+        "go": 1.0004359497118094
+       },
+       "fwpOver": {
+        "c": 1.3211517247080353,
+        "rust": 1.3854901109702136,
+        "swift": 1.46962809445655,
+        "go": 1.0745144624937752
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "fill",
+     "size": 10000000,
+     "repeats": 3,
+     "checksum": "2438355711756593560",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 80000488,
+        "peak": 80000088,
+        "rssKiB": 81072
+       },
+       "two": {
+        "bytes": 160000576,
+        "peak": 80000088,
+        "rssKiB": 80912
+       },
+       "repeat": {
+        "bytes": 80000088
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79900
+       },
+       "two": {
+        "requests": 3,
+        "bytes": 160004096,
+        "peak": 80003056,
+        "rssKiB": 79896
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 80003902,
+        "peak": 80003864,
+        "rssKiB": 80256
+       },
+       "two": {
+        "requests": 18,
+        "bytes": 160003902,
+        "peak": 80003864,
+        "rssKiB": 80312
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 80083213,
+        "peak": 80078360,
+        "rssKiB": 87000
+       },
+       "two": {
+        "requests": 70,
+        "bytes": 160083245,
+        "peak": 80078360,
+        "rssKiB": 87000
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 186,
+        "bytes": 80118984,
+        "peak": 87785472,
+        "rssKiB": 80360
+       },
+       "two": {
+        "requests": 187,
+        "bytes": 160122056,
+        "peak": 175865856,
+        "rssKiB": 158696
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80003072
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 361014375.0,
+        "c": 356911641.5,
+        "rust": 342467944.0,
+        "swift": 327146957.5,
+        "go": 337531862.0,
+        "fwp-copy": 361649237.5,
+        "c-copy": 358235210.0,
+        "rust-copy": 344419105.5,
+        "swift-copy": 328545793.5,
+        "go-copy": 336908999.5
+       },
+       "copies": {
+        "fwp": 1.001758551858219,
+        "c": 1.003708392627479,
+        "rust": 1.0056973551369819,
+        "swift": 1.004275864310919,
+        "go": 1.0018487558982525
+       },
+       "fwpOver": {
+        "c": 1.0105107936701865,
+        "rust": 1.0520850742870207,
+        "swift": 1.1021375658002357,
+        "go": 1.0715003401376801
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 368181320.0,
+        "c": 357927011.5,
+        "rust": 343629336.0,
+        "swift": 330695316.5,
+        "go": 349690502.5,
+        "fwp-copy": 368945488.5,
+        "c-copy": 359254386.0,
+        "rust-copy": 345586112.0,
+        "swift-copy": 332072488.0,
+        "go-copy": 350305122.5
+       },
+       "copies": {
+        "fwp": 1.0020755221910769,
+        "c": 1.0037085060846267,
+        "rust": 1.0056944381489012,
+        "swift": 1.0041644723444398,
+        "go": 1.0017576113609206
+       },
+       "fwpOver": {
+        "c": 1.0278108314988748,
+        "rust": 1.0695157960243515,
+        "swift": 1.1121946532331897,
+        "go": 1.053044879387639
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 367821500.0,
+        "c": 357650500.0,
+        "rust": 343305000.0,
+        "swift": 330409000.0,
+        "go": 352318500.0,
+        "fwp-copy": 368639000.0,
+        "c-copy": 358982500.0,
+        "rust-copy": 345272000.0,
+        "swift-copy": 331769500.0,
+        "go-copy": 352835500.0
+       },
+       "copies": {
+        "fwp": 1.0022225454466365,
+        "c": 1.0037243062710663,
+        "rust": 1.0057295990445814,
+        "swift": 1.0041176239146028,
+        "go": 1.001467422233008
+       },
+       "fwpOver": {
+        "c": 1.0276675788025391,
+        "rust": 1.0695397900307446,
+        "swift": 1.1121782117661627,
+        "go": 1.0443966849794513
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "normal",
+     "size": 1000,
+     "repeats": 10000,
+     "checksum": "3892365078166291708",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 576,
+        "peak": 160,
+        "rssKiB": 2272
+       },
+       "two": {
+        "bytes": 752,
+        "peak": 160,
+        "rssKiB": 2348
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 2068
+       },
+       "two": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 2052
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 16,
+        "bytes": 3900,
+        "peak": 1840,
+        "rssKiB": 2188
+       },
+       "two": {
+        "requests": 16,
+        "bytes": 3900,
+        "peak": 1840,
+        "rssKiB": 2224
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 65,
+        "bytes": 82861,
+        "peak": 79824,
+        "rssKiB": 9964
+       },
+       "two": {
+        "requests": 65,
+        "bytes": 82861,
+        "peak": 79824,
+        "rssKiB": 9824
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 171,
+        "bytes": 111624,
+        "peak": 3899392,
+        "rssKiB": 2152
+       },
+       "two": {
+        "requests": 171,
+        "bytes": 111640,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 16
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 290240500.5,
+        "c": 167648570.5,
+        "rust": 158918102.0,
+        "swift": 150540601.5,
+        "go": 204067761.0,
+        "fwp-copy": 290739040.5,
+        "c-copy": 167603500.5,
+        "rust-copy": 158850135.5,
+        "swift-copy": 150357384.5,
+        "go-copy": 204137712.0
+       },
+       "copies": {
+        "fwp": 1.0017176789563866,
+        "c": 1.0002689084647132,
+        "rust": 1.000427865546265,
+        "swift": 1.0012185434098184,
+        "go": 1.0003427831993512
+       },
+       "fwpOver": {
+        "c": 1.7329633170260117,
+        "rust": 1.8283121861731066,
+        "swift": 1.9308189753054712,
+        "go": 1.423252698525186
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 291793969.5,
+        "c": 168755649.5,
+        "rust": 160150185.0,
+        "swift": 154116555.5,
+        "go": 205943042.0,
+        "fwp-copy": 292277173.0,
+        "c-copy": 168688771.5,
+        "rust-copy": 160048838.5,
+        "swift-copy": 153926322.0,
+        "go-copy": 206016826.0
+       },
+       "copies": {
+        "fwp": 1.0016559749361098,
+        "c": 1.0003964579231048,
+        "rust": 1.0006332223398173,
+        "swift": 1.0012358737448426,
+        "go": 1.000358273818253
+       },
+       "fwpOver": {
+        "c": 1.7308661994444412,
+        "rust": 1.8240878317356892,
+        "swift": 1.8960709211658366,
+        "go": 1.4177865075439824
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 291469000.0,
+        "c": 168458000.0,
+        "rust": 159851500.0,
+        "swift": 153800500.0,
+        "go": 206809000.0,
+        "fwp-copy": 291524000.0,
+        "c-copy": 168408000.0,
+        "rust-copy": 159741000.0,
+        "swift-copy": 153641000.0,
+        "go-copy": 206863000.0
+       },
+       "copies": {
+        "fwp": 1.0001886993127913,
+        "c": 1.0002968980095956,
+        "rust": 1.0006917447618333,
+        "swift": 1.0010381343521586,
+        "go": 1.000261110493257
+       },
+       "fwpOver": {
+        "c": 1.73063770163804,
+        "rust": 1.8241760992513905,
+        "swift": 1.8962729494879513,
+        "go": 1.4093122087064147
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "normal",
+     "size": 10000000,
+     "repeats": 1,
+     "checksum": "9251440560136389847",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 608,
+        "peak": 176,
+        "rssKiB": 2828
+       },
+       "two": {
+        "bytes": 784,
+        "peak": 176,
+        "rssKiB": 2724
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1916
+       },
+       "two": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 2048
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 16,
+        "bytes": 3904,
+        "peak": 1840,
+        "rssKiB": 2312
+       },
+       "two": {
+        "requests": 16,
+        "bytes": 3904,
+        "peak": 1840,
+        "rssKiB": 2140
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 65,
+        "bytes": 82861,
+        "peak": 79824,
+        "rssKiB": 9872
+       },
+       "two": {
+        "requests": 65,
+        "bytes": 82861,
+        "peak": 79824,
+        "rssKiB": 9856
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 171,
+        "bytes": 111640,
+        "peak": 8093696,
+        "rssKiB": 2280
+       },
+       "two": {
+        "requests": 171,
+        "bytes": 111624,
+        "peak": 3899392,
+        "rssKiB": 2024
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": -16
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 289147239.0,
+        "c": 167528323.0,
+        "rust": 158868059.0,
+        "swift": 150417013.5,
+        "go": 203782497.0,
+        "fwp-copy": 290884046.5,
+        "c-copy": 167535640.0,
+        "rust-copy": 158840472.5,
+        "swift-copy": 150196421.0,
+        "go-copy": 204010458.5
+       },
+       "copies": {
+        "fwp": 1.0060066542776154,
+        "c": 1.0000436761967706,
+        "rust": 1.000173674250434,
+        "swift": 1.0014686934517567,
+        "go": 1.0011186510291903
+       },
+       "fwpOver": {
+        "c": 1.731106145545112,
+        "rust": 1.8256711041453415,
+        "swift": 1.9294922279995441,
+        "go": 1.4223671048677544
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 290715845.5,
+        "c": 168615634.0,
+        "rust": 160080121.5,
+        "swift": 154022704.0,
+        "go": 205680373.0,
+        "fwp-copy": 292491620.0,
+        "c-copy": 168632310.0,
+        "rust-copy": 160033207.0,
+        "swift-copy": 153797497.5,
+        "go-copy": 205896066.0
+       },
+       "copies": {
+        "fwp": 1.0061082824603036,
+        "c": 1.0000988994887627,
+        "rust": 1.000293154782557,
+        "swift": 1.0014643053603651,
+        "go": 1.0010486805175134
+       },
+       "fwpOver": {
+        "c": 1.7293136277800407,
+        "rust": 1.8218781087086162,
+        "swift": 1.894636747874392,
+        "go": 1.4170088718319467
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 290409000.0,
+        "c": 168334000.0,
+        "rust": 159763500.0,
+        "swift": 153734000.0,
+        "go": 206498000.0,
+        "fwp-copy": 292170500.0,
+        "c-copy": 168358000.0,
+        "rust-copy": 159727500.0,
+        "swift-copy": 153488500.0,
+        "go-copy": 206734500.0
+       },
+       "copies": {
+        "fwp": 1.0060655833669068,
+        "c": 1.0001425736927774,
+        "rust": 1.0002253838568813,
+        "swift": 1.0015994683640794,
+        "go": 1.001145289542756
+       },
+       "fwpOver": {
+        "c": 1.7303039573259833,
+        "rust": 1.8234613807587694,
+        "swift": 1.896278755624995,
+        "go": 1.409810457793131
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "shuffle",
+     "size": 1000,
+     "repeats": 20000,
+     "checksum": "8254253692039987200",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8752,
+        "peak": 8304,
+        "rssKiB": 2408
+       },
+       "two": {
+        "bytes": 8832,
+        "peak": 8304,
+        "rssKiB": 2156
+       },
+       "repeat": {
+        "bytes": 80
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1940
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 2108
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 2232
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 2264
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 66,
+        "bytes": 90893,
+        "peak": 87864,
+        "rssKiB": 9872
+       },
+       "two": {
+        "requests": 66,
+        "bytes": 90893,
+        "peak": 87864,
+        "rssKiB": 10024
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "two": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 335944920.5,
+        "c": 176369899.5,
+        "rust": 180856347.5,
+        "swift": 165783219.5,
+        "go": 205623843.5,
+        "fwp-copy": 336857412.0,
+        "c-copy": 175903528.5,
+        "rust-copy": 180874380.5,
+        "swift-copy": 165757462.0,
+        "go-copy": 205641908.0
+       },
+       "copies": {
+        "fwp": 1.0027161937696272,
+        "c": 1.002651288487371,
+        "rust": 1.0000997089692967,
+        "swift": 1.0001553927026223,
+        "go": 1.000087852165841
+       },
+       "fwpOver": {
+        "c": 1.9098866931853855,
+        "rust": 1.8599534969558904,
+        "swift": 2.0293205933462497,
+        "go": 1.6359308550398464
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 337495553.0,
+        "c": 177450036.0,
+        "rust": 182064999.5,
+        "swift": 169383714.0,
+        "go": 207468844.0,
+        "fwp-copy": 338427726.0,
+        "c-copy": 176970540.5,
+        "rust-copy": 182061529.5,
+        "swift-copy": 169372419.5,
+        "go-copy": 207598593.0
+       },
+       "copies": {
+        "fwp": 1.0027620304674059,
+        "c": 1.002709465081845,
+        "rust": 1.0000190594905445,
+        "swift": 1.0000666844107993,
+        "go": 1.000625390287517
+       },
+       "fwpOver": {
+        "c": 1.9071220008582093,
+        "rust": 1.8562868266047157,
+        "swift": 1.9953093454468773,
+        "go": 1.6284661689806323
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 337164000.0,
+        "c": 177143500.0,
+        "rust": 181755000.0,
+        "swift": 169107500.0,
+        "go": 208398000.0,
+        "fwp-copy": 338117500.0,
+        "c-copy": 176699000.0,
+        "rust-copy": 181765000.0,
+        "swift-copy": 169078000.0,
+        "go-copy": 208487000.0
+       },
+       "copies": {
+        "fwp": 1.0028280006169106,
+        "c": 1.0025155773377326,
+        "rust": 1.000055019119144,
+        "swift": 1.0001744756857782,
+        "go": 1.0004270674382671
+       },
+       "fwpOver": {
+        "c": 1.9084239456820478,
+        "rust": 1.857618562940141,
+        "swift": 1.996778395288976,
+        "go": 1.6198268107511664
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "shuffle",
+     "size": 1000000,
+     "repeats": 10,
+     "checksum": "12143117897329278976",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8000584,
+        "peak": 8000120,
+        "rssKiB": 10608
+       },
+       "two": {
+        "bytes": 8000664,
+        "peak": 8000120,
+        "rssKiB": 10600
+       },
+       "repeat": {
+        "bytes": 80
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 8004096,
+        "peak": 8003568,
+        "rssKiB": 9504
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 8004096,
+        "peak": 8003568,
+        "rssKiB": 9560
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 8003904,
+        "peak": 8005408,
+        "rssKiB": 9968
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 8003904,
+        "peak": 8005408,
+        "rssKiB": 10068
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 66,
+        "bytes": 8082893,
+        "peak": 8083392,
+        "rssKiB": 17100
+       },
+       "two": {
+        "requests": 66,
+        "bytes": 8082893,
+        "peak": 8083392,
+        "rssKiB": 17116
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 186,
+        "bytes": 8119496,
+        "peak": 16482304,
+        "rssKiB": 10088
+       },
+       "two": {
+        "requests": 186,
+        "bytes": 8119496,
+        "peak": 16482304,
+        "rssKiB": 10088
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 235652337.0,
+        "c": 110013653.5,
+        "rust": 104903871.0,
+        "swift": 101463954.0,
+        "go": 142495942.0,
+        "fwp-copy": 240918442.0,
+        "c-copy": 108927738.0,
+        "rust-copy": 106581998.5,
+        "swift-copy": 97637475.5,
+        "go-copy": 141977840.5
+       },
+       "copies": {
+        "fwp": 1.0223469245713444,
+        "c": 1.0099691366032038,
+        "rust": 1.015996811976557,
+        "swift": 1.0391906742816184,
+        "go": 1.00364917157618
+       },
+       "fwpOver": {
+        "c": 2.176704805495858,
+        "rust": 2.253440289541425,
+        "swift": 2.3936080227892087,
+        "go": 1.675271354751294
+       },
+       "qualified": {
+        "c": false,
+        "rust": false,
+        "swift": false,
+        "go": false
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 246131514.5,
+        "c": 114641061.0,
+        "rust": 109361283.5,
+        "swift": 109375407.0,
+        "go": 148840667.0,
+        "fwp-copy": 251533268.5,
+        "c-copy": 113400188.0,
+        "rust-copy": 111328449.0,
+        "swift-copy": 105419999.0,
+        "go-copy": 148001003.5
+       },
+       "copies": {
+        "fwp": 1.021946616673502,
+        "c": 1.010942424539896,
+        "rust": 1.017987768952986,
+        "swift": 1.0375204708548706,
+        "go": 1.005673363559322
+       },
+       "fwpOver": {
+        "c": 2.1823454536508,
+        "rust": 2.255042757822909,
+        "swift": 2.3169247064809197,
+        "go": 1.6765327528366676
+       },
+       "qualified": {
+        "c": false,
+        "rust": false,
+        "swift": false,
+        "go": false
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 245827500.0,
+        "c": 114369000.0,
+        "rust": 109076000.0,
+        "swift": 109074500.0,
+        "go": 150022000.0,
+        "fwp-copy": 251239500.0,
+        "c-copy": 113116000.0,
+        "rust-copy": 111004000.0,
+        "swift-copy": 105142500.0,
+        "go-copy": 149125000.0
+       },
+       "copies": {
+        "fwp": 1.0220154376544528,
+        "c": 1.0110771243679055,
+        "rust": 1.0176757490190327,
+        "swift": 1.0373968661578334,
+        "go": 1.0060150880134116
+       },
+       "fwpOver": {
+        "c": 2.1850539596017318,
+        "rust": 2.2585741548527807,
+        "swift": 2.3203900717496744,
+        "go": 1.6616145239631352
+       },
+       "qualified": {
+        "c": false,
+        "rust": false,
+        "swift": false,
+        "go": false
+       }
+      }
+     }
+    },
+    {
+     "workload": "summary",
+     "size": 1000,
+     "repeats": 20000,
+     "checksum": "9021452276378114378",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8960,
+        "peak": 8272,
+        "rssKiB": 2324
+       },
+       "two": {
+        "bytes": 9136,
+        "peak": 8272,
+        "rssKiB": 2284
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 2068
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 2196
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 2164
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 2236
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 91213,
+        "peak": 87912,
+        "rssKiB": 9740
+       },
+       "two": {
+        "requests": 69,
+        "bytes": 91213,
+        "peak": 87912,
+        "rssKiB": 10032
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "two": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 8093696,
+        "rssKiB": 2280
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 83266504.5,
+        "c": 66146634.5,
+        "rust": 89998543.0,
+        "swift": 80004699.0,
+        "go": 161403545.0,
+        "fwp-copy": 83289787.5,
+        "c-copy": 66169780.5,
+        "rust-copy": 89953531.0,
+        "swift-copy": 80064982.0,
+        "go-copy": 161281299.0
+       },
+       "copies": {
+        "fwp": 1.0002796202403332,
+        "c": 1.000349919541258,
+        "rust": 1.0005003916966861,
+        "swift": 1.0007534932416906,
+        "go": 1.0007579676054073
+       },
+       "fwpOver": {
+        "c": 1.2587727078306952,
+        "rust": 0.9255591686039695,
+        "swift": 1.0405236704382512,
+        "go": 0.5161577777727918
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 84839913.5,
+        "c": 67229798.5,
+        "rust": 91231110.0,
+        "swift": 83618961.5,
+        "go": 163274834.0,
+        "fwp-copy": 84824116.0,
+        "c-copy": 67227316.5,
+        "rust-copy": 91113510.5,
+        "swift-copy": 83652895.0,
+        "go-copy": 163183802.5
+       },
+       "copies": {
+        "fwp": 1.0001862383098694,
+        "c": 1.0000369195161911,
+        "rust": 1.001290692229447,
+        "swift": 1.0004058110671465,
+        "go": 1.000557846419837
+       },
+       "fwpOver": {
+        "c": 1.2618449347213794,
+        "rust": 0.9304581019981338,
+        "swift": 1.0143011086865052,
+        "go": 0.5197106479368635
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 84544000.0,
+        "c": 66953500.0,
+        "rust": 90914500.0,
+        "swift": 83335500.0,
+        "go": 163993500.0,
+        "fwp-copy": 84515500.0,
+        "c-copy": 66941500.0,
+        "rust-copy": 90830500.0,
+        "swift-copy": 83379500.0,
+        "go-copy": 163942000.0
+       },
+       "copies": {
+        "fwp": 1.0003372162502737,
+        "c": 1.0001792609965419,
+        "rust": 1.0009247994891584,
+        "swift": 1.0005279862723568,
+        "go": 1.0003141354869405
+       },
+       "fwpOver": {
+        "c": 1.2626274319429405,
+        "rust": 0.9302016561666071,
+        "swift": 1.0140629217526917,
+        "go": 0.5155266813138559
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "summary",
+     "size": 10000000,
+     "repeats": 3,
+     "checksum": "1161957776707217279",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 80000808,
+        "peak": 80000088,
+        "rssKiB": 80968
+       },
+       "two": {
+        "bytes": 80000984,
+        "peak": 80000088,
+        "rssKiB": 81008
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79860
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79740
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 80003905,
+        "peak": 80004896,
+        "rssKiB": 80264
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 80003905,
+        "peak": 80004896,
+        "rssKiB": 80188
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 80083213,
+        "peak": 80082928,
+        "rssKiB": 87728
+       },
+       "two": {
+        "requests": 69,
+        "bytes": 80083213,
+        "peak": 80082928,
+        "rssKiB": 87632
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 186,
+        "bytes": 80118984,
+        "peak": 87785472,
+        "rssKiB": 80488
+       },
+       "two": {
+        "requests": 186,
+        "bytes": 80118984,
+        "peak": 91979776,
+        "rssKiB": 80360
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 115218097.0,
+        "c": 98393217.0,
+        "rust": 135343476.5,
+        "swift": 123591692.0,
+        "go": 241613719.5,
+        "fwp-copy": 115170331.5,
+        "c-copy": 98397049.5,
+        "rust-copy": 135402664.0,
+        "swift-copy": 123575861.0,
+        "go-copy": 241598038.5
+       },
+       "copies": {
+        "fwp": 1.0004147378875956,
+        "c": 1.0000389508557281,
+        "rust": 1.0004373132826982,
+        "swift": 1.0001281075435922,
+        "go": 1.0000649053282773
+       },
+       "fwpOver": {
+        "c": 1.1707308120343443,
+        "rust": 0.8509389204017112,
+        "swift": 0.9321143722291089,
+        "go": 0.47678564249672084
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 266016920.0,
+        "c": 219063178.0,
+        "rust": 251565516.0,
+        "swift": 237115626.0,
+        "go": 370920707.5,
+        "fwp-copy": 265051440.5,
+        "c-copy": 219387426.5,
+        "rust-copy": 251535326.5,
+        "swift-copy": 237139193.0,
+        "go-copy": 370555307.5
+       },
+       "copies": {
+        "fwp": 1.0036426117819948,
+        "c": 1.001480159755557,
+        "rust": 1.0001200209148355,
+        "swift": 1.0000993903286661,
+        "go": 1.0009860876166239
+       },
+       "fwpOver": {
+        "c": 1.2112387462793428,
+        "rust": 1.0555902825783878,
+        "swift": 1.1197953910511556,
+        "go": 0.716231340942296
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 265695000.0,
+        "c": 218760500.0,
+        "rust": 251258500.0,
+        "swift": 236801000.0,
+        "go": 372783000.0,
+        "fwp-copy": 264731000.0,
+        "c-copy": 219109500.0,
+        "rust-copy": 251217000.0,
+        "swift-copy": 236814500.0,
+        "go-copy": 372355500.0
+       },
+       "copies": {
+        "fwp": 1.0036414322463179,
+        "c": 1.0015953519945329,
+        "rust": 1.0001651958267155,
+        "swift": 1.000057009894384,
+        "go": 1.001148096375641
+       },
+       "fwpOver": {
+        "c": 1.2113778061981866,
+        "rust": 1.0556255976659559,
+        "swift": 1.1199506772899113,
+        "go": 0.711848871048805
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "source": "a6cce3467f8c1dfaa6b979f1a03a55cb9b67e396",
+   "session": 2,
+   "architecture": "x86_64",
+   "cpu": [
+    "AMD EPYC 9V74 80-Core Processor"
+   ],
+   "versions": {
+    "c": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "swift": "Swift version 6.4.2 (swift-6.4.2-RELEASE)",
+    "go": "go version go1.27.4 linux/amd64"
+   },
+   "commands": {
+    "fwp": "fwp build -O2 science_peer.fwp -o fwp",
+    "c": "gcc -O2 -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror science_peer.c -lm -o c",
+    "rust": "rustc --edition=2021 -O -D warnings science_peer.rs -o rust",
+    "swift": "swiftc -O -warnings-as-errors science_peer.swift -lm -o swift",
+    "go": "go build -o go science_peer.go"
+   },
+   "importNs": {
+    "none": 220104837,
+    "none-copy": 222323254,
+    "prng": 225902972,
+    "special": 248620290,
+    "dist": 287613331,
+    "stats": 235237558
+   },
+   "results": [
+    {
+     "workload": "fill",
+     "size": 1000,
+     "repeats": 50000,
+     "checksum": "877264403151501677",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8640,
+        "peak": 8272,
+        "rssKiB": 2348
+       },
+       "two": {
+        "bytes": 16912,
+        "peak": 8272,
+        "rssKiB": 2440
+       },
+       "repeat": {
+        "bytes": 8272
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 2004
+       },
+       "two": {
+        "requests": 3,
+        "bytes": 20096,
+        "peak": 8008,
+        "rssKiB": 2196
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11898,
+        "peak": 8816,
+        "rssKiB": 2212
+       },
+       "two": {
+        "requests": 18,
+        "bytes": 19898,
+        "peak": 8816,
+        "rssKiB": 2168
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 91213,
+        "peak": 83344,
+        "rssKiB": 9872
+       },
+       "two": {
+        "requests": 70,
+        "bytes": 99245,
+        "peak": 83344,
+        "rssKiB": 9880
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "two": {
+        "requests": 173,
+        "bytes": 128024,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8192
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 575341219.0,
+        "c": 437937906.5,
+        "rust": 417596834.5,
+        "swift": 390969917.0,
+        "go": 504531013.0,
+        "fwp-copy": 575549907.0,
+        "c-copy": 437856116.0,
+        "rust-copy": 417477574.5,
+        "swift-copy": 390927837.5,
+        "go-copy": 504028799.0
+       },
+       "copies": {
+        "fwp": 1.000362720405054,
+        "c": 1.0001867976648293,
+        "rust": 1.0002856680389187,
+        "swift": 1.0001076400705284,
+        "go": 1.000996399414074
+       },
+       "fwpOver": {
+        "c": 1.3141116477533392,
+        "rust": 1.378189911696839,
+        "swift": 1.471920234297079,
+        "go": 1.1411233248702954
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 576851535.5,
+        "c": 439021417.5,
+        "rust": 418821040.5,
+        "swift": 394478153.5,
+        "go": 506816944.5,
+        "fwp-copy": 577110088.0,
+        "c-copy": 438911481.0,
+        "rust-copy": 418672202.5,
+        "swift-copy": 394436117.5,
+        "go-copy": 506213036.5
+       },
+       "copies": {
+        "fwp": 1.0004482132474102,
+        "c": 1.0002504753344559,
+        "rust": 1.000355500076459,
+        "swift": 1.0001065723906484,
+        "go": 1.001192991796844
+       },
+       "fwpOver": {
+        "c": 1.3144075423891863,
+        "rust": 1.3778757418583734,
+        "swift": 1.4627211928075263,
+        "go": 1.1391189255434286
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 576512500.0,
+        "c": 438683500.0,
+        "rust": 418496500.0,
+        "swift": 394156500.0,
+        "go": 542336500.0,
+        "fwp-copy": 576737000.0,
+        "c-copy": 438601500.0,
+        "rust-copy": 418320000.0,
+        "swift-copy": 394132000.0,
+        "go-copy": 540793500.0
+       },
+       "copies": {
+        "fwp": 1.00038941046378,
+        "c": 1.0001869578649412,
+        "rust": 1.000421925798432,
+        "swift": 1.0000621619152974,
+        "go": 1.0028532147668194
+       },
+       "fwpOver": {
+        "c": 1.3145665319707962,
+        "rust": 1.3781390543805003,
+        "swift": 1.462978972799933,
+        "go": 1.0647378431028593
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "fill",
+     "size": 10000000,
+     "repeats": 3,
+     "checksum": "2438355711756593560",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 80000488,
+        "peak": 80000088,
+        "rssKiB": 80928
+       },
+       "two": {
+        "bytes": 160000576,
+        "peak": 80000088,
+        "rssKiB": 80876
+       },
+       "repeat": {
+        "bytes": 80000088
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79736
+       },
+       "two": {
+        "requests": 3,
+        "bytes": 160004096,
+        "peak": 80003056,
+        "rssKiB": 79844
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 80003902,
+        "peak": 80003864,
+        "rssKiB": 80300
+       },
+       "two": {
+        "requests": 18,
+        "bytes": 160003902,
+        "peak": 80003864,
+        "rssKiB": 80272
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 80083213,
+        "peak": 80078360,
+        "rssKiB": 86848
+       },
+       "two": {
+        "requests": 70,
+        "bytes": 160083245,
+        "peak": 80078360,
+        "rssKiB": 86592
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 186,
+        "bytes": 80118984,
+        "peak": 91979776,
+        "rssKiB": 80360
+       },
+       "two": {
+        "requests": 187,
+        "bytes": 160122056,
+        "peak": 171671552,
+        "rssKiB": 158824
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80003072
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 360898760.0,
+        "c": 356121658.0,
+        "rust": 342813113.0,
+        "swift": 326780569.0,
+        "go": 335869373.0,
+        "fwp-copy": 361322519.5,
+        "c-copy": 356557550.5,
+        "rust-copy": 341753821.0,
+        "swift-copy": 326642208.5,
+        "go-copy": 336968156.5
+       },
+       "copies": {
+        "fwp": 1.0011741783208121,
+        "c": 1.0012239988504152,
+        "rust": 1.0030995761712347,
+        "swift": 1.0004235842655955,
+        "go": 1.0032714608366509
+       },
+       "fwpOver": {
+        "c": 1.0133890127369978,
+        "rust": 1.0550046220900293,
+        "swift": 1.105289415014309,
+        "go": 1.073396247734127
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 367894800.5,
+        "c": 357137746.0,
+        "rust": 343988242.5,
+        "swift": 330296063.5,
+        "go": 348533295.0,
+        "fwp-copy": 368395481.5,
+        "c-copy": 357617858.5,
+        "rust-copy": 342914649.0,
+        "swift-copy": 330088799.0,
+        "go-copy": 349600777.0
+       },
+       "copies": {
+        "fwp": 1.0013609352437696,
+        "c": 1.0013443342390362,
+        "rust": 1.0031307892594579,
+        "swift": 1.000627905280724,
+        "go": 1.0030627834279076
+       },
+       "fwpOver": {
+        "c": 1.0301287284274803,
+        "rust": 1.0718986498836132,
+        "swift": 1.1149411862843843,
+        "go": 1.054654559246322
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 367541500.0,
+        "c": 356819500.0,
+        "rust": 343664500.0,
+        "swift": 329957000.0,
+        "go": 351351000.0,
+        "fwp-copy": 368043000.0,
+        "c-copy": 357313000.0,
+        "rust-copy": 342615000.0,
+        "swift-copy": 329589000.0,
+        "go-copy": 352280000.0
+       },
+       "copies": {
+        "fwp": 1.0013644717671337,
+        "c": 1.0013830522154759,
+        "rust": 1.0030632050552368,
+        "swift": 1.0011165421176071,
+        "go": 1.0026440795671565
+       },
+       "fwpOver": {
+        "c": 1.030039243417713,
+        "rust": 1.0718439061635967,
+        "swift": 1.1152891534479779,
+        "go": 1.0454122970704816
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "normal",
+     "size": 1000,
+     "repeats": 10000,
+     "checksum": "3892365078166291708",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 576,
+        "peak": 160,
+        "rssKiB": 2384
+       },
+       "two": {
+        "bytes": 752,
+        "peak": 160,
+        "rssKiB": 2284
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 2064
+       },
+       "two": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1928
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 16,
+        "bytes": 3900,
+        "peak": 1840,
+        "rssKiB": 2196
+       },
+       "two": {
+        "requests": 16,
+        "bytes": 3900,
+        "peak": 1840,
+        "rssKiB": 2200
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 65,
+        "bytes": 82861,
+        "peak": 79824,
+        "rssKiB": 9824
+       },
+       "two": {
+        "requests": 65,
+        "bytes": 82861,
+        "peak": 79824,
+        "rssKiB": 9824
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 171,
+        "bytes": 111640,
+        "peak": 8093696,
+        "rssKiB": 2280
+       },
+       "two": {
+        "requests": 171,
+        "bytes": 111640,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 290984229.5,
+        "c": 167676742.0,
+        "rust": 158970342.0,
+        "swift": 150464635.5,
+        "go": 203768180.5,
+        "fwp-copy": 290568964.0,
+        "c-copy": 167633816.0,
+        "rust-copy": 158980137.0,
+        "swift-copy": 150503230.5,
+        "go-copy": 203728068.0
+       },
+       "copies": {
+        "fwp": 1.0014291460942126,
+        "c": 1.0002560700521188,
+        "rust": 1.000061615266576,
+        "swift": 1.0002565054563934,
+        "go": 1.000196892359476
+       },
+       "fwpOver": {
+        "c": 1.734371852078693,
+        "rust": 1.8290684616329829,
+        "swift": 1.9322766952801533,
+        "go": 1.4271375396478037
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 292545720.0,
+        "c": 168773344.0,
+        "rust": 160157973.5,
+        "swift": 154011458.0,
+        "go": 205696953.5,
+        "fwp-copy": 292196985.0,
+        "c-copy": 168705580.5,
+        "rust-copy": 160179869.0,
+        "swift-copy": 154079355.0,
+        "go-copy": 205653799.0
+       },
+       "copies": {
+        "fwp": 1.0011934928076003,
+        "c": 1.0004016672110025,
+        "rust": 1.000136711894647,
+        "swift": 1.0004408568094978,
+        "go": 1.0002098405194062
+       },
+       "fwpOver": {
+        "c": 1.732679176533289,
+        "rust": 1.8253937793815291,
+        "swift": 1.8979556686748722,
+        "go": 1.4215185008078963
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 292227500.0,
+        "c": 168464000.0,
+        "rust": 159848000.0,
+        "swift": 153690500.0,
+        "go": 206512500.0,
+        "fwp-copy": 291856500.0,
+        "c-copy": 168422000.0,
+        "rust-copy": 159864500.0,
+        "swift-copy": 153784500.0,
+        "go-copy": 206528500.0
+       },
+       "copies": {
+        "fwp": 1.0012711726482022,
+        "c": 1.0002493735972735,
+        "rust": 1.000103223061909,
+        "swift": 1.0006116188053262,
+        "go": 1.0000774771502936
+       },
+       "fwpOver": {
+        "c": 1.733773442648255,
+        "rust": 1.8269038589357627,
+        "swift": 1.8996146028132368,
+        "go": 1.4141065899026972
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "normal",
+     "size": 10000000,
+     "repeats": 1,
+     "checksum": "9251440560136389847",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 608,
+        "peak": 176,
+        "rssKiB": 2856
+       },
+       "two": {
+        "bytes": 784,
+        "peak": 176,
+        "rssKiB": 2760
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 2000
+       },
+       "two": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 2092
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 16,
+        "bytes": 3904,
+        "peak": 1840,
+        "rssKiB": 2228
+       },
+       "two": {
+        "requests": 16,
+        "bytes": 3904,
+        "peak": 1840,
+        "rssKiB": 2220
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 65,
+        "bytes": 82861,
+        "peak": 79824,
+        "rssKiB": 9852
+       },
+       "two": {
+        "requests": 65,
+        "bytes": 82861,
+        "peak": 79824,
+        "rssKiB": 9916
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 171,
+        "bytes": 111640,
+        "peak": 3899392,
+        "rssKiB": 2152
+       },
+       "two": {
+        "requests": 171,
+        "bytes": 111624,
+        "peak": 8093696,
+        "rssKiB": 2024
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": -16
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 290403013.5,
+        "c": 167592554.5,
+        "rust": 158779352.0,
+        "swift": 150332485.0,
+        "go": 203628526.5,
+        "fwp-copy": 289987487.0,
+        "c-copy": 167568637.5,
+        "rust-copy": 158830785.5,
+        "swift-copy": 150310587.0,
+        "go-copy": 203680915.5
+       },
+       "copies": {
+        "fwp": 1.0014329118276748,
+        "c": 1.0001427295725311,
+        "rust": 1.000323930658188,
+        "swift": 1.0001456850141899,
+        "go": 1.0002572773122729
+       },
+       "fwpOver": {
+        "c": 1.731675726048856,
+        "rust": 1.8273676812346709,
+        "swift": 1.930496840120101,
+        "go": 1.4249375061135952
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 291939649.5,
+        "c": 168667932.0,
+        "rust": 159966331.5,
+        "swift": 153886242.5,
+        "go": 205493812.5,
+        "fwp-copy": 291505533.0,
+        "c-copy": 168622064.5,
+        "rust-copy": 160016596.5,
+        "swift-copy": 153859327.0,
+        "go-copy": 205553846.5
+       },
+       "copies": {
+        "fwp": 1.001489222161694,
+        "c": 1.000272013630814,
+        "rust": 1.0003142223712245,
+        "swift": 1.0001749357710372,
+        "go": 1.0002921450493796
+       },
+       "fwpOver": {
+        "c": 1.7298028063515367,
+        "rust": 1.8233634717537182,
+        "swift": 1.8958686665999265,
+        "go": 1.4194100604280537
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 291616500.0,
+        "c": 168391000.0,
+        "rust": 159648500.0,
+        "swift": 153583000.0,
+        "go": 206306500.0,
+        "fwp-copy": 291208500.0,
+        "c-copy": 168322500.0,
+        "rust-copy": 159697500.0,
+        "swift-copy": 153549000.0,
+        "go-copy": 206471500.0
+       },
+       "copies": {
+        "fwp": 1.0014010580048316,
+        "c": 1.0004069568833638,
+        "rust": 1.000306924274265,
+        "swift": 1.0002214276875785,
+        "go": 1.0007997809085027
+       },
+       "fwpOver": {
+        "c": 1.7309225795817513,
+        "rust": 1.8250580874662592,
+        "swift": 1.8976368466978368,
+        "go": 1.4119575171157377
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "shuffle",
+     "size": 1000,
+     "repeats": 20000,
+     "checksum": "8254253692039987200",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8752,
+        "peak": 8304,
+        "rssKiB": 2408
+       },
+       "two": {
+        "bytes": 8832,
+        "peak": 8304,
+        "rssKiB": 2324
+       },
+       "repeat": {
+        "bytes": 80
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 2052
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 2068
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 2196
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 2124
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 66,
+        "bytes": 90893,
+        "peak": 87864,
+        "rssKiB": 9916
+       },
+       "two": {
+        "requests": 66,
+        "bytes": 90893,
+        "peak": 87864,
+        "rssKiB": 9832
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 3899392,
+        "rssKiB": 2280
+       },
+       "two": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 8093696,
+        "rssKiB": 2280
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 335565840.5,
+        "c": 176105378.0,
+        "rust": 180968535.0,
+        "swift": 165905118.0,
+        "go": 206305982.0,
+        "fwp-copy": 339579321.5,
+        "c-copy": 176109961.5,
+        "rust-copy": 180892807.0,
+        "swift-copy": 165830567.0,
+        "go-copy": 205867829.5
+       },
+       "copies": {
+        "fwp": 1.0119603383765756,
+        "c": 1.0000260270302477,
+        "rust": 1.000418634666883,
+        "swift": 1.0004495612681588,
+        "go": 1.0021283194225352
+       },
+       "fwpOver": {
+        "c": 1.9168533742977427,
+        "rust": 1.8657565305773944,
+        "swift": 2.035190039925913,
+        "go": 1.6380108176766102
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 337131494.0,
+        "c": 177177328.0,
+        "rust": 182177317.5,
+        "swift": 169479170.0,
+        "go": 208167526.5,
+        "fwp-copy": 341131580.0,
+        "c-copy": 177180417.5,
+        "rust-copy": 182078999.0,
+        "swift-copy": 169389454.0,
+        "go-copy": 207782850.5
+       },
+       "copies": {
+        "fwp": 1.011865061767264,
+        "c": 1.000017437332614,
+        "rust": 1.00053997715574,
+        "swift": 1.0005296433625672,
+        "go": 1.0018513366193327
+       },
+       "fwpOver": {
+        "c": 1.914063069350914,
+        "rust": 1.8620489014910466,
+        "swift": 2.001551710494153,
+        "go": 1.6306345937029887
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 336818500.0,
+        "c": 176894000.0,
+        "rust": 181868500.0,
+        "swift": 169174000.0,
+        "go": 209039000.0,
+        "fwp-copy": 340832500.0,
+        "c-copy": 176902000.0,
+        "rust-copy": 181775000.0,
+        "swift-copy": 169085500.0,
+        "go-copy": 208716500.0
+       },
+       "copies": {
+        "fwp": 1.0119173976488822,
+        "c": 1.0000452248239058,
+        "rust": 1.000514372163389,
+        "swift": 1.000523403840069,
+        "go": 1.0015451581451396
+       },
+       "fwpOver": {
+        "c": 1.9153721353548372,
+        "rust": 1.8635036787403048,
+        "swift": 2.00334654311261,
+        "go": 1.6221234669561502
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "shuffle",
+     "size": 1000000,
+     "repeats": 10,
+     "checksum": "12143117897329278976",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8000584,
+        "peak": 8000120,
+        "rssKiB": 10608
+       },
+       "two": {
+        "bytes": 8000664,
+        "peak": 8000120,
+        "rssKiB": 10608
+       },
+       "repeat": {
+        "bytes": 80
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 8004096,
+        "peak": 8003568,
+        "rssKiB": 9576
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 8004096,
+        "peak": 8003568,
+        "rssKiB": 9560
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 8003904,
+        "peak": 8005408,
+        "rssKiB": 9984
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 8003904,
+        "peak": 8005408,
+        "rssKiB": 9996
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 66,
+        "bytes": 8082893,
+        "peak": 8083392,
+        "rssKiB": 17324
+       },
+       "two": {
+        "requests": 66,
+        "bytes": 8082893,
+        "peak": 8083392,
+        "rssKiB": 17344
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 186,
+        "bytes": 8119496,
+        "peak": 16482304,
+        "rssKiB": 9960
+       },
+       "two": {
+        "requests": 186,
+        "bytes": 8119496,
+        "peak": 12288000,
+        "rssKiB": 9960
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 254841726.0,
+        "c": 113926665.0,
+        "rust": 112672257.5,
+        "swift": 105966597.5,
+        "go": 149288474.5,
+        "fwp-copy": 253151588.5,
+        "c-copy": 115621946.5,
+        "rust-copy": 109567661.0,
+        "swift-copy": 107923261.0,
+        "go-copy": 148534214.0
+       },
+       "copies": {
+        "fwp": 1.0066763851256655,
+        "c": 1.0148804627959573,
+        "rust": 1.0283349710276284,
+        "swift": 1.0184649082462047,
+        "go": 1.005078025322839
+       },
+       "fwpOver": {
+        "c": 2.21300974630378,
+        "rust": 2.2857878905314664,
+        "swift": 2.3750229116169153,
+        "go": 1.7056904464147298
+       },
+       "qualified": {
+        "c": true,
+        "rust": false,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 264581346.5,
+        "c": 118402583.5,
+        "rust": 117493081.0,
+        "swift": 113807275.5,
+        "go": 155704775.5,
+        "fwp-copy": 261147840.0,
+        "c-copy": 120105290.5,
+        "rust-copy": 114229577.5,
+        "swift-copy": 115636634.5,
+        "go-copy": 154755385.5
+       },
+       "copies": {
+        "fwp": 1.0131477499488413,
+        "c": 1.0143806574963796,
+        "rust": 1.0285696889669402,
+        "swift": 1.0160741832362026,
+        "go": 1.0061347784242378
+       },
+       "fwpOver": {
+        "c": 2.204242475030405,
+        "rust": 2.2687862719303302,
+        "swift": 2.2913189829270255,
+        "go": 1.6933869544053994
+       },
+       "qualified": {
+        "c": true,
+        "rust": false,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 264284500.0,
+        "c": 118134000.0,
+        "rust": 117203500.0,
+        "swift": 113517000.0,
+        "go": 156908500.0,
+        "fwp-copy": 260825000.0,
+        "c-copy": 119800500.0,
+        "rust-copy": 113926500.0,
+        "swift-copy": 115343000.0,
+        "go-copy": 156010000.0
+       },
+       "copies": {
+        "fwp": 1.0132636825457682,
+        "c": 1.014106861699426,
+        "rust": 1.0287641593483519,
+        "swift": 1.016085696415515,
+        "go": 1.0057592462021665
+       },
+       "fwpOver": {
+        "c": 2.2069498118179585,
+        "rust": 2.2719227274693896,
+        "swift": 2.294457310145941,
+        "go": 1.6781030843494393
+       },
+       "qualified": {
+        "c": true,
+        "rust": false,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "summary",
+     "size": 1000,
+     "repeats": 20000,
+     "checksum": "9021452276378114378",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8960,
+        "peak": 8272,
+        "rssKiB": 2284
+       },
+       "two": {
+        "bytes": 9136,
+        "peak": 8272,
+        "rssKiB": 2412
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 2196
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 2220
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 2204
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 2264
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 91213,
+        "peak": 87912,
+        "rssKiB": 10020
+       },
+       "two": {
+        "requests": 69,
+        "bytes": 91213,
+        "peak": 87912,
+        "rssKiB": 9760
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 172,
+        "bytes": 119816,
+        "peak": 8093696,
+        "rssKiB": 2152
+       },
+       "two": {
+        "requests": 172,
+        "bytes": 119832,
+        "peak": 8093696,
+        "rssKiB": 2280
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 16
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 82995189.0,
+        "c": 66124324.5,
+        "rust": 90014026.0,
+        "swift": 80088203.5,
+        "go": 161752791.5,
+        "fwp-copy": 83144428.0,
+        "c-copy": 66172397.0,
+        "rust-copy": 89975627.5,
+        "swift-copy": 80020151.5,
+        "go-copy": 161516575.5
+       },
+       "copies": {
+        "fwp": 1.001798164469509,
+        "c": 1.0007270017556096,
+        "rust": 1.0004267655704875,
+        "swift": 1.0008504357805421,
+        "go": 1.0014624876689513
+       },
+       "fwpOver": {
+        "c": 1.2558105379807163,
+        "rust": 0.9230509297024676,
+        "swift": 1.0376698767531525,
+        "go": 0.5139355409447132
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 84555096.5,
+        "c": 67175118.5,
+        "rust": 91200100.5,
+        "swift": 83662066.0,
+        "go": 163639661.0,
+        "fwp-copy": 84635791.5,
+        "c-copy": 67218233.0,
+        "rust-copy": 91147316.5,
+        "swift-copy": 83579885.0,
+        "go-copy": 163394895.0
+       },
+       "copies": {
+        "fwp": 1.0009543481509715,
+        "c": 1.000641822462881,
+        "rust": 1.0005791064622291,
+        "swift": 1.0009832628987225,
+        "go": 1.0014980027374785
+       },
+       "fwpOver": {
+        "c": 1.2589230502224658,
+        "rust": 0.9278491068507979,
+        "swift": 1.01165339789656,
+        "go": 0.5173486559628274
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 84268000.0,
+        "c": 66897000.0,
+        "rust": 90897000.0,
+        "swift": 83382000.0,
+        "go": 164338500.0,
+        "fwp-copy": 84291500.0,
+        "c-copy": 66936500.0,
+        "rust-copy": 90835500.0,
+        "swift-copy": 83289500.0,
+        "go-copy": 164127500.0
+       },
+       "copies": {
+        "fwp": 1.0002788721697442,
+        "c": 1.0005904599608353,
+        "rust": 1.000677048070413,
+        "swift": 1.001110584167272,
+        "go": 1.0012855859012049
+       },
+       "fwpOver": {
+        "c": 1.259471656946878,
+        "rust": 0.927514341133259,
+        "swift": 1.0113276714975266,
+        "go": 0.5131718351366656
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "summary",
+     "size": 10000000,
+     "repeats": 3,
+     "checksum": "1161957776707217279",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 80000808,
+        "peak": 80000088,
+        "rssKiB": 80920
+       },
+       "two": {
+        "bytes": 80000984,
+        "peak": 80000088,
+        "rssKiB": 81044
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 80000
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79868
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 80003905,
+        "peak": 80004896,
+        "rssKiB": 80288
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 80003905,
+        "peak": 80004896,
+        "rssKiB": 80256
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 80083213,
+        "peak": 80082928,
+        "rssKiB": 87512
+       },
+       "two": {
+        "requests": 69,
+        "bytes": 80083213,
+        "peak": 80082928,
+        "rssKiB": 87800
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 186,
+        "bytes": 80118984,
+        "peak": 91979776,
+        "rssKiB": 80488
+       },
+       "two": {
+        "requests": 186,
+        "bytes": 80118984,
+        "peak": 87785472,
+        "rssKiB": 80616
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 115310259.0,
+        "c": 98419483.5,
+        "rust": 135407258.0,
+        "swift": 123677672.5,
+        "go": 241698766.5,
+        "fwp-copy": 115270695.5,
+        "c-copy": 98424071.5,
+        "rust-copy": 135407760.5,
+        "swift-copy": 123663014.5,
+        "go-copy": 241822722.5
+       },
+       "copies": {
+        "fwp": 1.0003432225322177,
+        "c": 1.0000466167859945,
+        "rust": 1.0000037110270708,
+        "swift": 1.0001185318024088,
+        "go": 1.0005128532586036
+       },
+       "fwpOver": {
+        "c": 1.17139194371896,
+        "rust": 0.8514334093328727,
+        "swift": 0.9322402929203476,
+        "go": 0.4768784009514828
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 265106779.5,
+        "c": 218897919.0,
+        "rust": 251431070.0,
+        "swift": 236862717.5,
+        "go": 370798778.0,
+        "fwp-copy": 264379936.5,
+        "c-copy": 218929761.0,
+        "rust-copy": 250978188.0,
+        "swift-copy": 237031974.5,
+        "go-copy": 371559243.5
+       },
+       "copies": {
+        "fwp": 1.0027492366085806,
+        "c": 1.0001454650649282,
+        "rust": 1.0018044675659226,
+        "swift": 1.0007145784772988,
+        "go": 1.0020508845905636
+       },
+       "fwpOver": {
+        "c": 1.2093495687618472,
+        "rust": 1.0538952210152146,
+        "swift": 1.1173088134103852,
+        "go": 0.7132498075930065
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 264796500.0,
+        "c": 218639500.0,
+        "rust": 251128000.0,
+        "swift": 236554500.0,
+        "go": 372735500.0,
+        "fwp-copy": 264091500.0,
+        "c-copy": 218681500.0,
+        "rust-copy": 250651500.0,
+        "swift-copy": 236725000.0,
+        "go-copy": 373468500.0
+       },
+       "copies": {
+        "fwp": 1.0026695293108638,
+        "c": 1.0001920970364457,
+        "rust": 1.0019010458744513,
+        "swift": 1.0007207641368057,
+        "go": 1.0019665419580372
+       },
+       "fwpOver": {
+        "c": 1.2093816670134752,
+        "rust": 1.0540247260001654,
+        "swift": 1.117496109592746,
+        "go": 0.7087713279478534
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "source": "a6cce3467f8c1dfaa6b979f1a03a55cb9b67e396",
+   "session": 1,
+   "architecture": "aarch64",
+   "cpu": [
+    "Neoverse-N2"
+   ],
+   "versions": {
+    "c": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "swift": "Swift version 6.4.2 (swift-6.4.2-RELEASE)",
+    "go": "go version go1.27.5 linux/arm64"
+   },
+   "commands": {
+    "fwp": "fwp build -O2 science_peer.fwp -o fwp",
+    "c": "gcc -O2 -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror science_peer.c -lm -o c",
+    "rust": "rustc --edition=2021 -O -D warnings science_peer.rs -o rust",
+    "swift": "swiftc -O -warnings-as-errors science_peer.swift -lm -o swift",
+    "go": "go build -o go science_peer.go"
+   },
+   "importNs": {
+    "none": 239091115,
+    "none-copy": 239158832,
+    "prng": 245060795,
+    "special": 268593969,
+    "dist": 312295384,
+    "stats": 253841676
+   },
+   "results": [
+    {
+     "workload": "fill",
+     "size": 1000,
+     "repeats": 50000,
+     "checksum": "877264403151501677",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8640,
+        "peak": 8272,
+        "rssKiB": 1708
+       },
+       "two": {
+        "bytes": 16912,
+        "peak": 8272,
+        "rssKiB": 1696
+       },
+       "repeat": {
+        "bytes": 8272
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1444
+       },
+       "two": {
+        "requests": 3,
+        "bytes": 20096,
+        "peak": 8008,
+        "rssKiB": 1456
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11898,
+        "peak": 8816,
+        "rssKiB": 1884
+       },
+       "two": {
+        "requests": 18,
+        "bytes": 19898,
+        "peak": 8816,
+        "rssKiB": 1884
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 91221,
+        "peak": 83360,
+        "rssKiB": 8896
+       },
+       "two": {
+        "requests": 70,
+        "bytes": 99253,
+        "peak": 83360,
+        "rssKiB": 9020
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 170,
+        "bytes": 110032,
+        "peak": 3899392,
+        "rssKiB": 2128
+       },
+       "two": {
+        "requests": 171,
+        "bytes": 118224,
+        "peak": 3899392,
+        "rssKiB": 2128
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8192
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 649144967.5,
+        "c": 373027575.5,
+        "rust": 406964405.0,
+        "swift": 338519027.5,
+        "go": 506547918.5,
+        "fwp-copy": 649348868.5,
+        "c-copy": 373130030.5,
+        "rust-copy": 406968419.0,
+        "swift-copy": 338383911.5,
+        "go-copy": 506233963.5
+       },
+       "copies": {
+        "fwp": 1.0003141070334185,
+        "c": 1.0002746579790052,
+        "rust": 1.0000098632704746,
+        "swift": 1.0003992979435725,
+        "go": 1.0006201776700825
+       },
+       "fwpOver": {
+        "c": 1.74024070190876,
+        "rust": 1.5953329288511406,
+        "swift": 1.9182865979549248,
+        "go": 1.2821061070284825
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 650736042.0,
+        "c": 374064400.5,
+        "rust": 408229072.0,
+        "swift": 341917896.5,
+        "go": 508872007.0,
+        "fwp-copy": 650859951.0,
+        "c-copy": 374226856.5,
+        "rust-copy": 408168955.0,
+        "swift-copy": 341877804.5,
+        "go-copy": 508510499.0
+       },
+       "copies": {
+        "fwp": 1.0001904136116684,
+        "c": 1.0004342995478395,
+        "rust": 1.0001472845968895,
+        "swift": 1.0001172699703587,
+        "go": 1.0007109155085507
+       },
+       "fwpOver": {
+        "c": 1.7394242961200335,
+        "rust": 1.5943154563748108,
+        "swift": 1.903486657047585,
+        "go": 1.2793575526646612
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 650314500.0,
+        "c": 373756500.0,
+        "rust": 407889000.0,
+        "swift": 341539500.0,
+        "go": 545919500.0,
+        "fwp-copy": 650467500.0,
+        "c-copy": 373907500.0,
+        "rust-copy": 407847500.0,
+        "swift-copy": 341552500.0,
+        "go-copy": 545670000.0
+       },
+       "copies": {
+        "fwp": 1.0002352707805224,
+        "c": 1.000404006351729,
+        "rust": 1.000101753719221,
+        "swift": 1.000038062947331,
+        "go": 1.0004572360584236
+       },
+       "fwpOver": {
+        "c": 1.7397948811230712,
+        "rust": 1.5946105145472833,
+        "swift": 1.9042559420985754,
+        "go": 1.1916402640369845
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "fill",
+     "size": 10000000,
+     "repeats": 3,
+     "checksum": "2438355711756593560",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 80000488,
+        "peak": 80000088,
+        "rssKiB": 80648
+       },
+       "two": {
+        "bytes": 160000576,
+        "peak": 80000088,
+        "rssKiB": 80648
+       },
+       "repeat": {
+        "bytes": 80000088
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79280
+       },
+       "two": {
+        "requests": 3,
+        "bytes": 160004096,
+        "peak": 80003056,
+        "rssKiB": 79280
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 80003902,
+        "peak": 80003864,
+        "rssKiB": 79848
+       },
+       "two": {
+        "requests": 18,
+        "bytes": 160003902,
+        "peak": 80003864,
+        "rssKiB": 79784
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 80083221,
+        "peak": 80078376,
+        "rssKiB": 85956
+       },
+       "two": {
+        "requests": 70,
+        "bytes": 160083253,
+        "peak": 80078376,
+        "rssKiB": 85972
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 184,
+        "bytes": 80109200,
+        "peak": 87785472,
+        "rssKiB": 80336
+       },
+       "two": {
+        "requests": 192,
+        "bytes": 160117704,
+        "peak": 171573248,
+        "rssKiB": 158928
+       },
+       "repeat": {
+        "requests": 8,
+        "bytes": 80008504
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 394780504.5,
+        "c": 308153374.5,
+        "rust": 327807584.0,
+        "swift": 284739580.0,
+        "go": 319889337.0,
+        "fwp-copy": 394724286.0,
+        "c-copy": 306772345.0,
+        "rust-copy": 326542251.5,
+        "swift-copy": 283615014.5,
+        "go-copy": 319645865.5
+       },
+       "copies": {
+        "fwp": 1.0001424247303599,
+        "c": 1.0045018057282835,
+        "rust": 1.0038749426580713,
+        "swift": 1.0039651127144398,
+        "go": 1.000761691378736
+       },
+       "fwpOver": {
+        "c": 1.2839026982672823,
+        "rust": 1.206548466382246,
+        "swift": 1.389106023141333,
+        "go": 1.2344977843498772
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 403090673.0,
+        "c": 309243142.0,
+        "rust": 329024920.0,
+        "swift": 288251919.5,
+        "go": 334270132.0,
+        "fwp-copy": 402996978.0,
+        "c-copy": 307857848.5,
+        "rust-copy": 327817247.5,
+        "swift-copy": 287009337.0,
+        "go-copy": 334085931.0
+       },
+       "copies": {
+        "fwp": 1.0002324955399542,
+        "c": 1.004499782957458,
+        "rust": 1.0036839809656446,
+        "swift": 1.0043294148998365,
+        "go": 1.0005513581474341
+       },
+       "fwpOver": {
+        "c": 1.306249160849467,
+        "rust": 1.2272166600814343,
+        "swift": 1.4012548940013658,
+        "go": 1.2060751680500579
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 402501000.0,
+        "c": 308890000.0,
+        "rust": 328659000.0,
+        "swift": 287868500.0,
+        "go": 335848000.0,
+        "fwp-copy": 402591000.0,
+        "c-copy": 307511500.0,
+        "rust-copy": 327468500.0,
+        "swift-copy": 286641000.0,
+        "go-copy": 335659500.0
+       },
+       "copies": {
+        "fwp": 1.0002236019289392,
+        "c": 1.0044827591813639,
+        "rust": 1.0036354641744167,
+        "swift": 1.0042823601648054,
+        "go": 1.000561581006943
+       },
+       "fwpOver": {
+        "c": 1.3061162245711602,
+        "rust": 1.2270359038449081,
+        "swift": 1.4013554170992821,
+        "go": 1.1989322531766213
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "normal",
+     "size": 1000,
+     "repeats": 10000,
+     "checksum": "3892365078166291708",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 576,
+        "peak": 160,
+        "rssKiB": 1768
+       },
+       "two": {
+        "bytes": 752,
+        "peak": 160,
+        "rssKiB": 1696
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1456
+       },
+       "two": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1448
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 16,
+        "bytes": 3900,
+        "peak": 1840,
+        "rssKiB": 1744
+       },
+       "two": {
+        "requests": 16,
+        "bytes": 3900,
+        "peak": 1840,
+        "rssKiB": 1752
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 65,
+        "bytes": 82869,
+        "peak": 79840,
+        "rssKiB": 8884
+       },
+       "two": {
+        "requests": 65,
+        "bytes": 82869,
+        "peak": 79840,
+        "rssKiB": 9020
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 169,
+        "bytes": 101856,
+        "peak": 3899392,
+        "rssKiB": 2128
+       },
+       "two": {
+        "requests": 175,
+        "bytes": 107176,
+        "peak": 8028160,
+        "rssKiB": 2108
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 5320
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 324674553.5,
+        "c": 217353582.0,
+        "rust": 196273733.5,
+        "swift": 195116659.0,
+        "go": 250657308.0,
+        "fwp-copy": 324671528.5,
+        "c-copy": 217282942.0,
+        "rust-copy": 196259755.5,
+        "swift-copy": 195113125.0,
+        "go-copy": 250673304.5
+       },
+       "copies": {
+        "fwp": 1.0000093171089377,
+        "c": 1.0003251060545746,
+        "rust": 1.0000712219372963,
+        "swift": 1.0000181125693108,
+        "go": 1.0000638182071275
+       },
+       "fwpOver": {
+        "c": 1.4939979641471641,
+        "rust": 1.6542437784206483,
+        "swift": 1.664009536494016,
+        "go": 1.29524522502603
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 326212976.0,
+        "c": 218421883.5,
+        "rust": 197548371.0,
+        "swift": 198577413.0,
+        "go": 252530374.0,
+        "fwp-copy": 326244804.5,
+        "c-copy": 218363552.0,
+        "rust-copy": 197495823.0,
+        "swift-copy": 198612688.5,
+        "go-copy": 252526628.0
+       },
+       "copies": {
+        "fwp": 1.0000975696932424,
+        "c": 1.000267130203121,
+        "rust": 1.0002660714500275,
+        "swift": 1.0001776410492365,
+        "go": 1.0000148340792006
+       },
+       "fwpOver": {
+        "c": 1.49377183273777,
+        "rust": 1.6516070617152268,
+        "swift": 1.6426838887373432,
+        "go": 1.2918497870860128
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 325796500.0,
+        "c": 218083000.0,
+        "rust": 197217500.0,
+        "swift": 198265500.0,
+        "go": 252843500.0,
+        "fwp-copy": 325834500.0,
+        "c-copy": 218034500.0,
+        "rust-copy": 197150000.0,
+        "swift-copy": 198281000.0,
+        "go-copy": 252820500.0
+       },
+       "copies": {
+        "fwp": 1.0001166372259984,
+        "c": 1.000222441861265,
+        "rust": 1.0003423788993153,
+        "swift": 1.0000781779986936,
+        "go": 1.0000909736354449
+       },
+       "fwpOver": {
+        "c": 1.494163843459618,
+        "rust": 1.6523445770759508,
+        "swift": 1.643265039535086,
+        "go": 1.2886640140488546
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "normal",
+     "size": 10000000,
+     "repeats": 1,
+     "checksum": "9251440560136389847",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 608,
+        "peak": 176,
+        "rssKiB": 2380
+       },
+       "two": {
+        "bytes": 784,
+        "peak": 176,
+        "rssKiB": 2380
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1444
+       },
+       "two": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1456
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 16,
+        "bytes": 3904,
+        "peak": 1840,
+        "rssKiB": 1744
+       },
+       "two": {
+        "requests": 16,
+        "bytes": 3904,
+        "peak": 1840,
+        "rssKiB": 1756
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 65,
+        "bytes": 82869,
+        "peak": 79840,
+        "rssKiB": 9008
+       },
+       "two": {
+        "requests": 65,
+        "bytes": 82869,
+        "peak": 79840,
+        "rssKiB": 8896
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 169,
+        "bytes": 101840,
+        "peak": 3899392,
+        "rssKiB": 2128
+       },
+       "two": {
+        "requests": 175,
+        "bytes": 107176,
+        "peak": 8028160,
+        "rssKiB": 2108
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 5336
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 323974237.0,
+        "c": 217182017.5,
+        "rust": 195747874.5,
+        "swift": 195124701.5,
+        "go": 250623347.0,
+        "fwp-copy": 323957624.5,
+        "c-copy": 217215182.0,
+        "rust-copy": 195749252.0,
+        "swift-copy": 195106412.0,
+        "go-copy": 250653783.0
+       },
+       "copies": {
+        "fwp": 1.0000512798549677,
+        "c": 1.0001527037108402,
+        "rust": 1.0000070371134477,
+        "swift": 1.0000937411529047,
+        "go": 1.0001214411999693
+       },
+       "fwpOver": {
+        "c": 1.4915654664573867,
+        "rust": 1.6550105164054123,
+        "swift": 1.6603798084900783,
+        "go": 1.2925621831181486
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 325573346.0,
+        "c": 218248935.5,
+        "rust": 196994375.5,
+        "swift": 198624977.0,
+        "go": 252571663.5,
+        "fwp-copy": 325490619.0,
+        "c-copy": 218291744.5,
+        "rust-copy": 197012133.0,
+        "swift-copy": 198613720.5,
+        "go-copy": 252565995.5
+       },
+       "copies": {
+        "fwp": 1.0002541609348194,
+        "c": 1.0001961475775445,
+        "rust": 1.0000901421675361,
+        "swift": 1.0000566753393052,
+        "go": 1.0000224416592138
+       },
+       "fwpOver": {
+        "c": 1.4914164815063742,
+        "rust": 1.6524193153017421,
+        "swift": 1.6389741711908619,
+        "go": 1.2888842346240512
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 325128500.0,
+        "c": 217919000.0,
+        "rust": 196655000.0,
+        "swift": 198314000.0,
+        "go": 252858500.0,
+        "fwp-copy": 325122000.0,
+        "c-copy": 217953000.0,
+        "rust-copy": 196667500.0,
+        "swift-copy": 198309500.0,
+        "go-copy": 252871500.0
+       },
+       "copies": {
+        "fwp": 1.000019992495125,
+        "c": 1.0001560212739595,
+        "rust": 1.000063563092726,
+        "swift": 1.0000226918024604,
+        "go": 1.0000514121534376
+       },
+       "fwpOver": {
+        "c": 1.491838200205565,
+        "rust": 1.6532247710212358,
+        "swift": 1.6394653871996994,
+        "go": 1.2857661202617998
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "shuffle",
+     "size": 1000,
+     "repeats": 20000,
+     "checksum": "8254253692039987200",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8752,
+        "peak": 8304,
+        "rssKiB": 1772
+       },
+       "two": {
+        "bytes": 8832,
+        "peak": 8304,
+        "rssKiB": 1696
+       },
+       "repeat": {
+        "bytes": 80
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1444
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1456
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 1884
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 1876
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 66,
+        "bytes": 90901,
+        "peak": 87880,
+        "rssKiB": 9008
+       },
+       "two": {
+        "requests": 66,
+        "bytes": 90901,
+        "peak": 87880,
+        "rssKiB": 9008
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 170,
+        "bytes": 110032,
+        "peak": 3899392,
+        "rssKiB": 1980
+       },
+       "two": {
+        "requests": 170,
+        "bytes": 110032,
+        "peak": 3899392,
+        "rssKiB": 2128
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 361934717.0,
+        "c": 158773025.5,
+        "rust": 175594390.0,
+        "swift": 143831624.0,
+        "go": 274090777.5,
+        "fwp-copy": 361963644.5,
+        "c-copy": 158828856.0,
+        "rust-copy": 175610036.5,
+        "swift-copy": 143815373.0,
+        "go-copy": 274093101.0
+       },
+       "copies": {
+        "fwp": 1.0000799246345855,
+        "c": 1.0003516371866328,
+        "rust": 1.000089105921892,
+        "swift": 1.0001129990463538,
+        "go": 1.0000084771184978
+       },
+       "fwpOver": {
+        "c": 2.27926345423744,
+        "rust": 2.061188034314254,
+        "swift": 2.516620611547702,
+        "go": 1.3205393115186257
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 363511912.0,
+        "c": 159837757.0,
+        "rust": 176842004.5,
+        "swift": 147302165.0,
+        "go": 276021169.5,
+        "fwp-copy": 363539892.0,
+        "c-copy": 159911235.5,
+        "rust-copy": 176819765.5,
+        "swift-copy": 147327465.0,
+        "go-copy": 275986420.5
+       },
+       "copies": {
+        "fwp": 1.0000769713428264,
+        "c": 1.0004597067762906,
+        "rust": 1.0001257721382963,
+        "swift": 1.0001717557919125,
+        "go": 1.0001259083687417
+       },
+       "fwpOver": {
+        "c": 2.2738204687228216,
+        "rust": 2.0557828571632157,
+        "swift": 2.4676805384441476,
+        "go": 1.31710472314339
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 363156000.0,
+        "c": 159542500.0,
+        "rust": 176483500.0,
+        "swift": 146974500.0,
+        "go": 276306500.0,
+        "fwp-copy": 363142000.0,
+        "c-copy": 159588500.0,
+        "rust-copy": 176496500.0,
+        "swift-copy": 147006000.0,
+        "go-copy": 276324000.0
+       },
+       "copies": {
+        "fwp": 1.0000385524120041,
+        "c": 1.0002883244276604,
+        "rust": 1.0000736612771166,
+        "swift": 1.0002143228927467,
+        "go": 1.0000633354626112
+       },
+       "fwpOver": {
+        "c": 2.2758616367573192,
+        "rust": 2.0576179953538443,
+        "swift": 2.4705652245642145,
+        "go": 1.31425608973808
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "shuffle",
+     "size": 1000000,
+     "repeats": 10,
+     "checksum": "12143117897329278976",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8000584,
+        "peak": 8000120,
+        "rssKiB": 10252
+       },
+       "two": {
+        "bytes": 8000664,
+        "peak": 8000120,
+        "rssKiB": 10188
+       },
+       "repeat": {
+        "bytes": 80
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 8004096,
+        "peak": 8003568,
+        "rssKiB": 8868
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 8004096,
+        "peak": 8003568,
+        "rssKiB": 8868
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 8003904,
+        "peak": 8005408,
+        "rssKiB": 9384
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 8003904,
+        "peak": 8005408,
+        "rssKiB": 9512
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 66,
+        "bytes": 8082901,
+        "peak": 8083408,
+        "rssKiB": 16512
+       },
+       "two": {
+        "requests": 66,
+        "bytes": 8082901,
+        "peak": 8083408,
+        "rssKiB": 16512
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 184,
+        "bytes": 8109712,
+        "peak": 12288000,
+        "rssKiB": 10064
+       },
+       "two": {
+        "requests": 184,
+        "bytes": 8109712,
+        "peak": 12288000,
+        "rssKiB": 9936
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 531263526.0,
+        "c": 243070620.0,
+        "rust": 241644358.5,
+        "swift": 240805082.5,
+        "go": 320706850.0,
+        "fwp-copy": 528091365.5,
+        "c-copy": 239442862.0,
+        "rust-copy": 243283431.5,
+        "swift-copy": 234844939.0,
+        "go-copy": 321152832.0
+       },
+       "copies": {
+        "fwp": 1.0060068403068787,
+        "c": 1.015150829595413,
+        "rust": 1.0067829971706126,
+        "swift": 1.0253790587328773,
+        "go": 1.0013906219963808
+       },
+       "fwpOver": {
+        "c": 2.195492832882129,
+        "rust": 2.184562141715986,
+        "swift": 2.2271730129628513,
+        "go": 1.6504462286821124
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": false,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 537510431.0,
+        "c": 247709574.5,
+        "rust": 246141030.5,
+        "swift": 248272932.0,
+        "go": 327037668.0,
+        "fwp-copy": 534600908.0,
+        "c-copy": 243870196.0,
+        "rust-copy": 248025790.0,
+        "swift-copy": 242243513.0,
+        "go-copy": 326932841.0
+       },
+       "copies": {
+        "fwp": 1.0054424206103294,
+        "c": 1.0157435330883975,
+        "rust": 1.007657234131877,
+        "swift": 1.0248899090230748,
+        "go": 1.000320637717763
+       },
+       "fwpOver": {
+        "c": 2.1809508920790712,
+        "rust": 2.1695332315415943,
+        "swift": 2.1856786860632167,
+        "go": 1.6393878993708568
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": false,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 536960500.0,
+        "c": 247356500.0,
+        "rust": 245744000.0,
+        "swift": 247959500.0,
+        "go": 327939500.0,
+        "fwp-copy": 534114500.0,
+        "c-copy": 243528500.0,
+        "rust-copy": 247654500.0,
+        "swift-copy": 241844500.0,
+        "go-copy": 328031500.0
+       },
+       "copies": {
+        "fwp": 1.0053284454924927,
+        "c": 1.015718899430662,
+        "rust": 1.0077743505436552,
+        "swift": 1.0252848421196266,
+        "go": 1.0002805395507404
+       },
+       "fwpOver": {
+        "c": 2.181926520468134,
+        "rust": 2.1708112205448535,
+        "swift": 2.186742043756278,
+        "go": 1.6328084625692294
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": false,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "summary",
+     "size": 1000,
+     "repeats": 20000,
+     "checksum": "9021452276378114378",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8960,
+        "peak": 8272,
+        "rssKiB": 1772
+       },
+       "two": {
+        "bytes": 9136,
+        "peak": 8272,
+        "rssKiB": 1772
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1456
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1452
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 1944
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 1944
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 91221,
+        "peak": 87928,
+        "rssKiB": 8960
+       },
+       "two": {
+        "requests": 69,
+        "bytes": 91221,
+        "peak": 87928,
+        "rssKiB": 8948
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 170,
+        "bytes": 110048,
+        "peak": 3899392,
+        "rssKiB": 2256
+       },
+       "two": {
+        "requests": 170,
+        "bytes": 110032,
+        "peak": 3899392,
+        "rssKiB": 2128
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": -16
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 89900582.5,
+        "c": 83317628.5,
+        "rust": 121588360.0,
+        "swift": 102401333.0,
+        "go": 236208445.0,
+        "fwp-copy": 90774836.0,
+        "c-copy": 83312775.5,
+        "rust-copy": 121585342.5,
+        "swift-copy": 102405782.0,
+        "go-copy": 236203088.5
+       },
+       "copies": {
+        "fwp": 1.0097246700264706,
+        "c": 1.0000582503700168,
+        "rust": 1.0000248179586286,
+        "swift": 1.0000434467000543,
+        "go": 1.0000226775188843
+       },
+       "fwpOver": {
+        "c": 1.0842884261386054,
+        "rust": 0.7429891334569781,
+        "swift": 0.8821735441173516,
+        "go": 0.38245344511683055
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 91390537.5,
+        "c": 84389632.0,
+        "rust": 122810219.5,
+        "swift": 105907681.0,
+        "go": 238147848.0,
+        "fwp-copy": 92259617.0,
+        "c-copy": 84388262.5,
+        "rust-copy": 122740142.0,
+        "swift-copy": 105881829.0,
+        "go-copy": 238148667.0
+       },
+       "copies": {
+        "fwp": 1.0095095129514913,
+        "c": 1.0000162285602219,
+        "rust": 1.0005709419824527,
+        "swift": 1.0002441589859579,
+        "go": 1.0000034390401042
+       },
+       "fwpOver": {
+        "c": 1.0881173452486694,
+        "rust": 0.7479123768262096,
+        "swift": 0.8671352726582162,
+        "go": 0.3855794630368018
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 91009000.0,
+        "c": 84081000.0,
+        "rust": 122497000.0,
+        "swift": 105601500.0,
+        "go": 238505000.0,
+        "fwp-copy": 91945500.0,
+        "c-copy": 84091000.0,
+        "rust-copy": 122423000.0,
+        "swift-copy": 105573000.0,
+        "go-copy": 238442500.0
+       },
+       "copies": {
+        "fwp": 1.010290191080003,
+        "c": 1.0001189329337188,
+        "rust": 1.0006044615799319,
+        "swift": 1.0002699553863204,
+        "go": 1.0002621177013327
+       },
+       "fwpOver": {
+        "c": 1.0879010774683062,
+        "rust": 0.7469969786052588,
+        "swift": 0.8663664410238926,
+        "go": 0.38359463043626396
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "summary",
+     "size": 10000000,
+     "repeats": 3,
+     "checksum": "1161957776707217279",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 80000808,
+        "peak": 80000088,
+        "rssKiB": 80588
+       },
+       "two": {
+        "bytes": 80000984,
+        "peak": 80000088,
+        "rssKiB": 80576
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79280
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79272
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 80003905,
+        "peak": 80004896,
+        "rssKiB": 79784
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 80003905,
+        "peak": 80004896,
+        "rssKiB": 79784
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 80083221,
+        "peak": 80082944,
+        "rssKiB": 86848
+       },
+       "two": {
+        "requests": 69,
+        "bytes": 80083221,
+        "peak": 80082944,
+        "rssKiB": 86772
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 184,
+        "bytes": 80109200,
+        "peak": 87785472,
+        "rssKiB": 80336
+       },
+       "two": {
+        "requests": 184,
+        "bytes": 80109184,
+        "peak": 87785472,
+        "rssKiB": 80336
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": -16
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 139472426.5,
+        "c": 131610825.5,
+        "rust": 194574577.5,
+        "swift": 159995392.0,
+        "go": 356416762.5,
+        "fwp-copy": 138000842.5,
+        "c-copy": 131646497.0,
+        "rust-copy": 194767826.5,
+        "swift-copy": 160072548.0,
+        "go-copy": 356378461.5
+       },
+       "copies": {
+        "fwp": 1.0106635870719411,
+        "c": 1.000271037734658,
+        "rust": 1.0009931873037217,
+        "swift": 1.00048223888848,
+        "go": 1.0001074728249255
+       },
+       "fwpOver": {
+        "c": 1.054000194049683,
+        "rust": 0.7126715871410708,
+        "swift": 0.8669199076920981,
+        "go": 0.3892748711795521
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 292982867.0,
+        "c": 237141103.5,
+        "rust": 304668154.0,
+        "swift": 258368635.0,
+        "go": 478928085.5,
+        "fwp-copy": 291521849.5,
+        "c-copy": 237584481.5,
+        "rust-copy": 304890624.0,
+        "swift-copy": 259326117.5,
+        "go-copy": 478293881.5
+       },
+       "copies": {
+        "fwp": 1.0050116912420315,
+        "c": 1.0018696800911193,
+        "rust": 1.0007302043127224,
+        "swift": 1.0037058774568361,
+        "go": 1.0013259713839764
+       },
+       "fwpOver": {
+        "c": 1.231247556417251,
+        "rust": 0.958898038377523,
+        "swift": 1.1290528128349147,
+        "go": 0.6106260999545156
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 292509000.0,
+        "c": 236846000.0,
+        "rust": 304281000.0,
+        "swift": 258060000.0,
+        "go": 479959500.0,
+        "fwp-copy": 291091000.0,
+        "c-copy": 237238000.0,
+        "rust-copy": 304499500.0,
+        "swift-copy": 258971500.0,
+        "go-copy": 479166000.0
+       },
+       "copies": {
+        "fwp": 1.004871328897149,
+        "c": 1.001655083894176,
+        "rust": 1.0007180862426508,
+        "swift": 1.0035321243121755,
+        "go": 1.0016560023040033
+       },
+       "fwpOver": {
+        "c": 1.23100547582285,
+        "rust": 0.958637801309339,
+        "swift": 1.1287513430032794,
+        "go": 0.6084709456687368
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "source": "a6cce3467f8c1dfaa6b979f1a03a55cb9b67e396",
+   "session": 2,
+   "architecture": "aarch64",
+   "cpu": [
+    "Neoverse-N2"
+   ],
+   "versions": {
+    "c": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "swift": "Swift version 6.4.2 (swift-6.4.2-RELEASE)",
+    "go": "go version go1.27.5 linux/arm64"
+   },
+   "commands": {
+    "fwp": "fwp build -O2 science_peer.fwp -o fwp",
+    "c": "gcc -O2 -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror science_peer.c -lm -o c",
+    "rust": "rustc --edition=2021 -O -D warnings science_peer.rs -o rust",
+    "swift": "swiftc -O -warnings-as-errors science_peer.swift -lm -o swift",
+    "go": "go build -o go science_peer.go"
+   },
+   "importNs": {
+    "none": 229656658,
+    "none-copy": 230752373,
+    "prng": 234209007,
+    "special": 258578760,
+    "dist": 298330278,
+    "stats": 242965516
+   },
+   "results": [
+    {
+     "workload": "fill",
+     "size": 1000,
+     "repeats": 50000,
+     "checksum": "877264403151501677",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8640,
+        "peak": 8272,
+        "rssKiB": 1772
+       },
+       "two": {
+        "bytes": 16912,
+        "peak": 8272,
+        "rssKiB": 1772
+       },
+       "repeat": {
+        "bytes": 8272
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1452
+       },
+       "two": {
+        "requests": 3,
+        "bytes": 20096,
+        "peak": 8008,
+        "rssKiB": 1456
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11898,
+        "peak": 8816,
+        "rssKiB": 1944
+       },
+       "two": {
+        "requests": 18,
+        "bytes": 19898,
+        "peak": 8816,
+        "rssKiB": 1872
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 91221,
+        "peak": 83360,
+        "rssKiB": 9020
+       },
+       "two": {
+        "requests": 70,
+        "bytes": 99253,
+        "peak": 83360,
+        "rssKiB": 9020
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 170,
+        "bytes": 110048,
+        "peak": 3899392,
+        "rssKiB": 2128
+       },
+       "two": {
+        "requests": 177,
+        "bytes": 123560,
+        "peak": 3833856,
+        "rssKiB": 2128
+       },
+       "repeat": {
+        "requests": 7,
+        "bytes": 13512
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 650016028.5,
+        "c": 373583033.0,
+        "rust": 407304601.0,
+        "swift": 338964026.5,
+        "go": 506229574.0,
+        "fwp-copy": 649803635.0,
+        "c-copy": 373698484.0,
+        "rust-copy": 407279061.5,
+        "swift-copy": 338947444.5,
+        "go-copy": 505744522.0
+       },
+       "copies": {
+        "fwp": 1.0003268579745634,
+        "c": 1.0003090370541534,
+        "rust": 1.0000627076184716,
+        "swift": 1.0000489220387085,
+        "go": 1.0009590850298917
+       },
+       "fwpOver": {
+        "c": 1.7393975816746983,
+        "rust": 1.5956858986230895,
+        "swift": 1.9173885073557047,
+        "go": 1.2844396597084438
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 651502009.5,
+        "c": 374630771.5,
+        "rust": 408493773.0,
+        "swift": 342293091.5,
+        "go": 508518834.0,
+        "fwp-copy": 651312186.0,
+        "c-copy": 374768207.0,
+        "rust-copy": 408473255.5,
+        "swift-copy": 342278163.5,
+        "go-copy": 508038461.5
+       },
+       "copies": {
+        "fwp": 1.000291447794284,
+        "c": 1.0003668558763865,
+        "rust": 1.0000502297267293,
+        "swift": 1.0000436136499253,
+        "go": 1.0009455435688503
+       },
+       "fwpOver": {
+        "c": 1.7384787448038936,
+        "rust": 1.5946961750611213,
+        "swift": 1.9031096996615786,
+        "go": 1.2815944573583555
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 651090000.0,
+        "c": 374337500.0,
+        "rust": 408197000.0,
+        "swift": 341980000.0,
+        "go": 544528000.0,
+        "fwp-copy": 650908000.0,
+        "c-copy": 374486000.0,
+        "rust-copy": 408178500.0,
+        "swift-copy": 341981000.0,
+        "go-copy": 543814000.0
+       },
+       "copies": {
+        "fwp": 1.0002796094071666,
+        "c": 1.0003967008381474,
+        "rust": 1.0000453233083075,
+        "swift": 1.000002924147611,
+        "go": 1.0013129489126797
+       },
+       "fwpOver": {
+        "c": 1.738724812989977,
+        "rust": 1.5948518788229191,
+        "swift": 1.9036143873700402,
+        "go": 1.1963132912264711
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "fill",
+     "size": 10000000,
+     "repeats": 3,
+     "checksum": "2438355711756593560",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 80000488,
+        "peak": 80000088,
+        "rssKiB": 80716
+       },
+       "two": {
+        "bytes": 160000576,
+        "peak": 80000088,
+        "rssKiB": 80652
+       },
+       "repeat": {
+        "bytes": 80000088
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79276
+       },
+       "two": {
+        "requests": 3,
+        "bytes": 160004096,
+        "peak": 80003056,
+        "rssKiB": 79280
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 80003902,
+        "peak": 80003864,
+        "rssKiB": 79772
+       },
+       "two": {
+        "requests": 18,
+        "bytes": 160003902,
+        "peak": 80003864,
+        "rssKiB": 79772
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 80083221,
+        "peak": 80078376,
+        "rssKiB": 85956
+       },
+       "two": {
+        "requests": 70,
+        "bytes": 160083253,
+        "peak": 80078376,
+        "rssKiB": 85972
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80000032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 184,
+        "bytes": 80109200,
+        "peak": 87785472,
+        "rssKiB": 80464
+       },
+       "two": {
+        "requests": 185,
+        "bytes": 160112256,
+        "peak": 175865856,
+        "rssKiB": 158800
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 80003056
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 394112221.0,
+        "c": 302365923.0,
+        "rust": 322151484.0,
+        "swift": 281929289.0,
+        "go": 320049040.5,
+        "fwp-copy": 394395402.5,
+        "c-copy": 302408996.0,
+        "rust-copy": 322926478.5,
+        "swift-copy": 279088717.0,
+        "go-copy": 319501385.5
+       },
+       "copies": {
+        "fwp": 1.0007185301163244,
+        "c": 1.000142453222151,
+        "rust": 1.0024056834703265,
+        "swift": 1.0101780252191277,
+        "go": 1.0017140927233945
+       },
+       "fwpOver": {
+        "c": 1.3038034460883454,
+        "rust": 1.2223446921735448,
+        "swift": 1.4054943247222622,
+        "go": 1.2329092303661446
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 401742610.0,
+        "c": 303417417.5,
+        "rust": 323367504.0,
+        "swift": 285318420.0,
+        "go": 334460586.0,
+        "fwp-copy": 402643457.0,
+        "c-copy": 303458427.0,
+        "rust-copy": 324185275.0,
+        "swift-copy": 282439310.5,
+        "go-copy": 333655878.0
+       },
+       "copies": {
+        "fwp": 1.0022423486520387,
+        "c": 1.0001351586877836,
+        "rust": 1.0025289213971234,
+        "swift": 1.01019372797258,
+        "go": 1.002411790269734
+       },
+       "fwpOver": {
+        "c": 1.3254540847028227,
+        "rust": 1.242193830504741,
+        "swift": 1.4167769521898215,
+        "go": 1.2039608516517564
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 401429000.0,
+        "c": 303136500.0,
+        "rust": 323049000.0,
+        "swift": 284998000.0,
+        "go": 336156000.0,
+        "fwp-copy": 402226000.0,
+        "c-copy": 303122000.0,
+        "rust-copy": 323857000.0,
+        "swift-copy": 282138500.0,
+        "go-copy": 335204500.0
+       },
+       "copies": {
+        "fwp": 1.0019854071330172,
+        "c": 1.0000478355249702,
+        "rust": 1.0025011685533773,
+        "swift": 1.0101350932254902,
+        "go": 1.0028385657113792
+       },
+       "fwpOver": {
+        "c": 1.3255979091427172,
+        "rust": 1.2423056827421604,
+        "swift": 1.4170398131666715,
+        "go": 1.1970543396580526
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "normal",
+     "size": 1000,
+     "repeats": 10000,
+     "checksum": "3892365078166291708",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 576,
+        "peak": 160,
+        "rssKiB": 1708
+       },
+       "two": {
+        "bytes": 752,
+        "peak": 160,
+        "rssKiB": 1696
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1456
+       },
+       "two": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1448
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 16,
+        "bytes": 3900,
+        "peak": 1840,
+        "rssKiB": 1756
+       },
+       "two": {
+        "requests": 16,
+        "bytes": 3900,
+        "peak": 1840,
+        "rssKiB": 1756
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 65,
+        "bytes": 82869,
+        "peak": 79840,
+        "rssKiB": 9020
+       },
+       "two": {
+        "requests": 65,
+        "bytes": 82869,
+        "peak": 79840,
+        "rssKiB": 9020
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 169,
+        "bytes": 101856,
+        "peak": 3899392,
+        "rssKiB": 2256
+       },
+       "two": {
+        "requests": 175,
+        "bytes": 107176,
+        "peak": 3833856,
+        "rssKiB": 2256
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 5320
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 324954716.5,
+        "c": 217544383.0,
+        "rust": 196418346.5,
+        "swift": 195294774.0,
+        "go": 250926336.5,
+        "fwp-copy": 324907549.0,
+        "c-copy": 217543055.0,
+        "rust-copy": 196421229.5,
+        "swift-copy": 195312994.5,
+        "go-copy": 250954353.0
+       },
+       "copies": {
+        "fwp": 1.0001451720655465,
+        "c": 1.0000061045387085,
+        "rust": 1.0000146778549528,
+        "swift": 1.0000932974274057,
+        "go": 1.0001116522896352
+       },
+       "fwpOver": {
+        "c": 1.4936360113895084,
+        "rust": 1.6542688293197831,
+        "swift": 1.663720790796305,
+        "go": 1.294854094002754
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 326463730.5,
+        "c": 218599036.0,
+        "rust": 197606046.0,
+        "swift": 198702811.0,
+        "go": 252767134.0,
+        "fwp-copy": 326371773.0,
+        "c-copy": 218612151.5,
+        "rust-copy": 197595558.5,
+        "swift-copy": 198660504.0,
+        "go-copy": 252758875.0
+       },
+       "copies": {
+        "fwp": 1.0002817569030396,
+        "c": 1.0000599979773013,
+        "rust": 1.0000530755857044,
+        "swift": 1.0002129613040749,
+        "go": 1.0000326754105073
+       },
+       "fwpOver": {
+        "c": 1.493181149441653,
+        "rust": 1.6519049924555658,
+        "swift": 1.6429184045336445,
+        "go": 1.2913984481063565
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 326121500.0,
+        "c": 218311000.0,
+        "rust": 197310500.0,
+        "swift": 198415000.0,
+        "go": 253092500.0,
+        "fwp-copy": 326046500.0,
+        "c-copy": 218308500.0,
+        "rust-copy": 197297500.0,
+        "swift-copy": 198372000.0,
+        "go-copy": 253062000.0
+       },
+       "copies": {
+        "fwp": 1.000230028538874,
+        "c": 1.0000114516841991,
+        "rust": 1.0000658903432633,
+        "swift": 1.0002167644627267,
+        "go": 1.0001205238242012
+       },
+       "fwpOver": {
+        "c": 1.4936758436121154,
+        "rust": 1.652698374082634,
+        "swift": 1.6436223969031243,
+        "go": 1.288476147105281
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "normal",
+     "size": 10000000,
+     "repeats": 1,
+     "checksum": "9251440560136389847",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 608,
+        "peak": 176,
+        "rssKiB": 2368
+       },
+       "two": {
+        "bytes": 784,
+        "peak": 176,
+        "rssKiB": 2444
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1452
+       },
+       "two": {
+        "requests": 1,
+        "bytes": 4096,
+        "peak": 4104,
+        "rssKiB": 1444
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 16,
+        "bytes": 3904,
+        "peak": 1840,
+        "rssKiB": 1756
+       },
+       "two": {
+        "requests": 16,
+        "bytes": 3904,
+        "peak": 1840,
+        "rssKiB": 1756
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 65,
+        "bytes": 82869,
+        "peak": 79840,
+        "rssKiB": 9020
+       },
+       "two": {
+        "requests": 65,
+        "bytes": 82869,
+        "peak": 79840,
+        "rssKiB": 9008
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 169,
+        "bytes": 101840,
+        "peak": 8093696,
+        "rssKiB": 2128
+       },
+       "two": {
+        "requests": 169,
+        "bytes": 101856,
+        "peak": 3899392,
+        "rssKiB": 2108
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 16
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 324269557.0,
+        "c": 217439292.5,
+        "rust": 195959917.0,
+        "swift": 195315109.5,
+        "go": 250916964.5,
+        "fwp-copy": 324266041.5,
+        "c-copy": 217424962.5,
+        "rust-copy": 195938548.5,
+        "swift-copy": 195296774.0,
+        "go-copy": 250922583.0
+       },
+       "copies": {
+        "fwp": 1.0000108414065925,
+        "c": 1.0000659077956608,
+        "rust": 1.000109057151661,
+        "swift": 1.0000938853193755,
+        "go": 1.0000223918698012
+       },
+       "fwpOver": {
+        "c": 1.4913518208113012,
+        "rust": 1.6548561823853327,
+        "swift": 1.660306882342969,
+        "go": 1.2923166413065523
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 325737427.5,
+        "c": 218508665.0,
+        "rust": 197133554.5,
+        "swift": 198666502.5,
+        "go": 252721242.0,
+        "fwp-copy": 325769439.0,
+        "c-copy": 218511886.0,
+        "rust-copy": 197108303.0,
+        "swift-copy": 198686069.0,
+        "go-copy": 252745703.0
+       },
+       "copies": {
+        "fwp": 1.0000982739387538,
+        "c": 1.0000147408341906,
+        "rust": 1.0001281097732346,
+        "swift": 1.0000984891753455,
+        "go": 1.0000967904391669
+       },
+       "fwpOver": {
+        "c": 1.4907922865622858,
+        "rust": 1.6525563029542087,
+        "swift": 1.6396191021001105,
+        "go": 1.2889208145945132
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 325405000.0,
+        "c": 218229000.0,
+        "rust": 196811500.0,
+        "swift": 198383500.0,
+        "go": 253051500.0,
+        "fwp-copy": 325445000.0,
+        "c-copy": 218205000.0,
+        "rust-copy": 196794000.0,
+        "swift-copy": 198399500.0,
+        "go-copy": 253063000.0
+       },
+       "copies": {
+        "fwp": 1.0001229237411842,
+        "c": 1.0001099883137416,
+        "rust": 1.0000889254753702,
+        "swift": 1.000080651868729,
+        "go": 1.0000454452947325
+       },
+       "fwpOver": {
+        "c": 1.491290779361828,
+        "rust": 1.6535592109358228,
+        "swift": 1.6403172514951498,
+        "go": 1.2859738260808573
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "shuffle",
+     "size": 1000,
+     "repeats": 20000,
+     "checksum": "8254253692039987200",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8752,
+        "peak": 8304,
+        "rssKiB": 1704
+       },
+       "two": {
+        "bytes": 8832,
+        "peak": 8304,
+        "rssKiB": 1772
+       },
+       "repeat": {
+        "bytes": 80
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1456
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1456
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 1872
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 1944
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 66,
+        "bytes": 90901,
+        "peak": 87880,
+        "rssKiB": 8888
+       },
+       "two": {
+        "requests": 66,
+        "bytes": 90901,
+        "peak": 87880,
+        "rssKiB": 9008
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 170,
+        "bytes": 110048,
+        "peak": 3899392,
+        "rssKiB": 2256
+       },
+       "two": {
+        "requests": 170,
+        "bytes": 110032,
+        "peak": 3899392,
+        "rssKiB": 2128
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": -16
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 362306853.5,
+        "c": 158968922.5,
+        "rust": 175817167.0,
+        "swift": 143951271.5,
+        "go": 274375486.0,
+        "fwp-copy": 362296839.0,
+        "c-copy": 158964891.5,
+        "rust-copy": 175748032.0,
+        "swift-copy": 143952702.5,
+        "go-copy": 274342920.0
+       },
+       "copies": {
+        "fwp": 1.0000276416985245,
+        "c": 1.0000253578004676,
+        "rust": 1.0003933756709151,
+        "swift": 1.0000099408639125,
+        "go": 1.0001187054508278
+       },
+       "fwpOver": {
+        "c": 2.2791023181321632,
+        "rust": 2.0610791243305058,
+        "swift": 2.516824212020081,
+        "go": 1.3205383391130496
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 363759604.0,
+        "c": 160035017.0,
+        "rust": 177008212.0,
+        "swift": 147320110.0,
+        "go": 276249884.5,
+        "fwp-copy": 363803463.0,
+        "c-copy": 160006894.0,
+        "rust-copy": 176941042.5,
+        "swift-copy": 147333961.5,
+        "go-copy": 276189226.0
+       },
+       "copies": {
+        "fwp": 1.0001205713870307,
+        "c": 1.0001757611768902,
+        "rust": 1.000379615147797,
+        "swift": 1.0000940231445659,
+        "go": 1.0002196265975993
+       },
+       "fwpOver": {
+        "c": 2.2733368411864032,
+        "rust": 2.0555575629839336,
+        "swift": 2.469210974401893,
+        "go": 1.3170013729504042
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 363460000.0,
+        "c": 159758500.0,
+        "rust": 176700500.0,
+        "swift": 147054500.0,
+        "go": 276579000.0,
+        "fwp-copy": 363497500.0,
+        "c-copy": 159717500.0,
+        "rust-copy": 176626500.0,
+        "swift-copy": 147040000.0,
+        "go-copy": 276546000.0
+       },
+       "copies": {
+        "fwp": 1.0001031750398943,
+        "c": 1.0002567032416612,
+        "rust": 1.0004189631793643,
+        "swift": 1.0000986126224156,
+        "go": 1.000119329153197
+       },
+       "fwpOver": {
+        "c": 2.2754682667868633,
+        "rust": 2.057463765859954,
+        "swift": 2.471850034597723,
+        "go": 1.3142734463276837
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "shuffle",
+     "size": 1000000,
+     "repeats": 10,
+     "checksum": "12143117897329278976",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8000584,
+        "peak": 8000120,
+        "rssKiB": 10304
+       },
+       "two": {
+        "bytes": 8000664,
+        "peak": 8000120,
+        "rssKiB": 10248
+       },
+       "repeat": {
+        "bytes": 80
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 8004096,
+        "peak": 8003568,
+        "rssKiB": 8880
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 8004096,
+        "peak": 8003568,
+        "rssKiB": 8880
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 8003904,
+        "peak": 8005408,
+        "rssKiB": 9512
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 8003904,
+        "peak": 8005408,
+        "rssKiB": 9512
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 66,
+        "bytes": 8082901,
+        "peak": 8083408,
+        "rssKiB": 16512
+       },
+       "two": {
+        "requests": 66,
+        "bytes": 8082901,
+        "peak": 8083408,
+        "rssKiB": 16448
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 190,
+        "bytes": 8115032,
+        "peak": 12222464,
+        "rssKiB": 9936
+       },
+       "two": {
+        "requests": 184,
+        "bytes": 8109712,
+        "peak": 12288000,
+        "rssKiB": 9808
+       },
+       "repeat": {
+        "requests": -6,
+        "bytes": -5320
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 429257730.5,
+        "c": 220041864.5,
+        "rust": 223509665.5,
+        "swift": 215410662.5,
+        "go": 273392277.0,
+        "fwp-copy": 429084632.5,
+        "c-copy": 219388011.5,
+        "rust-copy": 222496313.5,
+        "swift-copy": 202363574.0,
+        "go-copy": 269301692.0
+       },
+       "copies": {
+        "fwp": 1.0004034122569048,
+        "c": 1.0029803497261744,
+        "rust": 1.004554466472093,
+        "swift": 1.0644735030228316,
+        "go": 1.0151896000712837
+       },
+       "fwpOver": {
+        "c": 1.9533090713204033,
+        "rust": 1.9245086465533683,
+        "swift": 2.054560305563505,
+        "go": 1.5816323969504071
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": false,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 435419678.0,
+        "c": 224591694.0,
+        "rust": 228170301.0,
+        "swift": 222943811.0,
+        "go": 278992619.0,
+        "fwp-copy": 435248051.5,
+        "c-copy": 223971133.0,
+        "rust-copy": 226700384.0,
+        "swift-copy": 209614843.0,
+        "go-copy": 275153764.0
+       },
+       "copies": {
+        "fwp": 1.0003943188244233,
+        "c": 1.0027707186711423,
+        "rust": 1.0064839634325453,
+        "swift": 1.06358790154951,
+        "go": 1.013951671764156
+       },
+       "fwpOver": {
+        "c": 1.941016234722455,
+        "rust": 1.9140994533424374,
+        "swift": 2.0128316043354433,
+        "go": 1.5711872462045828
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": false,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 435081000.0,
+        "c": 224302500.0,
+        "rust": 227895000.0,
+        "swift": 222653000.0,
+        "go": 280037000.0,
+        "fwp-copy": 434890000.0,
+        "c-copy": 223695500.0,
+        "rust-copy": 226363500.0,
+        "swift-copy": 209319000.0,
+        "go-copy": 276098500.0
+       },
+       "copies": {
+        "fwp": 1.0004391915196946,
+        "c": 1.0027135101063722,
+        "rust": 1.0067656667263052,
+        "swift": 1.0637018139777086,
+        "go": 1.0142648366434444
+       },
+       "fwpOver": {
+        "c": 1.941908222804566,
+        "rust": 1.9151452311844468,
+        "swift": 2.013952293204189,
+        "go": 1.5643148117679955
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": false,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "summary",
+     "size": 1000,
+     "repeats": 20000,
+     "checksum": "9021452276378114378",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 8960,
+        "peak": 8272,
+        "rssKiB": 1768
+       },
+       "two": {
+        "bytes": 9136,
+        "peak": 8272,
+        "rssKiB": 1772
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1444
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 12096,
+        "peak": 8008,
+        "rssKiB": 1444
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 1884
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 11901,
+        "peak": 9848,
+        "rssKiB": 1884
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 91221,
+        "peak": 87928,
+        "rssKiB": 8960
+       },
+       "two": {
+        "requests": 69,
+        "bytes": 91221,
+        "peak": 87928,
+        "rssKiB": 8948
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 170,
+        "bytes": 110048,
+        "peak": 3899392,
+        "rssKiB": 2256
+       },
+       "two": {
+        "requests": 176,
+        "bytes": 115368,
+        "peak": 3833856,
+        "rssKiB": 2256
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 5320
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 90131148.0,
+        "c": 83444306.5,
+        "rust": 121716059.0,
+        "swift": 102515154.0,
+        "go": 236436792.5,
+        "fwp-copy": 89646353.0,
+        "c-copy": 83391986.0,
+        "rust-copy": 121733060.0,
+        "swift-copy": 102494080.5,
+        "go-copy": 236455319.5
+       },
+       "copies": {
+        "fwp": 1.0054078608195025,
+        "c": 1.0006274044126975,
+        "rust": 1.000139677542468,
+        "swift": 1.000205606996006,
+        "go": 1.0000783592088358
+       },
+       "fwpOver": {
+        "c": 1.077568305469267,
+        "rust": 0.7384602652844269,
+        "swift": 0.876923917297979,
+        "go": 0.38016599650958016
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 91565633.0,
+        "c": 84488358.0,
+        "rust": 122924698.0,
+        "swift": 105983344.5,
+        "go": 238301371.0,
+        "fwp-copy": 91165204.0,
+        "c-copy": 84458608.5,
+        "rust-copy": 122927014.0,
+        "swift-copy": 105992429.0,
+        "go-copy": 238316053.5
+       },
+       "copies": {
+        "fwp": 1.004392344693267,
+        "c": 1.000352237628921,
+        "rust": 1.0000188408028465,
+        "swift": 1.0000857162985644,
+        "go": 1.0000616131579032
+       },
+       "fwpOver": {
+        "c": 1.0815869665230124,
+        "rust": 0.7432563129761732,
+        "swift": 0.8620364204025419,
+        "go": 0.3833910125960995
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 91288000.0,
+        "c": 84207500.0,
+        "rust": 122624500.0,
+        "swift": 105708500.0,
+        "go": 238673000.0,
+        "fwp-copy": 90829500.0,
+        "c-copy": 84161000.0,
+        "rust-copy": 122609500.0,
+        "swift-copy": 105698000.0,
+        "go-copy": 238652500.0
+       },
+       "copies": {
+        "fwp": 1.0050479194534816,
+        "c": 1.0005525124463825,
+        "rust": 1.0001223396229493,
+        "swift": 1.0000993396279967,
+        "go": 1.0000858989534993
+       },
+       "fwpOver": {
+        "c": 1.0816601680243039,
+        "rust": 0.7426274497011018,
+        "swift": 0.8614564831261101,
+        "go": 0.38153733668115364
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    },
+    {
+     "workload": "summary",
+     "size": 10000000,
+     "repeats": 3,
+     "checksum": "1161957776707217279",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 80000808,
+        "peak": 80000088,
+        "rssKiB": 80588
+       },
+       "two": {
+        "bytes": 80000984,
+        "peak": 80000088,
+        "rssKiB": 80648
+       },
+       "repeat": {
+        "bytes": 176
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79280
+       },
+       "two": {
+        "requests": 2,
+        "bytes": 80004096,
+        "peak": 80003056,
+        "rssKiB": 79280
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 17,
+        "bytes": 80003905,
+        "peak": 80004896,
+        "rssKiB": 79848
+       },
+       "two": {
+        "requests": 17,
+        "bytes": 80003905,
+        "peak": 80004896,
+        "rssKiB": 79784
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 69,
+        "bytes": 80083221,
+        "peak": 80082944,
+        "rssKiB": 86784
+       },
+       "two": {
+        "requests": 69,
+        "bytes": 80083221,
+        "peak": 80082944,
+        "rssKiB": 86784
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 184,
+        "bytes": 80109200,
+        "peak": 87785472,
+        "rssKiB": 80464
+       },
+       "two": {
+        "requests": 184,
+        "bytes": 80109200,
+        "peak": 87785472,
+        "rssKiB": 80464
+       },
+       "repeat": {
+        "requests": 0,
+        "bytes": 0
+       }
+      }
+     },
+     "summary": {
+      "ns": {
+       "medians": {
+        "fwp": 132700932.5,
+        "c": 129209367.0,
+        "rust": 194051084.0,
+        "swift": 159749951.5,
+        "go": 355995651.5,
+        "fwp-copy": 132608039.5,
+        "c-copy": 129260217.5,
+        "rust-copy": 193997797.0,
+        "swift-copy": 158188175.0,
+        "go-copy": 355969071.0
+       },
+       "copies": {
+        "fwp": 1.0007005080563007,
+        "c": 1.000393551188901,
+        "rust": 1.000274678376889,
+        "swift": 1.009872902952449,
+        "go": 1.0000746708131842
+       },
+       "fwpOver": {
+        "c": 1.0264610921754316,
+        "rust": 0.683699876459636,
+        "swift": 0.8344673063298057,
+        "go": 0.37264342405673057
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "wallNs": {
+       "medians": {
+        "fwp": 285379345.0,
+        "c": 233339488.0,
+        "rust": 303430074.0,
+        "swift": 257206886.0,
+        "go": 476807742.5,
+        "fwp-copy": 285793206.0,
+        "c-copy": 232634323.5,
+        "rust-copy": 302765822.5,
+        "swift-copy": 254875963.5,
+        "go-copy": 476398361.5
+       },
+       "copies": {
+        "fwp": 1.0014502135744967,
+        "c": 1.0030312143513078,
+        "rust": 1.0021939447937522,
+        "swift": 1.0091453209945394,
+        "go": 1.0008593249538287
+       },
+       "fwpOver": {
+        "c": 1.2257610554579417,
+        "rust": 0.9422243771325166,
+        "swift": 1.1153909012139256,
+        "go": 0.5992120157468064
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      },
+      "cpuNs": {
+       "medians": {
+        "fwp": 285093000.0,
+        "c": 233009500.0,
+        "rust": 303118500.0,
+        "swift": 256925000.0,
+        "go": 477745000.0,
+        "fwp-copy": 285443000.0,
+        "c-copy": 232336500.0,
+        "rust-copy": 302406500.0,
+        "swift-copy": 254573000.0,
+        "go-copy": 477384000.0
+       },
+       "copies": {
+        "fwp": 1.0012276695674744,
+        "c": 1.0028966606624443,
+        "rust": 1.0023544467463497,
+        "swift": 1.0092390002081917,
+        "go": 1.0007562046486687
+       },
+       "fwpOver": {
+        "c": 1.2260468554580892,
+        "rust": 0.9422170843482928,
+        "swift": 1.1154217611799069,
+        "go": 0.5973392075834782
+       },
+       "qualified": {
+        "c": true,
+        "rust": true,
+        "swift": true,
+        "go": true
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
