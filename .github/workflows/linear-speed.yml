@@ -26,15 +26,16 @@ jobs:
           target/release/fwp build -O2 tests/fixtures/linear_speed.fwp -o linear-speed/program
           target/release/fwp build -O2 --emit-c tests/fixtures/linear_speed.fwp -o linear-speed/program.c
           lscpu > linear-speed/host.txt
-          linear-speed/program 8 200000 15 | tee linear-speed/8.txt
-          linear-speed/program 64 1500 15 | tee linear-speed/64.txt
-          linear-speed/program 256 25 15 | tee linear-speed/256.txt
+          run() { linear-speed/program "$1" "$2" "$3" 15 | tee "linear-speed/$1-$2.txt"; }
+          run lu 8 200000; run lu 64 1500; run lu 256 25
+          run cholesky 8 300000; run cholesky 64 3000; run cholesky 256 50
           python3 - <<'PY'
           from statistics import median
-          for n in (8, 64, 256):
-              rows = [list(map(int, line.split())) for line in open(f'linear-speed/{n}.txt')]
-              print(n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
-                    'C again/C %.3f' % median(c / a for a, b, c in rows))
+          for routine in ('lu', 'cholesky'):
+              for n in (8, 64, 256):
+                  rows = [list(map(int, line.split())) for line in open(f'linear-speed/{routine}-{n}.txt')]
+                  print(routine, n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
+                        'C again/C %.3f' % median(c / a for a, b, c in rows))
           PY
       # Which row updates the compiler turned into vector instructions, or why not.
       - name: Vector instructions
@@ -50,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq valgrind
-          valgrind --tool=callgrind --callgrind-out-file=linear-speed/callgrind.out linear-speed/program 8 2000 1
+          valgrind --tool=callgrind --callgrind-out-file=linear-speed/callgrind.out linear-speed/program lu 8 2000 1
           callgrind_annotate linear-speed/callgrind.out > linear-speed/profile.txt
           head -60 linear-speed/profile.txt
       - uses: actions/upload-artifact@v7

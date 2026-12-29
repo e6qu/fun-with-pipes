@@ -3257,6 +3257,9 @@ Matrix factorizations and solving equations: `import linear`.
 | `b \| linear.solve factors` | the vector `x` with `a x = b` |
 | `factors \| linear.determinant` | the determinant of `a` |
 | `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
+| `a \| linear.qr` | the factors of any matrix by Householder reflections |
+| `factors \| linear.orthogonal`, `linear.triangular` | `q` and `r` with `q r = a` |
+| `b \| linear.least-squares factors` | the `x` that makes `a x` nearest to `b`; `None` when columns of `a` depend on each other |
 
 Factoring takes most of the work, so one `linear.lu` serves any number of
 right sides. The functions accept F32, F64, F128 and `Dual` elements, and
@@ -3284,8 +3287,6 @@ Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
 linear.lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
 
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
-# Each half is one loop over the elements of its triangle. `rest` is what remains
-# of element `i` after subtracting the products so far.
 linear.solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
 
 # The determinant of the matrix that was factored. A matrix without factors
@@ -3295,4 +3296,25 @@ linear.determinant : Lu[t, n] -> t where Pivot[t]
 # The lower triangular `l` with `l lᵀ = a`, for a symmetric `a`; only its lower
 # triangle is read. `None` when `a` is not positive definite.
 linear.cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t]
+
+# The factors of an m by n matrix as reflections `x - s v (v · x)`, one for each
+# column up to the smaller size. `data` holds R on and above the diagonal, the
+# elements of each `v` below its first one, which is 1, and a last row for
+# intermediate sums. `scales` holds each `s`; it is zero for a zero column.
+Qr[T, M, N] = { rows: I64, cols: I64, data: Array[T], scales: Array[T] }
+
+# Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
+# for every matrix. Read the factors with `linear.orthogonal` and
+# `linear.triangular`.
+linear.qr : Matrix[t, m, n] -> Qr[t, m, n] where Pivot[t], Floating[t]
+
+# The orthogonal columns: as many as the smaller size of the matrix.
+linear.orthogonal : Qr[t, m, n] -> Matrix[t, m, _k] where Pivot[t]
+
+# The upper triangular factor, with a row for each orthogonal column.
+linear.triangular : Qr[t, m, n] -> Matrix[t, _k, n] where Pivot[t]
+
+# `b | linear.least-squares factors` is the `x` that makes `a x` nearest to `b`,
+# for the factors of `a`. `None` when the columns of `a` are not independent.
+linear.least-squares : Qr[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Pivot[t]
 ```

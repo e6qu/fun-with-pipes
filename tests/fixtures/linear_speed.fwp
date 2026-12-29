@@ -1,8 +1,8 @@
-# `linear.lu` and `linear.solve` against the C routine they are to replace:
+# The library against the C routines it is to replace:
 #
-#     linear_speed SIZE REPEATS ROUNDS
+#     linear_speed ROUTINE SIZE REPEATS ROUNDS
 #
-# prints one line for each round: the nanoseconds of the C routine, those of the
+# with `lu` (factor and solve) or `cholesky` as the routine. It prints one line for each round: the nanoseconds of the C routine, those of the
 # library, and those of the C routine again. Each repeat changes the matrix, and
 # all three must give the same bits.
 import linear
@@ -30,14 +30,22 @@ with-library = fn n -> fn a -> fn b ->
     | option.map (fn factors -> b | vector.wrap | linear.solve factors | .data)
     | total
 
-work : (Array[F64] -> Array[F64] -> F64) -> I64 -> Array[F64] -> Array[F64] -> U64
-work = fn solve -> fn repeats -> fn a -> fn b ->
+cholesky-with-c : I64 -> Array[F64] -> Array[F64] -> F64
+cholesky-with-c = fn n -> fn a -> fn _ -> a | linalg.cholesky n | total
+
+cholesky-with-library : I64 -> Array[F64] -> Array[F64] -> F64
+cholesky-with-library = fn n -> fn a -> fn _ ->
+    a | matrix.square n | linear.cholesky | option.map .data | total
+
+# Each repeat puts another number, from `least` up, in the first element.
+work : (Array[F64] -> Array[F64] -> F64) -> I64 -> I64 -> Array[F64] -> Array[F64] -> U64
+work = fn solve -> fn least -> fn repeats -> fn a -> fn b ->
     (0, a, 0)
     | loop (fn (i, a, check) ->
         i < repeats | match
             False -> Stop check
             True ->
-                let a = array.set 0 (int.to-float (i % 7 + 1)) a | match
+                let a = array.set 0 (int.to-float (i % 7 + least)) a | match
                     Some a -> a
                     None -> prim.trap "index out of range"
                 in Again (i + 1, a, mix check (solve a b)))
@@ -54,20 +62,42 @@ number = parse-int | match
     Some n -> n
     None -> prim.trap "not a number"
 
-round : I64 -> I64 -> Array[F64] -> Array[F64] -> () ! {IO}
-round = fn n -> fn repeats -> fn a -> fn b ->
-    let (first-check, first-time) = timed (fn _ -> work (with-c n) repeats a b)
-    in let (check, time) = timed (fn _ -> work (with-library n) repeats a b)
-    in let (last-check, last-time) = timed (fn _ -> work (with-c n) repeats a b)
+compare : (() -> U64) -> (() -> U64) -> () ! {IO}
+compare = fn with-c -> fn with-library ->
+    let (first-check, first-time) = timed with-c
+    in let (check, time) = timed with-library
+    in let (last-check, last-time) = timed with-c
     in check == first-check | and (check == last-check) | match
         False -> prim.trap "the results differ"
         True -> [show first-time, show time, show last-time] | join " " | print
 
+round : String -> I64 -> I64 -> Array[F64] -> Array[F64] -> () ! {IO}
+round = fn routine -> fn n -> fn repeats -> fn a -> fn b ->
+    routine == "lu" | match
+        True ->
+            compare
+                (fn _ -> work (with-c n) 1 repeats a b)
+                (fn _ -> work (with-library n) 1 repeats a b)
+        # The first element of m mᵀ is at most n, so this stays positive definite.
+        False ->
+            compare
+                (fn _ -> work (cholesky-with-c n) n repeats a b)
+                (fn _ -> work (cholesky-with-library n) n repeats a b)
+
 main = () | args | match
-    Cons size (Cons repeats (Cons rounds Nil)) ->
+    Cons routine (Cons size (Cons repeats (Cons rounds Nil))) ->
         let n = number size
         in let repeats = number repeats
-        in let (a, state) = 20261229 | prng.seed | prng.f64s (n * n)
+        in let (random, state) = 20261229 | prng.seed | prng.f64s (n * n)
         in let (b, _) = prng.f64s n state
-        in range 0 (number rounds) | each (fn _ -> round n repeats a b)
-    _ -> prim.trap "expected a size, a number of repeats and a number of rounds"
+        in let a = routine == "lu" | match
+            True -> random
+            False ->
+                let m = matrix.square n random
+                in m | matmul (transpose m) | .data
+        in
+            range 0 (number rounds)
+            | each (fn _ -> round routine n repeats a b)
+    _ ->
+        prim.trap
+            "expected a routine, a size, a number of repeats and a number of rounds"

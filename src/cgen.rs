@@ -509,6 +509,8 @@ struct Gen<'p> {
     /// Known left folds whose flat numeric accumulator stays in worker fields.
     record_folds: Vec<FuncId>,
     owned_right_fold_callbacks: Vec<FuncId>,
+    /// Definitions of `fwp_update<i>` (`FnGen::float_update`), without repeats.
+    updates: Vec<String>,
 }
 
 /// Whether `e` is local `x`, under reference count changes.
@@ -6327,6 +6329,56 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         matches!(&self.g.prog.funcs[id].body, Body::Expr(body) if walk(&self.g.prog.funcs, body))
     }
 
+    /// The number of the C function that updates one range from another with a
+    /// `float_arithmetic` body. Inside a large function GCC 15 reshapes this
+    /// loop until it can no longer use vector instructions, and keeps the
+    /// captured numbers in memory, so the loop has a function of its own.
+    fn float_update(&mut self, body: &Expr, kind: NativeNumber, captures: usize) -> usize {
+        let number = kind.c_type();
+        let descriptor = match kind {
+            NativeNumber::F32 => "K_F32",
+            _ => "K_F64",
+        };
+        let out = std::mem::take(&mut self.out);
+        let tmp = std::mem::replace(&mut self.tmp, 0);
+        let indent = std::mem::replace(&mut self.indent, 1);
+        let mut names: HashMap<Local, String> = (0..captures)
+            .map(|i| (i as Local, format!("c{i}")))
+            .collect();
+        names.insert(captures as Local, "x".into());
+        names.insert(captures as Local + 1, "y".into());
+        self.line(&format!(
+            "const size_t stride = fwp_array_stride(&(const fwp_desc){{.kind = {descriptor}}});"
+        ));
+        // The ranges are the same or apart, so no element depends on another.
+        // At O2, GCC uses vector instructions here only when it is told so.
+        self.line("#pragma omp simd");
+        self.line("for (size_t i = 0; i < count; i++) {");
+        self.indent += 1;
+        self.line(&format!("{number} x, y;"));
+        self.line("__builtin_memcpy(&x, from + i * stride, sizeof x);");
+        self.line("__builtin_memcpy(&y, to + i * stride, sizeof y);");
+        let value = self.float_expression(body, kind, &mut names);
+        self.line(&format!("y = {value};"));
+        self.line("__builtin_memcpy(to + i * stride, &y, sizeof y);");
+        self.indent -= 1;
+        self.line("}");
+        let lines = std::mem::replace(&mut self.out, out);
+        self.tmp = tmp;
+        self.indent = indent;
+        let captured: String = (0..captures).map(|i| format!(", {number} c{i}")).collect();
+        let update = format!(
+            "(const unsigned char *from, unsigned char *to, size_t count{captured}) {{\n{lines}}}\n"
+        );
+        match self.g.updates.iter().position(|known| *known == update) {
+            Some(i) => i,
+            None => {
+                self.g.updates.push(update);
+                self.g.updates.len() - 1
+            }
+        }
+    }
+
     /// The result of a `float_arithmetic` body in C, on `double` or `float`
     /// variables: `names` holds those of its locals. Conversions between number
     /// and word on every element would keep GCC from using vector instructions.
@@ -6431,53 +6483,42 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             "const unsigned char *{source} = fwp_array_data({array}) + (size_t){from} * {stride};"
         ));
         self.line(&format!("unsigned char *{target} = (unsigned char *)(uintptr_t)fwp_array_data({array}) + (size_t){to} * {stride};"));
-        let head =
-            format!("for (size_t {index} = 0; {index} < (size_t){count}; {index}++) {{");
         let float = match scalar(&element) {
             _ if guarded || function.locals.iter().any(|ty| *ty != element) => None,
             Some(Scalar::F64) => Some(NativeNumber::F64),
             Some(Scalar::F32) => Some(NativeNumber::F32),
             _ => None,
         };
-        let number = float.map_or(word.to_string(), NativeNumber::c_type);
-        let mut names = HashMap::new();
-        if let Some(kind) = float {
-            for (local, value) in arguments.iter().enumerate() {
-                let name = self.fresh();
-                self.line(&format!("{number} {name} = {};", kind.decode_word(value)));
-                names.insert(local as Local, name);
+        if let (Some(kind), Body::Expr(body)) = (float, &function.body) {
+            let update = self.float_update(body, kind, captures);
+            let numbers = arguments.iter().map(|value| kind.decode_word(value));
+            let list: Vec<String> = [source, target, format!("(size_t){count}")]
+                .into_iter()
+                .chain(numbers)
+                .collect();
+            self.line(&format!("fwp_update{update}({});", list.join(", ")));
+        } else {
+            if !guarded {
+                self.line("#pragma omp simd");
             }
-        }
-        // The ranges are the same or apart, so no element depends on another.
-        // At O2, GCC uses vector instructions here only when it is told so.
-        if !guarded {
-            self.line("#pragma omp simd");
-        }
-        self.line(&head);
-        self.indent += 1;
-        self.line(&format!("{number} {x}, {y};"));
-        for (value, data) in [(&x, &source), (&y, &target)] {
             self.line(&format!(
-                "__builtin_memcpy(&{value}, {data} + {index} * {stride}, sizeof({number}));"
+                "for (size_t {index} = 0; {index} < (size_t){count}; {index}++) {{"
             ));
+            self.indent += 1;
+            self.line(&format!("{word} {x}, {y};"));
+            for (value, data) in [(&x, &source), (&y, &target)] {
+                self.line(&format!(
+                    "__builtin_memcpy(&{value}, {data} + {index} * {stride}, sizeof({word}));"
+                ));
+            }
+            arguments.extend([format!("(V){x}"), format!("(V){y}")]);
+            self.line(&format!("{y} = ({word})f{step}({});", arguments.join(", ")));
+            self.line(&format!(
+                "__builtin_memcpy({target} + {index} * {stride}, &{y}, sizeof({word}));"
+            ));
+            self.indent -= 1;
+            self.line("}");
         }
-        let value = match (float, &function.body) {
-            (Some(kind), Body::Expr(body)) => {
-                names.insert(captures as Local, x);
-                names.insert(captures as Local + 1, y.clone());
-                self.float_expression(body, kind, &mut names)
-            }
-            _ => {
-                arguments.extend([format!("(V){x}"), format!("(V){y}")]);
-                format!("({number})f{step}({})", arguments.join(", "))
-            }
-        };
-        self.line(&format!("{y} = {value};"));
-        self.line(&format!(
-            "__builtin_memcpy({target} + {index} * {stride}, &{y}, sizeof({number}));"
-        ));
-        self.indent -= 1;
-        self.line("}");
         let result = if guarded {
             self.bind(format!("fwp_value_finish(&{owner}, &{cleanup})"))
         } else {
@@ -11624,6 +11665,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         owned_fold_callbacks: Vec::new(),
         record_folds: Vec::new(),
         owned_right_fold_callbacks: Vec::new(),
+        updates: Vec::new(),
     };
     representation.count("functions", prog.funcs.len());
     drop(representation);
@@ -12446,6 +12488,12 @@ static const fwp_exec_spec exec_spec{i} = {{
         }
     }
     out.push_str(&record_fold_defs);
+    for (i, update) in g.updates.iter().enumerate() {
+        let _ = writeln!(
+            out,
+            "static __attribute__((noinline)) void fwp_update{i}{update}"
+        );
+    }
     for id in g.owned_fold_callbacks.clone() {
         let ty = prog.funcs[id].ty.params(2).0[0].clone();
         let drop = g.value_drop(&ty);

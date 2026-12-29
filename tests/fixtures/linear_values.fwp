@@ -72,8 +72,7 @@ reflections : I64 -> I64 -> String
 reflections = fn rows -> fn cols ->
     let data = 10 | prng.seed | prng.f64s (rows * cols) | .0
     in let factors = Matrix { rows, cols, data } | linear.qr
-    in let q = factors | linear.orthogonal
-    in let r = factors | linear.triangular
+    in let (q, r) = factors | linear.orthogonal-triangular
     in let difference =
         q | matmul r | .data | array.zip-with sub data | array.map abs
     in [
@@ -83,13 +82,11 @@ reflections = fn rows -> fn cols ->
     ] | join " "
 
 # The line through three points, with the unknowns rounded.
-line : List[List[F64]] -> Option[List[F64]]
-line = fn rows ->
-    let a = rows | matrix
-    in
-        vector [1.0, 3.0, 5.0]
-        | linear.least-squares (linear.qr a)
-        | option.map (.data | array.to-list | map (mul 1000.0 | round))
+line : Matrix[F64, 3, 2] -> Option[List[F64]]
+line = fn a ->
+    vector [1.0, 3.0, 5.0]
+    | linear.least-squares (linear.qr a)
+    | option.map (.data | array.to-list | map (mul 1000.0 | round))
 
 main = [
     [1, 2, 3, 8, 33]
@@ -128,8 +125,8 @@ main = [
     | echo,
     [(1, 1), (3, 2), (2, 3), (8, 8), (33, 8)]
     | each (fn (rows, cols) -> reflections rows cols | print),
-    [[1.0, 0.0], [1.0, 1.0], [1.0, 2.0]] | line | echo,
-    [[0.0, 0.0], [0.0, 1.0], [0.0, 2.0]] | line | echo,
+    [[1.0, 0.0], [1.0, 1.0], [1.0, 2.0]] | matrix | line | echo,
+    [[0.0, 0.0], [0.0, 1.0], [0.0, 2.0]] | matrix | line | echo,
     # d/dx of -x is -1
     dual.var 4.0
     | array.make 1

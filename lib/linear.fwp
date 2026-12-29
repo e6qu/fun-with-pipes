@@ -14,7 +14,7 @@
 # | `factors \| linear.determinant` | the determinant of `a` |
 # | `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
 # | `a \| linear.qr` | the factors of any matrix by Householder reflections |
-# | `factors \| linear.orthogonal`, `linear.triangular` | `q` and `r` with `q r = a` |
+# | `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
 # | `b \| linear.least-squares factors` | the `x` that makes `a x` nearest to `b`; `None` when columns of `a` depend on each other |
 #
 # Factoring takes most of the work, so one `linear.lu` serves any number of
@@ -323,47 +323,52 @@ _column = fn rows -> fn cols -> fn k -> fn data -> fn v ->
 # Reflect the columns of `data` from `first` on, below row `k`. The row after the
 # last one collects `v · x` for every column.
 _reflect : I64 -> I64 -> I64 -> I64 -> Array[t] -> t -> Array[t] -> Array[t] where Pivot[t]
-_reflect = fn rows -> fn cols -> fn k -> fn first -> fn v -> fn scale -> fn data ->
-    let sums = rows * cols + first
-    in let count = cols - first
-    in
-        data
-        | array.update-from (fn x -> fn _ -> x) (k * cols + first) sums count
-        | (fn data -> (k + 1, data))
-        | loop (fn (i, data) ->
-            i < rows | match
-                False -> Stop data
-                True ->
-                    let factor = _at i v
-                    in Again (
-                        i + 1,
-                        data
-                        | array.update-from
-                            (fn x -> fn sum -> sum + factor * x)
-                            (i * cols + first)
-                            sums
-                            count,
-                    ))
-        | array.update-from
-            (fn sum -> fn x -> x - scale * sum)
-            sums
-            (k * cols + first)
-            count
-        | (fn data -> (k + 1, data))
-        | loop (fn (i, data) ->
-            i < rows | match
-                False -> Stop data
-                True ->
-                    let factor = scale * _at i v
-                    in Again (
-                        i + 1,
-                        data
-                        | array.update-from
-                            (fn sum -> fn x -> x - factor * sum)
-                            sums
-                            (i * cols + first)
-                            count,
-                    ))
+_reflect = fn rows -> fn cols -> fn k -> fn first -> fn v -> fn scale ->
+    fn data ->
+        let sums = rows * cols + first
+        in let count = cols - first
+        in
+            data
+            | array.update-from
+                (fn x -> fn _ -> x)
+                (k * cols + first)
+                sums
+                count
+            | (fn data -> (k + 1, data))
+            | loop (fn (i, data) ->
+                i < rows | match
+                    False -> Stop data
+                    True ->
+                        let factor = _at i v
+                        in Again (
+                            i + 1,
+                            data
+                            | array.update-from
+                                (fn x -> fn sum -> sum + factor * x)
+                                (i * cols + first)
+                                sums
+                                count,
+                        ))
+            | array.update-from
+                (fn sum -> fn x -> x - scale * sum)
+                sums
+                (k * cols + first)
+                count
+            | (fn data -> (k + 1, data))
+            | loop (fn (i, data) ->
+                i < rows | match
+                    False -> Stop data
+                    True ->
+                        let factor = scale * _at i v
+                        in Again (
+                            i + 1,
+                            data
+                            | array.update-from
+                                (fn sum -> fn x -> x - factor * sum)
+                                sums
+                                (i * cols + first)
+                                count,
+                        ))
 
 # Divide column `k` below the diagonal, which gives the direction `v`.
 _divide-column : I64 -> I64 -> I64 -> t -> Array[t] -> Array[t] where Pivot[t]
@@ -377,8 +382,7 @@ _divide-column = fn rows -> fn cols -> fn k -> fn by -> fn data ->
                 in Again (i + 1, _put (i * cols + k) value data))
 
 # Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
-# for every matrix. Read the factors with `linear.orthogonal` and
-# `linear.triangular`.
+# for every matrix. Read the factors with `linear.orthogonal-triangular`.
 qr : Matrix[t, m, n] -> Qr[t, m, n] where Pivot[t], Floating[t]
 qr = fn { rows, cols, data } ->
     let steps = min rows cols
@@ -430,9 +434,10 @@ orthogonal = fn { rows, cols, data, scales } ->
     in let start =
         array.generate
             ((rows + 1) * steps)
-            (fn i -> i / steps == i % steps | match
-                True -> one
-                False -> zero)
+            (fn i ->
+                i / steps == i % steps | match
+                    True -> one
+                    False -> zero)
     in
         (steps - 1, start, array.make rows zero)
         | loop (fn (k, q, v) ->
@@ -455,31 +460,40 @@ triangular = fn { cols, data, scales } ->
         data =
             array.generate
                 (rows * cols)
-                (fn i -> i % cols < i / cols | match
-                    True -> zero
-                    False -> _at i data),
+                (fn i ->
+                    i % cols < i / cols | match
+                        True -> zero
+                        False -> _at i data),
     }
+
+# Both factors, `(q, r)`, with sizes that agree: `q | matmul r` is the matrix.
+orthogonal-triangular : Qr[t, m, n] -> (Matrix[t, m, _k], Matrix[t, _k, n]) where Pivot[t]
+orthogonal-triangular = fn factors -> (
+    factors | orthogonal | matrix.cast,
+    factors | triangular | matrix.cast,
+)
 
 # Reflect one vector by reflection `k` of the factors.
 _reflect-vector : I64 -> I64 -> I64 -> Array[t] -> t -> Array[t] -> Array[t] where Pivot[t]
-_reflect-vector = fn rows -> fn cols -> fn k -> fn factors -> fn scale -> fn b ->
-    let sum =
-        (k + 1, _at k b)
-        | loop (fn (i, sum) ->
-            i < rows | match
-                False -> Stop sum
-                True ->
-                    let product = _at (i * cols + k) factors * _at i b
-                    in Again (i + 1, sum + product))
-    in let step = scale * sum
-    in
-        (k + 1, _put k (_at k b - step) b)
-        | loop (fn (i, b) ->
-            i < rows | match
-                False -> Stop b
-                True ->
-                    let change = step * _at (i * cols + k) factors
-                    in Again (i + 1, _put i (_at i b - change) b))
+_reflect-vector = fn rows -> fn cols -> fn k -> fn factors -> fn scale ->
+    fn b ->
+        let sum =
+            (k + 1, _at k b)
+            | loop (fn (i, sum) ->
+                i < rows | match
+                    False -> Stop sum
+                    True ->
+                        let product = _at (i * cols + k) factors * _at i b
+                        in Again (i + 1, sum + product))
+        in let step = scale * sum
+        in
+            (k + 1, _put k (_at k b - step) b)
+            | loop (fn (i, b) ->
+                i < rows | match
+                    False -> Stop b
+                    True ->
+                        let change = step * _at (i * cols + k) factors
+                        in Again (i + 1, _put i (_at i b - change) b))
 
 # `b | linear.least-squares factors` is the `x` that makes `a x` nearest to `b`,
 # for the factors of `a`. `None` when the columns of `a` are not independent.
@@ -491,10 +505,7 @@ least-squares = fn { rows, cols, data, scales } -> fn b ->
         | loop (fn (k, independent) ->
             independent | and (k < cols) | match
                 False -> Stop independent
-                True -> Again (
-                    k + 1,
-                    _at (k * cols + k) data | vanishes | not,
-                ))
+                True -> Again (k + 1, _at (k * cols + k) data | vanishes | not))
     in array.length b == rows | match
         False -> prim.trap "linear.least-squares: the vector has another size"
         True -> independent | match
