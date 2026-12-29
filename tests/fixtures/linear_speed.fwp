@@ -92,9 +92,14 @@ compare = fn same -> fn with-c -> fn with-library ->
     let (first-check, first-time) = timed with-c
     in let (check, time) = timed with-library
     in let (last-check, last-time) = timed with-c
-    in not same | or (check == first-check) | and (first-check == last-check) | match
-        False -> prim.trap "the results differ"
-        True -> [show first-time, show time, show last-time] | join " " | print
+    in
+        not same
+        | or (check == first-check)
+        | and (first-check == last-check)
+        | match
+            False -> prim.trap "the results differ"
+            True ->
+                [show first-time, show time, show last-time] | join " " | print
 
 round : String -> I64 -> I64 -> Array[F64] -> Array[F64] -> () ! {IO}
 round = fn routine -> fn n -> fn repeats -> fn a -> fn b ->

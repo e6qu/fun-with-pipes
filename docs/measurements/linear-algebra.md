@@ -207,6 +207,7 @@ reported rather than forbidden. Also report the time to import each module.
   | `9f358c3a` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52595783444)) | one loop that finds the next pivot while it eliminates | 1.54, **0.67**, **0.55** | **1.04**, **0.52**, **0.42** |
   | `e5102c4c` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52598409365)) | no change to LU's algorithm; other processors | 1.91, **0.71**, **0.65** | 1.30, **0.50**, **0.48** |
   | `32fa07e6` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52600725982)) | no change to LU | 1.90, **0.71**, **0.65** | 1.26, **0.66**, **0.57** |
+  | `1e7bc73d` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52612009860)) | no change to LU; EPYC 9V45 | 1.96, **0.70**, **0.65** | **1.01**, **0.53**, **0.41** |
 
   `5845d2cb` was meant to read the owner count once for each loop, but the compiler
   rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
@@ -233,7 +234,22 @@ reported rather than forbidden. Also report the time to import each module.
   that size depends on the processor. At `9f358c3a`: 1.17, **0.90** and **0.92** on
   ARM64, and 1.56, **0.98** and **1.01** on AMD64. At `e5102c4c`: **1.06**, **0.92**
   and **0.94**, and 1.56, **0.96** and **0.99**. At `32fa07e6`, on an EPYC 7763:
-  **1.06**, **0.92** and **0.95**, and 1.105, **1.08** and **1.03**.
+  **1.06**, **0.92** and **0.95**, and 1.105, **1.08** and **1.03**. Unchanged code at
+  `1e7bc73d`: 1.24, **1.06** and **1.00**, and 1.60, **1.00** and **1.05**.
+- **Determinant and inverse time: missed at size 8 on ARM64 only**, first measured at
+  `1e7bc73d` (same run as LU). Determinant: 2.19, **0.68** and **0.64** times C on
+  ARM64, and **0.94**, **0.50** and **0.41** on AMD64. Inverse: 1.23, **0.42** and
+  **0.40**, and **1.00**, **0.33** and **0.24**. The C routine for the inverse
+  eliminates in another order, so its bits differ.
+- **Time of one call** at `1e7bc73d`, in nanoseconds, C then library:
+
+  | Routine | Size 8, ARM64 | Size 8, AMD64 | Size 64, ARM64 | Size 64, AMD64 |
+  |---|---|---|---|---|
+  | LU and solve | 337, 661 | 402, 406 | 53,777, 37,714 | 34,991, 18,513 |
+  | Determinant | 213, 466 | 300, 280 | 51,379, 34,883 | 33,429, 16,609 |
+  | Inverse | 776, 954 | 542, 542 | 264,873, 112,039 | 158,107, 52,567 |
+  | Cholesky | 298, 369 | 225, 360 | 33,250, 35,183 | 19,488, 19,556 |
+  | QR, both factors | 840, 2,186 | 605, 1,244 | 184,219, 146,358 | 52,690, 77,899 |
 - **Accuracy, F64 and F32: within every limit** at `d292383b`
   ([run 52549130251](https://github.com/e6qu/fun-with-pipes/actions/runs/52549130251),
   Linux ARM64 and AMD64): 330 cases at O1 and O2, and the 278 of up to 33 rows in
@@ -245,9 +261,10 @@ reported rather than forbidden. Also report the time to import each module.
   and the 441 of up to 33 rows in the interpreter. The largest F128 value is 0.161
   of its limit, and all 939 damaged results were noticed. This run also has the
   matrix of ones and the scaled reflections described below.
-- **Derivatives: within the limit** at `32fa07e6`
-  ([run 52600755496](https://github.com/e6qu/fun-with-pipes/actions/runs/52600755496),
-  Linux ARM64 and AMD64), after a repair of the checker that has not run there yet.
+- **Derivatives: within the limit** at `1e7bc73d`
+  ([run 52612040183](https://github.com/e6qu/fun-with-pipes/actions/runs/52612040183), Linux ARM64 and AMD64). The values below are from
+  `32fa07e6` ([run 52600755496](https://github.com/e6qu/fun-with-pipes/actions/runs/52600755496)),
+  before a repair of the checker.
   Of 88 cases at O1 and O2, and 56 of up to 13 rows in the interpreter, the largest
   difference is 4.5e−15, with a limit of 1e−12. The checker itself failed on one
   case: the derivative of a 1 by 1 orthogonal factor is zero, which the library
@@ -289,7 +306,11 @@ reported rather than forbidden. Also report the time to import each module.
   ([run 52598409365](https://github.com/e6qu/fun-with-pipes/actions/runs/52598409365)): 2.69,
   **0.85** and **0.67**, and 2.85, 1.78 and 1.14. Working on a contiguous copy of each
   column, at `32fa07e6` ([run 52600725982](https://github.com/e6qu/fun-with-pipes/actions/runs/52600725982)):
-  2.77, **0.86** and **0.66**, and 2.49, 1.77 and **1.05**. A first
+  2.77, **0.86** and **0.66**, and 2.49, 1.77 and **1.05**. Without an integer division
+  for each element of the identity and the triangle, at `1e7bc73d`
+  ([run 52612009860](https://github.com/e6qu/fun-with-pipes/actions/runs/52612009860)): 2.60, **0.79** and **0.65**, and 2.05, 1.48 and **0.97**.
+  At size 64 the vector loops are those of C; the rest is checks and calls for each
+  row. A first
   comparison at `c000fa45` was void: the programs factored different matrices, which
   their check values showed.
 - **LU at size 8, by instruction** (same run, AMD64): retaining and releasing the
