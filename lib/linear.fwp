@@ -67,15 +67,11 @@ _square = fn { rows, cols, data } ->
         True -> (rows, data)
         False -> prim.trap "linear: the data does not fill a square matrix"
 
-# `start` less the products of `count` elements of `xs`, starting at `i`, and
-# those of `ys`, starting at `j`. It subtracts one product after the other.
-_less-products : I64 -> Array[t] -> I64 -> Array[t] -> I64 -> t -> t where Pivot[t]
-_less-products = fn count -> fn xs -> fn i -> fn ys -> fn j -> fn start ->
-    (0, start)
-    | loop (fn (k, rest) ->
-        k < count | match
-            False -> Stop rest
-            True -> Again (k + 1, rest - _at (i + k) xs * _at (j + k) ys))
+# The first element of the next row, or zero after the last row.
+_or-zero : Option[t] -> t where Pivot[t]
+_or-zero = match
+    Some x -> x
+    None -> zero
 
 # ------------------------------------------------------------------- LU
 
@@ -150,38 +146,50 @@ lu = fn a ->
                                 False -> not odd,
                         ))
 
+# Element `i` of `b` in the order of the factors, or zero after the last one.
+_ordered : I64 -> Array[I64] -> Array[t] -> t where Pivot[t]
+_ordered = fn i -> fn order -> fn b ->
+    array.get i order | match
+        Some from -> _at from b
+        None -> zero
+
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
+# Each half is one loop over the elements of its triangle. `rest` is what remains
+# of element `i` after subtracting the products so far.
 solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
 solve = fn { size, data, order } -> fn b ->
     let b = b | .data
     in array.length b == size | match
         False -> prim.trap "linear.solve: the vector has another size"
         True ->
-            (0, array.generate size (fn i -> _at (_at i order) b))
-            | loop (fn (i, x) ->
+            (0, 0, _ordered 0 order b, array.make size zero)
+            | loop (fn (i, j, rest, x) ->
                 i < size | match
                     False -> Stop x
-                    True ->
-                        let value =
-                            _less-products i data (i * size) x 0 (_at i x)
-                        in Again (i + 1, _put i value x))
-            | (fn x -> (size - 1, x))
-            | loop (fn (i, x) ->
+                    True -> j < i | match
+                        True ->
+                            let product = _at (i * size + j) data * _at j x
+                            in Again (i, j + 1, rest - product, x)
+                        False -> Again (
+                            i + 1,
+                            0,
+                            _ordered (i + 1) order b,
+                            _put i rest x,
+                        ))
+            | (fn x ->
+                let last = x | array.get (size - 1) | _or-zero
+                in (size - 1, size, last, x))
+            | loop (fn (i, j, rest, x) ->
                 i < 0 | match
                     True -> Stop x
-                    False ->
-                        let rest =
-                            _less-products
-                                (size - i - 1)
-                                data
-                                (i * size + i + 1)
-                                x
-                                (i + 1)
-                                (_at i x)
-                        in Again (
-                            i - 1,
-                            _put i (rest / _at (i * size + i) data) x,
-                        ))
+                    False -> j < size | match
+                        True ->
+                            let product = _at (i * size + j) data * _at j x
+                            in Again (i, j + 1, rest - product, x)
+                        False ->
+                            let next = x | array.get (i - 1) | _or-zero
+                            in let value = rest / _at (i * size + i) data
+                            in Again (i - 1, i, next, _put i value x))
             | vector.wrap
 
 # The determinant of the matrix that was factored. A matrix without factors
@@ -206,38 +214,52 @@ determinant = fn { size, data, odd } ->
 cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t]
 cholesky = fn a ->
     let (n, data) = _square a
+    in let first = data | array.get 0 | _or-zero
     in
-        (0, 0, data)
-        | loop (fn (i, j, data) ->
+        # One loop over row `i`, column `j` and the products `k` of an element.
+        # `rest` is what remains of the element after subtracting them.
+        (0, 0, 0, first, data)
+        | loop (fn (i, j, k, rest, data) ->
             i < n | match
                 False -> Stop (Some (matrix.square n data))
-                True -> j < n | match
-                    False -> Again (i + 1, 0, data)
-                    True -> i < j | match
-                        True -> Again (i, j + 1, _put (i * n + j) zero data)
-                        False ->
-                            let rest =
-                                _less-products
-                                    j
-                                    data
-                                    (i * n)
-                                    data
-                                    (j * n)
-                                    (_at (i * n + j) data)
-                            in j < i | match
-                                True ->
-                                    let value = rest / _at (j * n + j) data
-                                    in Again (
-                                        i,
-                                        j + 1,
-                                        _put (i * n + j) value data,
-                                    )
-                                False -> positive rest | match
-                                    False -> Stop None
-                                    True ->
-                                        let value = sqrt rest
-                                        in Again (
-                                            i,
-                                            j + 1,
-                                            _put (i * n + j) value data,
-                                        ))
+                True -> k < j | match
+                    True ->
+                        let product =
+                            _at (i * n + k) data * _at (j * n + k) data
+                        in Again (i, j, k + 1, rest - product, data)
+                    False -> j < i | match
+                        True ->
+                            let value = rest / _at (j * n + j) data
+                            in let next = _at (i * n + j + 1) data
+                            in Again (
+                                i,
+                                j + 1,
+                                0,
+                                next,
+                                _put (i * n + j) value data,
+                            )
+                        False -> j == i | match
+                            True -> positive rest | match
+                                False -> Stop None
+                                True -> Again (
+                                    i,
+                                    j + 1,
+                                    j + 1,
+                                    zero,
+                                    _put (i * n + i) (sqrt rest) data,
+                                )
+                            # Right of the diagonal.
+                            False -> j < n | match
+                                True -> Again (
+                                    i,
+                                    j + 1,
+                                    j + 1,
+                                    zero,
+                                    _put (i * n + j) zero data,
+                                )
+                                False ->
+                                    let next =
+                                        data
+                                        | array.get ((i + 1) * n)
+                                        | _or-zero
+                                    in Again (i + 1, 0, 0, next, data))

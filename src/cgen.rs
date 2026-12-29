@@ -6388,6 +6388,11 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             "const unsigned char *{source} = fwp_array_data({array}) + (size_t){from} * {stride};"
         ));
         self.line(&format!("unsigned char *{target} = (unsigned char *)(uintptr_t)fwp_array_data({array}) + (size_t){to} * {stride};"));
+        // The ranges are the same or apart, so no element depends on another.
+        // At O2, GCC uses vector instructions here only when it is told so.
+        if !guarded {
+            self.line("#pragma omp simd");
+        }
         self.line(&format!(
             "for (size_t {index} = 0; {index} < (size_t){count}; {index}++) {{"
         ));
@@ -12878,7 +12883,7 @@ pub(crate) fn preprocess_linked_sources(
         .arg(opt)
         .args(parallel_codegen(&cc.0, opt, c_source))
         // Keep line markers: they distinguish includes and translation units.
-        .args(["-std=gnu11", "-ffp-contract=off", "-w", "-E"])
+        .args(["-std=gnu11", "-ffp-contract=off", "-fopenmp-simd", "-w", "-E"])
         .args(inputs);
     let output = command
         .output()
@@ -13047,7 +13052,7 @@ pub fn compile_fat(c_source: &str, output: &std::path::Path, opt: &str) -> Resul
     for (i, (_, flags, _)) in variants.iter().enumerate() {
         let obj = dir.join(format!("fat-{}.o", i));
         let mut cmd = cc_command(&cc);
-        cmd.args([opt, "-std=gnu11", "-ffp-contract=off", "-w", "-c"])
+        cmd.args([opt, "-std=gnu11", "-ffp-contract=off", "-fopenmp-simd", "-w", "-c"])
             .arg(format!("-Dmain=fwp_variant_{}", i))
             // Each variant embeds its own runtime, including the assembly
             // entry on Darwin and musl; those symbols must not collide.
@@ -13141,6 +13146,7 @@ pub fn compile_library(
                 opt,
                 "-std=gnu11",
                 "-ffp-contract=off",
+                "-fopenmp-simd",
                 "-w",
                 "-fPIC",
                 "-c",
@@ -13241,7 +13247,7 @@ pub fn compile_for(
         let target_flag = "--target=wasm32-wasi";
         let result = run_cc(
             std::process::Command::new(&cc)
-                .args([target_flag, opt, "-std=gnu11", "-ffp-contract=off", "-w"])
+                .args([target_flag, opt, "-std=gnu11", "-ffp-contract=off", "-fopenmp-simd", "-w"])
                 .args(["-mllvm", "-wasm-enable-sjlj", "-c", "-o"])
                 .arg(&obj)
                 .arg(&c_path),
@@ -13322,7 +13328,7 @@ pub fn compile_for(
                 };
                 run_cc(
                     cc_command(&cc)
-                        .args([opt, "-std=gnu11", "-ffp-contract=off", "-w"])
+                        .args([opt, "-std=gnu11", "-ffp-contract=off", "-fopenmp-simd", "-w"])
                         .args([flag.as_str(), "-Wno-missing-profile", "-c", "-o"])
                         .arg(&obj)
                         .arg(&src),
@@ -13351,6 +13357,8 @@ pub fn compile_for(
                     .arg("-std=gnu11")
                     // no fused multiply-add: results must match the interpreter exactly
                     .arg("-ffp-contract=off")
+                    // only marks loops whose elements do not depend on each other
+                    .arg("-fopenmp-simd")
                     .arg("-w")
                     .args(link_static)
                     .arg("-o")
