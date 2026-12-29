@@ -75,8 +75,14 @@ _pivot-row = fn n -> fn k -> fn data ->
         i < n | match
             False -> Stop best
             True ->
-                let larger = _at (i * n + k) data | exceeds (_at (best * n + k) data)
-                in Again (i + 1, larger | match { True -> i, False -> best }))
+                let larger =
+                    _at (i * n + k) data | exceeds (_at (best * n + k) data)
+                in Again (
+                    i + 1,
+                    larger | match
+                        True -> i
+                        False -> best,
+                ))
 
 _exchange : I64 -> I64 -> Array[a] -> Array[a] where Dup[a]
 _exchange = fn i -> fn j -> fn items ->
@@ -121,20 +127,20 @@ lu = fn a ->
         (0, data, array.generate n id, False)
         | loop (fn (k, data, order, odd) ->
             k < n | match
-                False -> Stop (Some (Lu { size = n, data, order, odd }))
+                False -> Stop (Some Lu { size = n, data, order, odd })
                 True ->
                     let p = _pivot-row n k data
                     in _at (p * n + k) data | vanishes | match
                         True -> Stop None
-                        False ->
-                            p == k | match
-                                True -> Again (k + 1, _eliminate n k data, order, odd)
-                                False -> Again (
-                                    k + 1,
-                                    data | _exchange-rows n k p | _eliminate n k,
-                                    _exchange k p order,
-                                    not odd,
-                                ))
+                        False -> p == k | match
+                            True ->
+                                Again (k + 1, _eliminate n k data, order, odd)
+                            False -> Again (
+                                k + 1,
+                                data | _exchange-rows n k p | _eliminate n k,
+                                _exchange k p order,
+                                not odd,
+                            ))
 
 # `start` less the products of row `i` of the factors and `x`, over the
 # columns from `from` to before `to`.
@@ -166,14 +172,22 @@ solve = fn { size, data, order } -> fn b ->
                     True -> Stop x
                     False ->
                         let rest = _reduce size data i (i + 1) size x (_at i x)
-                        in Again (i - 1, _put i (rest / _at (i * size + i) data) x))
+                        in Again (
+                            i - 1,
+                            _put i (rest / _at (i * size + i) data) x,
+                        ))
             | vector.wrap
 
 # The determinant of the matrix that was factored. A matrix without factors
 # has determinant zero.
 determinant : Lu[t, n] -> t where Pivot[t]
 determinant = fn { size, data, odd } ->
-    (0, odd | match { True -> neg one, False -> one })
+    (
+        0,
+        odd | match
+            True -> neg one
+            False -> one,
+    )
     | loop (fn (i, product) ->
         i < size | match
             False -> Stop product

@@ -24,8 +24,10 @@ with-c = fn n -> fn a -> fn b -> b | linalg.lu-solve n a | total
 
 with-library : I64 -> Array[F64] -> Array[F64] -> F64
 with-library = fn n -> fn a -> fn b ->
-    a | matrix.square n | linear.lu | option.map (fn factors ->
-        b | vector.wrap | linear.solve factors | .data)
+    a
+    | matrix.square n
+    | linear.lu
+    | option.map (fn factors -> b | vector.wrap | linear.solve factors | .data)
     | total
 
 work : (Array[F64] -> Array[F64] -> F64) -> I64 -> Array[F64] -> Array[F64] -> U64

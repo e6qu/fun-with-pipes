@@ -14,30 +14,35 @@ same = fn old -> fn new ->
 
 numbers : I64 -> I64 -> (Array[F64], Array[F64])
 numbers = fn seed -> fn n ->
-    let (a, state) = seed | int.convert | option.unwrap-or 0 | prng.seed | prng.f64s (n * n)
+    let (a, state) =
+        seed | int.convert | option.unwrap-or 0 | prng.seed | prng.f64s (n * n)
     in (a, prng.f64s n state | .0)
 
 solutions : I64 -> I64 -> String
 solutions = fn seed -> fn n ->
     let (a, b) = numbers seed n
-    in let old = b | linalg.lu-solve n a | option.map bits | option.unwrap-or "none"
+    in let old =
+        b | linalg.lu-solve n a | option.map bits | option.unwrap-or "none"
     in let factors = a | matrix.square n | linear.lu
-    in let new = factors
+    in let new =
+        factors
         | option.map (fn f -> b | vector.wrap | linear.solve f | .data | bits)
         | option.unwrap-or "none"
-    in let determinant = factors | option.map linear.determinant | option.unwrap-or 0.0
-    in
-        [
-            same old new,
-            same (a | linalg.det n | f64.to-bits | show) (determinant | f64.to-bits | show),
-        ]
-        | join " "
+    in let determinant =
+        factors | option.map linear.determinant | option.unwrap-or 0.0
+    in [
+        same old new,
+        same
+            (a | linalg.det n | f64.to-bits | show)
+            (determinant | f64.to-bits | show),
+    ] | join " "
 
 # The derivative of the first unknown with respect to the first element.
 slope : I64 -> F64
 slope = fn n ->
     let (a, b) = numbers 10 n
-    in a
+    in
+        a
         | array.map dual.const
         | array.set 0 (a | array.get 0 | option.unwrap-or 0.0 | dual.var)
         | option.unwrap-or (array.make 0 (dual.const 0.0))
@@ -58,7 +63,12 @@ main = [
     [1, 2, 3, 8, 33]
     | each (fn n -> [20261229, 10] | each (fn seed -> solutions seed n | print)),
     slope 8 | f64.to-bits | show | print,
-    [[1.0, 2.0], [2.0, 4.0]] | matrix | linear.lu | option.is-some | show | print,
+    [[1.0, 2.0], [2.0, 4.0]]
+    | matrix
+    | linear.lu
+    | option.is-some
+    | show
+    | print,
     [[2.0f32, 1.0f32], [1.0f32, 3.0f32]]
     | matrix
     | linear.lu

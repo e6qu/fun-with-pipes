@@ -58,6 +58,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Special functions](#special-functions)
 - [Probability distributions](#probability-distributions)
 - [Descriptive statistics](#descriptive-statistics)
+- [Factorizations and equations](#factorizations-and-equations)
 
 ## Prelude
 
@@ -3224,4 +3225,54 @@ Histogram = {
 # value into a neighboring bin. `None` unless `low` is below `high`, both are
 # within 1e290 of zero, and `bins` is from 1 to 2^31.
 stats.histogram : F64 -> F64 -> I64 -> Array[F64] -> Option[Histogram]
+```
+
+## Factorizations and equations
+
+`lib/linear.fwp`
+
+Matrix factorizations and solving equations: `import linear`.
+
+    import linear
+    main =
+        let a = matrix [[4.0, 1.0], [1.0, 3.0]]
+        in linear.lu a | match
+            None -> "singular" | print
+            Some factors -> vector [1.0, 2.0] | linear.solve factors | echo
+
+| Function | Result |
+|---|---|
+| `a \| linear.lu` | the factors of a square matrix; `None` when a pivot is zero |
+| `b \| linear.solve factors` | the vector `x` with `a x = b` |
+| `factors \| linear.determinant` | the determinant of `a` |
+
+Factoring takes most of the work, so one `linear.lu` serves any number of
+right sides. The functions accept F32, F64, F128 and `Dual` elements, and
+give the same bits on every platform.
+[Accuracy limits](measurements/linear-algebra.md) are tested.
+
+```fwp
+import linear
+
+# Numbers that elimination can choose pivots from.
+trait Pivot[T] : Field[T], Neg[T], Dup[T] =
+    # `x | exceeds y` tells whether the size of `x` is above that of `y`.
+    exceeds : T -> T -> Bool
+    vanishes : T -> Bool
+
+# The factors of a square matrix. `data` holds U on and above the diagonal and
+# the multipliers of L below it. Row `i` of the factors was row `order[i]` of
+# the matrix; `odd` tells whether that took an odd number of exchanges.
+Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
+
+# Gaussian elimination with partial pivoting. `None` when a pivot is zero,
+# which means that the matrix is singular.
+linear.lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
+
+# `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
+linear.solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
+
+# The determinant of the matrix that was factored. A matrix without factors
+# has determinant zero.
+linear.determinant : Lu[t, n] -> t where Pivot[t]
 ```
