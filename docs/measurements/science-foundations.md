@@ -272,7 +272,7 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
   Now 100,000 samples request 176 bytes in total. The first repairs had passed a
   simpler test program, so `tests/prng.rs` now measures the peer program itself.
 - **Statistics: met.** Interpreter, O1 and O2 give the same bits on Linux ARM64 and
-  AMD64. The worst error is 0.31 of its limit.
+  AMD64. The worst error is 0.45 of its limit, for `sum`.
 - **Peers: measured** at `a6cce346`. All five languages give the same checksums.
   fwp takes 1.01–2.28 times as long as C. [Report](science-peers-2026-12-29/README.md).
 - **Compile cost of PR C: within limits** at `a6cce346` in every qualified comparison;
