@@ -24,6 +24,8 @@
 //! or `None` when it may do anything else (effects, divergence, calls of
 //! unknown functions, primitives not listed here).
 
+pub(crate) mod states;
+
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
@@ -31,7 +33,6 @@ use crate::ir::*;
 use crate::value::Value;
 
 mod array_zip;
-pub(crate) mod states;
 
 /// The trap messages an expression can raise when it is evaluated; `None`
 /// when it may do anything else.
