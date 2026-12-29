@@ -24,7 +24,7 @@ struct Part {
 }
 
 /// Whether releasing a value of type `t` can be observed.
-pub(super) fn observable(prog: &Program, t: &MT) -> bool {
+pub(crate) fn observable(prog: &Program, t: &MT) -> bool {
     crate::resource::observable_type(&prog.funcs, &prog.shapes, t)
         || crate::resource::may_hold_resource(&prog.shapes, t)
         || crate::resource::contains_channel(&prog.shapes, t)
@@ -124,7 +124,7 @@ fn flat_stops(e: Expr, parts: &[Part]) -> Expr {
 }
 
 /// `e` with `f` applied to each direct subexpression, in evaluation order.
-pub(super) fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
+pub(crate) fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
     fn boxed(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Box<Expr> {
         Box::new(f(e))
     }
@@ -168,7 +168,7 @@ pub(super) fn map(e: Expr, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
 
 /// Whether `f` holds for `e` or any expression inside it. Passes ask this
 /// before copying a body, since most functions have nothing for them to change.
-pub(super) fn any(e: &Expr, f: &dyn Fn(&Expr) -> bool) -> bool {
+pub(crate) fn any(e: &Expr, f: &dyn Fn(&Expr) -> bool) -> bool {
     let all = |xs: &[Expr]| xs.iter().any(|x| any(x, f));
     f(e) || match e {
         Expr::Local(_) | Expr::Const(_) | Expr::Func(_) => false,
@@ -206,7 +206,7 @@ fn is_local(e: &Expr, l: Local) -> bool {
 }
 
 /// A read that can be repeated: a local, or a field of one.
-pub(super) fn readable(e: &Expr) -> bool {
+pub(crate) fn readable(e: &Expr) -> bool {
     match e {
         Expr::Local(_) => true,
         Expr::Field(r, _) => matches!(**r, Expr::Local(_)),
@@ -215,7 +215,7 @@ pub(super) fn readable(e: &Expr) -> bool {
 }
 
 /// Every result `e` can give, after its bindings and choices.
-pub(super) fn results<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
+pub(crate) fn results<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
     match e {
         Expr::Let(_, _, b) | Expr::Trace(_, b) => results(b, out),
         Expr::Match(_, arms) => arms.iter().for_each(|(_, b)| results(b, out)),

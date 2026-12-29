@@ -1046,13 +1046,14 @@ failed transfers. See [reverse mode](numerics.md#reverse-mode).
 
 ## Loop values without heap records
 
-A loop step returns `Again state` or `Stop result`. Four passes keep the small
+A loop step returns `Again state` or `Stop result`. Five passes keep the small
 records in that exchange out of the heap, after specialization and fusion:
 
 | Pass | Before | After |
 |---|---|---|
 | Expose the step (`src/opt.rs`) | A large step stays a call and returns a record | Its body is placed in the loop once, at any size |
 | Close over captures (`src/opt/captures.rs`) | A step using outside values runs in the generic loop | Those values become leading state fields, up to eight in all |
+| Flatten states (`src/fuse/states.rs`) | A state `(i, xs, (sum, rest))` builds its inner records or counts references to `xs` in every iteration | `(i, xs, sum, rest)`, up to eight fields; `xs` moves on uncounted. A wider state keeps one flat record of up to eight numbers per field. `Stop` rebuilds the original value once |
 | Split nested records (`src/opt/nested.rs`) | `(value, (a, b))` allocates `(a, b)` in every branch | One flat `(value, a, b)`; the inner record is rebuilt only where it is used whole |
 | Return fields (`src/cgen.rs`) | `Stop (a, b)` allocates its record | The loop returns a C struct of up to eight fields |
 
@@ -1060,6 +1061,13 @@ A loop owns the outside values in its state, so cancellation releases them with
 the rest of it. A loop returns separate fields only when none of them has an
 owner; other results keep their record. Records holding resources or channels
 keep their layout, because their release is observable.
+
+`xs | array.fold step seed` uses the same path when its state is a record of
+numbers, or of such records: `src/fuse.rs` writes it as a loop over the positions
+of `xs`. A nested state is one flat record of up to eight numbers inside the loop.
+For example, a running sum with its rounding error needs no allocation per
+element. A state with an owner, a callback with effects and a callback that may
+not end keep the ordinary fold.
 
 ## Measuring integer text without building it
 

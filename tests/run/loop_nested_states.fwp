@@ -1,0 +1,64 @@
+# Loops whose state holds records inside records: the same results and order
+# whether the numbers stay in variables or each state is built.
+
+Range = { low: I64, high: I64 }
+
+repeat : I64 -> (s -> s) -> s -> s
+repeat = fn times -> fn step -> fn state ->
+    (0, state)
+    | loop (fn (i, state) ->
+        i < times | match
+            False -> Stop state
+            True -> Again (i + 1, step state))
+
+widen : I64 -> Range -> Range
+widen = fn x -> fn { low, high } -> Range { low = min low x, high = max high x }
+
+start : (I64, Range)
+start = (1, Range { low = 0, high = 0 })
+
+# Each branch gives a different inner record.
+walk : (I64, Range) -> (I64, Range)
+walk = fn (x, range) ->
+    x % 2 == 0 | match
+        True -> (x / 2, widen x range)
+        False -> (3 * x + 1, range)
+
+swap : (I64, Range) -> (I64, Range)
+swap = fn (x, { low, high }) -> (x + 1, Range { low = high, high = low - x })
+
+# A pattern that can fail tests the record itself.
+settle : (I64, Range) -> (I64, Range)
+settle = match
+    (0, range) -> (0, range)
+    (3, { high }) -> (0, Range { low = high, high = 4 })
+    (x, { low, high }) -> (x - 1, Range { low = low, high = high + 1 })
+
+named : (String, (I64, Range)) -> (String, (I64, Range))
+named = fn (text, state) -> (concat text "+", walk state)
+
+# The step overflows in the second round, after two lines of output.
+loud : (I64, Range) -> (I64, Range) ! {IO}
+loud = fn (x, range) ->
+    x | tap (show | print) | (fn x -> (x * 3037000500, widen x range))
+
+display : (I64, Range) -> String
+display = fn (x, { low, high }) -> [x, low, high] | show
+
+main = [
+    start | repeat 0 walk | display,
+    (7, start | .1) | repeat 9 walk | display,
+    start | repeat 5 swap | display,
+    (9, start | .1) | repeat 7 settle | display,
+    ("", start)
+    | repeat 3 named
+    | (fn (text, state) -> concat (display state) text),
+] | each print | (fn _ -> start) | repeat-loud 4 | display | print
+
+repeat-loud : I64 -> (I64, Range) -> (I64, Range) ! {IO}
+repeat-loud = fn times -> fn state ->
+    (0, state)
+    | loop (fn (i, state) ->
+        i < times | match
+            False -> Stop state
+            True -> Again (i + 1, loud state))

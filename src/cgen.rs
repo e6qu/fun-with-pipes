@@ -1441,6 +1441,21 @@ fn scalar(mt: &MT) -> Option<Scalar> {
     })
 }
 
+fn is_integer(kind: Option<Scalar>) -> bool {
+    matches!(kind, Some(Scalar::Signed(_) | Scalar::Unsigned(_)))
+}
+
+/// The low bits of a word as an inline integer of this kind.
+fn truncated(kind: Scalar, word: &str) -> String {
+    match kind {
+        Scalar::Signed(bits) if bits < 64 => {
+            format!("(V)(int64_t)(int{bits}_t)(uint{bits}_t)({word})")
+        }
+        Scalar::Unsigned(bits) if bits < 64 => format!("(V)(uint{bits}_t)({word})"),
+        _ => word.into(),
+    }
+}
+
 /// Emit canonical hashing for inline numbers, their flat collections and
 /// records containing those values. The input stays borrowed throughout.
 /// Other representations retain their descriptor-based traversal.
@@ -6924,7 +6939,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             ) || matches!((&f.body, f.arity), (Body::Prim(sym), 1) if sym == "prim.neg");
             let scalar_wrapping = matches!(
                 (&f.body, f.arity),
-                (Body::Prim(sym), 2) if matches!(sym.as_str(), "wrapping.add" | "wrapping.sub" | "wrapping.mul")
+                (Body::Prim(sym), 2) if matches!(sym.as_str(), "wrapping.add" | "wrapping.sub" | "wrapping.mul" | "bit.and" | "bit.or" | "bit.xor")
             );
             // Wide integers can allocate their boxed result; checked integer
             // arithmetic can trap. Neither qualifies for this exemption.
@@ -7780,6 +7795,49 @@ impl<'p> Gen<'p> {
                 rw,
                 self.desc(&vec_shape(&p(0)).1)
             ),
+            // An inline integer is kept sign- or zero-extended in its word, so
+            // these need one machine operation and at most one truncation.
+            "wrapping.add" | "wrapping.sub" | "wrapping.mul" if is_integer(sc) => {
+                let op = match sym {
+                    "wrapping.add" => "+",
+                    "wrapping.sub" => "-",
+                    _ => "*",
+                };
+                format!("return {};", truncated(sc.unwrap(), &format!("l1 {op} l0")))
+            }
+            "bit.and" | "bit.or" | "bit.xor" if is_integer(sc) => {
+                let op = match sym {
+                    "bit.and" => "&",
+                    "bit.or" => "|",
+                    _ => "^",
+                };
+                format!("return l1 {op} l0;")
+            }
+            "bit.not" if is_integer(sc) => {
+                format!("return {};", truncated(sc.unwrap(), "~l0"))
+            }
+            "bit.shl" | "bit.shr" if is_integer(sc) => {
+                let kind = sc.unwrap();
+                let (Scalar::Signed(bits) | Scalar::Unsigned(bits)) = kind else {
+                    unreachable!()
+                };
+                let shifted = match (sym, kind) {
+                    ("bit.shl", _) => truncated(kind, "l1 << (uint32_t)l0"),
+                    (_, Scalar::Signed(_)) => "(V)((int64_t)l1 >> (uint32_t)l0)".into(),
+                    _ => "l1 >> (uint32_t)l0".into(),
+                };
+                // The helper reports a shift by too many bits.
+                format!(
+                    "if ((uint32_t)l0 >= {bits}u) return fwp_shift({rk}, {}, (uint32_t)l0, l1);\n    return {shifted};",
+                    (sym == "bit.shl") as u8
+                )
+            }
+            "int.to-float"
+                if is_integer(sp) && matches!(sc, Some(Scalar::F32 | Scalar::F64)) =>
+            {
+                let to = sc.unwrap();
+                format!("return {};", to.put(&format!("({}){}", to.c(), sp.unwrap().get("l0"))))
+            }
             "wrapping.add" | "wrapping.sub" | "wrapping.mul" => {
                 format!("return fwp_wrapping({}, {}, l1, l0);", rk, op_code(sym))
             }

@@ -1,0 +1,52 @@
+name: Science peers
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  measurements:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        session: [1, 2]
+    runs-on: ${{ matrix.runner }}
+    container: swift:6.4.2-noble
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - name: Native toolchains
+        run: apt-get update && apt-get install -y git gcc g++ python3 curl time
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        env:
+          RUSTUP_INIT_SKIP_SUDO_CHECK: 'yes'
+        with:
+          toolchain: 1.99.1
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27'
+          cache: false
+      - name: Build the production compiler
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cargo build --release --locked --bin fwp
+      - name: Compare results, time and memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/measure-science-peers.py --fwp target/release/fwp --source "$GITHUB_SHA" \
+            --session '${{ matrix.session }}' --output science-peers 2>&1 | tee science-peers.log
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: science-peers-${{ matrix.runner }}-${{ matrix.session }}
+          path: |
+            science-peers.log
+            science-peers/evidence.json
+            science-peers/report.md

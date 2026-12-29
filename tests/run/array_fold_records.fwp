@@ -1,0 +1,49 @@
+# Folds of arrays into records: the same results, order and aliases whether the
+# state stays in variables or is built for every element.
+
+Range = { low: I64, high: I64 }
+
+widen : Range -> I64 -> Range
+widen = fn { low, high } -> fn x -> Range { low = min low x, high = max high x }
+
+numbers : () -> Array[I64]
+numbers = const [3, -4, 9, 0] | array.from-list
+
+nothing : () -> Array[I64]
+nothing = const [] | array.from-list
+
+# A captured value and a record inside the state.
+weigh : I64 -> (I64, Range) -> I64 -> (I64, Range)
+weigh =
+    fn weight -> fn (sum, range) -> fn x -> (sum + weight * x, widen range x)
+
+start : Range
+start = Range { low = 0, high = 0 }
+
+# The second element overflows before the last one divides by zero.
+risky : (I64, I64) -> I64 -> (I64, I64)
+risky =
+    fn (product, sum) -> fn x -> (product * 9223372036854775807, sum + 1 / x)
+
+collect : (String, I64) -> I64 -> (String, I64)
+collect = fn (text, count) -> fn x -> (concat (show x) text, count + 1)
+
+main = [
+    () | numbers | array.fold widen start | show-range,
+    () | nothing | array.fold widen start | show-range,
+    start | show-range,
+    () | numbers | array.fold (weigh 10) (1, start) | show-weighed,
+    ()
+    | numbers
+    | array.map (add 1)
+    | array.fold (weigh 2) (0, start)
+    | show-weighed,
+    array.generate 5 id | array.fold (weigh 1) (0, start) | show-weighed,
+    () | numbers | array.fold collect ("", 0) | .0,
+] | each print | numbers | array.fold risky (1, 0) | .1 | echo
+
+show-range : Range -> String
+show-range = fn { low, high } -> [low, high] | show
+
+show-weighed : (I64, Range) -> String
+show-weighed = fn (sum, { low, high }) -> [sum, low, high] | show

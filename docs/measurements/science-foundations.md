@@ -189,6 +189,10 @@ main `bcce8c2e`, the same applications keep the 2% time and 5% memory limits, ea
 compiler must still print the same C as its identical copy, and changes in C size
 are reported.
 
+PR C also keeps the state of a fold over an array out of the heap, which again
+changes generated code on purpose. It follows the rule of A2, against main after
+PR B; this was added before its measurement.
+
 **Peers.** C, Rust, Swift and Go programs implement the same algorithms and must
 print the same bits. These are the first Go peers. Four workloads:
 
@@ -254,6 +258,28 @@ Runs before the rename call the module `rng`; its algorithm and seeds are unchan
   | Other continuous quantiles | 1.3e−13 (log-normal) | 1e−11 |
   | Whole-number quantiles | all exact | exact |
 
+- **Storage of summaries: met** at `5f6d03ec`
+  ([run 52396929707](https://github.com/e6qu/fun-with-pipes/actions/runs/52396929707),
+  Linux ARM64 and AMD64), after a miss. For every value, `sd` first requested 112
+  bytes beyond the array, `summary` 176 and `kurtosis` 352, because a fold rebuilt
+  its nested state for each element. Now each requests the array and less than 600
+  bytes; `tests/stats.rs` keeps the limit. `quantile` sorts, which needs 16 more
+  bytes per value.
+- **Storage of sampling: met** at `a6cce346`
+  ([run 52435237264](https://github.com/e6qu/fun-with-pipes/actions/runs/52435237264), Linux ARM64 and AMD64), after three misses.
+  The peer program for normal samples requested 128 bytes per sample at `90dcb712`,
+  `39a1dab3` and `e1d6779c`: a loop inside another loop's step allocated its state.
+  Now 100,000 samples request 176 bytes in total. The first repairs had passed a
+  simpler test program, so `tests/prng.rs` now measures the peer program itself.
+- **Statistics: met.** Interpreter, O1 and O2 give the same bits on Linux ARM64 and
+  AMD64. The worst error is 0.45 of its limit, for `sum`.
+- **Peers: measured** at `a6cce346`. All five languages give the same checksums.
+  fwp takes 1.01–2.28 times as long as C. [Report](science-peers-2026-12-29/README.md).
+- **Compile cost of PR C: within limits** at `a6cce346` in every qualified comparison;
+  word counting does not qualify on AMD64.
+  [Report](stats-compile-cost-2026-12-29/README.md).
+- **Import cost:** 5–6 ms for `prng`, 13–15 for `stats`, 29–30 for `special` and 68–73
+  for `dist`.
 - **Samplers: met.** All 16 distributions pass with three parameter sets and both
   seeds; the two biased controls fail in both.
 

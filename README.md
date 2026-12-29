@@ -54,11 +54,11 @@ comparisons with Swift, C and Rust and the limits of the evidence.
 Tracing GC removal and the local `let`/`fn` syntax are delivered. Recent changes
 reduce temporary numeric storage, ownership operations and the work a queued
 service does per message. The [plan](PLAN.md) records delivered milestones and
-the acceptance that is still open. Its next milestones add statistics, numerical
-methods, probabilistic models, charts and GPU execution; none of these is
-implemented yet. Existing [comparisons](docs/benchmarks.md) with C, Rust and
-Swift guide further optimization, and Go joins them as a peer; noisy and unmet
-timing goals remain open.
+the acceptance that is still open. The library has seeded random numbers,
+special functions, probability distributions and descriptive statistics; the next
+milestones add numerical methods, probabilistic models, charts and GPU execution,
+none of which is implemented yet. [Comparisons](docs/benchmarks.md) with C, Rust,
+Swift and Go guide further optimization; noisy and unmet timing goals remain open.
 
 - Prefer moves, borrows, direct values and storage reuse; count necessary sharing.
 - Preserve simple pipes, immutable values, checked arithmetic and effect order.

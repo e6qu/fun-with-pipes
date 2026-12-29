@@ -1,0 +1,5 @@
+128
+-1
+--- stderr
+fwp: trap: shift by 8 bits overflows a 8-bit integer
+--- exit 101

@@ -24,6 +24,8 @@
 //! or `None` when it may do anything else (effects, divergence, calls of
 //! unknown functions, primitives not listed here).
 
+pub(crate) mod states;
+
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
@@ -318,6 +320,22 @@ fn zip_map_element(shapes: &Shapes, ty: &MT) -> bool {
         })
 }
 
+/// A fold's state that a loop keeps in its own fields: a number, or a record
+/// of such states. It owns nothing.
+pub(crate) fn numeric_state(shapes: &Shapes, ty: &MT) -> bool {
+    fn check(shapes: &Shapes, ty: &MT, depth: usize) -> bool {
+        unboxed_numeric(ty)
+            || depth > 0
+                && record_fields(shapes, ty).is_some_and(|fields| {
+                    !fields.is_empty()
+                        && fields
+                            .iter()
+                            .all(|(_, field)| check(shapes, field, depth - 1))
+                })
+    }
+    check(shapes, ty, 3)
+}
+
 fn numeric_literal_list(mut expression: &Expr) -> Option<Vec<Value>> {
     let mut values = Vec::new();
     loop {
@@ -349,6 +367,251 @@ fn numeric_literal_list(mut expression: &Expr) -> Option<Vec<Value>> {
             _ => return None,
         }
     }
+}
+
+/// Most numbers of a nested state: the widest record passed as a C struct.
+const MAX_LEAVES: usize = 8;
+
+/// The types of the numbers inside a state, in order.
+fn number_types(shapes: &Shapes, ty: &MT, out: &mut Vec<MT>) {
+    match record_fields(shapes, ty) {
+        Some(fields) => fields
+            .iter()
+            .for_each(|(_, t)| number_types(shapes, t, out)),
+        None => out.push(ty.clone()),
+    }
+}
+
+/// The numbers inside a nested state, in order. `None` when it has no record
+/// inside a record, or too many numbers.
+fn nested_leaves(shapes: &Shapes, ty: &MT) -> Option<Vec<MT>> {
+    let nested = record_fields(shapes, ty)?
+        .iter()
+        .any(|(_, field)| record_fields(shapes, field).is_some());
+    if !nested || !numeric_state(shapes, ty) {
+        return None;
+    }
+    let mut leaves = Vec::new();
+    number_types(shapes, ty, &mut leaves);
+    (leaves.len() <= MAX_LEAVES).then_some(leaves)
+}
+
+/// The record type of `leaves`, in order.
+fn flat_type(leaves: Vec<MT>) -> MT {
+    MT::Record(
+        leaves
+            .into_iter()
+            .enumerate()
+            .map(|(i, ty)| (i.to_string(), ty))
+            .collect(),
+    )
+}
+
+/// The nested state of type `ty` whose numbers are the fields of `flat`.
+fn nested_state(shapes: &Shapes, ty: &MT, flat: &Expr, next: &mut u32) -> Expr {
+    match record_fields(shapes, ty) {
+        Some(fields) => Expr::Record(
+            fields
+                .iter()
+                .map(|(_, t)| nested_state(shapes, t, flat, next))
+                .collect(),
+        ),
+        None => {
+            *next += 1;
+            Expr::Field(Box::new(flat.clone()), *next - 1)
+        }
+    }
+}
+
+/// Read the numbers of the nested state `whole`, in order.
+fn leaf_reads(shapes: &Shapes, ty: &MT, whole: &Expr, out: &mut Vec<Expr>) {
+    match (record_fields(shapes, ty), whole) {
+        (Some(fields), Expr::Const(Value::Record(values))) => {
+            for ((_, t), value) in fields.iter().zip(values.iter()) {
+                leaf_reads(shapes, t, &Expr::Const(value.clone()), out);
+            }
+        }
+        (Some(fields), whole) => {
+            for (i, (_, t)) in fields.iter().enumerate() {
+                let field = Expr::Field(Box::new(whole.clone()), i as u32);
+                leaf_reads(shapes, t, &field, out);
+            }
+        }
+        (None, whole) => out.push(whole.clone()),
+    }
+}
+
+/// Whether `e` builds a record after its bindings.
+fn builds_record(e: &Expr) -> bool {
+    match e {
+        Expr::Let(_, _, b) => builds_record(b),
+        Expr::Record(_) => true,
+        _ => false,
+    }
+}
+
+/// Split `e`, of type `ty`, into bindings in evaluation order and its numbers,
+/// each of which can then be read more than once.
+fn take_numbers(
+    shapes: &Shapes,
+    locals: &mut Vec<MT>,
+    ty: &MT,
+    e: Expr,
+    binds: &mut Vec<(Local, Expr)>,
+    out: &mut Vec<Expr>,
+) {
+    match (record_fields(shapes, ty), e) {
+        (_, Expr::Let(l, v, b)) => {
+            binds.push((l, *v));
+            take_numbers(shapes, locals, ty, *b, binds, out);
+        }
+        (Some(fields), Expr::Record(values)) => {
+            for ((_, t), value) in fields.iter().zip(values) {
+                take_numbers(shapes, locals, t, value, binds, out);
+            }
+        }
+        (None, e @ (Expr::Local(_) | Expr::Const(_))) => out.push(e),
+        (_, e) => {
+            let l = locals.len() as Local;
+            locals.push(ty.clone());
+            binds.push((l, e));
+            leaf_reads(shapes, ty, &Expr::Local(l), out);
+        }
+    }
+}
+
+/// The part of a value of type `ty` that `path` selects, from its `numbers`.
+fn part_of(shapes: &Shapes, ty: &MT, path: &[u32], numbers: &[Expr]) -> Expr {
+    let count = |t: &MT| {
+        let mut types = Vec::new();
+        number_types(shapes, t, &mut types);
+        types.len()
+    };
+    match (record_fields(shapes, ty), path) {
+        (Some(fields), [first, rest @ ..]) => {
+            let skipped: usize = fields[..*first as usize]
+                .iter()
+                .map(|(_, t)| count(t))
+                .sum();
+            part_of(
+                shapes,
+                &fields[*first as usize].1,
+                rest,
+                &numbers[skipped..],
+            )
+        }
+        (Some(fields), []) => {
+            let mut start = 0;
+            Expr::Record(
+                fields
+                    .iter()
+                    .map(|(_, t)| {
+                        let part = part_of(shapes, t, &[], &numbers[start..]);
+                        start += count(t);
+                        part
+                    })
+                    .collect(),
+            )
+        }
+        (None, _) => numbers[0].clone(),
+    }
+}
+
+/// The fields read from local `l`, outermost first, when `e` is such a read.
+fn path_from(e: &Expr, l: Local) -> Option<Vec<u32>> {
+    match e {
+        Expr::Local(x) if *x == l => Some(Vec::new()),
+        Expr::Field(r, i) => path_from(r, l).map(|mut path| {
+            path.push(*i);
+            path
+        }),
+        _ => None,
+    }
+}
+
+/// Whether pattern `p` always matches and only names parts of records.
+fn names_parts(p: &Pat) -> bool {
+    match p {
+        Pat::Bind(_) | Pat::Wild => true,
+        Pat::Record(ps) => ps.iter().all(names_parts),
+        _ => false,
+    }
+}
+
+/// `body` with the names of `p` bound to the parts of `whole`.
+fn bind_parts(p: &Pat, whole: Expr, body: Expr) -> Expr {
+    match p {
+        Pat::Bind(l) => Expr::Let(*l, Box::new(whole), Box::new(body)),
+        Pat::Record(ps) => ps.iter().enumerate().rev().fold(body, |body, (i, p)| {
+            bind_parts(p, Expr::Field(Box::new(whole.clone()), i as u32), body)
+        }),
+        _ => body,
+    }
+}
+
+/// Whether `e` tests a part of local `l` in a way that needs the record.
+fn tests_record(shapes: &Shapes, e: &Expr, l: Local, ty: &MT) -> bool {
+    crate::opt::nested::any(e, &|e| {
+        let Expr::Match(s, arms) = e else {
+            return false;
+        };
+        let Some(path) = path_from(s, l) else {
+            return false;
+        };
+        let part = path.iter().try_fold(ty, |ty, i| {
+            record_fields(shapes, ty)?.get(*i as usize).map(|(_, t)| t)
+        });
+        part.is_some_and(|t| record_fields(shapes, t).is_some())
+            && !matches!(arms.as_slice(), [(p, _)] if names_parts(p))
+    })
+}
+
+/// `e` with the parts of local `l`, of type `ty`, read from its `numbers`.
+fn read_numbers(shapes: &Shapes, e: Expr, l: Local, ty: &MT, numbers: &[Expr]) -> Expr {
+    if let Some(path) = path_from(&e, l) {
+        return part_of(shapes, ty, &path, numbers);
+    }
+    let e = match e {
+        // A record written in place of `l` would have no type to match on.
+        Expr::Match(s, mut arms)
+            if path_from(&s, l).is_some()
+                && matches!(arms.as_slice(), [(p @ Pat::Record(_), _)] if names_parts(p)) =>
+        {
+            let (p, body) = arms.remove(0);
+            bind_parts(&p, *s, body)
+        }
+        e => e,
+    };
+    crate::opt::nested::map(e, &mut |x| read_numbers(shapes, x, l, ty, numbers))
+}
+
+/// Replace locals that hold a record of numbers built in `e` by one local for
+/// each number. Every number is still computed once, in the same order.
+fn separate_numbers(shapes: &Shapes, locals: &mut Vec<MT>, e: Expr) -> Expr {
+    if let Expr::Let(l, v, b) = e {
+        let ty = locals[l as usize].clone();
+        if !builds_record(&v)
+            || !numeric_state(shapes, &ty)
+            || crate::resource::anchored(&b, l)
+            || tests_record(shapes, &b, l, &ty)
+        {
+            let v = separate_numbers(shapes, locals, *v);
+            return Expr::Let(
+                l,
+                Box::new(v),
+                Box::new(separate_numbers(shapes, locals, *b)),
+            );
+        }
+        let mut binds = Vec::new();
+        let mut numbers = Vec::new();
+        take_numbers(shapes, locals, &ty, *v, &mut binds, &mut numbers);
+        let body = read_numbers(shapes, *b, l, &ty, &numbers);
+        let separated = binds.into_iter().rev().fold(body, |body, (l, v)| {
+            Expr::Let(l, Box::new(v), Box::new(body))
+        });
+        return separate_numbers(shapes, locals, separated);
+    }
+    crate::opt::nested::map(e, &mut |x| separate_numbers(shapes, locals, x))
 }
 
 /// A stage of a fused pipeline, outermost first as written in the IR.
@@ -1287,7 +1550,7 @@ impl Fuser<'_> {
         });
         let step_ty = MT::Fun(Box::new(state_ty.clone()), Box::new(step_result));
         let all: Vec<Func> = self.funcs.iter().chain(&self.made).cloned().collect();
-        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, nl);
+        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, nl, None);
         let step = self.new_func(Func {
             name: "fused-iter".into(),
             arity: 1,
@@ -1651,7 +1914,8 @@ impl Fuser<'_> {
         call.push(Expr::Record(vec![Expr::Local(n + 1), Expr::Local(n)]));
         let body = Expr::Call(callback, call);
         let all: Vec<Func> = self.funcs.iter().chain(&self.made).cloned().collect();
-        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, parameters.clone());
+        let (body, locals) =
+            crate::opt::simplify(&all, self.shapes, body, parameters.clone(), None);
         let ty = parameters
             .into_iter()
             .rev()
@@ -1842,7 +2106,16 @@ impl Fuser<'_> {
                     right: (a[2].clone(), inputs[2].clone()),
                 }
             }
-            e if array && !stages.is_empty() => Producer::Array(e.clone()),
+            // A fold with a record as its state would allocate that record for
+            // every element; as a loop it keeps the fields in variables.
+            e if array
+                && (!stages.is_empty()
+                    || kind == "fold"
+                        && !unboxed_numeric(&cparams[1])
+                        && numeric_state(self.shapes, &cparams[1])) =>
+            {
+                Producer::Array(e.clone())
+            }
             _ if array => return None,
             Expr::Call(id, a)
                 if !stages.is_empty()
@@ -1912,7 +2185,10 @@ impl Fuser<'_> {
             }
             _ => None,
         };
-        if traps.len() > usize::from(kind != "find") {
+        // Only joined stages can reorder two traps. A fold of an existing array
+        // calls its one function in the same order either way.
+        let single = stages.is_empty() && matches!(&producer, Producer::Array(_));
+        if !single && traps.len() > usize::from(kind != "find") {
             return None;
         }
         if matches!(&producer, Producer::Generated(_) | Producer::Zip { .. }) {
@@ -1936,6 +2212,7 @@ impl Fuser<'_> {
             Producer::Zip { right, .. } => right.1.clone(),
             Producer::List(e) | Producer::Array(e) => match self.ty_in(&self.locals, e) {
                 Some(t) => t,
+                None if single => cparams[2].clone(),
                 None => {
                     let (id, caps) = fns.last()?;
                     let (ps, _) = funcs[*id].ty.params(caps.len() + 1);
@@ -1970,7 +2247,10 @@ impl Fuser<'_> {
                     return None;
                 }
             }
-            if kind == "fold" && (!unboxed_numeric(&cparams[1]) || !unboxed_numeric(&result_ty)) {
+            if kind == "fold"
+                && (!numeric_state(self.shapes, &cparams[1])
+                    || !numeric_state(self.shapes, &result_ty))
+            {
                 return None;
             }
         }
@@ -2010,6 +2290,20 @@ impl Fuser<'_> {
             }
         };
         let z = bind(self, &z, &acc_ty);
+        // A nested state is one flat record in the loop, which then keeps each
+        // number in a variable. Only the consumer and the result see it whole.
+        let leaves = (kind == "fold")
+            .then(|| nested_leaves(self.shapes, &acc_ty))
+            .flatten();
+        let flatten = |shapes: &Shapes, whole: Expr| {
+            if leaves.is_none() {
+                return whole;
+            }
+            let mut reads = Vec::new();
+            leaf_reads(shapes, &acc_ty, &whole, &mut reads);
+            Expr::Record(reads)
+        };
+        let z = flatten(self.shapes, z);
         let (start, end) = match &producer {
             Producer::Range(a, b, t) => (bind(self, a, t), Some(bind(self, b, t))),
             Producer::Generated(count) => {
@@ -2152,12 +2446,21 @@ impl Fuser<'_> {
         }
         // the element after every stage, into the consumer
         let some = |x: Expr| Expr::Construct(1, vec![Expr::Construct(1, vec![x])]);
+        let whole = match &leaves {
+            Some(_) => nested_state(self.shapes, &acc_ty, &st(accumulator), &mut 0),
+            None => st(accumulator),
+        };
         let last = match kind {
-            "fold" => Ok(apply(
-                &mut field,
-                cv.as_ref()?,
-                vec![st(accumulator), x.clone()],
-            )),
+            "fold" => {
+                let folded = apply(&mut field, cv.as_ref()?, vec![whole.clone(), x.clone()]);
+                Ok(if leaves.is_some() {
+                    let l = next(&mut nl);
+                    lets.push((l, folded));
+                    flatten(self.shapes, Expr::Local(l))
+                } else {
+                    folded
+                })
+            }
             "list" => Ok(Expr::Construct(1, vec![x.clone(), st(accumulator)])),
             "length" => {
                 let i64 = MT::con("std::I64");
@@ -2205,7 +2508,7 @@ impl Fuser<'_> {
             vec![if kind == "find" {
                 Expr::Construct(0, vec![])
             } else {
-                st(accumulator)
+                whole
             }],
         );
         let body = match &producer {
@@ -2290,7 +2593,7 @@ impl Fuser<'_> {
         if let Producer::Zip { left, .. } = &producer {
             state.push(left.1.clone());
         }
-        state.push(acc_ty.clone());
+        state.push(leaves.clone().map_or_else(|| acc_ty.clone(), flat_type));
         let mut fields: Vec<(String, MT)> = state
             .into_iter()
             .enumerate()
@@ -2332,7 +2635,13 @@ impl Fuser<'_> {
         });
         let step_ty = MT::Fun(Box::new(state_ty.clone()), Box::new(step_result));
         let all: Vec<Func> = self.funcs.iter().chain(&self.made).cloned().collect();
-        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, step_locals);
+        // A large consumer would return the nested state as a new record.
+        let consumer = leaves.as_ref().and(cv.as_ref()).map(|(id, _)| *id);
+        let (mut body, mut locals) =
+            crate::opt::simplify(&all, self.shapes, body, step_locals, consumer);
+        if leaves.is_some() {
+            body = separate_numbers(self.shapes, &mut locals, body);
+        }
         // the step may have inlined pipelines (from the functions as they
         // were before this pass): fuse those too
         let saved = std::mem::replace(&mut self.locals, locals);

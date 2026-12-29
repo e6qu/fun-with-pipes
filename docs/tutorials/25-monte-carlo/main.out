@@ -1,0 +1,7 @@
+pi from 100 points: 3.2 +- 0.315
+pi from 10000 points: 3.166 +- 0.032
+pi from 1000000 points: 3.141 +- 0.003
+average days: 20.176 +- 0.08
+half of the runs end within: 19.342
+nine of ten runs end within: 27.52
+runs of 0-10, 10-20, 20-30, 30-40, 40-50 days: [104, 10946, 7799, 1026, 100]

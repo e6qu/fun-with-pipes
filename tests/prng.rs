@@ -107,9 +107,16 @@ fn prng_loops_release_storage_and_do_not_grow() {
     const SIZE: u128 = 100_000;
     let directory = fwp::cgen::TempDir::new("prng-storage").unwrap();
     let mut failures = Vec::new();
-    // Bytes requested per element: nothing for `draw`, and only the one I64
-    // array that `fill` returns and `shuffle` reorders in place.
-    for (name, ceiling) in [("draw", 0), ("fill", 8), ("shuffle", 8)] {
+    // Bytes requested per element: nothing for sums of draws and of samples,
+    // and only the one I64 array that `fill` returns and `shuffle` reorders in
+    // place. `repeated` samples through a generic function of its step.
+    for (name, ceiling) in [
+        ("draw", 0),
+        ("sampled", 0),
+        ("repeated", 0),
+        ("fill", 8),
+        ("shuffle", 8),
+    ] {
         let source = directory.join(format!("{name}.fwp"));
         let text = include_str!("fixtures/prng_storage.fwp")
             .replace("SELECTED SIZE", &format!("{name} {SIZE}"));
@@ -140,6 +147,78 @@ fn prng_loops_release_storage_and_do_not_grow() {
         let limit = 65_536 + SIZE * ceiling;
         if report.allocated > limit || report.live != 0 {
             failures.push(format!("{name}: {report:?} over {limit}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The programs measured against C, Rust, Swift and Go must allocate nothing
+/// for each element beyond one result array, whatever their loops look like.
+#[test]
+fn measured_workloads_do_not_allocate_for_each_element() {
+    const SIZE: u128 = 100_000;
+    let directory = fwp::cgen::TempDir::new("peer-storage").unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/science_peer.fwp");
+    let executable = directory.join("peer.exe");
+    build(&source, &executable);
+    let root = std::env::var_os("FWP_PRNG_ARTIFACTS")
+        .map_or_else(|| directory.join("emitted"), std::path::PathBuf::from);
+    std::fs::create_dir_all(&root).unwrap();
+    let emitted = checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .env("FWP_DUMP_IR", "all")
+            .args(["build", "-O2", "--emit-c"])
+            .arg(&source)
+            .arg("-o")
+            .arg(root.join("science_peer.c")),
+    );
+    std::fs::write(root.join("science_peer.ir"), emitted.stderr).unwrap();
+    let code = std::fs::read_to_string(root.join("science_peer.c")).unwrap();
+    let mut failures = Vec::new();
+    // A pass over an array must not count references to it for each element.
+    let passes: Vec<_> = code
+        .split("/* loop of ")
+        .skip(1)
+        .map(|rest| rest.split("\n}\n").next().unwrap())
+        .filter(|pass| {
+            let state = pass.split(" -> ").next().unwrap();
+            state.contains(": (I64, Array[") || state.contains(": (I64, I64, Array[")
+        })
+        .collect();
+    assert!(passes.len() >= 6, "{} array passes", passes.len());
+    for pass in passes {
+        let name = pass.lines().next().unwrap();
+        // The array's field in the state, and every name the step gives it.
+        let index = name.split("Array[").next().unwrap().matches(',').count();
+        let mut names = vec![format!("st->v{index}")];
+        for line in pass.lines().map(str::trim) {
+            if let Some((left, right)) = line.trim_end_matches(';').split_once(" = ") {
+                if names.iter().any(|name| name == right) {
+                    names.push(left.trim_start_matches("V ").to_owned());
+                }
+            }
+            if names
+                .iter()
+                .any(|name| line.contains(&format!("fwp_rc_dup({name})")))
+            {
+                failures.push(format!("counted references to the array: {name}"));
+            }
+        }
+        assert!(names.len() > 1, "the array is not read: {name}");
+    }
+    for (workload, ceiling) in [("fill", 8), ("normal", 0), ("shuffle", 0), ("summary", 0)] {
+        let [one, two] = ["1", "2"].map(|repeats| {
+            let output = checked(
+                Command::new(&executable)
+                    .args([workload, &SIZE.to_string(), repeats])
+                    .env("FWP_ALLOC_STATS", "1"),
+            );
+            allocation_report::parse(&String::from_utf8_lossy(&output.stderr)).unwrap()
+        });
+        let repeat = two.allocated - one.allocated;
+        println!("{workload}: {repeat} bytes for one more repeat, {two:?}");
+        if repeat > SIZE * ceiling + 1024 || two.live != 0 {
+            failures.push(format!("{workload}: {repeat} bytes, {two:?}"));
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");

@@ -1,0 +1,135 @@
+# Evaluate `stats` on the data that each line of standard input describes, with
+# numbers given as F64 encodings:
+#
+#     values X...
+#     made KIND N SEED A B
+#     histogram LOW HIGH BINS X...
+#
+# The first two print the encodings of 25 results, a line for each; the last
+# prints the counts of all bins, of the values below and of those above.
+# scripts/generate-stats-references.py makes the same data. See tests/stats.rs.
+import stats
+
+bits : String -> U64
+bits = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+size : String -> I64
+size = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+number : String -> F64
+number = bits | f64.from-bits
+
+numbers : List[String] -> Array[F64]
+numbers = map number | array.from-list
+
+# The output function of SplitMix64.
+mixed : U64 -> U64
+mixed = fn a ->
+    let b = wrapping.mul 0xBF58476D1CE4E5B9 (bit.xor a (bit.shr 30 a))
+    in let c = wrapping.mul 0x94D049BB133111EB (bit.xor b (bit.shr 27 b))
+    in bit.xor c (bit.shr 31 c)
+
+made : String -> F64 -> F64 -> U64 -> F64 -> F64
+made = fn kind -> fn a -> fn b -> fn random -> fn parity ->
+    let u = random | bit.shr 11 | int.to-float | mul 1.1102230246251565e-16
+    in kind | match
+        "uniform" -> a + b * u
+        "skewed" ->
+            let square = u * u
+            in let fourth = square * square
+            in a + b * (fourth * fourth)
+        "opposed" -> parity == 0.0 | match
+            True -> a + b * u
+            False -> 0.0 - (a + b * u)
+        "wide" ->
+            let power = f64.from-bits (bit.shl 52 (random % 120 + 963))
+            in bit.and 1 (bit.shr 10 random) == 1 | match
+                True -> (0.0 - b) * (u * power)
+                False -> b * (u * power)
+        _ -> prim.trap "unknown kind"
+
+data : String -> I64 -> U64 -> F64 -> F64 -> Array[F64]
+data = fn kind -> fn n -> fn seed -> fn a -> fn b ->
+    array.generate n (fn i ->
+        i + 1
+        | int.convert
+        | option.unwrap-or 0
+        | wrapping.mul 0x9E3779B97F4A7C15
+        | wrapping.add seed
+        | mixed
+        | (fn random -> made kind a b random (int.to-float (i % 2))))
+
+backward : Array[F64] -> Array[F64]
+backward = fn xs ->
+    let last = array.length xs - 1
+    in
+        array.generate
+            (last + 1)
+            (fn i -> array.get (last - i) xs | option.unwrap-or 0.0)
+
+write : Option[F64] -> () ! {IO}
+write = match
+    Some x -> x | f64.to-bits | echo
+    None -> "none" | echo
+
+results : Array[F64] -> () ! {IO}
+results = fn xs ->
+    let ys = backward xs
+    in let zs = array.zip-with (fn x -> fn y -> x + 0.5 * y) xs ys
+    in let sorted = array.sort xs
+    in let single = [
+        Some (stats.sum xs),
+        stats.mean xs,
+        stats.variance xs,
+        stats.sd xs,
+        stats.population-variance xs,
+        stats.population-sd xs,
+        stats.skewness xs,
+        stats.kurtosis xs,
+    ]
+    in let quantiles = [
+        0.0,
+        0.001,
+        0.1,
+        0.25,
+        0.3333333333333333,
+        0.5,
+        0.9,
+        0.99,
+        1.0,
+    ] | map (fn p -> stats.quantile-sorted p sorted)
+    in let paired = [
+        xs | stats.covariance ys,
+        xs | stats.correlation ys,
+        xs | stats.covariance zs,
+        xs | stats.correlation zs,
+    ]
+    in let together = stats.summary xs | match
+        None -> []
+        Some { mean, sd, smallest, largest } ->
+            [Some mean, Some sd, Some smallest, Some largest]
+    in [single, quantiles, paired, together] | each (each write)
+
+counts : Option[stats.Histogram] -> () ! {IO}
+counts = match
+    None -> "none" | echo
+    Some { counts, below, above } ->
+        counts | array.push below | array.push above | array.to-list | echo
+
+answer : String -> () ! {IO}
+answer = words | match
+    Cons "values" xs -> xs | numbers | results
+    Cons "made" (Cons kind (Cons n (Cons seed (Cons a (Cons b Nil))))) ->
+        data kind (size n) (bits seed) (number a) (number b) | results
+    Cons "histogram" (Cons low (Cons high (Cons bins xs))) ->
+        xs
+        | numbers
+        | stats.histogram (number low) (number high) (size bins)
+        | counts
+    _ -> prim.trap "unknown data"
+
+main = () | read-lines | each answer

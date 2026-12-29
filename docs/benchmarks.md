@@ -23,6 +23,14 @@ statistic: a ratio of medians differs from a median of paired ratios. Elapsed ti
 includes scheduling delays; CPU time measures processing time. Neither identifies
 a cause on its own. Do not average unrelated ratios into a language-wide score.
 
+## Latest comparison with C, Rust, Swift and Go
+
+[Random numbers and summaries](measurements/science-peers-2026-12-29/README.md)
+measures four workloads that give the same results in all five languages. Compared
+with C, fwp takes 1.01–1.74 times as long to fill an array, 1.49–1.73 to sum normal
+samples, 1.91–2.28 to shuffle and 1.03–1.26 to summarize. It stores nothing per
+element beyond one result array. Part of the large shuffle was too noisy to count.
+
 ## Latest complete-gradient comparison
 
 [Known array callbacks](measurements/structured-array-callbacks-2026-11-08/README.md)
