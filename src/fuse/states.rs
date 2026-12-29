@@ -61,10 +61,7 @@ impl Layout {
                 Some(leaves)
             })
             .collect();
-        let width: usize = numbers
-            .iter()
-            .map(|n| n.as_ref().map_or(1, Vec::len))
-            .sum();
+        let width: usize = numbers.iter().map(|n| n.as_ref().map_or(1, Vec::len)).sum();
         (numbers.iter().any(Option::is_some) && (!spread || width <= MAX_LEAVES))
             .then_some(Self { numbers, spread })
     }
@@ -233,14 +230,26 @@ fn producer(prog: &Program, locals: &[MT], e: &Expr) -> Option<FuncId> {
 }
 
 /// Whether no iteration has to build a record of numbers on the heap.
-fn separate(shapes: &Shapes, layout: &Layout, locals: &[MT], e: &Expr) -> bool {
+fn separate(prog: &Program, layout: &Layout, locals: &[MT], e: &Expr) -> bool {
+    let shapes = &prog.shapes;
     let nested =
         |e: &Expr| matches!(e, Expr::Record(xs) if xs.iter().any(|x| matches!(x, Expr::Record(_))));
+    // A direct loop, whose own state and result become flat too.
+    let looped = |id: FuncId, args: &[Expr]| {
+        matches!(args, [Expr::Func(_), _]) && is_loop(prog, id)
+    };
     let shown = |v: &Expr| {
         let mut found = Vec::new();
         results(v, &mut found);
         // Branches that each show the record are split by a later pass.
-        found.iter().all(|e| matches!(e, Expr::Record(_)))
+        found.iter().all(|e| match e {
+            Expr::Record(_) => true,
+            Expr::Call(id, args) => {
+                looped(*id, args)
+                    || matches!(&prog.funcs[*id].body, Body::Prim(s) if s == "prim.trap")
+            }
+            _ => false,
+        })
     };
     let called = |mut v: &Expr| {
         while let Expr::Trace(_, b) | Expr::Let(_, _, b) = v {
@@ -248,21 +257,30 @@ fn separate(shapes: &Shapes, layout: &Layout, locals: &[MT], e: &Expr) -> bool {
         }
         matches!(v, Expr::Call(..))
     };
+    let part = |mut v: &Expr| {
+        while let Expr::Field(b, _) = v {
+            v = b;
+        }
+        matches!(v, Expr::Local(_))
+    };
     !any(e, &|e| match e {
         Expr::Let(l, v, _) => {
             let ty = &locals[*l as usize];
             if nested_leaves(shapes, ty).is_some() {
                 builds_record(v) || !shown(v)
             } else {
-                // A call returns a flat record of numbers without storing it.
+                // A call returns a flat record of numbers without storing it,
+                // and naming a part of another record stores nothing.
                 layout.spread
                     && record_fields(shapes, ty).is_some()
                     && numeric_state(shapes, ty)
                     && !called(v)
+                    && !part(v)
                     && !shown(v)
             }
         }
-        Expr::Call(_, args) | Expr::Apply(_, args) => args.iter().any(nested),
+        Expr::Call(id, args) => !looped(*id, args) && args.iter().any(nested),
+        Expr::Apply(_, args) => args.iter().any(nested),
         _ => false,
     })
 }
@@ -277,8 +295,7 @@ impl States<'_> {
             [Expr::Func(step), _] if is_loop(self.prog, prim) => Some(*step),
             _ => None,
         };
-        let Some(flat) = direct.and_then(|step| self.flat_loop(prim, step))
-        else {
+        let Some(flat) = direct.and_then(|step| self.flat_loop(prim, step)) else {
             return Expr::Call(prim, args);
         };
         self.changed = true;
@@ -286,7 +303,8 @@ impl States<'_> {
         let state = self.prog.funcs[prim].ty.params(2).0[1].clone();
         let mut binds = Vec::new();
         let shapes = &self.prog.shapes;
-        let layout = Layout::new(shapes, &state, flat.spread).expect("a flat loop has a flat state");
+        let layout =
+            Layout::new(shapes, &state, flat.spread).expect("a flat loop has a flat state");
         let start = flat_state(shapes, &state, &layout, locals, start, &mut binds);
         bind(
             Expr::Call(flat.prim, vec![Expr::Func(flat.step), start]),
@@ -338,7 +356,7 @@ impl States<'_> {
         let (body, mut locals) =
             crate::opt::simplify(&self.prog.funcs, shapes, body, locals, called);
         let body = separate_numbers(shapes, &mut locals, body);
-        if !separate(shapes, &layout, &locals, &body) {
+        if !separate(self.prog, &layout, &locals, &body) {
             return None;
         }
         let result = self.prog.funcs[prim].ty.params(2).1.clone();
@@ -391,12 +409,12 @@ pub fn flatten(prog: &mut Program) {
             let Body::Expr(body) = &f.body else { continue };
             let candidate = |e: &Expr| {
                 matches!(e, Expr::Call(prim, args)
-                    if matches!(args.as_slice(), [Expr::Func(_), _])
-                        && is_loop(program, *prim)
-                        && [true, false].into_iter().any(|spread| {
-                            let state = program.funcs[*prim].ty.params(2).0[1];
-                            Layout::new(&program.shapes, state, spread).is_some()
-                        }))
+                if matches!(args.as_slice(), [Expr::Func(_), _])
+                    && is_loop(program, *prim)
+                    && [true, false].into_iter().any(|spread| {
+                        let state = program.funcs[*prim].ty.params(2).0[1];
+                        Layout::new(&program.shapes, state, spread).is_some()
+                    }))
             };
             if !any(body, &candidate) || crate::opt::size(body) > crate::opt::MAX_BODY {
                 continue;

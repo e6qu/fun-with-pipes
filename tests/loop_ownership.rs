@@ -429,6 +429,9 @@ step32 = if (.0 | eq 0) (.1 | Stop)
 nested-floats : (I64, (F64, F32), String) -> Step[(I64, (F64, F32), String), (F64, F32)]
 nested-floats = if (.0 | eq 0) (.1 | Stop)
     (make { 0 = .0 | sub 1, 1 = both (.1 | .0) (.1 | .1), 2 = .2 | concat "x" } | Again)
+wide-floats : (I64, (F64, F32), String, I64, I64, I64, I64, I64) -> Step[(I64, (F64, F32), String, I64, I64, I64, I64, I64), (F64, F32)]
+wide-floats = if (.0 | eq 0) (.1 | Stop)
+    (make { 0 = .0 | sub 1, 1 = both (.1 | .0) (.1 | .1), 2 = .2 | concat "x", 3 = .3, 4 = .4, 5 = .5, 6 = .6, 7 = .7 } | Again)
 scalar-float : F64 -> Step[F64, F64]
 scalar-float = if (gt 0.0) (const -0.0 | Again) Stop
 arithmetic : (I64, F64) -> Step[(I64, F64), F64]
@@ -438,6 +441,7 @@ main = [
     (3, 1.25) | loop step64 | echo,
     (3, 1.25f32) | loop step32 | echo,
     (3, (1.25, 2.5f32), "seed") | loop nested-floats | echo,
+    (3, (1.25, 2.5f32), "seed", 1, 2, 3, 4, 5) | loop wide-floats | echo,
     1.0 | loop scalar-float | echo,
     (5, 0.25) | loop arithmetic | echo,
 ] | ignore
@@ -479,6 +483,8 @@ main = [
         let f64_id = step_id("step64");
         let f32_id = step_id("step32");
         let nested_id = step_id("nested-floats-numbers");
+        // Too many fields to spread: the record stays one field of the state.
+        let wide_id = step_id("wide-floats");
         let scalar_id = step_id("scalar-float");
         assert!(code.contains(&format!(
             "typedef struct {{ V v0; double v1; }} fwp_loop_state{f64_id};"
@@ -488,6 +494,9 @@ main = [
         )));
         assert!(code.contains(&format!(
             "typedef struct {{ V v0; double v1; float v2; V v3; }} fwp_loop_state{nested_id};"
+        )));
+        assert!(code.contains(&format!(
+            "typedef struct {{ V v0; double v1; float v2; V v3; V v4; V v5; V v6; V v7; V v8; }} fwp_loop_state{wide_id};"
         )));
         assert!(code.contains(&format!(
             "typedef struct {{ double v0; }} fwp_loop_state{scalar_id};"
@@ -513,17 +522,24 @@ int main(void) {
             box=fwp_rc_fresh(fwp_record(2,(V[]){iterations,narrow[i]}));
             if (LOOP32(box)!=narrow[i]) return 3;
             if (FIELDS32(iterations,narrow[i])!=narrow[i]) return 4;
-            V inner=fwp_rc_fresh(fwp_record(2,(V[]){wide[i],narrow[i]}));
-            V text=fwp_rc_fresh(fwp_cstr("owned"));
-            fwp_rc_dup(text);
-            box=fwp_rc_fresh(fwp_record(3,(V[]){iterations,inner,text}));
-            V result=NESTED(box);
-            if (OBJ(result)->f[0]!=wide[i] || OBJ(result)->f[1]!=narrow[i]) return 5;
-            if (*fwp_rc_slot(text)!=1 || STR(text)->len!=5) return 6;
-            if (!fwp_rc_release_last(result)) return 9;
-            fwp_rc_free_obj(result);
-            if (!fwp_rc_release_last(text)) return 10;
-            fwp_rc_free_obj(text);
+            for (int spread=0;spread<2;spread++) {
+                V text=fwp_rc_fresh(fwp_cstr("owned")), result;
+                fwp_rc_dup(text);
+                if (spread) {
+                    box=fwp_rc_fresh(fwp_record(4,(V[]){iterations,wide[i],narrow[i],text}));
+                    result=NESTED(box);
+                } else {
+                    V inner=fwp_rc_fresh(fwp_record(2,(V[]){wide[i],narrow[i]}));
+                    box=fwp_rc_fresh(fwp_record(8,(V[]){iterations,inner,text,1,2,3,4,5}));
+                    result=WIDE(box);
+                }
+                if (OBJ(result)->f[0]!=wide[i] || OBJ(result)->f[1]!=narrow[i]) return 5;
+                if (*fwp_rc_slot(text)!=1 || STR(text)->len!=5) return 6;
+                if (!fwp_rc_release_last(result)) return 9;
+                fwp_rc_free_obj(result);
+                if (!fwp_rc_release_last(text)) return 10;
+                fwp_rc_free_obj(text);
+            }
             if (fwp_heap.live!=baseline || fwp_cleanups) return 7;
         }
     }
@@ -537,6 +553,7 @@ int main(void) {
         .replace("LOOP64", &format!("fwp_loop{f64_id}"))
         .replace("LOOP32", &format!("fwp_loop{f32_id}"))
         .replace("NESTED", &format!("fwp_loop{nested_id}"))
+        .replace("WIDE", &format!("fwp_loop{wide_id}"))
         .replace("SCALAR", &format!("fwp_loop{scalar_id}"));
         let instrumented = code.replace(
             "int main(int argc, char **argv)",
