@@ -69,6 +69,7 @@ jobs:
           PY
       # Which row updates the compiler turned into vector instructions, or why not.
       - name: Vector instructions
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           gcc -O2 -std=gnu11 -ffp-contract=off -fopenmp-simd -w -fopt-info-vec-all=linear-speed/vector.txt -c linear-speed/program.c -o linear-speed/program.o
@@ -78,12 +79,21 @@ jobs:
           done
       # Where the instructions of a small system go; this has no limit.
       - name: Profile size 8
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
+          jobs=()
           sudo apt-get update -qq && sudo apt-get install -y -qq valgrind
-          valgrind --tool=callgrind --callgrind-out-file=linear-speed/callgrind.out linear-speed/program lu 8 2000 1
-          callgrind_annotate linear-speed/callgrind.out > linear-speed/profile.txt
-          head -60 linear-speed/profile.txt
+          profile() {
+            name=$1; shift
+            valgrind --tool=callgrind --dump-instr=yes --callgrind-out-file=linear-speed/$name.callgrind "$@"
+            callgrind_annotate linear-speed/$name.callgrind > linear-speed/$name-profile.txt
+            head -60 linear-speed/$name-profile.txt
+          }
+          # The three routines are independent.
+          for routine in lu cholesky; do profile $routine linear-speed/program $routine 8 2000 1 & jobs+=($!); done
+          profile qr linear-speed/qr 8 2000 & jobs+=($!)
+          for job in "${jobs[@]}"; do wait "$job"; done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

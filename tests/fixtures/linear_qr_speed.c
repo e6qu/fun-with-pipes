@@ -88,13 +88,8 @@ int main(int argc, char **argv) {
     if (argc != 3) return 2;
     size_t n = strtoull(argv[1], NULL, 10), repeats = strtoull(argv[2], NULL, 10);
     double *a = numbers(n * n);
-    uint64_t state = 20261229, check = 0;
-    for (size_t i = 0; i < n * n; i++) { /* the first numbers of `prng` */
-        uint64_t z = state += 0x9E3779B97F4A7C15u;
-        z = (z ^ z >> 30) * 0xBF58476D1CE4E5B9u;
-        z = (z ^ z >> 27) * 0x94D049BB133111EBu;
-        a[i] = (double)((z ^ z >> 31) >> 11) * 0x1p-53;
-    }
+    uint64_t check = 0;
+    for (size_t i = 0; i < n * n; i++) a[i] = (double)((31 * i * i + 17 * i + 13) % 1009);
     int64_t start = now();
     for (size_t i = 0; i < repeats; i++) {
         double *q, *r;

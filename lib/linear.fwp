@@ -312,39 +312,43 @@ Qr[T, M, N] = { rows: I64, cols: I64, data: Array[T], scales: Array[T] }
 # The largest element of column `k` from row `k` down.
 _largest : I64 -> I64 -> I64 -> Array[t] -> t where Pivot[t]
 _largest = fn rows -> fn cols -> fn k -> fn data ->
-    (k, zero)
-    | loop (fn (i, best) ->
-        i < rows | match
-            False -> Stop best
-            True ->
-                let x = _at (i * cols + k) data
-                in Again (
-                    i + 1,
-                    x | exceeds best | match
-                        True -> x
-                        False -> best,
-                ))
+    let end = rows * cols
+    in
+        (k * cols + k, zero)
+        | loop (fn (at, best) ->
+            at < end | match
+                False -> Stop best
+                True ->
+                    let x = _at at data
+                    in Again (
+                        at + cols,
+                        x | exceeds best | match
+                            True -> x
+                            False -> best,
+                    ))
 
 # The length of that part of the column divided by `size`, the size of its largest
 # element. This keeps the squares in range.
 _length : I64 -> I64 -> I64 -> t -> Array[t] -> t where Pivot[t], Floating[t]
 _length = fn rows -> fn cols -> fn k -> fn size -> fn data ->
-    (k, zero)
-    | loop (fn (i, sum) ->
-        i < rows | match
-            False -> Stop (sqrt sum)
-            True ->
-                let x = _at (i * cols + k) data / size
-                in Again (i + 1, sum + x * x))
+    let end = rows * cols
+    in
+        (k * cols + k, zero)
+        | loop (fn (at, sum) ->
+            at < end | match
+                False -> Stop (sqrt sum)
+                True ->
+                    let x = _at at data / size
+                    in Again (at + cols, sum + x * x))
 
 # Column `k` below the diagonal, from `data` into `v`.
 _column : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
 _column = fn rows -> fn cols -> fn k -> fn data -> fn v ->
-    (k + 1, v)
-    | loop (fn (i, v) ->
+    (k + 1, (k + 1) * cols + k, v)
+    | loop (fn (i, at, v) ->
         i < rows | match
             False -> Stop v
-            True -> Again (i + 1, _put i (_at (i * cols + k) data) v))
+            True -> Again (i + 1, at + cols, _put i (_at at data) v))
 
 # Reflect the columns of `data` from `first` on, below row `k`. The row after the
 # last one collects `v · x` for every column.
@@ -353,46 +357,48 @@ _reflect = fn rows -> fn cols -> fn k -> fn first -> fn v -> fn scale ->
     fn data ->
         let sums = rows * cols + first
         in let count = cols - first
-        in
-            data
-            | array.update-from
-                (fn x -> fn _ -> x)
-                (k * cols + first)
-                sums
-                count
-            | (fn data -> (k + 1, data))
-            | loop (fn (i, data) ->
+        in let top = k * cols + first
+        in let data =
+            data | array.update-from (fn x -> fn _ -> x) top sums count
+        in let data =
+            (k + 1, top + cols, data)
+            | loop (fn (i, at, data) ->
                 i < rows | match
                     False -> Stop data
                     True ->
                         let factor = _at i v
                         in Again (
                             i + 1,
+                            at + cols,
                             data
                             | array.update-from
                                 (fn x -> fn sum -> sum + factor * x)
-                                (i * cols + first)
+                                at
                                 sums
                                 count,
                         ))
+        in let data =
+            data
             | array.update-from
                 (fn sum -> fn x -> x - scale * sum)
                 sums
-                (k * cols + first)
+                top
                 count
-            | (fn data -> (k + 1, data))
-            | loop (fn (i, data) ->
+        in
+            (k + 1, top + cols, data)
+            | loop (fn (i, at, data) ->
                 i < rows | match
                     False -> Stop data
                     True ->
                         let factor = scale * _at i v
                         in Again (
                             i + 1,
+                            at + cols,
                             data
                             | array.update-from
                                 (fn sum -> fn x -> x - factor * sum)
                                 sums
-                                (i * cols + first)
+                                at
                                 count,
                         ))
 
@@ -400,13 +406,15 @@ _reflect = fn rows -> fn cols -> fn k -> fn first -> fn v -> fn scale ->
 # direction `v`. Their product could be too small to be accurate.
 _divide-column : I64 -> I64 -> I64 -> t -> t -> Array[t] -> Array[t] where Pivot[t]
 _divide-column = fn rows -> fn cols -> fn k -> fn size -> fn by -> fn data ->
-    (k + 1, data)
-    | loop (fn (i, data) ->
-        i < rows | match
-            False -> Stop data
-            True ->
-                let value = _at (i * cols + k) data / size / by
-                in Again (i + 1, _put (i * cols + k) value data))
+    let end = rows * cols
+    in
+        ((k + 1) * cols + k, data)
+        | loop (fn (at, data) ->
+            at < end | match
+                False -> Stop data
+                True ->
+                    let value = _at at data / size / by
+                    in Again (at + cols, _put at value data))
 
 # Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
 # for every matrix. Read the factors with `linear.orthogonal-triangular`.
