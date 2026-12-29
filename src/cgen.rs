@@ -3910,10 +3910,17 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
 
     /// The number of fields of a record `e` can give without building it.
     fn unboxed(&self, e: &Expr) -> Option<usize> {
+        self.unboxed_within(e, MAX_UNBOXED)
+    }
+
+    /// The same for records of up to `limit` fields. Fields that become separate
+    /// variables or arguments, not a C struct, need no limit of their own.
+    fn unboxed_within(&self, e: &Expr, limit: usize) -> Option<usize> {
         fn fields(
             fg: &FnGen<'_, '_, '_>,
             e: &Expr,
             known: &HashMap<Local, usize>,
+            limit: usize,
         ) -> Option<usize> {
             if let Some((_, n)) = fg.state_field(e) {
                 return Some(n);
@@ -3923,35 +3930,35 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                 | Expr::Dup(_, body)
                 | Expr::Drop(_, body)
                 | Expr::BorrowGlobal(_, _, body)
-                | Expr::ResourceRegion { body, .. } => fields(fg, body, known),
+                | Expr::ResourceRegion { body, .. } => fields(fg, body, known, limit),
                 Expr::Local(l) => known
                     .get(l)
                     .copied()
                     .or_else(|| fg.fields.get(l).map(Vec::len)),
                 Expr::Let(l, value, body) => {
                     let mut known = known.clone();
-                    if let Some(n) = fields(fg, value, &known) {
+                    if let Some(n) = fields(fg, value, &known, limit) {
                         known.insert(*l, n);
                     } else {
                         known.remove(l);
                     }
-                    fields(fg, body, &known)
+                    fields(fg, body, &known, limit)
                 }
                 Expr::Call(id, args) => match &fg.g.abis[*id] {
                     Some(abi) => abi.ret,
                     None => fg.g.loop_struct_call(*id, args).map(|(_, _, n)| n),
                 },
-                Expr::Record(xs) if (1..=MAX_UNBOXED).contains(&xs.len()) => Some(xs.len()),
+                Expr::Record(xs) if (1..=limit).contains(&xs.len()) => Some(xs.len()),
                 Expr::Match(_, arms) => {
-                    let n = fields(fg, &arms.first()?.1, known)?;
+                    let n = fields(fg, &arms.first()?.1, known, limit)?;
                     arms.iter()
-                        .all(|(_, body)| fields(fg, body, known) == Some(n))
+                        .all(|(_, body)| fields(fg, body, known, limit) == Some(n))
                         .then_some(n)
                 }
                 _ => None,
             }
         }
-        fields(self, e, &HashMap::new())
+        fields(self, e, &HashMap::new(), limit)
     }
 
     /// The `n` fields of the record `e`, as C expressions, building it
@@ -4013,7 +4020,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             Expr::Let(x, v, b)
                 if !self.resource_slots.contains_key(x)
                     && self.field_uses(b, *x, n, true)
-                    && self.unboxed(v) == Some(n) =>
+                    && self.unboxed_within(v, n.max(MAX_UNBOXED)) == Some(n) =>
             {
                 let fs = self.expr_fields(v, n);
                 let names: Vec<String> = fs.into_iter().map(|f| self.bind(f)).collect();
@@ -7078,7 +7085,8 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                                 .is_none_or(|fields| fields.is_empty())
                         })
                     });
-                if flat && self.unboxed(&args[1]) == Some(width) {
+                // Each field is an argument of its own.
+                if flat && self.unboxed_within(&args[1], width.max(MAX_UNBOXED)) == Some(width) {
                     if !self.g.loops.iter().any(|(step, _)| *step == g) {
                         self.g.loops.push((g, Some(width)));
                     }

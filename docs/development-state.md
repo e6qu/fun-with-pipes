@@ -7,15 +7,14 @@ Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
 has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 
-| Part | State at `10e3609b` |
+| Part | State at `9f358c3a` |
 |---|---|
-| LU time (run 52592648241) | sizes 64 and 256 within the limit; size 8 takes 2.08 times C on ARM64 and 1.22 on AMD64 |
-| Cholesky time (same run) | within the limit, except size 8 on AMD64: 1.45 |
-| QR time (same run) | only size 256 on ARM64 is within the limit; size 8 takes about 5 times C |
-| Storage (run 52592677590) | LU, inverse and Cholesky within the limit; QR over it, which fails the `linear` test |
-| Other tests (same run) | 22 of 24 jobs pass |
-| Accuracy (run 52575666709, at `d4d9c597`) | F64, F32 and F128 within every limit |
-| Not tested yet | up to 16 values of a loop in variables (`src/opt/captures.rs`), for QR; LU that looks for the next pivot while it eliminates |
+| LU time (run 52595783444) | within the limit, except size 8 on ARM64: 1.54 |
+| Cholesky time (same run) | within the limit at 64 and 256; size 8 takes 1.17 times C on ARM64 and 1.56 on AMD64 |
+| QR time (same run) | size 256 within the limit; size 64 only on ARM64 (AMD64: 1.64); size 8 takes 2.6–2.8 times C |
+| Storage (run 52595814879) | LU, inverse and Cholesky within the limit; QR over it by 2–5 percent, which fails the `linear` test |
+| Other tests (same run) | 22 of 24 jobs pass, with LU's new loop |
+| Not tested yet | first loop states of more than eight values without a record (`src/cgen.rs`), for QR |
 
 Then: size 100 in the interpreter, and deletion of the old copies once the
 limits hold.
