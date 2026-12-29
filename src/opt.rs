@@ -1056,7 +1056,7 @@ pub fn hof_arity(sym: &str) -> Option<usize> {
         "map" | "filter" | "find" | "take-while" | "drop-while" | "loop" | "modify" | "sort-by" => {
             Some(1)
         }
-        "fold" | "fold-right" | "list._fold-until" | "zip-with" => Some(2),
+        "fold" | "fold-right" | "list._fold-until" | "zip-with" | "array.update-from" => Some(2),
         "array.fold-pairs" => Some(3),
         _ => None,
     }
@@ -1328,13 +1328,16 @@ fn rewrite_hofs(
                 return;
             }
             if sym != "array.fold" {
-                let Body::Expr(Expr::Apply(returned, captures)) = &function.body else {
+                // A function that captures nothing is returned as it is.
+                let (returned, captures) = match &function.body {
+                    Body::Expr(Expr::Apply(returned, captures)) => (&**returned, captures.len()),
+                    Body::Expr(returned) => (returned, 0),
+                    _ => return,
+                };
+                let Expr::Func(returned) = returned else {
                     return;
                 };
-                let Expr::Func(returned) = &**returned else {
-                    return;
-                };
-                if funcs[*returned].arity as usize != captures.len() + n - function.arity as usize {
+                if funcs[*returned].arity as usize != captures + n - function.arity as usize {
                     return;
                 }
             }

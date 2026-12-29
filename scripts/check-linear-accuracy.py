@@ -19,7 +19,8 @@ from operator import mul
 
 SIZES = (1, 2, 3, 8, 33, 100)
 SEEDS = (20261229, 10)
-FORMATS = {"F64": ("<d", "<Q", 53), "F32": ("<f", "<I", 24)}
+# Each type is read as F64 or F32 encodings; an F128 result is the sum of three.
+FORMATS = {"F64": ("<d", "<Q", 53), "F32": ("<f", "<I", 24), "F128": ("<d", "<Q", 113)}
 
 
 def encode(kind, x):
@@ -166,6 +167,14 @@ def ratios(case, parts):
     return found
 
 
+def numbers_of(kind, words):
+    found = [decode(kind, int(w)) for w in words]
+    if kind != "F128":
+        return found
+    assert len(found) % 3 == 0, "an F128 has three parts"
+    return [sum(map(Fraction, found[i:i + 3])) for i in range(0, len(found), 3)]
+
+
 def parse(case, line):
     """The parts of a result, with None for a missing one."""
     parts = [part.split() for part in line.split(";")[:-1]]
@@ -174,7 +183,7 @@ def parse(case, line):
     first = 1 if case.routine == "lu" else 0
     result = [[int(w) for w in part] for part in parts[:first]]
     for part in parts[first:]:
-        result.append(None if part == ["none"] else [decode(case.kind, int(w)) for w in part])
+        result.append(None if part == ["none"] else numbers_of(case.kind, part))
     assert len(result) == {"lu": 3, "cholesky": 1, "qr": 3}[case.routine], "wrong number of parts"
     return result
 
@@ -186,9 +195,11 @@ def damaged(case, parts):
     largest column, because the residual hardly depends on the others when columns
     differ in size.
     """
-    change = 1 + 4096 * max(case.rows, case.cols) * 2.0 ** -FORMATS[case.kind][2]
+    change = 1 + Fraction(4096 * max(case.rows, case.cols), 2 ** FORMATS[case.kind][2])
+    if case.kind != "F128":
+        change = float(change)
     for index, part in enumerate(parts):
-        if part and isinstance(part[0], float) and any(part):
+        if part and not isinstance(part[0], int) and any(part):
             if case.routine == "lu" and index == 2 and not case.solve_limit:
                 continue
             copy = [None if p is None else list(p) for p in parts]
@@ -208,10 +219,10 @@ def failures(case, parts):
         return [(str(problem), None, None)]
 
 
-def cases(numbers):
+def cases(numbers, kinds=tuple(FORMATS)):
     """All matrices of the contract; `numbers(seed, count)` gives random ones."""
-    for kind in FORMATS:
-        reach = 150 if kind == "F64" else 15
+    for kind in kinds:
+        reach = 15 if kind == "F32" else 150
         for n in sorted({*SIZES, 12, 21}):
             b = numbers(20261229, n)
             square = {}
@@ -227,7 +238,10 @@ def cases(numbers):
                     twin = list(numbers(10, n * n))
                     for i in range(n):
                         twin[i * n + n - 1] = twin[i * n]
-                    square["repeated-columns"] = twin, False
+                    # Rounding can leave a small pivot instead of zero, so LU may
+                    # give factors. All ones are eliminated without rounding.
+                    square["repeated-columns"] = twin, None
+                    square["ones"] = [1.0] * (n * n), False
                 square["growth"] = [1.0 if i == j or j == n - 1 else -1.0 if j < i else 0.0
                                     for i in range(n) for j in range(n)], True
                 square["second-difference"] = [2.0 if i == j else -1.0 if abs(i - j) == 1 else 0.0
@@ -240,12 +254,12 @@ def cases(numbers):
             for name, (a, regular) in square.items():
                 yield Case("lu", kind, name, n, n, a, b, regular, name != "growth")
                 # Rounding decides whether nearly dependent columns count as such.
-                nearest = {"zero": False, "repeated-columns": None}.get(name, True)
+                nearest = {"zero": False, "repeated-columns": None, "ones": None}.get(name, True)
                 yield Case("qr", kind, name, n, n, a, b, nearest)
             for name in ("identity", "zero", "diagonal", "second-difference", "hilbert"):
                 if name in square:
                     definite = name != "zero"
-                    if name == "hilbert" and n > (8 if kind == "F64" else 3):
+                    if name == "hilbert" and n > {"F32": 3, "F64": 8, "F128": 12}[kind]:
                         definite = None
                     yield Case("cholesky", kind, name, n, n, square[name][0], (), definite)
             if n not in SIZES:
@@ -261,14 +275,14 @@ def cases(numbers):
                     a = numbers(seed, n * other)
                     yield Case("qr", kind, f"tall-{seed}", n, other, a, b, True)
                     yield Case("qr", kind, f"wide-{seed}", other, n, a, b[:other], False)
-        tiny = 1e-8 if kind == "F64" else 2e-4
+        tiny = {"F32": 2e-4, "F64": 1e-8, "F128": 1e-17}[kind]
         a = [1.0] * 3 + [tiny if i == j else 0.0 for i in range(3) for j in range(3)]
         yield Case("qr", kind, "lauchli", 4, 3, a, numbers(10, 4), True)
         yield Case("cholesky", kind, "indefinite", 2, 2, [1.0, 2.0, 2.0, 1.0], (), False)
 
 
-def run(answer, largest):
-    """Check every case up to `largest` rows; `answer` maps input lines to output lines."""
+def run(answer, largest, kinds):
+    """Check every case of these types up to `largest` rows; `answer` maps input lines to output lines."""
     known = {}
 
     def numbers(seed, count):
@@ -277,7 +291,7 @@ def run(answer, largest):
             known[seed, count] = [decode("F64", int(w)) for w in line.split(";")[0].split()]
         return known[seed, count]
 
-    every = [case for case in cases(numbers) if max(case.rows, case.cols) <= largest]
+    every = [case for case in cases(numbers, kinds) if max(case.rows, case.cols) <= largest]
     lines = answer([case.line() for case in every])
     assert len(lines) == len(every), f"{len(lines)} results for {len(every)} cases"
     worst, problems, controls = {}, [], 0
@@ -386,13 +400,13 @@ def python_answer(line):
             for i in range(k, rows):
                 y = f(a[i][k] / size)
                 total = f(total + f(y * y))
-            length = f(size * f(math.sqrt(total)))
-            head = a[k][k]
+            length = f(math.sqrt(total))
+            head = f(a[k][k] / size)
             diagonal = -length if head > 0 else length
             scale = f(f(diagonal - head) / diagonal)
             for i in range(k + 1, rows):
-                v[i], a[i][k] = f(a[i][k] / f(head - diagonal)), 0.0
-            a[k][k] = diagonal
+                v[i], a[i][k] = f(f(a[i][k] / size) / f(head - diagonal)), 0.0
+            a[k][k] = f(size * diagonal)
         reflect(a, k, k + 1, v, scale)
         reflections.append((v, scale))
     q = [[float(i == j) for j in range(steps)] for i in range(rows)]
@@ -417,13 +431,16 @@ def main():
     if options.self_test == bool(options.command):
         parser.error("give either --self-test or a command")
 
+    # Plain Python has no F128.
+    kinds = [kind for kind in FORMATS if not (options.self_test and kind == "F128")]
+
     def answer(lines):
         if options.self_test:
             return [python_answer(line) for line in lines]
         done = subprocess.run(options.command, input="\n".join(lines) + "\n", text=True, stdout=subprocess.PIPE, check=True)
         return done.stdout.splitlines()
 
-    report, problems = run(answer, options.largest)
+    report, problems = run(answer, options.largest, kinds)
     text = "\n".join(report + problems) + "\n"
     print(text, end="")
     if options.report:

@@ -9,13 +9,13 @@ has LU, Cholesky, QR and least squares; no PR is open yet.
 
 | Part | State |
 |---|---|
-| LU time at `f7b3e822` (run 52562130752) | sizes 64 and 256 within the limit; size 8 takes 2.35 times C on ARM64 and 1.27 on AMD64 |
-| Cholesky time (same run) | 1.07–1.71 times C; only size 256 on AMD64 is within the limit |
+| LU time at `5e02e098` (run 52565274208) | sizes 64 and 256 within the limit; size 8 takes 2.39 times C on ARM64 and 1.14 on AMD64 |
+| Cholesky time | 1.07–1.71 times C at `f7b3e822`; slower at `5e02e098`, where clearing a row called a closure |
 | Tests at `f7b3e822` (run 52562162890) | all 24 jobs pass, with `linear.inverse` |
-| Accuracy (same run) | F64 and F32 within every limit; F128 and size 100 in the interpreter are open |
-| Not measured yet | `fwp_array_store` always inlined; Cholesky clears the rest of a row at once |
+| Accuracy (same run) | F64 and F32 within every limit |
+| Not tested yet | functions without captures joined for range operations (`src/opt.rs`); QR reflections from scaled columns; F128 and a matrix of ones in the accuracy check |
 
-Then: F128 accuracy, storage tests, QR time, and deletion of the
+Then: size 100 in the interpreter, storage tests, QR time, and deletion of the
 old copies once the limits hold.
 
 ## Delivered: statistics and faster numeric loops (#294)

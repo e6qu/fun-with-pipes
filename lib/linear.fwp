@@ -325,21 +325,17 @@ _largest = fn rows -> fn cols -> fn k -> fn data ->
                         False -> best,
                 ))
 
-# The length of that part of the column. Dividing by its largest element first
-# keeps the squares in range.
+# The length of that part of the column divided by `size`, the size of its largest
+# element. This keeps the squares in range.
 _length : I64 -> I64 -> I64 -> t -> Array[t] -> t where Pivot[t], Floating[t]
-_length = fn rows -> fn cols -> fn k -> fn largest -> fn data ->
-    let size = positive largest | match
-        True -> largest
-        False -> neg largest
-    in
-        (k, zero)
-        | loop (fn (i, sum) ->
-            i < rows | match
-                False -> Stop (size * sqrt sum)
-                True ->
-                    let x = _at (i * cols + k) data / size
-                    in Again (i + 1, sum + x * x))
+_length = fn rows -> fn cols -> fn k -> fn size -> fn data ->
+    (k, zero)
+    | loop (fn (i, sum) ->
+        i < rows | match
+            False -> Stop (sqrt sum)
+            True ->
+                let x = _at (i * cols + k) data / size
+                in Again (i + 1, sum + x * x))
 
 # Column `k` below the diagonal, from `data` into `v`.
 _column : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
@@ -400,15 +396,16 @@ _reflect = fn rows -> fn cols -> fn k -> fn first -> fn v -> fn scale ->
                                 count,
                         ))
 
-# Divide column `k` below the diagonal, which gives the direction `v`.
-_divide-column : I64 -> I64 -> I64 -> t -> Array[t] -> Array[t] where Pivot[t]
-_divide-column = fn rows -> fn cols -> fn k -> fn by -> fn data ->
+# Divide column `k` below the diagonal by both numbers, which gives the
+# direction `v`. Their product could be too small to be accurate.
+_divide-column : I64 -> I64 -> I64 -> t -> t -> Array[t] -> Array[t] where Pivot[t]
+_divide-column = fn rows -> fn cols -> fn k -> fn size -> fn by -> fn data ->
     (k + 1, data)
     | loop (fn (i, data) ->
         i < rows | match
             False -> Stop data
             True ->
-                let value = _at (i * cols + k) data / by
+                let value = _at (i * cols + k) data / size / by
                 in Again (i + 1, _put (i * cols + k) value data))
 
 # Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
@@ -433,13 +430,19 @@ qr = fn { rows, cols, data } ->
                         in vanishes largest | match
                             True -> Again (k + 1, data, scales, v)
                             False ->
-                                let size = _length rows cols k largest data
-                                in let head = _at (k * cols + k) data
+                                # The reflection comes from the column divided
+                                # by `size`. Its own numbers can be so small
+                                # that they have few digits left.
+                                let size = positive largest | match
+                                    True -> largest
+                                    False -> neg largest
+                                in let length = _length rows cols k size data
+                                in let head = _at (k * cols + k) data / size
                                 # The sign that adds sizes instead of
                                 # cancelling digits.
                                 in let diagonal = positive head | match
-                                    True -> neg size
-                                    False -> size
+                                    True -> neg length
+                                    False -> length
                                 in let scale = (diagonal - head) / diagonal
                                 in let data =
                                     data
@@ -447,8 +450,9 @@ qr = fn { rows, cols, data } ->
                                         rows
                                         cols
                                         k
+                                        size
                                         (head - diagonal)
-                                    | _put (k * cols + k) diagonal
+                                    | _put (k * cols + k) (size * diagonal)
                                 in let v = _column rows cols k data v
                                 in Again (
                                     k + 1,

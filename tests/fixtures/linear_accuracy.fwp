@@ -1,5 +1,6 @@
 # Factor the matrix that each line of standard input describes, with numbers
-# given as F32 or F64 encodings, row by row:
+# given as F32 or F64 encodings, row by row. An F128 is given as an F64, and
+# printed as three F64 numbers that add up to it:
 #
 #     numbers SEED COUNT
 #     lu TYPE N N A... B...
@@ -29,6 +30,14 @@ narrow = fn word ->
     word | parse-int | match
         Some n -> f32.from-bits n
         None -> prim.trap "not a number"
+
+parts : F128 -> String
+parts = fn x ->
+    let first = float.convert x
+    in let rest = x - float.convert first
+    in let second = float.convert rest
+    in let third = float.convert (rest - float.convert second)
+    in [first, second, third] | map (f64.to-bits | show) | join " "
 
 part : (t -> String) -> Array[t] -> String
 part = fn encode -> fn xs ->
@@ -87,6 +96,9 @@ answer = match
     Cons routine (Cons "F32" (Cons rows (Cons cols words))) ->
         let xs = words | map narrow | array.from-list
         in separated (f32.to-bits | show) routine (size rows) (size cols) xs
+    Cons routine (Cons "F128" (Cons rows (Cons cols words))) ->
+        let xs = words | map (wide | float.convert) | array.from-list
+        in separated parts routine (size rows) (size cols) xs
     _ -> prim.trap "unknown line"
 
 # The first numbers are the matrix, the rest the right side.

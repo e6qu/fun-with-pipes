@@ -2317,7 +2317,7 @@ static inline int fwp_array_is_known(V a, const V *known) {
     return known && a == *known;
 #endif
 }
-static inline fwp_option_result fwp_array_set_known(V i, V x, V a, void (*drop_array)(V),
+static inline __attribute__((always_inline)) fwp_option_result fwp_array_set_known(V i, V x, V a, void (*drop_array)(V),
                               const fwp_desc *elem, V *known) {
     if (fwp_array_is_known(a, known) && (uint64_t)i < fwp_array_len(a)) {
         fwp_array_store(a, (size_t)i, x, elem);

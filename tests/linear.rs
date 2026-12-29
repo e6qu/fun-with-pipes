@@ -64,6 +64,16 @@ fn factorizations_agree_in_every_engine() {
         .matches("/* direct numeric fold over two ranges;")
         .count();
     assert!(sums >= 2, "{sums} direct sums of products");
+    // No F64 operation on ranges calls its function through a closure.
+    for operation in [
+        "/* array.update-from : (F64 -> F64 -> F64) ->",
+        "/* array.fold-pairs : (F64 -> F64 -> F64 -> F64) ->",
+    ] {
+        let (_, definition) = generated.split_once(operation).unwrap();
+        let (_, name) = definition.split_once("static V ").unwrap();
+        let call = format!("= {}(", name.split('(').next().unwrap());
+        assert!(!generated.contains(&call), "{operation} through a closure");
+    }
     // And look up the owner of the matrix once for each column, not each row:
     // the definition in the runtime and at least the F64 and F32 loops.
     let known = generated.matches("fwp_array_set_known(").count();
