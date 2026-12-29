@@ -67,6 +67,30 @@ triangles = fn seed -> fn n ->
     in let show-factor = option.map (.data | bits) | option.unwrap-or "none"
     in same (cholesky a | show-factor) (linear.cholesky a | show-factor)
 
+# Whether q r is the matrix, then the bits of q and r.
+reflections : I64 -> I64 -> String
+reflections = fn rows -> fn cols ->
+    let data = 10 | prng.seed | prng.f64s (rows * cols) | .0
+    in let factors = Matrix { rows, cols, data } | linear.qr
+    in let q = factors | linear.orthogonal
+    in let r = factors | linear.triangular
+    in let difference =
+        q | matmul r | .data | array.zip-with sub data | array.map abs
+    in [
+        difference | array.fold max 0.0 | lt 0.00000000000001 | show,
+        q | .data | bits,
+        r | .data | bits,
+    ] | join " "
+
+# The line through three points, with the unknowns rounded.
+line : List[List[F64]] -> Option[List[F64]]
+line = fn rows ->
+    let a = rows | matrix
+    in
+        vector [1.0, 3.0, 5.0]
+        | linear.least-squares (linear.qr a)
+        | option.map (.data | array.to-list | map (mul 1000.0 | round))
+
 main = [
     [1, 2, 3, 8, 33]
     | each (fn n -> [20261229, 10] | each (fn seed -> solutions seed n | print)),
@@ -100,6 +124,20 @@ main = [
     | matrix.square 1
     | linear.cholesky
     | option.and-then (.data | array.get 0)
+    | option.map .eps
+    | echo,
+    [(1, 1), (3, 2), (2, 3), (8, 8), (33, 8)]
+    | each (fn (rows, cols) -> reflections rows cols | print),
+    [[1.0, 0.0], [1.0, 1.0], [1.0, 2.0]] | line | echo,
+    [[0.0, 0.0], [0.0, 1.0], [0.0, 2.0]] | line | echo,
+    # d/dx of -x is -1
+    dual.var 4.0
+    | array.make 1
+    | matrix.square 1
+    | linear.qr
+    | linear.triangular
+    | .data
+    | array.get 0
     | option.map .eps
     | echo,
 ] | ignore

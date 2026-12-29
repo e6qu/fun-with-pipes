@@ -36,6 +36,15 @@ jobs:
               print(n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
                     'C again/C %.3f' % median(c / a for a, b, c in rows))
           PY
+      # Which row updates the compiler turned into vector instructions, or why not.
+      - name: Vector instructions
+        run: |
+          set -euo pipefail
+          gcc -O2 -std=gnu11 -ffp-contract=off -fopenmp-simd -w -fopt-info-vec-all=linear-speed/vector.txt -c linear-speed/program.c -o linear-speed/program.o
+          for line in $(grep -n '#pragma omp simd' linear-speed/program.c | cut -d: -f1); do
+            echo "== line $line"
+            awk -F: -v a="$line" '$2 >= a && $2 <= a + 8' linear-speed/vector.txt | sort -u | head -40
+          done
       # Where the instructions of a small system go; this has no limit.
       - name: Profile size 8
         run: |

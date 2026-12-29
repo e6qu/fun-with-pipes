@@ -6327,6 +6327,49 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         matches!(&self.g.prog.funcs[id].body, Body::Expr(body) if walk(&self.g.prog.funcs, body))
     }
 
+    /// The result of a `float_arithmetic` body in C, on `double` or `float`
+    /// variables: `names` holds those of its locals. Conversions between number
+    /// and word on every element would keep GCC from using vector instructions.
+    fn float_expression(
+        &mut self,
+        e: &Expr,
+        kind: NativeNumber,
+        names: &mut HashMap<Local, String>,
+    ) -> String {
+        match e {
+            Expr::Local(l) => names[l].clone(),
+            Expr::Let(l, value, body) => {
+                let value = self.float_expression(value, kind, names);
+                let name = self.fresh();
+                self.line(&format!("{} {name} = {value};", kind.c_type()));
+                names.insert(*l, name);
+                self.float_expression(body, kind, names)
+            }
+            Expr::Call(id, args) => {
+                let Body::Prim(symbol) = self.g.prog.funcs[*id].body.clone() else {
+                    unreachable!("float arithmetic calls primitives")
+                };
+                let args: Vec<String> = args
+                    .iter()
+                    .map(|arg| self.float_expression(arg, kind, names))
+                    .collect();
+                // The last argument is the left operand.
+                match (symbol.as_str(), args.as_slice()) {
+                    ("prim.neg", [x]) => format!("(-{x})"),
+                    ("prim.add", [y, x]) => format!("({x} + {y})"),
+                    ("prim.sub", [y, x]) => format!("({x} - {y})"),
+                    ("prim.mul", [y, x]) => format!("({x} * {y})"),
+                    ("prim.div", [y, x]) => format!("({x} / {y})"),
+                    _ => unreachable!("float arithmetic has known operations"),
+                }
+            }
+            other => {
+                let word = self.expr(other);
+                kind.decode_word(&word)
+            }
+        }
+    }
+
     /// `array.update-from` with a known function of plain numbers: the ranges
     /// and the owner are checked once, then a loop the C compiler can vectorize.
     fn array_update(&mut self, args: &[Expr], tail: bool, call_key: *const Expr) -> Option<String> {
@@ -6337,7 +6380,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             return None;
         }
         let (step, captures) = self.callback_origin(callback)?;
-        let function = &self.g.prog.funcs[step];
+        let function = self.g.prog.funcs[step].clone();
         let (parameters, _) = function.ty.params(captures + 2);
         if function.arity as usize != captures + 2
             || parameters.len() != captures + 2
@@ -6373,7 +6416,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         let stride = format!("fwp_array_stride({descriptor})");
         let drop = self
             .g
-            .value_drop(&MT::Con("std::Array".into(), vec![element]));
+            .value_drop(&MT::Con("std::Array".into(), vec![element.clone()]));
         self.tail_tokens(tail);
         let owner_cleanup = self.begin_call(call_key);
         let [array, owner, cleanup, source, target, index, x, y] = [(); 8].map(|()| self.fresh());
@@ -6388,25 +6431,50 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             "const unsigned char *{source} = fwp_array_data({array}) + (size_t){from} * {stride};"
         ));
         self.line(&format!("unsigned char *{target} = (unsigned char *)(uintptr_t)fwp_array_data({array}) + (size_t){to} * {stride};"));
+        let head =
+            format!("for (size_t {index} = 0; {index} < (size_t){count}; {index}++) {{");
+        let float = match scalar(&element) {
+            _ if guarded || function.locals.iter().any(|ty| *ty != element) => None,
+            Some(Scalar::F64) => Some(NativeNumber::F64),
+            Some(Scalar::F32) => Some(NativeNumber::F32),
+            _ => None,
+        };
+        let number = float.map_or(word.to_string(), NativeNumber::c_type);
+        let mut names = HashMap::new();
+        if let Some(kind) = float {
+            for (local, value) in arguments.iter().enumerate() {
+                let name = self.fresh();
+                self.line(&format!("{number} {name} = {};", kind.decode_word(value)));
+                names.insert(local as Local, name);
+            }
+        }
         // The ranges are the same or apart, so no element depends on another.
         // At O2, GCC uses vector instructions here only when it is told so.
         if !guarded {
             self.line("#pragma omp simd");
         }
-        self.line(&format!(
-            "for (size_t {index} = 0; {index} < (size_t){count}; {index}++) {{"
-        ));
+        self.line(&head);
         self.indent += 1;
-        self.line(&format!("{word} {x}, {y};"));
+        self.line(&format!("{number} {x}, {y};"));
         for (value, data) in [(&x, &source), (&y, &target)] {
             self.line(&format!(
-                "__builtin_memcpy(&{value}, {data} + {index} * {stride}, sizeof({word}));"
+                "__builtin_memcpy(&{value}, {data} + {index} * {stride}, sizeof({number}));"
             ));
         }
-        arguments.extend([format!("(V){x}"), format!("(V){y}")]);
-        self.line(&format!("{y} = ({word})f{step}({});", arguments.join(", ")));
+        let value = match (float, &function.body) {
+            (Some(kind), Body::Expr(body)) => {
+                names.insert(captures as Local, x);
+                names.insert(captures as Local + 1, y.clone());
+                self.float_expression(body, kind, &mut names)
+            }
+            _ => {
+                arguments.extend([format!("(V){x}"), format!("(V){y}")]);
+                format!("({number})f{step}({})", arguments.join(", "))
+            }
+        };
+        self.line(&format!("{y} = {value};"));
         self.line(&format!(
-            "__builtin_memcpy({target} + {index} * {stride}, &{y}, sizeof({word}));"
+            "__builtin_memcpy({target} + {index} * {stride}, &{y}, sizeof({number}));"
         ));
         self.indent -= 1;
         self.line("}");

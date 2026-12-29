@@ -2172,10 +2172,16 @@ static V fwp_array_typed_copy(V a, size_t extra, void (*dup)(V), const fwp_desc 
     size_t n = fwp_array_len(a);
     if (extra > SIZE_MAX - n) fwp_trap("array too large");
     fwp_array_builder result = {fwp_array_typed_new(n + extra, elem), 0, elem};
+    if (!dup || elem->kind == K_F128) {
+        /* The elements need no owners of their own: copy their bytes. */
+        memcpy((unsigned char *)(uintptr_t)fwp_array_data(result.value), fwp_array_data(a),
+               n * fwp_array_stride(elem));
+        return result.value;
+    }
     fwp_cleanup cleanup; fwp_array_builder_protect(&result, &cleanup);
     for (size_t i = 0; i < n; i++) {
         V value = fwp_array_load(a, i, elem);
-        if (dup && elem->kind != K_F128) dup(value);
+        dup(value);
         fwp_array_store(result.value, i, value, elem);
         result.filled++;
     }
@@ -2372,8 +2378,8 @@ static inline V fwp_array_ranges_known(const char *name, V from, V to, V count, 
 /* Elements only change places, so their counts stay as they are. */
 static V fwp_p_array_exchange_typed(V from, V to, V count, V a, void (*dup)(V),
                                     void (*drop_array)(V), const fwp_desc *elem) {
+    if (from == to && fwp_array_ranges_inside(fwp_array_len(a), from, to, count)) return a;
     a = fwp_array_ranges_begin("array.exchange", from, to, count, a, dup, drop_array, elem);
-    if (from == to) return a;
     size_t stride = fwp_array_stride(elem), bytes = (size_t)count * stride, i = 0;
     unsigned char *data = (unsigned char *)(uintptr_t)fwp_array_data(a);
     unsigned char *x = data + (size_t)from * stride, *y = data + (size_t)to * stride;
