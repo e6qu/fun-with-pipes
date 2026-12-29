@@ -191,7 +191,11 @@ solve = fn { size, data, order } -> fn b ->
 # Subtract `factor` times row `r` from row `i` of a square matrix.
 _less-row : I64 -> t -> I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
 _less-row = fn size -> fn factor -> fn r -> fn i ->
-    array.update-from (fn y -> fn x -> x - factor * y) (r * size) (i * size) size
+    array.update-from
+        (fn y -> fn x -> x - factor * y)
+        (r * size)
+        (i * size)
+        size
 
 # The inverse of the matrix that was factored. Its columns solve `a x = b` for
 # the columns `b` of the identity; whole rows are eliminated at a time.
@@ -260,42 +264,42 @@ cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t
 cholesky = fn a ->
     let (n, data) = _square a
     in
-        # One loop over row `i` and column `j`. Rows `i` and `j` start at the
-        # positions `row` and `above`.
+        # One loop over row `i` and column `j`, up to the diagonal. Rows `i` and
+        # `j` start at the positions `row` and `above`.
         (0, 0, 0, 0, data)
         | loop (fn (i, row, j, above, data) ->
             i < n | match
                 False -> Stop (Some (matrix.square n data))
-                True -> j < n | match
-                    False -> Again (i + 1, row + n, 0, 0, data)
-                    True ->
-                        let at = row + j
-                        in i < j | match
-                            True ->
-                                Again (i, row, j + 1, above, _put at zero data)
-                            False ->
-                                let rest =
-                                    data
-                                    | _less-products (_at at data) row data above j
-                                in j < i | match
-                                    True ->
-                                        let value = rest / _at (above + j) data
-                                        in Again (
-                                            i,
-                                            row,
-                                            j + 1,
-                                            above + n,
-                                            _put at value data,
-                                        )
-                                    False -> positive rest | match
-                                        False -> Stop None
-                                        True -> Again (
-                                            i,
-                                            row,
-                                            j + 1,
-                                            above + n,
-                                            _put at (sqrt rest) data,
-                                        ))
+                True ->
+                    let at = row + j
+                    in let rest =
+                        data | _less-products (_at at data) row data above j
+                    in j < i | match
+                        True ->
+                            let value = rest / _at (above + j) data
+                            in Again (
+                                i,
+                                row,
+                                j + 1,
+                                above + n,
+                                _put at value data,
+                            )
+                        False -> positive rest | match
+                            False -> Stop None
+                            True -> Again (
+                                i + 1,
+                                row + n,
+                                0,
+                                0,
+                                data
+                                | _put at (sqrt rest)
+                                # Clear the rest of the row.
+                                | array.update-from
+                                    (fn _ -> fn _ -> zero)
+                                    (at + 1)
+                                    (at + 1)
+                                    (n - i - 1),
+                            ))
 
 # ------------------------------------------------------------------- QR
 

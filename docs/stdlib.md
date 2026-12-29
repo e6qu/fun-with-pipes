@@ -3262,6 +3262,7 @@ Matrix factorizations and solving equations: `import linear`.
 | `a \| linear.lu` | the factors of a square matrix; `None` when a pivot is zero |
 | `b \| linear.solve factors` | the vector `x` with `a x = b` |
 | `factors \| linear.determinant` | the determinant of `a` |
+| `factors \| linear.inverse` | the inverse of `a`; to solve equations, use `linear.solve` instead |
 | `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
 | `a \| linear.qr` | the factors of any matrix by Householder reflections |
 | `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
@@ -3294,6 +3295,10 @@ linear.lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
 
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
 linear.solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
+
+# The inverse of the matrix that was factored. Its columns solve `a x = b` for
+# the columns `b` of the identity; whole rows are eliminated at a time.
+linear.inverse : Lu[t, n] -> Matrix[t, n, n] where Pivot[t]
 
 # The determinant of the matrix that was factored. A matrix without factors
 # has determinant zero.

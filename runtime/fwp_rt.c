@@ -367,7 +367,9 @@ static inline V fwp_array_load(V a, size_t i, const fwp_desc *elem) {
     uint32_t word; memcpy(&word, p, sizeof word);
     return elem->kind == K_I32 ? (V)(int64_t)(int32_t)word : (V)word;
 }
-static inline void fwp_array_store(V a, size_t i, V value, const fwp_desc *elem) {
+/* Always inline: callers in generated code know the element type, which leaves
+ * one store. Called as a function, it finds the size again for each element. */
+static inline __attribute__((always_inline)) void fwp_array_store(V a, size_t i, V value, const fwp_desc *elem) {
     if (fwp_array_is_view(a)) fwp_trap("internal: mutating an array view");
     size_t stride = fwp_array_stride(elem);
     unsigned char *p = (unsigned char *)(uintptr_t)a + sizeof(fwp_arr) + i * stride;

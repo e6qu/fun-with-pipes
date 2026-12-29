@@ -67,18 +67,18 @@ inverses = fn seed -> fn n ->
     | matrix.square n
     | linear.lu
     | option.map (fn factors ->
-        let columns =
-            array.generate n (fn i ->
-                array.generate n (fn j ->
-                    i == j | match
-                        True -> 1.0
-                        False -> 0.0)
-                | vector.wrap
-                | linear.solve factors
-                | .data)
-        in same
-            (columns | array.to-list | map bits | join " ")
-            (factors | linear.inverse | transpose | .data | bits))
+        let columns = array.generate n (fn i ->
+            array.generate n (fn j ->
+                i == j | match
+                    True -> 1.0
+                    False -> 0.0)
+            | vector.wrap
+            | linear.solve factors
+            | .data)
+        in
+            same
+                (columns | array.to-list | map bits | join " ")
+                (factors | linear.inverse | transpose | .data | bits))
     | option.unwrap-or "none"
 
 # Cholesky factors of m mᵀ, from the library and from the old routine.
