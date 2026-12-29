@@ -2348,12 +2348,11 @@ static inline int fwp_array_ranges_apart(uint64_t from, uint64_t to, uint64_t co
 }
 /* Consume the array and return it, or a copy when it is shared, after checking
  * the two ranges of the operation `name`. */
-static V fwp_array_ranges_begin(const char *name, V from, V to, V count, V a, void (*dup)(V),
+static __attribute__((noinline)) V fwp_array_ranges_other(const char *name, V from, V to, V count, V a, void (*dup)(V),
                                 void (*drop_array)(V), const fwp_desc *elem) {
     const char *problem = NULL;
     if (!fwp_array_ranges_inside(fwp_array_len(a), from, to, count)) problem = "a range is outside the array";
     else if (!fwp_array_ranges_apart(from, to, count)) problem = "the ranges overlap";
-    if (!problem && !fwp_array_is_view(a) && fwp_rc_unique_mut(a)) return a;
     fwp_value_owner owner = {a, drop_array}; fwp_cleanup cleanup;
     fwp_value_protect(&owner, &cleanup);
     if (problem) {
@@ -2365,6 +2364,14 @@ static V fwp_array_ranges_begin(const char *name, V from, V to, V count, V a, vo
     owner.value = fwp_array_typed_copy(a, 0, dup, elem);
     drop_array(a);
     return fwp_value_finish(&owner, &cleanup);
+}
+static inline V fwp_array_ranges_begin(const char *name, V from, V to, V count, V a, void (*dup)(V),
+                                       void (*drop_array)(V), const fwp_desc *elem) {
+    if (fwp_array_ranges_inside(fwp_array_len(a), from, to, count)
+        && fwp_array_ranges_apart(from, to, count)
+        && !fwp_array_is_view(a) && fwp_rc_unique_mut(a))
+        return a;
+    return fwp_array_ranges_other(name, from, to, count, a, dup, drop_array, elem);
 }
 static inline V fwp_array_ranges_known(const char *name, V from, V to, V count, V a,
                                 void (*drop_array)(V), const fwp_desc *elem, V *known) {

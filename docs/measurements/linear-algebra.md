@@ -198,6 +198,7 @@ reported rather than forbidden. Also report the time to import each module.
   | `0e7234ae` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52537886366)) | matrices copied as one block; row updates on floating-point variables | 2.62, **0.87**, **0.72** | 1.28, 1.44, 1.68 |
   | `b212768f` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52544746335)) | each row update in a C function of its own | 2.66, **0.99**, **0.75** | 1.67, **0.62**, **0.48** |
   | `d292383b` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52549087896)) | `array.fold-pairs` in `solve`, still through a closure | 10.83, 4.43, 1.77 | 7.53, 3.37, 1.53 |
+  | `6df784dc` ([run](https://github.com/e6qu/fun-with-pipes/actions/runs/52557620959)) | the same without a closure | 2.06, **0.84**, **0.60** | 1.68, **0.61**, **0.44** |
 
   `5845d2cb` was meant to read the owner count once for each loop, but the compiler
   rejected every LU loop, which a test reported. Its differences from `5dd2e9a2`
@@ -213,6 +214,8 @@ reported rather than forbidden. Also report the time to import each module.
   the sums use `array.fold-pairs`, but the optimizer left its function in two
   stages, so every product allocated a closure: 15.69, 67.22 and 73.25 times C on
   ARM64, and 15.65, 80.49 and 101.33 on AMD64. A test reported it.
+  Without the closure, at `6df784dc`: 1.83, 1.40 and 1.15 on ARM64, and 1.56, 1.27
+  and 1.12 on AMD64, still above the limit.
 - **Accuracy, F64 and F32: within every limit** at `d292383b`
   ([run 52549130251](https://github.com/e6qu/fun-with-pipes/actions/runs/52549130251),
   Linux ARM64 and AMD64): 330 cases at O1 and O2, and the 278 of up to 33 rows in

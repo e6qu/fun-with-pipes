@@ -59,6 +59,28 @@ slope = fn n ->
             | option.unwrap-or 0.0)
         | option.unwrap-or 0.0
 
+# The inverse, against solving for each column of the identity.
+inverses : I64 -> I64 -> String
+inverses = fn seed -> fn n ->
+    numbers seed n
+    | .0
+    | matrix.square n
+    | linear.lu
+    | option.map (fn factors ->
+        let columns =
+            array.generate n (fn i ->
+                array.generate n (fn j ->
+                    i == j | match
+                        True -> 1.0
+                        False -> 0.0)
+                | vector.wrap
+                | linear.solve factors
+                | .data)
+        in same
+            (columns | array.to-list | map bits | join " ")
+            (factors | linear.inverse | transpose | .data | bits))
+    | option.unwrap-or "none"
+
 # Cholesky factors of m mᵀ, from the library and from the old routine.
 triangles : I64 -> I64 -> String
 triangles = fn seed -> fn n ->
@@ -135,6 +157,16 @@ main = [
     | linear.triangular
     | .data
     | array.get 0
+    | option.map .eps
+    | echo,
+    [1, 2, 3, 8, 33]
+    | each (fn n -> [20261229, 10] | each (fn seed -> inverses seed n | print)),
+    # d/dx of 1/x at 4 is -1/16
+    dual.var 4.0
+    | array.make 1
+    | matrix.square 1
+    | linear.lu
+    | option.and-then (linear.inverse | .data | array.get 0)
     | option.map .eps
     | echo,
 ] | ignore

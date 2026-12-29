@@ -12,6 +12,7 @@
 # | `a \| linear.lu` | the factors of a square matrix; `None` when a pivot is zero |
 # | `b \| linear.solve factors` | the vector `x` with `a x = b` |
 # | `factors \| linear.determinant` | the determinant of `a` |
+# | `factors \| linear.inverse` | the inverse of `a`; to solve equations, use `linear.solve` instead |
 # | `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
 # | `a \| linear.qr` | the factors of any matrix by Householder reflections |
 # | `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
@@ -82,44 +83,49 @@ _less-products = array.fold-pairs (fn rest -> fn y -> fn x -> rest - x * y)
 # the matrix; `odd` tells whether that took an odd number of exchanges.
 Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
 
+# The loops below step from one row to the next by adding `n` to the position of
+# an element, so that a small matrix does not spend its time on index arithmetic.
+
 # The row at or below `k` with the largest element in column `k`.
 _pivot-row : I64 -> I64 -> Array[t] -> I64 where Pivot[t]
 _pivot-row = fn n -> fn k -> fn data ->
-    (k + 1, k)
-    | loop (fn (i, best) ->
-        i < n | match
-            False -> Stop best
-            True ->
-                let larger =
-                    _at (i * n + k) data | exceeds (_at (best * n + k) data)
-                in Again (
-                    i + 1,
-                    larger | match
-                        True -> i
-                        False -> best,
-                ))
+    let at = k * n + k
+    in
+        (k + 1, at + n, k, _at at data)
+        | loop (fn (i, at, best, largest) ->
+            i < n | match
+                False -> Stop best
+                True ->
+                    let x = _at at data
+                    in x | exceeds largest | match
+                        True -> Again (i + 1, at + n, i, x)
+                        False -> Again (i + 1, at + n, best, largest))
 
 # Subtract multiples of row `k` from the rows below it, right of column `k`,
 # and keep the multipliers in column `k`.
 _eliminate : I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
 _eliminate = fn n -> fn k -> fn data ->
-    let pivot = _at (k * n + k) data
+    let start = k * n + k
+    in let pivot = _at start data
+    in let right = start + 1
+    in let width = n - k - 1
+    in let end = n * n
     in
-        (k + 1, data)
-        | loop (fn (i, data) ->
-            i < n | match
+        (start + n, data)
+        | loop (fn (at, data) ->
+            at < end | match
                 False -> Stop data
                 True ->
-                    let factor = _at (i * n + k) data / pivot
+                    let factor = _at at data / pivot
                     in Again (
-                        i + 1,
+                        at + n,
                         data
-                        | _put (i * n + k) factor
+                        | _put at factor
                         | array.update-from
                             (fn above -> fn x -> x - factor * above)
-                            (k * n + k + 1)
-                            (i * n + k + 1)
-                            (n - k - 1),
+                            right
+                            (at + 1)
+                            width,
                     ))
 
 # Gaussian elimination with partial pivoting. `None` when a pivot is zero,
@@ -151,21 +157,17 @@ lu = fn a ->
 # Solve `u x = b` in place, for the upper triangle `u` of the first `size` rows.
 _back-substitute : I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
 _back-substitute = fn size -> fn data -> fn x ->
-    (size - 1, x)
-    | loop (fn (i, x) ->
+    # `at` is the position of diagonal element `i`.
+    (size - 1, size * size - 1, x)
+    | loop (fn (i, at, x) ->
         i < 0 | match
             True -> Stop x
             False ->
                 let rest =
                     x
-                    | _less-products
-                        (_at i x)
-                        (i + 1)
-                        data
-                        (i * size + i + 1)
-                        (size - i - 1)
-                in let value = rest / _at (i * size + i) data
-                in Again (i - 1, _put i value x))
+                    | _less-products (_at i x) (i + 1) data (at + 1) (size - i - 1)
+                in let value = rest / _at at data
+                in Again (i - 1, at - size - 1, _put i value x))
 
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
 solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
@@ -174,17 +176,66 @@ solve = fn { size, data, order } -> fn b ->
     in array.length b == size | match
         False -> prim.trap "linear.solve: the vector has another size"
         True ->
-            (0, array.make size zero)
-            | loop (fn (i, x) ->
+            # `row` is the position of the first element of row `i`.
+            (0, 0, array.make size zero)
+            | loop (fn (i, row, x) ->
                 i < size | match
                     False -> Stop x
                     True ->
                         let start = _at (_at i order) b
-                        in let rest =
-                            x | _less-products start 0 data (i * size) i
-                        in Again (i + 1, _put i rest x))
+                        in let rest = x | _less-products start 0 data row i
+                        in Again (i + 1, row + size, _put i rest x))
             | _back-substitute size data
             | vector.wrap
+
+# Subtract `factor` times row `r` from row `i` of a square matrix.
+_less-row : I64 -> t -> I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
+_less-row = fn size -> fn factor -> fn r -> fn i ->
+    array.update-from (fn y -> fn x -> x - factor * y) (r * size) (i * size) size
+
+# The inverse of the matrix that was factored. Its columns solve `a x = b` for
+# the columns `b` of the identity; whole rows are eliminated at a time.
+inverse : Lu[t, n] -> Matrix[t, n, n] where Pivot[t]
+inverse = fn { size, data, order } ->
+    array.generate
+        (size * size)
+        (fn at ->
+            _at (at / size) order == at % size | match
+                True -> one
+                False -> zero)
+    | (fn x ->
+        (0, 0, x)
+        | loop (fn (i, r, x) ->
+            i < size | match
+                False -> Stop x
+                True -> r < i | match
+                    False -> Again (i + 1, 0, x)
+                    True ->
+                        let factor = _at (i * size + r) data
+                        in Again (i, r + 1, _less-row size factor r i x)))
+    | (fn x ->
+        (size - 1, size, x)
+        | loop (fn (i, r, x) ->
+            i < 0 | match
+                True -> Stop x
+                False -> r < size | match
+                    True ->
+                        let factor = _at (i * size + r) data
+                        in Again (i, r + 1, _less-row size factor r i x)
+                    False ->
+                        let pivot = _at (i * size + i) data
+                        in let row = i * size
+                        in Again (
+                            i - 1,
+                            i,
+                            x
+                            | array.update-from
+                                (fn _ -> fn x -> x / pivot)
+                                row
+                                row
+                                size,
+                        )))
+    | matrix.square size
 
 # The determinant of the matrix that was factored. A matrix without factors
 # has determinant zero.
@@ -209,39 +260,42 @@ cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t
 cholesky = fn a ->
     let (n, data) = _square a
     in
-        # One loop over row `i` and column `j`.
-        (0, 0, data)
-        | loop (fn (i, j, data) ->
+        # One loop over row `i` and column `j`. Rows `i` and `j` start at the
+        # positions `row` and `above`.
+        (0, 0, 0, 0, data)
+        | loop (fn (i, row, j, above, data) ->
             i < n | match
                 False -> Stop (Some (matrix.square n data))
                 True -> j < n | match
-                    False -> Again (i + 1, 0, data)
-                    True -> i < j | match
-                        True -> Again (i, j + 1, _put (i * n + j) zero data)
-                        False ->
-                            let rest =
-                                data
-                                | _less-products
-                                    (_at (i * n + j) data)
-                                    (i * n)
+                    False -> Again (i + 1, row + n, 0, 0, data)
+                    True ->
+                        let at = row + j
+                        in i < j | match
+                            True ->
+                                Again (i, row, j + 1, above, _put at zero data)
+                            False ->
+                                let rest =
                                     data
-                                    (j * n)
-                                    j
-                            in j < i | match
-                                True ->
-                                    let value = rest / _at (j * n + j) data
-                                    in Again (
-                                        i,
-                                        j + 1,
-                                        _put (i * n + j) value data,
-                                    )
-                                False -> positive rest | match
-                                    False -> Stop None
-                                    True -> Again (
-                                        i,
-                                        j + 1,
-                                        _put (i * n + j) (sqrt rest) data,
-                                    ))
+                                    | _less-products (_at at data) row data above j
+                                in j < i | match
+                                    True ->
+                                        let value = rest / _at (above + j) data
+                                        in Again (
+                                            i,
+                                            row,
+                                            j + 1,
+                                            above + n,
+                                            _put at value data,
+                                        )
+                                    False -> positive rest | match
+                                        False -> Stop None
+                                        True -> Again (
+                                            i,
+                                            row,
+                                            j + 1,
+                                            above + n,
+                                            _put at (sqrt rest) data,
+                                        ))
 
 # ------------------------------------------------------------------- QR
 

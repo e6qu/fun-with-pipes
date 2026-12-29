@@ -21,7 +21,7 @@ fn factorizations_agree_in_every_engine() {
     let expected = output(Command::new(fwp).args(["run", "--interp"]).arg(&source));
     assert!(!expected.contains("different"), "{expected}");
     let lines: Vec<&str> = expected.lines().collect();
-    assert_eq!(lines.len(), 37, "{expected}");
+    assert_eq!(lines.len(), 48, "{expected}");
     let triangle = "Some (Matrix {cols = 2, data = array[2.0, 0.0, 1.0, 2.0], rows = 2})";
     assert_eq!(
         lines[21..29],
@@ -40,10 +40,12 @@ fn factorizations_agree_in_every_engine() {
         assert!(line.starts_with("True "), "q r differs from a: {line}");
     }
     assert_eq!(
-        lines[34..],
+        lines[34..37],
         ["Some [1000.0, 2000.0]", "None", "Some (-1.0)"],
         "least squares"
     );
+    assert!(!lines[37..47].contains(&"none"), "no inverse: {expected}");
+    assert_eq!(lines[47], "Some (-0.0625)", "derivative of an inverse");
     let directory = fwp::cgen::TempDir::new("linear").unwrap();
     // Row updates of F64 and F32 matrices check once for each row.
     let generated = directory.join("linear.c");

@@ -9,13 +9,13 @@ has LU, Cholesky, QR and least squares; no PR is open yet.
 
 | Part | State |
 |---|---|
-| LU time at `b212768f` (run 52544746335) | sizes 64 and 256 within the limit; size 8 takes 2.66 times C on ARM64 and 1.67 on AMD64 |
-| Cholesky time (same run) | 1.88–4.13 times C |
-| `array.fold-pairs` at `d292383b` (run 52549087896) | much slower, because its function stayed in two stages; `hof_arity` in `src/opt.rs` now joins them, not measured yet |
-| Tests at `d292383b` (run 52549130251) | 22 of 24 jobs pass; both `linear` jobs report that no sum of products takes the direct path |
+| LU time at `6df784dc` (run 52557620959) | sizes 64 and 256 within the limit; size 8 takes 2.06 times C on ARM64 and 1.68 on AMD64 |
+| Cholesky time (same run) | 1.12–1.83 times C |
+| Tests at `6df784dc` (run 52557653838) | all 24 jobs pass |
 | Accuracy (same run) | F64 and F32 within every limit; F128 and size 100 in the interpreter are open |
+| Not measured yet | loops that step by element position instead of computing each index; inlined range check of `array.exchange`; `linear.inverse` |
 
-Then: `linear.inverse`, F128 accuracy, storage tests, QR time, and deletion of the
+Then: F128 accuracy, storage tests, QR time, and deletion of the
 old copies once the limits hold.
 
 ## Delivered: statistics and faster numeric loops (#294)
