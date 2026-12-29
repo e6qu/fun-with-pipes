@@ -21,8 +21,21 @@ fn factorizations_agree_in_every_engine() {
     let expected = output(Command::new(fwp).args(["run", "--interp"]).arg(&source));
     assert!(!expected.contains("different"), "{expected}");
     let lines: Vec<&str> = expected.lines().collect();
-    assert_eq!(lines.len(), 14, "{expected}");
-    assert_eq!(lines[11..], ["False", "Some 5.0", "Some 5.0"]);
+    assert_eq!(lines.len(), 29, "{expected}");
+    let triangle = "Some (Matrix {cols = 2, data = array[2.0, 0.0, 1.0, 2.0], rows = 2})";
+    assert_eq!(
+        lines[21..],
+        [
+            "False",
+            "Some 5.0",
+            "Some 5.0",
+            triangle,
+            "None",
+            triangle,
+            triangle,
+            "Some 0.25",
+        ]
+    );
     let directory = fwp::cgen::TempDir::new("linear").unwrap();
     // Row updates of F64 and F32 matrices check once for each row.
     let generated = directory.join("linear.c");
@@ -36,6 +49,9 @@ fn factorizations_agree_in_every_engine() {
     let generated = std::fs::read_to_string(&generated).unwrap();
     let direct = generated.matches("/* direct numeric array update;").count();
     assert!(direct >= 2, "{direct} direct row updates");
+    // And look up the owner of the matrix once for each column, not each row.
+    let known = generated.matches("fwp_array_set_known(").count();
+    assert!(known > 2, "{known} writes to an array the loop owns");
     for level in ["-O1", "-O2"] {
         let executable = directory.join(format!("linear{level}.exe"));
         output(

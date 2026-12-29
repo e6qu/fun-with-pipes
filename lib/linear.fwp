@@ -12,6 +12,7 @@
 # | `a \| linear.lu` | the factors of a square matrix; `None` when a pivot is zero |
 # | `b \| linear.solve factors` | the vector `x` with `a x = b` |
 # | `factors \| linear.determinant` | the determinant of `a` |
+# | `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
 #
 # Factoring takes most of the work, so one `linear.lu` serves any number of
 # right sides. The functions accept F32, F64, F128 and `Dual` elements, and
@@ -23,23 +24,29 @@ trait Pivot[T] : Field[T], Neg[T], Dup[T] =
     # `x | exceeds y` tells whether the size of `x` is above that of `y`.
     exceeds : T -> T -> Bool
     vanishes : T -> Bool
+    # False for a NaN.
+    positive : T -> Bool
 
 impl Pivot[F32] =
     exceeds = fn y -> fn x -> abs x > abs y
     vanishes = fn x -> x == 0.0f32
+    positive = fn x -> x > 0.0f32
 
 impl Pivot[F64] =
     exceeds = fn y -> fn x -> abs x > abs y
     vanishes = fn x -> x == 0.0
+    positive = fn x -> x > 0.0
 
 impl Pivot[F128] =
     exceeds = fn y -> fn x -> abs x > abs y
     vanishes = fn x -> x == 0.0f128
+    positive = fn x -> x > 0.0f128
 
 # The derivative does not take part in choosing a pivot.
 impl Pivot[Dual[t]] where Pivot[t] =
     exceeds = fn y -> fn x -> x | .re | exceeds (y | .re)
     vanishes = .re | vanishes
+    positive = .re | positive
 
 _at : I64 -> Array[a] -> a
 _at = fn i ->
@@ -59,6 +66,16 @@ _square = fn { rows, cols, data } ->
     rows == cols | and (array.length data == rows * cols) | match
         True -> (rows, data)
         False -> prim.trap "linear: the data does not fill a square matrix"
+
+# `start` less the products of `count` elements of `xs`, starting at `i`, and
+# those of `ys`, starting at `j`. It subtracts one product after the other.
+_less-products : I64 -> Array[t] -> I64 -> Array[t] -> I64 -> t -> t where Pivot[t]
+_less-products = fn count -> fn xs -> fn i -> fn ys -> fn j -> fn start ->
+    (0, start)
+    | loop (fn (k, rest) ->
+        k < count | match
+            False -> Stop rest
+            True -> Again (k + 1, rest - _at (i + k) xs * _at (j + k) ys))
 
 # ------------------------------------------------------------------- LU
 
@@ -84,27 +101,28 @@ _pivot-row = fn n -> fn k -> fn data ->
                         False -> best,
                 ))
 
-# Subtract a multiple of row `k` from row `i`, right of column `k`, and keep
-# the multiplier in column `k`.
-_eliminate-row : I64 -> I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
-_eliminate-row = fn n -> fn k -> fn i -> fn data ->
-    let factor = _at (i * n + k) data / _at (k * n + k) data
-    in
-        data
-        | _put (i * n + k) factor
-        | array.update-from
-            (fn above -> fn x -> x - factor * above)
-            (k * n + k + 1)
-            (i * n + k + 1)
-            (n - k - 1)
-
+# Subtract multiples of row `k` from the rows below it, right of column `k`,
+# and keep the multipliers in column `k`.
 _eliminate : I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
 _eliminate = fn n -> fn k -> fn data ->
-    (k + 1, data)
-    | loop (fn (i, data) ->
-        i < n | match
-            False -> Stop data
-            True -> Again (i + 1, _eliminate-row n k i data))
+    let pivot = _at (k * n + k) data
+    in
+        (k + 1, data)
+        | loop (fn (i, data) ->
+            i < n | match
+                False -> Stop data
+                True ->
+                    let factor = _at (i * n + k) data / pivot
+                    in Again (
+                        i + 1,
+                        data
+                        | _put (i * n + k) factor
+                        | array.update-from
+                            (fn above -> fn x -> x - factor * above)
+                            (k * n + k + 1)
+                            (i * n + k + 1)
+                            (n - k - 1),
+                    ))
 
 # Gaussian elimination with partial pivoting. `None` when a pivot is zero,
 # which means that the matrix is singular.
@@ -132,16 +150,6 @@ lu = fn a ->
                                 not odd,
                             ))
 
-# `start` less the products of row `i` of the factors and `x`, over the
-# columns from `from` to before `to`.
-_reduce : I64 -> Array[t] -> I64 -> I64 -> I64 -> Array[t] -> t -> t where Pivot[t]
-_reduce = fn n -> fn data -> fn i -> fn from -> fn to -> fn x -> fn start ->
-    (from, start)
-    | loop (fn (j, sum) ->
-        j < to | match
-            False -> Stop sum
-            True -> Again (j + 1, sum - _at (i * n + j) data * _at j x))
-
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
 solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
 solve = fn { size, data, order } -> fn b ->
@@ -154,14 +162,22 @@ solve = fn { size, data, order } -> fn b ->
                 i < size | match
                     False -> Stop x
                     True ->
-                        let value = _reduce size data i 0 i x (_at i x)
+                        let value =
+                            _less-products i data (i * size) x 0 (_at i x)
                         in Again (i + 1, _put i value x))
             | (fn x -> (size - 1, x))
             | loop (fn (i, x) ->
                 i < 0 | match
                     True -> Stop x
                     False ->
-                        let rest = _reduce size data i (i + 1) size x (_at i x)
+                        let rest =
+                            _less-products
+                                (size - i - 1)
+                                data
+                                (i * size + i + 1)
+                                x
+                                (i + 1)
+                                (_at i x)
                         in Again (
                             i - 1,
                             _put i (rest / _at (i * size + i) data) x,
@@ -182,3 +198,41 @@ determinant = fn { size, data, odd } ->
         i < size | match
             False -> Stop product
             True -> Again (i + 1, product * _at (i * size + i) data))
+
+# ------------------------------------------------------------- Cholesky
+
+# The lower triangular `l` with `l lᵀ = a`, for a symmetric `a`; only its lower
+# triangle is read. `None` when `a` is not positive definite.
+cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t]
+cholesky = fn a ->
+    let (n, data) = _square a
+    in
+        (0, 0, data)
+        | loop (fn (i, j, data) ->
+            i < n | match
+                False -> Stop (Some (matrix.square n data))
+                True -> (j < n, i < j) | match
+                    (False, _) -> Again (i + 1, 0, data)
+                    (_, True) -> Again (i, j + 1, _put (i * n + j) zero data)
+                    _ ->
+                        let rest =
+                            _less-products
+                                j
+                                data
+                                (i * n)
+                                data
+                                (j * n)
+                                (_at (i * n + j) data)
+                        in j < i | match
+                            True ->
+                                let value = rest / _at (j * n + j) data
+                                in Again (i, j + 1, _put (i * n + j) value data)
+                            False -> positive rest | match
+                                False -> Stop None
+                                True ->
+                                    let value = sqrt rest
+                                    in Again (
+                                        i,
+                                        j + 1,
+                                        _put (i * n + j) value data,
+                                    ))

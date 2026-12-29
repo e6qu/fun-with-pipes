@@ -2302,6 +2302,25 @@ static inline fwp_option_result fwp_array_set_fields(V i, V x, V a, void (*dup)(
     }
     return fwp_array_set_general(i, x, a, dup, drop_element, drop_array, elem);
 }
+/* In a loop that never gives the array another owner, `*known` is the array the
+ * loop wrote last. It still has one owner, so its count is not read again. */
+static inline int fwp_array_is_known(V a, const V *known) {
+#ifdef FWP_NO_REUSE
+    (void)a; (void)known; return 0;
+#else
+    return known && a == *known;
+#endif
+}
+static inline fwp_option_result fwp_array_set_known(V i, V x, V a, void (*drop_array)(V),
+                              const fwp_desc *elem, V *known) {
+    if (fwp_array_is_known(a, known) && (uint64_t)i < fwp_array_len(a)) {
+        fwp_array_store(a, (size_t)i, x, elem);
+        return (fwp_option_result){1, a};
+    }
+    fwp_option_result result = fwp_array_set_fields(i, x, a, NULL, NULL, drop_array, elem);
+    if (result.tag) *known = result.value;
+    return result;
+}
 static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
                               void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
     fwp_option_result set = fwp_array_set_fields(i, x, a, dup, drop_element, drop_array, elem);
@@ -2313,18 +2332,21 @@ static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
 
     return result;
 }
+/* As unsigned numbers, negative ones lie outside every array. */
+static inline int fwp_array_ranges_inside(uint64_t length, uint64_t from, uint64_t to, uint64_t count) {
+    return count <= length && from <= length - count && to <= length - count;
+}
+/* Ranges inside an array: the same one twice is allowed. */
+static inline int fwp_array_ranges_apart(uint64_t from, uint64_t to, uint64_t count) {
+    return from == to || (from > to ? from - to : to - from) >= count;
+}
 /* Consume the array and return it, or a copy when it is shared, after checking
  * the two ranges of the operation `name`. */
 static V fwp_array_ranges_begin(const char *name, V from, V to, V count, V a, void (*dup)(V),
                                 void (*drop_array)(V), const fwp_desc *elem) {
-    int64_t first = (int64_t)from, second = (int64_t)to, n = (int64_t)count;
-    uint64_t length = fwp_array_len(a);
     const char *problem = NULL;
-    if (first < 0 || second < 0 || n < 0 || (uint64_t)n > length
-        || (uint64_t)first > length - (uint64_t)n || (uint64_t)second > length - (uint64_t)n)
-        problem = "a range is outside the array";
-    else if (first != second && (first > second ? first - second : second - first) < n)
-        problem = "the ranges overlap";
+    if (!fwp_array_ranges_inside(fwp_array_len(a), from, to, count)) problem = "a range is outside the array";
+    else if (!fwp_array_ranges_apart(from, to, count)) problem = "the ranges overlap";
     if (!problem && !fwp_array_is_view(a) && fwp_rc_unique_mut(a)) return a;
     fwp_value_owner owner = {a, drop_array}; fwp_cleanup cleanup;
     fwp_value_protect(&owner, &cleanup);
@@ -2337,6 +2359,15 @@ static V fwp_array_ranges_begin(const char *name, V from, V to, V count, V a, vo
     owner.value = fwp_array_typed_copy(a, 0, dup, elem);
     drop_array(a);
     return fwp_value_finish(&owner, &cleanup);
+}
+static inline V fwp_array_ranges_known(const char *name, V from, V to, V count, V a,
+                                void (*drop_array)(V), const fwp_desc *elem, V *known) {
+    if (fwp_array_is_known(a, known) && fwp_array_ranges_inside(fwp_array_len(a), from, to, count)
+        && fwp_array_ranges_apart(from, to, count))
+        return a;
+    a = fwp_array_ranges_begin(name, from, to, count, a, NULL, drop_array, elem);
+    if (known) *known = a;
+    return a;
 }
 /* Elements only change places, so their counts stay as they are. */
 static V fwp_p_array_exchange_typed(V from, V to, V count, V a, void (*dup)(V),

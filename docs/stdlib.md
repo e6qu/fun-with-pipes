@@ -642,6 +642,10 @@ array.zip-with : (b -> a -> c ! e) -> Array[b] -> Array[a] -> Array[c] ! e
 # the array and may not partly overlap; otherwise the program stops. An array
 # nobody else holds is updated in place, with one check for the whole range.
 array.update-from : (a -> a -> a ! e) -> I64 -> I64 -> I64 -> Array[a] -> Array[a] ! e
+
+# `xs | array.exchange i j count` swaps the `count` elements starting at `i` with
+# those starting at `j`, under the same rules for the two ranges.
+array.exchange : I64 -> I64 -> I64 -> Array[a] -> Array[a]
 array.fold : (b -> a -> b ! e) -> b -> Array[a] -> b ! e
 array.slice : I64 -> I64 -> Array[a] -> Array[a]
 array.append : Array[a] -> Array[a] -> Array[a]

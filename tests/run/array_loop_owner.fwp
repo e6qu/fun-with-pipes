@@ -1,0 +1,54 @@
+# A loop that writes an array remembers that it owns it. Arrays that others
+# still hold must keep their elements.
+put : I64 -> I64 -> Array[I64] -> Array[I64]
+put = fn i -> fn x ->
+    array.set i x | match
+        Some xs -> xs
+        None -> prim.trap "index out of range"
+
+zeros : I64 -> Array[I64]
+zeros = fn n -> array.generate n (fn _ -> 0)
+
+# Both arrays start as the caller's and change places in every step.
+crossing : Array[I64] -> (Array[I64], Array[I64])
+crossing = fn xs ->
+    (0, xs, xs)
+    | loop (fn (i, a, b) ->
+        i < 4 | match
+            False -> Stop (a, b)
+            True -> Again (i + 1, put i (i + 1) b, a))
+
+# Every version is kept.
+versions : Array[I64] -> (Array[I64], List[Array[I64]])
+versions = fn xs ->
+    (0, xs, [])
+    | loop (fn (i, a, seen) ->
+        i < 3 | match
+            False -> Stop (a, seen)
+            True -> Again (i + 1, put i 1 a, Cons a seen))
+
+# Two writes in one step, and a range operation on the same array.
+running : Array[I64] -> Array[I64]
+running = fn xs ->
+    (0, xs)
+    | loop (fn (i, a) ->
+        i < 2 | match
+            False -> Stop a
+            True -> Again (
+                i + 1,
+                a
+                | put i 5
+                | array.update-from (fn y -> fn x -> x + y + i) 0 2 2
+                | put 4 i,
+            ))
+
+main =
+    let xs = zeros 4
+    in [
+        crossing xs | echo,
+        xs | echo,
+        3 | zeros | versions | echo,
+        5 | zeros | both running id | echo,
+        5 | zeros | running | echo,
+        [1, 2, 3, 4, 5] | array.from-list | array.slice 0 5 | running | echo,
+    ] | ignore

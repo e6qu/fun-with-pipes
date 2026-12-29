@@ -2715,6 +2715,9 @@ struct LoopGen {
     unpacked_parameters: bool,
     /// Array inputs passed unchanged through every Again state.
     cached_arrays: Vec<usize>,
+    /// The step may remember in `known` which array it has written: nothing in
+    /// it gives such an array another owner (see `keeps_array_owner`).
+    known_array: bool,
     tails: std::collections::HashSet<*const Expr>,
     record: bool,
     /// Per field of a record state: its first slot in the state struct,
@@ -3627,6 +3630,78 @@ fn invariant_f64_arrays(prog: &Program, e: &Expr, locals: &[MT], arity: usize) -
     }).collect()
 }
 
+/// Whether a loop step writes to an array of plain numbers and nowhere gives an
+/// array another owner. The array it wrote last then still has one owner at its
+/// next write, also in later iterations, so that its count is read only once.
+fn keeps_array_owner(prog: &Program, e: &Expr, locals: &[MT]) -> bool {
+    struct Walk<'a> {
+        prog: &'a Program,
+        locals: &'a [MT],
+        writes: bool,
+    }
+    impl Walk<'_> {
+        fn counted(&self, ty: &MT) -> bool {
+            crate::rc::needs_rc(&self.prog.shapes, ty)
+        }
+        fn uncounted_signature(&self, id: FuncId, count: usize) -> bool {
+            let (parameters, result) = self.prog.funcs[id].ty.params(count);
+            !self.counted(result) && !parameters.iter().any(|ty| self.counted(ty))
+        }
+        fn all(&mut self, xs: &[Expr]) -> bool {
+            xs.iter().all(|e| self.keeps(e))
+        }
+        fn keeps(&mut self, e: &Expr) -> bool {
+            match e {
+                Expr::Local(_) | Expr::Const(_) | Expr::Func(_) => true,
+                Expr::Let(_, value, body) => self.keeps(value) && self.keeps(body),
+                Expr::Match(value, arms) => {
+                    self.keeps(value) && arms.iter().all(|(_, e)| self.keeps(e))
+                }
+                Expr::Trace(_, body)
+                | Expr::Drop(_, body)
+                | Expr::ResourceRegion { body, .. } => self.keeps(body),
+                Expr::Dup(l, body) => {
+                    let ty = &self.locals[*l as usize];
+                    (matches!(ty, MT::Fun(..)) || !self.counted(ty)) && self.keeps(body)
+                }
+                Expr::Record(xs) | Expr::Construct(_, xs) => self.all(xs),
+                // A partial application of plain numbers holds no array.
+                Expr::Apply(f, xs) => {
+                    let Expr::Func(id) = **f else {
+                        return false;
+                    };
+                    let (parameters, _) = self.prog.funcs[id].ty.params(xs.len());
+                    !parameters.iter().any(|ty| self.counted(ty)) && self.all(xs)
+                }
+                Expr::Call(id, xs) => {
+                    let allowed = match &self.prog.funcs[*id].body {
+                        Body::Prim(symbol) => match symbol.as_str() {
+                            "array.set" | "array.update-from" => {
+                                let array = &self.prog.funcs[*id].locals[xs.len() - 1];
+                                let plain = matches!(array, MT::Con(name, element)
+                                    if name == "std::Array" && element.len() == 1 && scalar(&element[0]).is_some());
+                                self.writes |= plain;
+                                plain
+                            }
+                            "array.get" | "array.length" | "prim.trap" => true,
+                            _ => false,
+                        },
+                        _ => false,
+                    };
+                    (allowed || self.uncounted_signature(*id, xs.len())) && self.all(xs)
+                }
+                Expr::Field(..) | Expr::SetFields(..) | Expr::BorrowGlobal(..) => false,
+            }
+        }
+    }
+    let mut walk = Walk {
+        prog,
+        locals,
+        writes: false,
+    };
+    walk.keeps(e) && walk.writes
+}
+
 fn loop_state_expr(e: &Expr) -> Expr {
     match e {
         Expr::Construct(0, xs) if xs.len() == 1 => {
@@ -4401,10 +4476,17 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     };
                     let array = self.g.drop_id(&element);
                     let descriptor = self.g.desc(&item);
-                    self.line(&format!(
-                        "fwp_option_result {result} = fwp_array_set_fields({}, {}, {}, {keep}, {release}, fwp_drop{array}, {descriptor});",
-                        values[0], values[1], values[2]
-                    ));
+                    if self.known_array() && scalar(&item).is_some() {
+                        self.line(&format!(
+                            "fwp_option_result {result} = fwp_array_set_known({}, {}, {}, fwp_drop{array}, {descriptor}, known);",
+                            values[0], values[1], values[2]
+                        ));
+                    } else {
+                        self.line(&format!(
+                            "fwp_option_result {result} = fwp_array_set_fields({}, {}, {}, {keep}, {release}, fwp_drop{array}, {descriptor});",
+                            values[0], values[1], values[2]
+                        ));
+                    }
                 } else if matches!(&self.g.prog.funcs[*id].body, Body::Prim(symbol) if symbol == "task.await")
                 {
                     self.line(&format!(
@@ -6210,6 +6292,11 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         }
     }
 
+    /// Whether the loop step being generated remembers the array it wrote.
+    fn known_array(&self) -> bool {
+        self.in_loop.as_ref().is_some_and(|l| l.known_array)
+    }
+
     /// Whether a known function only does F32 and F64 arithmetic, which never
     /// stops the program, so that no cleanup has to be registered around it.
     fn float_arithmetic(&self, id: FuncId) -> bool {
@@ -6283,7 +6370,12 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         let owner_cleanup = self.begin_call(call_key);
         let [array, owner, cleanup, source, target, index, x, y] = [(); 8].map(|()| self.fresh());
         self.line("/* direct numeric array update; one check for the whole range */");
-        self.line(&format!("V {array} = fwp_array_ranges_begin(\"array.update-from\", {from}, {to}, {count}, {input}, NULL, {drop}, {descriptor});"));
+        let known = if self.known_array() {
+            "known"
+        } else {
+            "NULL"
+        };
+        self.line(&format!("V {array} = fwp_array_ranges_known(\"array.update-from\", {from}, {to}, {count}, {input}, {drop}, {descriptor}, {known});"));
         let guarded = !self.float_arithmetic(step);
         if guarded {
             self.line(&format!("fwp_value_owner {owner} = {{{array}, {drop}}}; fwp_cleanup {cleanup}; fwp_value_protect(&{owner}, &{cleanup});"));
@@ -8782,25 +8874,34 @@ impl<'p> Gen<'p> {
         } else {
             Vec::new()
         };
-        let data_parameters = cached_arrays
+        let known_array =
+            unpacked_parameters && keeps_array_owner(self.prog, e, &body_function.locals);
+        let mut data_parameters = cached_arrays
             .iter()
             .map(|i| format!(", const unsigned char *array_data_{i}"))
             .collect::<String>();
-        let data_arguments = cached_arrays
+        let mut data_arguments = cached_arrays
             .iter()
             .map(|i| format!(", array_data_{i}"))
             .collect::<String>();
-        let data_initializers = cached_arrays
+        let mut data_initializers = cached_arrays
             .iter()
             .map(|i| {
                 format!("    const unsigned char *array_data_{i} = fwp_array_data(st.v{i});\n")
             })
             .collect::<String>();
+        if known_array {
+            data_parameters.push_str(", V *known");
+            data_arguments.push_str(", &known");
+            data_initializers
+                .push_str("    V known = 0; /* the array this loop wrote, with one owner */\n");
+        }
         let result = self.loop_result(step);
         let lg = LoopGen {
             result,
             unpacked_parameters,
             cached_arrays,
+            known_array,
             tails: ts.iter().map(|t| *t as *const Expr).collect(),
             record: record.is_some(),
             slots: slots.clone(),
