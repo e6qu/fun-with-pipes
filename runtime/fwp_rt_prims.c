@@ -2266,7 +2266,7 @@ static V fwp_p_array_get_typed(V i, V a, void (*dup)(V), const fwp_desc *elem) {
     return result;
 }
 /* Consume the array: tag 0 when the index is out of range, else the result. */
-static fwp_option_result fwp_array_set_fields(V i, V x, V a, void (*dup)(V),
+static __attribute__((noinline)) fwp_option_result fwp_array_set_general(V i, V x, V a, void (*dup)(V),
                               void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
     fwp_value_owner owner = {a, drop_array}; fwp_cleanup cleanup;
     fwp_value_protect(&owner, &cleanup);
@@ -2291,6 +2291,17 @@ static fwp_option_result fwp_array_set_fields(V i, V x, V a, void (*dup)(V),
 
     return (fwp_option_result){1, result};
 }
+/* A plain element of an array nobody else holds is written directly: nothing
+ * here can stop the program, so no cleanup is registered. */
+static inline fwp_option_result fwp_array_set_fields(V i, V x, V a, void (*dup)(V),
+                              void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
+    if (!dup && !drop_element && (uint64_t)i < fwp_array_len(a)
+        && !fwp_array_is_view(a) && fwp_rc_unique_mut(a)) {
+        fwp_array_store(a, (size_t)i, x, elem);
+        return (fwp_option_result){1, a};
+    }
+    return fwp_array_set_general(i, x, a, dup, drop_element, drop_array, elem);
+}
 static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
                               void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
     fwp_option_result set = fwp_array_set_fields(i, x, a, dup, drop_element, drop_array, elem);
@@ -2303,28 +2314,54 @@ static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
     return result;
 }
 /* Consume the array and return it, or a copy when it is shared, after checking
- * both ranges of array.update-from. */
-static V fwp_array_update_begin(V from, V to, V count, V a, void (*dup)(V),
+ * the two ranges of the operation `name`. */
+static V fwp_array_ranges_begin(const char *name, V from, V to, V count, V a, void (*dup)(V),
                                 void (*drop_array)(V), const fwp_desc *elem) {
+    int64_t first = (int64_t)from, second = (int64_t)to, n = (int64_t)count;
+    uint64_t length = fwp_array_len(a);
+    const char *problem = NULL;
+    if (first < 0 || second < 0 || n < 0 || (uint64_t)n > length
+        || (uint64_t)first > length - (uint64_t)n || (uint64_t)second > length - (uint64_t)n)
+        problem = "a range is outside the array";
+    else if (first != second && (first > second ? first - second : second - first) < n)
+        problem = "the ranges overlap";
+    if (!problem && !fwp_array_is_view(a) && fwp_rc_unique_mut(a)) return a;
     fwp_value_owner owner = {a, drop_array}; fwp_cleanup cleanup;
     fwp_value_protect(&owner, &cleanup);
-    int64_t first = (int64_t)from, target = (int64_t)to, n = (int64_t)count;
-    uint64_t length = fwp_array_len(a);
-    if (first < 0 || target < 0 || n < 0 || (uint64_t)n > length
-        || (uint64_t)first > length - (uint64_t)n || (uint64_t)target > length - (uint64_t)n)
-        fwp_trap("array.update-from: a range is outside the array");
-    if (first != target && (first > target ? first - target : target - first) < n)
-        fwp_trap("array.update-from: the ranges overlap");
-    if (fwp_array_is_view(a) || fwp_rc_unique_mut(a) != 1) {
-        owner.value = fwp_array_typed_copy(a, 0, dup, elem);
-        drop_array(a);
+    if (problem) {
+        char message[128];
+        snprintf(message, sizeof message, "%s: %s", name, problem);
+        fwp_trap(message);
     }
+    /* Copying preserves each existing owner's children. */
+    owner.value = fwp_array_typed_copy(a, 0, dup, elem);
+    drop_array(a);
     return fwp_value_finish(&owner, &cleanup);
+}
+/* Elements only change places, so their counts stay as they are. */
+static V fwp_p_array_exchange_typed(V from, V to, V count, V a, void (*dup)(V),
+                                    void (*drop_array)(V), const fwp_desc *elem) {
+    a = fwp_array_ranges_begin("array.exchange", from, to, count, a, dup, drop_array, elem);
+    if (from == to) return a;
+    size_t stride = fwp_array_stride(elem), bytes = (size_t)count * stride, i = 0;
+    unsigned char *data = (unsigned char *)(uintptr_t)fwp_array_data(a);
+    unsigned char *x = data + (size_t)from * stride, *y = data + (size_t)to * stride;
+    unsigned char s[32], t[32];
+    for (; bytes - i >= sizeof s; i += sizeof s) {
+        memcpy(s, x + i, sizeof s); memcpy(t, y + i, sizeof t);
+        memcpy(x + i, t, sizeof t); memcpy(y + i, s, sizeof s);
+    }
+    for (; bytes - i >= sizeof(V); i += sizeof(V)) {
+        memcpy(s, x + i, sizeof(V)); memcpy(t, y + i, sizeof(V));
+        memcpy(x + i, t, sizeof(V)); memcpy(y + i, s, sizeof(V));
+    }
+    for (; i < bytes; i++) { unsigned char byte = x[i]; x[i] = y[i]; y[i] = byte; }
+    return a;
 }
 static V fwp_p_array_update_from_typed(V f, V from, V to, V count, V a, void (*dup)(V),
                                        void (*drop_element)(V), void (*drop_array)(V),
                                        const fwp_desc *elem) {
-    fwp_value_owner owner = {fwp_array_update_begin(from, to, count, a, dup, drop_array, elem), drop_array};
+    fwp_value_owner owner = {fwp_array_ranges_begin("array.update-from", from, to, count, a, dup, drop_array, elem), drop_array};
     fwp_cleanup cleanup; fwp_value_protect(&owner, &cleanup);
     uint32_t owned = elem->kind == K_F128 ? 2 : 0;
     for (size_t i = 0; i < (size_t)count; i++) {

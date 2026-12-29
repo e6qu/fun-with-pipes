@@ -48,6 +48,8 @@ outside the checked contract.
 | array.length | borrow array | scalar | none |
 | array.get | borrow index and array | owned Option retaining selected typed element | none |
 | array.set | borrow index/value, consume array | owned optional container; retains inserted value and copied aliases | none |
+| array.exchange | borrow positions/count, consume array | reuse unique owning storage; shared arrays/views copy; elements only change places | none |
+| array.update-from | borrow callback/positions/count, consume array | reuse unique owning storage; shared arrays/views copy; replaced elements are released | argument0 borrows typed elements |
 | array.push | borrow value, consume array | owned container retaining inserted and copied elements | none |
 | array.make | borrow count/value | counted container retaining each repeated typed alias | none |
 | array.generate | borrow count/callback | counted container adopting owned callback results | argument1 borrowed |

@@ -65,6 +65,19 @@ fn trap<T>(msg: impl Into<String>) -> R<T> {
     Err(Ctl::Trap(msg.into()))
 }
 
+/// The starts and the length of two ranges of one array, after checking that
+/// they lie in it and do not partly overlap.
+fn array_ranges(name: &str, ranges: &[Value], length: usize) -> R<(usize, usize, usize)> {
+    let [from, to, count] = [0, 1, 2].map(|i| i128::from(int(&ranges[i])));
+    if from < 0 || to < 0 || count < 0 || from.max(to) + count > length as i128 {
+        return trap(format!("{name}: a range is outside the array"));
+    }
+    if from != to && (from - to).abs() < count {
+        return trap(format!("{name}: the ranges overlap"));
+    }
+    Ok((from as usize, to as usize, count as usize))
+}
+
 /// `[+-]?[0-9]+`
 pub fn valid_int(s: &str) -> bool {
     let d = s.strip_prefix(['+', '-']).unwrap_or(s);
@@ -786,19 +799,22 @@ impl<'p> Interp<'p> {
                         some(Value::Array(Rc::new(v)))
                     }
                 }
+                "array.exchange" => {
+                    let mut v = arr(&a[3]).to_vec();
+                    let (from, to, count) = array_ranges(sym, &a[..3], v.len())?;
+                    if from != to {
+                        for k in 0..count {
+                            v.swap(from + k, to + k);
+                        }
+                    }
+                    Value::Array(Rc::new(v))
+                }
                 "array.update-from" => {
                     let f = a[0].clone();
                     let mut v = arr(&a[4]).to_vec();
-                    let length = v.len() as i128;
-                    let [from, to, count] = [1, 2, 3].map(|i| i128::from(int(&a[i])));
-                    if from < 0 || to < 0 || count < 0 || from.max(to) + count > length {
-                        return trap("array.update-from: a range is outside the array");
-                    }
-                    if from != to && (from - to).abs() < count {
-                        return trap("array.update-from: the ranges overlap");
-                    }
+                    let (from, to, count) = array_ranges(sym, &a[1..4], v.len())?;
                     for k in 0..count {
-                        let (from, to) = ((from + k) as usize, (to + k) as usize);
+                        let (from, to) = (from + k, to + k);
                         v[to] = self.apply(f.clone(), vec![v[from].clone(), v[to].clone()])?;
                     }
                     Value::Array(Rc::new(v))

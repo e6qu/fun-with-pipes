@@ -6210,14 +6210,31 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         }
     }
 
+    /// Whether a known function only does F32 and F64 arithmetic, which never
+    /// stops the program, so that no cleanup has to be registered around it.
+    fn float_arithmetic(&self, id: FuncId) -> bool {
+        fn walk(functions: &[Func], e: &Expr) -> bool {
+            match e {
+                Expr::Local(_) | Expr::Const(_) => true,
+                Expr::Let(_, value, body) => walk(functions, value) && walk(functions, body),
+                Expr::Call(id, args) => {
+                    let function = &functions[*id];
+                    matches!(&function.body, Body::Prim(s) if matches!(s.as_str(), "prim.add" | "prim.sub" | "prim.mul" | "prim.div" | "prim.neg"))
+                        && matches!(
+                            scalar(function.ty.params(args.len()).1),
+                            Some(Scalar::F32 | Scalar::F64)
+                        )
+                        && args.iter().all(|arg| walk(functions, arg))
+                }
+                _ => false,
+            }
+        }
+        matches!(&self.g.prog.funcs[id].body, Body::Expr(body) if walk(&self.g.prog.funcs, body))
+    }
+
     /// `array.update-from` with a known function of plain numbers: the ranges
     /// and the owner are checked once, then a loop the C compiler can vectorize.
-    fn array_update(
-        &mut self,
-        args: &[Expr],
-        tail: bool,
-        call_key: *const Expr,
-    ) -> Option<String> {
+    fn array_update(&mut self, args: &[Expr], tail: bool, call_key: *const Expr) -> Option<String> {
         let [callback, from, to, count, input] = args else {
             return None;
         };
@@ -6259,14 +6276,21 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         let descriptor = self.g.desc(&element);
         // Without packed arrays an F32 fills the low half of a wider slot.
         let stride = format!("fwp_array_stride({descriptor})");
-        let drop = self.g.value_drop(&MT::Con("std::Array".into(), vec![element]));
+        let drop = self
+            .g
+            .value_drop(&MT::Con("std::Array".into(), vec![element]));
         self.tail_tokens(tail);
         let owner_cleanup = self.begin_call(call_key);
         let [array, owner, cleanup, source, target, index, x, y] = [(); 8].map(|()| self.fresh());
         self.line("/* direct numeric array update; one check for the whole range */");
-        self.line(&format!("V {array} = fwp_array_update_begin({from}, {to}, {count}, {input}, NULL, {drop}, {descriptor});"));
-        self.line(&format!("fwp_value_owner {owner} = {{{array}, {drop}}}; fwp_cleanup {cleanup}; fwp_value_protect(&{owner}, &{cleanup});"));
-        self.line(&format!("const unsigned char *{source} = fwp_array_data({array}) + (size_t){from} * {stride};"));
+        self.line(&format!("V {array} = fwp_array_ranges_begin(\"array.update-from\", {from}, {to}, {count}, {input}, NULL, {drop}, {descriptor});"));
+        let guarded = !self.float_arithmetic(step);
+        if guarded {
+            self.line(&format!("fwp_value_owner {owner} = {{{array}, {drop}}}; fwp_cleanup {cleanup}; fwp_value_protect(&{owner}, &{cleanup});"));
+        }
+        self.line(&format!(
+            "const unsigned char *{source} = fwp_array_data({array}) + (size_t){from} * {stride};"
+        ));
         self.line(&format!("unsigned char *{target} = (unsigned char *)(uintptr_t)fwp_array_data({array}) + (size_t){to} * {stride};"));
         self.line(&format!(
             "for (size_t {index} = 0; {index} < (size_t){count}; {index}++) {{"
@@ -6274,14 +6298,22 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         self.indent += 1;
         self.line(&format!("{word} {x}, {y};"));
         for (value, data) in [(&x, &source), (&y, &target)] {
-            self.line(&format!("__builtin_memcpy(&{value}, {data} + {index} * {stride}, sizeof({word}));"));
+            self.line(&format!(
+                "__builtin_memcpy(&{value}, {data} + {index} * {stride}, sizeof({word}));"
+            ));
         }
         arguments.extend([format!("(V){x}"), format!("(V){y}")]);
         self.line(&format!("{y} = ({word})f{step}({});", arguments.join(", ")));
-        self.line(&format!("__builtin_memcpy({target} + {index} * {stride}, &{y}, sizeof({word}));"));
+        self.line(&format!(
+            "__builtin_memcpy({target} + {index} * {stride}, &{y}, sizeof({word}));"
+        ));
         self.indent -= 1;
         self.line("}");
-        let result = self.bind(format!("fwp_value_finish(&{owner}, &{cleanup})"));
+        let result = if guarded {
+            self.bind(format!("fwp_value_finish(&{owner}, &{cleanup})"))
+        } else {
+            array
+        };
         self.end_call(owner_cleanup);
         Some(result)
     }
@@ -9680,6 +9712,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                     sym.as_str(),
                                     "array.set"
                                         | "array.push"
+                                        | "array.exchange"
                                         | "array.update-from"
                                         | "array.sort"
                                         | "array.from-list"

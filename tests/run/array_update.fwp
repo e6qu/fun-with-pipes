@@ -11,7 +11,10 @@ both-versions : Array[F64] -> (Array[F64], Array[F64])
 both-versions = fn xs -> (less 2.0 xs, xs)
 
 pick : Bool -> F64 -> F64 -> F64
-pick = fn sum -> fn y -> fn x -> sum | match { True -> x + y, False -> x * y }
+pick = fn sum -> fn y -> fn x ->
+    sum | match
+        True -> x + y
+        False -> x * y
 
 main = [
     () | numbers | less 2.0 | echo,

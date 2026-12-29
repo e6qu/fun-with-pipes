@@ -84,18 +84,6 @@ _pivot-row = fn n -> fn k -> fn data ->
                         False -> best,
                 ))
 
-_exchange : I64 -> I64 -> Array[a] -> Array[a] where Dup[a]
-_exchange = fn i -> fn j -> fn items ->
-    let x = _at i items in let y = _at j items in items | _put i y | _put j x
-
-_exchange-rows : I64 -> I64 -> I64 -> Array[a] -> Array[a] where Dup[a]
-_exchange-rows = fn n -> fn i -> fn k -> fn data ->
-    (0, data)
-    | loop (fn (j, data) ->
-        j < n | match
-            False -> Stop data
-            True -> Again (j + 1, data | _exchange (i * n + j) (k * n + j)))
-
 # Subtract a multiple of row `k` from row `i`, right of column `k`, and keep
 # the multiplier in column `k`.
 _eliminate-row : I64 -> I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
@@ -137,8 +125,10 @@ lu = fn a ->
                                 Again (k + 1, _eliminate n k data, order, odd)
                             False -> Again (
                                 k + 1,
-                                data | _exchange-rows n k p | _eliminate n k,
-                                _exchange k p order,
+                                data
+                                | array.exchange (k * n) (p * n) n
+                                | _eliminate n k,
+                                array.exchange k p 1 order,
                                 not odd,
                             ))
 

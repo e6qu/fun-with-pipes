@@ -3,12 +3,12 @@
 Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: give row updates one range check and one ownership check for each row
-instead of each element, then repeat the LU comparison** under the
+**Next: bring LU within 1.10 times C** under the
 [frozen contract](measurements/linear-algebra.md). LU is written in `lib/linear.fwp`
-and agrees with the old routines bit for bit, but takes 5–12 times as long as C
-against a limit of 1.10. Cholesky, QR and least squares follow once the row update
-is fast.
+and agrees with the old routines bit for bit. `array.update-from`, which checks a
+whole row once, brought it from 5–12 to 1.25–4.1 times C (run 52479029693).
+`array.exchange` for row exchanges and a direct path for `array.set` follow; then
+repeat the comparison. Cholesky, QR and least squares follow once LU is fast.
 
 ## Delivered: statistics and faster numeric loops (#294)
 
@@ -16,8 +16,8 @@ is fast.
 2026-12-29 as `cef215c5`; tested head `02fd5a96` has the same tree. It completes
 milestone 9. All nine production jobs (run 52440338233, fifth attempt: GitHub had no
 ARM64 Mac for the ownership job before) and the documentation audit (52440338125)
-passed, and the complete logs were searched. Main's runs are 52469979174 (CI) and
-52469979160 (audit); record their results here.
+passed, and the complete logs were searched. On main all nine jobs (52469979174) and
+the audit (52469979160) passed at the first attempt.
 
 | Check at `a6cce346` | Run | Result |
 |---|---|---|

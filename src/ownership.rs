@@ -658,6 +658,12 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             None,
             &[1, 2],
         ),
+        "array.exchange" => (
+            &[B, B, B, C],
+            ResultOwnership::ArrayOperation { consumed: Some(3) },
+            None,
+            &[3],
+        ),
         "array.update-from" => (
             &[B, B, B, B, C],
             ResultOwnership::ArrayOperation { consumed: Some(4) },

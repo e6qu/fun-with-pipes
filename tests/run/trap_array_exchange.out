@@ -1,0 +1,3 @@
+--- stderr
+fwp: trap: array.exchange: the ranges overlap
+--- exit 101

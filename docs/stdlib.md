@@ -635,6 +635,13 @@ array.map : (a -> b ! e) -> Array[a] -> Array[b] ! e
 # `xs | array.zip-with f ys` combines elements at the same position as `f y x`,
 # in the argument order of `zip-with`. It stops at the shorter array.
 array.zip-with : (b -> a -> c ! e) -> Array[b] -> Array[a] -> Array[c] ! e
+
+# `xs | array.update-from f from to count` replaces `count` elements, starting
+# at `to`, by combining each with one from the same array, starting at `from`:
+# element `to + k` becomes `f xs[from + k] xs[to + k]`. Both ranges must lie in
+# the array and may not partly overlap; otherwise the program stops. An array
+# nobody else holds is updated in place, with one check for the whole range.
+array.update-from : (a -> a -> a ! e) -> I64 -> I64 -> I64 -> Array[a] -> Array[a] ! e
 array.fold : (b -> a -> b ! e) -> b -> Array[a] -> b ! e
 array.slice : I64 -> I64 -> Array[a] -> Array[a]
 array.append : Array[a] -> Array[a] -> Array[a]
