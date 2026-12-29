@@ -1,0 +1,177 @@
+# Linear algebra and transforms: frozen contract
+
+Milestone 10 adds matrix factorizations, eigenvalues, singular values, least
+squares, Fourier transforms and sparse matrices. This contract was written on
+2026-12-29, before any implementation. A limit that is missed stays recorded as
+missed; it is not relaxed after seeing results.
+
+## One implementation of each routine
+
+Today `solve`, `determinant`, `inverse`, `cholesky`, `qr` and `cg` accept F64 only.
+Each is written twice, in `src/linalg.rs` for the interpreter and in the C runtime
+for native programs. `solve` and `determinant` also repeat the same elimination.
+
+This milestone writes each routine once, in fwp, for every number type that has the
+needed arithmetic. The Rust and C copies are then deleted, with their six
+primitives. The old names move into the module below; no compatibility layer stays.
+
+**Condition for deleting a copy.** The fwp routine takes at most 1.10 times as long
+as the C routine it replaces, at sizes 8, 64 and 256, on both Linux architectures.
+If it is slower, the compiler is improved first. If that fails, the copy stays and
+the miss is recorded here. `qr` changes algorithm, so it is compared with a C
+program using the new one.
+
+## Three modules, loaded only when imported
+
+| Module | Contents |
+|---|---|
+| `linear` | Factorizations, solving, least squares, eigenvalues, singular values, rank, condition |
+| `fourier` | Transforms of any length and their inverses, real input, convolution |
+| `sparse` | Compressed rows, products, iterative solvers |
+
+`special` gains `sin-pi` and `cos-pi`, which `fourier` needs. As in milestone 9, no
+module calls a platform math function: only `+ - * /`, square root, rounding and
+bit access.
+
+Function names describe the required behavior. A spelling may change if the
+language rejects it; the change is recorded here.
+
+## Routines
+
+| Routine | Method | Result when it cannot answer |
+|---|---|---|
+| `linear.lu` | Partial pivoting; gives a value that solves, inverts and has a determinant without repeating the elimination | `None` if a pivot is zero |
+| `linear.cholesky` | Lower triangle | `None` if not positive definite |
+| `linear.qr` | Householder reflections | Always answers |
+| `linear.qr-pivoted` | The same with column pivoting; rank for an explicit tolerance | Always answers |
+| `linear.least-squares` | QR, for full column rank | `None` if a diagonal element of R is zero |
+| `linear.least-squares-svd` | Shortest solution, for an explicit tolerance | `None` without convergence |
+| `linear.eigen-symmetric` | Tridiagonal form, then implicit QL | `None` without convergence |
+| `linear.eigen` | Balancing, Hessenberg form, then double-shift QR; complex values and vectors | `None` without convergence |
+| `linear.svd` | QR, then one-sided Jacobi | `None` without convergence |
+| `linear.condition` | Largest over smallest singular value | `None` without convergence |
+| `linear.condition-estimate` | Hager and Higham's 1-norm estimate from an LU value | Always answers |
+| `fourier.forward`, `inverse` | Factors 2, 3, 5 and 7; Bluestein's method for other lengths | Always answers |
+| `fourier.forward-real`, `inverse-real` | Half-length transform for even lengths | Always answers |
+| `sparse.cg` | Conjugate gradients | Reports that it stopped early |
+| `sparse.gmres` | Restarted, with explicit restart length | Reports that it stopped early |
+
+One-sided Jacobi usually takes longer than bidiagonal methods, but finds small
+singular values more accurately. The milestone accepts that cost and reports it.
+
+Iterative solvers take the tolerance and the largest number of steps as arguments.
+They return the solution, the steps taken, the final residual and whether it met
+the tolerance. A Jacobi preconditioner is a separate, explicit argument.
+
+A NaN or infinity in the input never causes an endless loop or an out-of-range
+access. The routine gives `None` or a result containing NaN.
+
+## Number types and derivatives
+
+| Routine | F32 | F64 | F128 | `Dual` derivatives |
+|---|---|---|---|---|
+| LU, solve, inverse, determinant | yes | yes | yes | yes |
+| Cholesky | yes | yes | yes | yes |
+| QR and least squares by QR | yes | yes | yes | yes, at full rank |
+| Pivoted QR, SVD, eigenvalues, condition | yes | yes | yes | no |
+| Fourier | yes | yes | no | no |
+| Sparse products | yes | yes | yes | yes |
+| Sparse solvers | yes | yes | yes | no |
+
+Fourier has no F128 because `sin-pi` is accurate to F64 only. Reverse-mode
+differentiation through these routines is not promised. A routine without
+derivatives must reject `Dual` values when the program is compiled.
+
+## Accuracy limits
+
+*u* is half the gap between 1 and the next number: 2^−24, 2^−53 or 2^−113. ‖·‖ is the
+Frobenius norm unless marked. *k* is the larger dimension. The checker computes
+every residual in exact rational or 60-digit arithmetic, never in the tested type.
+
+| Result | Quantity | Limit |
+|---|---|---|
+| LU | ‖PA − LU‖ / (‖L‖ ‖U‖) | *k u* |
+| Solve | ‖b − Ax‖∞ / (‖A‖∞ ‖x‖∞ + ‖b‖∞), growth matrix excluded | 10 *k u* |
+| Cholesky | ‖A − LLᵀ‖ / ‖A‖ | 10 *k u* |
+| QR, both forms | ‖A − QR‖ / ‖A‖ | 10 *k u* |
+| Least squares | ‖Aᵀ(b − Ax)‖ / (‖A‖ (‖A‖ ‖x‖ + ‖b‖)) | 20 *k u* |
+| Symmetric eigenvalues | Largest error / ‖A‖₂ | 10 *k u* |
+| Symmetric eigenvectors | ‖AV − VΛ‖ / ‖A‖ | 20 *k u* |
+| General eigenvectors, unit length | ‖AV − VΛ‖ / ‖A‖ | 50 *k u* |
+| Singular values | Largest error / ‖A‖₂ | 10 *k u* |
+| Singular vectors | ‖A − UΣVᵀ‖ / ‖A‖ | 20 *k u* |
+| Orthogonality of Q, V, U | ‖QᵀQ − I‖ | 20 *k u* |
+| 1-norm condition estimate | Share of the true value | From 0.1 to 1 + 1e−6 where the true value is below 1e10 |
+| `sin-pi`, `cos-pi` | All finite F64 | 1 ulp |
+| Fourier, factors 2, 3, 5, 7 | ‖error‖₂ / ‖result‖₂ | 5 *u* · max(1, log₂ n) |
+| Fourier, other lengths | The same | 20 *u* · max(1, log₂ n) |
+| Sparse solvers | Reported residual against the exact one, both relative to ‖b‖ | 100 *k u* · ‖A‖ ‖x‖ / ‖b‖ |
+| Derivatives | Relative difference from the exact derivative, condition below 100 | 1e−12 in F64 |
+
+**Matrices**, at sizes 1, 2, 3, 8, 33 and 100:
+
+- fixed pseudorandom ones from `prng`, seeds **20261229** and **10**;
+- identity, zero, diagonal with entries from 1e−150 to 1e150 (1e−15 to 1e15 in
+  F32), and repeated columns;
+- Hilbert, to size 12; Wilkinson's W21+; and the growth matrix for partial pivoting;
+- the second-difference matrix, whose eigenvalues have a formula;
+- a Jordan block, a companion matrix and a rotation, for general eigenvalues;
+- Läuchli's matrix, for orthogonality; tall and wide shapes for QR and SVD.
+
+A singular input must give the stated answer. Exactly zero matrices use absolute
+limits of zero. Overflowing intermediate norms count as failures.
+
+**Transform lengths:** 1 to 64, 97, 100, 127, 128, 243, 625, 1000, 1009, 1024, 2187,
+2401 and 4096, against a 60-digit reference. Lengths 65,536, 65,537 and 1,000,000
+are checked by transforming back, with twice the limit.
+
+**Engines:** interpreter, native O1 and O2 give the same bits on all six native
+platforms and in WebAssembly, except for the bits of a NaN.
+
+Each check also gets a deliberately damaged result that must fail.
+
+## Time, memory and compile cost
+
+**Storage.** For matrices the caller no longer needs, a factorization requests at
+most its result arrays plus four vectors of length *k*. General eigenvectors and the
+SVD may use two more matrices of the input's size. No loop allocates per element. A transform whose length has only factors 2, 3, 5 and 7 requests at most
+three arrays of its input's size, including the table of factors.
+
+**Peers.** C, Rust, Swift and Go use the same algorithms and must print the same
+bits. Two sessions on each native Linux architecture, balanced order, with the
+existing 2% identical-copy qualification.
+
+| Workload | Sizes |
+|---|---|
+| LU solve | 8, 64, 512 |
+| Symmetric eigenvalues and vectors | 8, 64, 256 |
+| SVD | 8, 64, 256 |
+| Fourier transform | 1,024; 1,009; 1,048,576 |
+| Sparse product, second differences on a square grid | 1,000 and 1,000,000 unknowns |
+
+Report time ratios, allocation and process memory. Apart from the deletion
+condition above, no ratio is a target, because no starting point has been measured.
+One established library, LAPACK for matrices and FFTW for transforms, is timed at
+the same sizes as a reference. It is not a goal to match it.
+
+**Cache, SIMD and workers.** Report time per operation as matrices grow past each
+cache level, whether the compiled inner loops use vector instructions, and sparse
+products under `CpuParallel` 1, 2 and 4. The worker count must not change any bit.
+
+**Programs that import none of the modules.** Emit-C time grows by at most 2% and
+peak memory by at most 5% for the four maintained applications, against main before
+each PR. Deleting primitives shortens the runtime text, so changes in C size are
+reported rather than forbidden. Also report the time to import each module.
+
+## Delivery
+
+| PR | Contents |
+|---|---|
+| A | This contract; LU, Cholesky, QR and least squares; deletion of the old copies |
+| B | Symmetric and general eigenvalues, SVD, rank and condition |
+| C | `sin-pi`, `cos-pi` and `fourier` |
+| D | `sparse`, workers, peer measurements and a tutorial |
+
+Each PR passes the nine production jobs and the documentation audit. Not included:
+generalized eigenvalues, banded storage, sparse direct solvers, transforms in
+several dimensions, and a BLAS or LAPACK binding.
