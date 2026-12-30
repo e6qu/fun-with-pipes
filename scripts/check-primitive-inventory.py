@@ -74,7 +74,10 @@ float_bits = {
     'f64.to-bits': 'F64 -> U64', 'f64.from-bits': 'U64 -> F64',
     'f32.to-bits': 'F32 -> U32', 'f32.from-bits': 'U32 -> F32',
 }
-removed_symbols = {'device.gpu-available', 'device.gpu-run'}
+removed_devices = {'device.gpu-available', 'device.gpu-run'}
+# lib/linear.fwp calculates these.
+removed_solvers = {'linalg.lu-solve', 'linalg.det', 'linalg.inverse', 'linalg.cholesky', 'linalg.qr'}
+removed_symbols = removed_devices | removed_solvers
 weak_channels = {
     'channel.downgrade': 'Channel[a] -> WeakChannel[a] ! {Async}',
     'channel.upgrade': 'WeakChannel[a] -> Option[Channel[a]] ! {Async}',
@@ -111,7 +114,8 @@ new_keys.add(('lib/collections.fwp', 'array.update-from'))
 new_keys.add(('lib/collections.fwp', 'array.exchange'))
 new_keys.add(('lib/collections.fwp', 'array.fold-pairs'))
 leaf_symbols = {'json.encode', 'json.write', 'url.encode', 'int.to-hex', 'cli.help', 'zlib.gzip', 'zlib.gzip-chunk', 'zlib.deflate', 'ws.accept', 'ws.deflate', 'ws.key', 'zlib.gzip-end', 'ws.close-payload', 'ws.frame'}
-removed_keys = {('lib/tensor.fwp', symbol) for symbol in removed_symbols}
+removed_keys = ({('lib/tensor.fwp', symbol) for symbol in removed_devices}
+                | {('lib/numeric.fwp', symbol) for symbol in removed_solvers})
 assert removed_keys <= set(baseline_rows)
 assert not removed_symbols & {row['symbol'] for row in rows}
 assert (set(baseline_rows) | new_keys) - removed_keys == {(row['file'], row['declared']) for row in rows}
@@ -215,10 +219,7 @@ for symbol in ['simd.splat', 'simd.from-array', 'simd.sum']:
     bundle_contracts[symbol] = (1, 'OwnedTree', [])
 for symbol in ['simd.add', 'simd.sub', 'simd.mul', 'simd.div', 'simd.min', 'simd.max']:
     bundle_contracts[symbol] = (2, 'OwnedTree', [])
-for symbol, arity in [('linalg.lu-solve', 3), ('linalg.inverse', 2),
-                      ('linalg.cholesky', 2), ('linalg.qr', 3), ('linalg.cg', 5)]:
-    bundle_contracts[symbol] = (arity, 'OwnedTree', [])
-bundle_contracts['linalg.det'] = (2, 'Numeric', [])
+bundle_contracts['linalg.cg'] = (5, 'OwnedTree', [])
 for symbol in ['csv.decode', 'json.parse', 'json.read']:
     bundle_contracts[symbol] = (1, 'OwnedTree', [])
 promoted = []

@@ -591,9 +591,6 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         "simd.add" | "simd.sub" | "simd.mul" | "simd.div" | "simd.min" | "simd.max" => {
             (&[B, B], ResultOwnership::OwnedTree, None, &[])
         }
-        "linalg.lu-solve" | "linalg.qr" => (&[B, B, B], ResultOwnership::OwnedTree, None, &[]),
-        "linalg.inverse" | "linalg.cholesky" => (&[B, B], ResultOwnership::OwnedTree, None, &[]),
-        "linalg.det" => (&[B, B], ResultOwnership::Numeric, None, &[]),
         "linalg.cg" => (&[B, B, B, B, B], ResultOwnership::OwnedTree, None, &[]),
         "list.transpose" => (&[B], ResultOwnership::CopiedStructure, None, &[0]),
         "nth" => (&[B, B], ResultOwnership::FreshOuter, None, &[1]),

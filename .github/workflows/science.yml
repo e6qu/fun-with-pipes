@@ -25,7 +25,7 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/fixtures/linear_speed.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
           # Later jobs need a library that compiles and passes its own tests.
           target/debug/fwp test --std --interp
@@ -62,6 +62,44 @@ jobs:
           name: science-references
           path: science-references/
 
+  # The interpreter copies an array for each write, so matrices of up to 151 rows
+  # need an optimized compiler and a job of their own.
+  interpreter:
+    needs: generated
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked --bin fwp
+      - name: Accuracy of large matrices in the interpreter
+        run: |
+          set -euo pipefail
+          mkdir -p science-evidence
+          check() {
+            source=tests/fixtures/linear_$1.fwp
+            target/release/fwp build -O2 $source -o science-evidence/$1-O2
+            python3 -I scripts/check-linear-$1.py --report science-evidence/$1-O2.txt -- science-evidence/$1-O2
+            time python3 -I scripts/check-linear-$1.py --report science-evidence/$1-interpreter.txt -- target/release/fwp run --interp $source
+            cmp science-evidence/$1-O2.txt science-evidence/$1-interpreter.txt
+          }
+          check accuracy & accuracy=$!
+          check derivatives & derivatives=$!
+          status=0
+          wait $accuracy || status=1
+          wait $derivatives || status=1
+          exit $status
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: science-interpreter-${{ matrix.runner }}
+          path: science-evidence/
+          if-no-files-found: ignore
+
   checks:
     needs: generated
     strategy:
@@ -81,7 +119,7 @@ jobs:
           - part: stats
             tests: --test stats
           - part: linear
-            tests: --test linear
+            tests: --test linear --test linalg_ownership
           - part: golden
             tests: --test golden_check --test golden_run
           - part: library

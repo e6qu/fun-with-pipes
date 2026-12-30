@@ -1,0 +1,60 @@
+# The bits of matrix results. tests/fixtures/linear_bits.c calculated the
+# expected output, so that every platform is compared with the same numbers.
+import linear
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+digest : Array[F64] -> String
+digest = array.fold mix 0 | show
+
+numbers : I64 -> I64 -> Array[F64]
+numbers = fn seed -> fn count ->
+    array.generate count (fn i -> int.to-float ((31 * i * i * i + 17 * i + seed) % 1009))
+
+factored : Option[a] -> a
+factored = match
+    Some x -> x
+    None -> prim.trap "no factors"
+
+equations : I64 -> List[String]
+equations = fn n ->
+    let factors = numbers 13 (n * n) | matrix.square n | linear.lu | factored
+    in [
+        numbers 5 n | vector.wrap | linear.solve factors | .data | digest,
+        factors | linear.determinant | array.make 1 | digest,
+        factors | linear.inverse | .data | digest,
+    ]
+
+# The triangle of m mᵀ, whose elements are whole numbers.
+triangle : I64 -> String
+triangle = fn n ->
+    let m = numbers 13 (n * n) | matrix.square n
+    in m | matmul (transpose m) | linear.cholesky | factored | .data | digest
+
+reflections : I64 -> I64 -> List[String]
+reflections = fn rows -> fn cols ->
+    let factors = Matrix { rows, cols, data = numbers 13 (rows * cols) } | linear.qr
+    in let (q, r) = factors | linear.orthogonal-triangular
+    in [
+        q | .data | digest,
+        r | .data | digest,
+        numbers 5 rows
+        | vector.wrap
+        | linear.least-squares factors
+        | factored
+        | .data
+        | digest,
+    ]
+
+main = [1, 2, 3, 8, 20] | each (fn n ->
+    [
+        [show n],
+        equations n,
+        [triangle n],
+        reflections n n,
+        reflections (n + 5) n,
+    ]
+    | flatten
+    | join " "
+    | print)

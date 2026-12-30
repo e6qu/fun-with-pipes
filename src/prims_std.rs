@@ -720,42 +720,6 @@ impl<'p> Interp<'p> {
                     acc
                 }
                 // ----- linear algebra
-                "linalg.lu-solve" => {
-                    let n = int(&a[0]);
-                    let (am, bv) = (f64s(&a[1]), f64s(&a[2]));
-                    la_check(sym, am.len(), n, n)?;
-                    la_check(sym, bv.len(), n, 1)?;
-                    let n = n as usize;
-                    opt(crate::linalg::lu_solve(n, &am, &bv).map(|x| f64_array(&x)))
-                }
-                "linalg.det" => {
-                    let (n, am) = (int(&a[0]), f64s(&a[1]));
-                    la_check(sym, am.len(), n, n)?;
-                    Value::F64(crate::linalg::det(n as usize, &am))
-                }
-                "linalg.inverse" => {
-                    let (n, am) = (int(&a[0]), f64s(&a[1]));
-                    la_check(sym, am.len(), n, n)?;
-                    opt(crate::linalg::inverse(n as usize, &am).map(|x| f64_array(&x)))
-                }
-                "linalg.cholesky" => {
-                    let (n, am) = (int(&a[0]), f64s(&a[1]));
-                    la_check(sym, am.len(), n, n)?;
-                    opt(crate::linalg::cholesky(n as usize, &am).map(|x| f64_array(&x)))
-                }
-                "linalg.qr" => {
-                    let (m, n, am) = (int(&a[0]), int(&a[1]), f64s(&a[2]));
-                    la_check(sym, am.len(), m, n)?;
-                    // Zero input rows do not bound the square output. Check
-                    // its native array/header limit before multiplying usize.
-                    let limit =
-                        (usize::MAX - std::mem::size_of::<u64>()) / std::mem::size_of::<u64>();
-                    if (n as u128) * (n as u128) > limit as u128 {
-                        return trap("array too large");
-                    }
-                    let (q, r) = crate::linalg::qr(m as usize, n as usize, &am);
-                    Value::tuple(vec![f64_array(&q), f64_array(&r)])
-                }
                 "linalg.cg" => {
                     let n = int(&a[2]);
                     let tol = a[1].as_f64().unwrap_or(0.0);

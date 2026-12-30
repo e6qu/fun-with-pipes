@@ -1,3 +1,5 @@
+import linear
+
 a = matrix [[4.0, 1.0], [1.0, 3.0]]
 b = vector [1.0, 2.0]
 
@@ -9,8 +11,8 @@ newton-step = fn x -> let slope = derivative f x in x - f x / slope
 
 main = [
     a | matmul a | echo,
-    b | solve a | echo,
-    a | determinant | echo,
+    a | linear.lu | option.map (fn factors -> b | linear.solve factors) | echo,
+    a | linear.lu | option.map linear.determinant | echo,
     complex 1.0 2.0 | mul (complex 3.0 -1.0) | echo,
     3.0 | derivative f | echo,
     1.0 | iterate 5 newton-step | last | echo,

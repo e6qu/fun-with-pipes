@@ -7,8 +7,9 @@ permissions:
   contents: read
 
 jobs:
-  # The library's LU against the C routine it is to replace, in one program.
-  lu:
+  # The library against C with the same formulas. The other routines were compared
+  # with the C copies they replaced up to 1e7bc73d.
+  qr:
     strategy:
       fail-fast: false
       matrix:
@@ -19,32 +20,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --release --locked --bin fwp
-      - name: Build and time
+      # Each measurement is a process; C runs before and after the library.
+      - name: Time QR
         run: |
           set -euo pipefail
           mkdir -p linear-speed
-          target/release/fwp build -O2 tests/fixtures/linear_speed.fwp -o linear-speed/program
-          target/release/fwp build -O2 --emit-c tests/fixtures/linear_speed.fwp -o linear-speed/program.c
           lscpu > linear-speed/host.txt
-          run() { linear-speed/program "$1" "$2" "$3" 15 | tee "linear-speed/$1-$2.txt"; }
-          run lu 8 200000; run lu 64 1500; run lu 256 25
-          run determinant 8 200000; run determinant 64 1500; run determinant 256 25
-          run inverse 8 100000; run inverse 64 500; run inverse 256 8
-          run cholesky 8 300000; run cholesky 64 3000; run cholesky 256 50
-          python3 - <<'PY'
-          from statistics import median
-          for routine in ('lu', 'determinant', 'inverse', 'cholesky'):
-              for n in (8, 64, 256):
-                  rows = [list(map(int, line.split())) for line in open(f'linear-speed/{routine}-{n}.txt')]
-                  print(routine, n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
-                        'C again/C %.3f' % median(c / a for a, b, c in rows))
-          PY
-      # The old C routine uses another algorithm, so QR has a C program of its own.
-      # Each measurement is a process; C runs before and after the library.
-      - name: Time QR
-        if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
           source=tests/fixtures/linear_qr_speed
           target/release/fwp build -O2 $source.fwp -o linear-speed/qr
           target/release/fwp build -O2 --emit-c $source.fwp -o linear-speed/qr.c
@@ -74,8 +55,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          gcc -O2 -std=gnu11 -ffp-contract=off -fopenmp-simd -w -fopt-info-vec-all=linear-speed/vector.txt -c linear-speed/program.c -o linear-speed/program.o
-          for line in $(grep -n '#pragma omp simd' linear-speed/program.c | cut -d: -f1); do
+          gcc -O2 -std=gnu11 -ffp-contract=off -fopenmp-simd -w -fopt-info-vec-all=linear-speed/vector.txt -c linear-speed/qr.c -o linear-speed/qr.o
+          for line in $(grep -n '#pragma omp simd' linear-speed/qr.c | cut -d: -f1); do
             echo "== line $line"
             awk -F: -v a="$line" '$2 >= a && $2 <= a + 8' linear-speed/vector.txt | sort -u | head -40
           done
@@ -94,7 +75,6 @@ jobs:
             head -60 linear-speed/$name-profile.txt
           }
           # The profiles are independent.
-          for routine in lu cholesky; do profile $routine linear-speed/program $routine 8 2000 1 & jobs+=($!); done
           profile qr linear-speed/qr 8 2000 & jobs+=($!)
           profile qr-64 linear-speed/qr 64 30 & jobs+=($!)
           for job in "${jobs[@]}"; do wait "$job"; done

@@ -165,6 +165,13 @@ reported rather than forbidden. Also report the time to import each module.
 
 ## Results so far
 
+- **The old copies are deleted, against the condition above.** No routine met it at
+  every size on both architectures: the misses are size 8, and QR at size 64 on
+  AMD64. On 2026-12-30 the maintainer decided to delete `solve`, `determinant`,
+  `inverse`, `cholesky` and `qr` anyway, with the times at `1e7bc73d` below. The
+  condition itself is unchanged. `cg` stays until `sparse` replaces it.
+  `tests/run/linear_bits.fwp` now compares bits with a separate C program.
+
 - **LU agreement: met** at `87ac47f8`
   ([run 52470336217](https://github.com/e6qu/fun-with-pipes/actions/runs/52470336217),
   Linux ARM64 and AMD64). Interpreter, O1 and O2 give the same bits, and solutions
@@ -179,7 +186,7 @@ reported rather than forbidden. Also report the time to import each module.
   | 64 | 8.00 | 10.63 | 1.10 |
   | 256 | 8.15 | 12.29 | 1.10 |
 
-  The old copies therefore stay for now. In the generated C, the row update checks
+  In the generated C, the row update checks
   the range, looks up the reference count and sets up cleanup for every element it
   writes, and checks its index arithmetic for overflow. None of this can become
   vector instructions.

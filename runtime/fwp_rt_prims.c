@@ -4226,18 +4226,16 @@ static V fwp_p_syntax_show(V v) {
 }
 
 /* ------------------------------------------------------- linear algebra */
-/* Same algorithms and operation order as src/linalg.rs. */
+/* Same algorithm and operation order as src/linalg.rs. */
 
-/* A solver owns its scratch and any result arrays not yet transferred into
- * the returned value. These fields stay on the C stack, not the managed heap. */
-typedef struct { double *scratch[5]; V results[2]; } fwp_la_owner;
+/* A solver owns its scratch and a result array it has not returned yet.
+ * These fields stay on the C stack, not the managed heap. */
+typedef struct { double *scratch[5]; V result; } fwp_la_owner;
 static void la_release(void *arg) {
     fwp_la_owner *owner = arg;
-    for (size_t i = 2; i > 0; i--) {
-        V value = owner->results[i - 1];
-        owner->results[i - 1] = 0;
-        if (value) { fwp_rc_free_arr(value); }
-    }
+    V value = owner->result;
+    owner->result = 0;
+    if (value) { fwp_rc_free_arr(value); }
     for (size_t i = 5; i > 0; i--) {
         double *buffer = owner->scratch[i - 1];
         owner->scratch[i - 1] = NULL;
@@ -4287,166 +4285,11 @@ static void la_check(const char *name, V arr, int64_t rows, int64_t cols) {
     }
 }
 
-static V la_put(fwp_la_owner *owner, size_t slot, const double *d, size_t n) {
+static V la_put(fwp_la_owner *owner, const double *d, size_t n) {
     V r = fwp_rc_fresh(fwp_arr_new(n));
-    owner->results[slot] = r;
+    owner->result = r;
     for (size_t i = 0; i < n; i++) ARR(r)->d[i] = fwp_from_f64(d[i]);
     return r;
-}
-
-static V fwp_p_lu_solve(V nv, V av, V bv) {
-    la_check("linalg.lu-solve", av, (int64_t)nv, (int64_t)nv);
-    la_check("linalg.lu-solve", bv, (int64_t)nv, 1);
-    size_t n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *a = la_get(&owner, 0, av, n * n), *x = la_get(&owner, 1, bv, n);
-    for (size_t k = 0; k < n; k++) {
-        size_t p = k;
-        for (size_t i = k + 1; i < n; i++)
-            if (fabs(a[i * n + k]) > fabs(a[p * n + k])) p = i;
-        if (a[p * n + k] == 0.0) { la_finish(&owner, &cleanup); return FWP_NONE; }
-        if (p != k) {
-            for (size_t j = 0; j < n; j++) { double t = a[k * n + j]; a[k * n + j] = a[p * n + j]; a[p * n + j] = t; }
-            double t = x[k]; x[k] = x[p]; x[p] = t;
-        }
-        for (size_t i = k + 1; i < n; i++) {
-            double f = a[i * n + k] / a[k * n + k];
-            for (size_t j = k; j < n; j++) a[i * n + j] -= f * a[k * n + j];
-            x[i] -= f * x[k];
-        }
-    }
-    for (size_t ii = n; ii > 0; ii--) {
-        size_t i = ii - 1;
-        double s = x[i];
-        for (size_t j = i + 1; j < n; j++) s -= a[i * n + j] * x[j];
-        x[i] = s / a[i * n + i];
-    }
-    V result = fwp_rc_fresh(fwp_some(la_put(&owner, 0, x, n)));
-    owner.results[0] = 0;
-    la_finish(&owner, &cleanup);
-    return result;
-}
-
-static V fwp_p_det(V nv, V av) {
-    la_check("linalg.det", av, (int64_t)nv, (int64_t)nv);
-    size_t n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *a = la_get(&owner, 0, av, n * n), d = 1.0;
-    for (size_t k = 0; k < n; k++) {
-        size_t p = k;
-        for (size_t i = k + 1; i < n; i++)
-            if (fabs(a[i * n + k]) > fabs(a[p * n + k])) p = i;
-        if (a[p * n + k] == 0.0) { la_finish(&owner, &cleanup); return fwp_from_f64(0.0); }
-        if (p != k) {
-            for (size_t j = 0; j < n; j++) { double t = a[k * n + j]; a[k * n + j] = a[p * n + j]; a[p * n + j] = t; }
-            d = -d;
-        }
-        d *= a[k * n + k];
-        for (size_t i = k + 1; i < n; i++) {
-            double f = a[i * n + k] / a[k * n + k];
-            for (size_t j = k; j < n; j++) a[i * n + j] -= f * a[k * n + j];
-        }
-    }
-    la_finish(&owner, &cleanup);
-    return fwp_from_f64(d);
-}
-
-static V fwp_p_inverse(V nv, V av) {
-    la_check("linalg.inverse", av, (int64_t)nv, (int64_t)nv);
-    size_t n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *a = la_get(&owner, 0, av, n * n);
-    double *inv = la_alloc(&owner, 1, n * n);
-    for (size_t i = 0; i < n * n; i++) inv[i] = 0.0;
-    for (size_t i = 0; i < n; i++) inv[i * n + i] = 1.0;
-    for (size_t k = 0; k < n; k++) {
-        size_t p = k;
-        for (size_t i = k + 1; i < n; i++)
-            if (fabs(a[i * n + k]) > fabs(a[p * n + k])) p = i;
-        if (a[p * n + k] == 0.0) { la_finish(&owner, &cleanup); return FWP_NONE; }
-        if (p != k)
-            for (size_t j = 0; j < n; j++) {
-                double t = a[k * n + j]; a[k * n + j] = a[p * n + j]; a[p * n + j] = t;
-                t = inv[k * n + j]; inv[k * n + j] = inv[p * n + j]; inv[p * n + j] = t;
-            }
-        double d = a[k * n + k];
-        for (size_t j = 0; j < n; j++) { a[k * n + j] /= d; inv[k * n + j] /= d; }
-        for (size_t i = 0; i < n; i++) {
-            if (i == k) continue;
-            double f = a[i * n + k];
-            for (size_t j = 0; j < n; j++) {
-                a[i * n + j] -= f * a[k * n + j];
-                inv[i * n + j] -= f * inv[k * n + j];
-            }
-        }
-    }
-    V result = fwp_rc_fresh(fwp_some(la_put(&owner, 0, inv, n * n)));
-    owner.results[0] = 0;
-    la_finish(&owner, &cleanup);
-    return result;
-}
-
-static V fwp_p_cholesky(V nv, V av) {
-    la_check("linalg.cholesky", av, (int64_t)nv, (int64_t)nv);
-    size_t n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *a = la_get(&owner, 0, av, n * n);
-    double *l = la_alloc(&owner, 1, n * n);
-    for (size_t i = 0; i < n * n; i++) l[i] = 0.0;
-    for (size_t i = 0; i < n; i++)
-        for (size_t j = 0; j <= i; j++) {
-            double s = a[i * n + j];
-            for (size_t k = 0; k < j; k++) s -= l[i * n + k] * l[j * n + k];
-            if (i == j) {
-                if (s <= 0.0) { la_finish(&owner, &cleanup); return FWP_NONE; }
-                l[i * n + j] = sqrt(s);
-            } else {
-                l[i * n + j] = s / l[j * n + j];
-            }
-        }
-    V result = fwp_rc_fresh(fwp_some(la_put(&owner, 0, l, n * n)));
-    owner.results[0] = 0;
-    la_finish(&owner, &cleanup);
-    return result;
-}
-
-static V fwp_p_qr(V mv, V nv, V av) {
-    la_check("linalg.qr", av, (int64_t)mv, (int64_t)nv);
-    /* A zero-row input can have arbitrarily many columns. Bound the square
-     * output before size_t conversion, multiplication or scratch allocation. */
-    uint64_t columns = (uint64_t)nv;
-    uint64_t limit = (SIZE_MAX - sizeof(fwp_arr)) / sizeof(V);
-    if (columns && columns > limit / columns) fwp_trap("array too large");
-    size_t m = (size_t)(int64_t)mv, n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *q = la_get(&owner, 0, av, m * n);
-    double *r = la_alloc(&owner, 1, n * n);
-    for (size_t i = 0; i < n * n; i++) r[i] = 0.0;
-    for (size_t j = 0; j < n; j++) {
-        for (size_t i = 0; i < j; i++) {
-            double d = 0.0;
-            for (size_t k = 0; k < m; k++) d += q[k * n + i] * q[k * n + j];
-            r[i * n + j] = d;
-            for (size_t k = 0; k < m; k++) q[k * n + j] -= d * q[k * n + i];
-        }
-        double s = 0.0;
-        for (size_t k = 0; k < m; k++) s += q[k * n + j] * q[k * n + j];
-        double norm = sqrt(s);
-        r[j * n + j] = norm;
-        if (norm != 0.0)
-            for (size_t k = 0; k < m; k++) q[k * n + j] /= norm;
-    }
-    V qv = la_put(&owner, 0, q, m * n);
-    V rv = la_put(&owner, 1, r, n * n);
-    V result = fwp_rc_fresh(fwp_tuple2(qv, rv));
-    owner.results[0] = owner.results[1] = 0;
-    la_finish(&owner, &cleanup);
-    return result;
 }
 
 static double la_dot(const double *x, const double *y, size_t n) {
@@ -4482,8 +4325,8 @@ static V fwp_p_cg(V itv, V tolv, V nv, V av, V bv) {
         for (size_t i = 0; i < n; i++) p[i] = r[i] + beta * p[i];
         rs = rs_new;
     }
-    V result = la_put(&owner, 0, x, n);
-    owner.results[0] = 0;
+    V result = la_put(&owner, x, n);
+    owner.result = 0;
     la_finish(&owner, &cleanup);
     return result;
 }

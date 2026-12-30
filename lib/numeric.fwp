@@ -389,45 +389,10 @@ identity = make Matrix {
 
 # ------------------------------------------------- dense linear algebra (F64)
 
-foreign "fwp" linalg.lu-solve : I64 -> Array[F64] -> Array[F64] -> Option[Array[F64]]
-foreign "fwp" linalg.det : I64 -> Array[F64] -> F64
-foreign "fwp" linalg.inverse : I64 -> Array[F64] -> Option[Array[F64]]
-foreign "fwp" linalg.cholesky : I64 -> Array[F64] -> Option[Array[F64]]
-foreign "fwp" linalg.qr : I64 -> I64 -> Array[F64] -> (Array[F64], Array[F64])
+# Factorizations, equations, determinants and inverses: `import linear`.
+
 foreign "fwp" linalg.cg : I64 -> F64 -> I64 -> Array[F64] -> Array[F64] -> Array[F64]
 foreign "fwp" list.transpose : List[List[a]] -> List[List[a]]
-
-# `b | solve a` solves a·x = b (None when a is singular)
-solve : Matrix[F64, n, n] -> Vector[F64, n] -> Option[Vector[F64, n]]
-solve = curry (both
-        (both (.0 | .rows) (.0 | .data) | uncurry linalg.lu-solve)
-        (.1 | .data)
-    | uncurry id
-    | option.map vector.wrap)
-
-determinant : Matrix[F64, n, n] -> F64
-determinant = both .rows .data | uncurry linalg.det
-
-inverse : Matrix[F64, n, n] -> Option[Matrix[F64, n, n]]
-inverse =
-    both .rows (both .rows .data | uncurry linalg.inverse)
-    | uncurry (matrix.square | option.map)
-
-# lower-triangular L with a = L·Lᵀ (None if a is not positive definite)
-cholesky : Matrix[F64, n, n] -> Option[Matrix[F64, n, n]]
-cholesky =
-    both .rows (both .rows .data | uncurry linalg.cholesky)
-    | uncurry (matrix.square | option.map)
-
-# a = Q·R with orthonormal columns in Q (m×n) and upper-triangular R (n×n)
-qr : Matrix[F64, m, n] -> (Matrix[F64, m, n], Matrix[F64, n, n])
-qr = make {
-    0 = make Matrix { .rows, .cols, data = qr._raw | .0 },
-    1 = make Matrix { rows = .cols, .cols, data = qr._raw | .1 },
-}
-
-qr._raw : Matrix[F64, m, n] -> (Array[F64], Array[F64])
-qr._raw = both (both .rows .cols | uncurry linalg.qr) .data | uncurry id
 
 # `b | cg iterations tolerance a`: conjugate gradient for symmetric
 # positive-definite a
@@ -615,41 +580,6 @@ test "matrix.apply" =
     | eq [3, 7]
 test "identity" =
     2 | identity | matrix._test-im | matrix.rows-of | eq [[1, 0], [0, 1]]
-test "solve" =
-    vector [3.0, 5.0]
-    | solve (matrix [[2.0, 0.0], [0.0, 4.0]])
-    | option.map vector.to-list
-    | eq (Some [1.5, 1.25])
-test "solve singular" =
-    vector [1.0, 1.0]
-    | solve (matrix [[1.0, 2.0], [2.0, 4.0]])
-    | option.map vector.to-list
-    | eq None
-test "determinant" =
-    matrix [[2.0, 1.0], [1.0, 3.0]] | determinant | sub 5.0 | abs | lt 1e-12
-test "inverse" =
-    matrix [[2.0, 0.0], [0.0, 4.0]]
-    | inverse
-    | option.map matrix.rows-of
-    | eq (Some [[0.5, 0.0], [0.0, 0.25]])
-test "cholesky" =
-    matrix [[4.0, 0.0], [0.0, 9.0]]
-    | cholesky
-    | option.map matrix.rows-of
-    | eq (Some [[2.0, 0.0], [0.0, 3.0]])
-test "cholesky not positive definite" =
-    matrix [[1.0, 2.0], [2.0, 1.0]]
-    | cholesky
-    | option.map matrix.rows-of
-    | eq None
-test "qr reconstructs" =
-    matrix [[1.0, 2.0], [3.0, 4.0]]
-    | qr
-    | fork matmul .1 .0
-    | matrix.rows-of
-    | flatten
-    | zip-with sub [1.0, 2.0, 3.0, 4.0]
-    | all (abs | lt 1e-9)
 test "cg" =
     vector [2.0, 8.0]
     | cg 10 1e-12 (matrix [[2.0, 0.0], [0.0, 4.0]])

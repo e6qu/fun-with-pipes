@@ -1,4 +1,4 @@
 Some (-2.0)
 --- stderr
-fwp: trap: linalg.det: 3 elements given for a 2x2 matrix
+fwp: trap: linear: the data does not fill a square matrix
 --- exit 101

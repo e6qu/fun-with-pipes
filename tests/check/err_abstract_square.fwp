@@ -1,2 +1,4 @@
 # the row and column counts of `matrix.from-rows` are two abstract sizes
-det = [[1.0, 2.0], [3.0, 4.0]] | matrix.from-rows | determinant
+side : Matrix[F64, n, n] -> I64
+side = .rows
+two = [[1.0, 2.0], [3.0, 4.0]] | matrix.from-rows | side

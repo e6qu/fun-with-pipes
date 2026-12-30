@@ -1,10 +1,11 @@
 # Current work
 
-Updated 2026-12-29. **Active project: linear algebra and transforms (milestone
+Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: decide whether the old C copies go although size 8, and QR at 64 on
-AMD64, still miss 1.10 times C** under the
+**Next: pass the tests without the old Rust and C copies, then open PR A.** The
+maintainer decided on 2026-12-30 to delete `solve`, `determinant`, `inverse`,
+`cholesky` and `qr` although some times miss the limit of the
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
 has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 
@@ -16,8 +17,8 @@ has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 | Tests, accuracy, derivatives and storage (run 52612040183) | all 24 jobs pass; every measured quantity is within its limit |
 | Not tested yet | WebAssembly; size 100 in the interpreter |
 
-Then: size 100 in the interpreter, and deletion of the old copies once the
-limits hold.
+Before the PR: size 100 in the interpreter, WebAssembly (golden programs run
+there, including the new `linear_bits`), and compile cost against `cef215c5`.
 
 ## Delivered: statistics and faster numeric loops (#294)
 

@@ -2,8 +2,8 @@
 
 Read lessons 1–5 first. A vector is a fixed-length sequence of numbers; a matrix is a
 rectangular grid of numbers. Their sizes are part of their types, so incompatible
-matrix multiplication is rejected before execution. `solve a` finds `x` in the
-linear system `a * x = b`. A square matrix's determinant measures how it changes
+matrix multiplication is rejected before execution. Solving a linear system finds
+the `x` with `a * x = b`. A square matrix's determinant measures how it changes
 area or volume; zero means it collapses at least one direction. A complex number
 has real and imaginary parts, with the imaginary unit satisfying `i * i = -1`.
 
@@ -18,7 +18,10 @@ works for any number type.
 
 - `Vector[T, N]` and `Matrix[T, M, N]` carry their sizes in their types.
   `T` is the element type; `M` and `N` are dimensions. `matmul` rejects
-  incompatible shapes before execution. `solve` and `determinant` are used below.
+  incompatible shapes before execution.
+- The module `linear` solves equations. `linear.lu` does most of the work once: it
+  gives the *factors* of a square matrix, or `None` when some equation follows from
+  the others. `linear.solve` and `linear.determinant` then use those factors.
 - `Complex[T]` implements the arithmetic traits.
 - `derivative` and `gradient` use **dual numbers**: each ordinary value travels
   with its derivative. This is **forward mode**. Numeric traits let the same
@@ -55,8 +58,8 @@ The remaining outputs follow from these calculations:
 | Expression | Result and reason |
 |---|---|
 | `a \| matmul a` | Multiply each row by each column: the first entry is `4*4 + 1*1 = 17`. |
-| `b \| solve a` | `Some` holds the solution `[1/11, 7/11]`; both equations give `b = [1, 2]`. `None` would mean the solver found no unique solution. |
-| `a \| determinant` | For this 2×2 matrix, `4*3 - 1*1 = 11`. |
+| `b \| linear.solve factors` | `Some` holds the solution `[1/11, 7/11]`; both equations give `b = [1, 2]`. `None` would mean that there is no unique solution. |
+| `linear.determinant` | For this 2×2 matrix, `4*3 - 1*1 = 11`. It is inside `Some` because the factors are. |
 | Complex multiplication | `(3-i)*(1+2i) = 5+5i`, using `i*i = -1`. |
 | `last` after iteration | `Some` holds the final estimate; the list contains the initial value and four updates. |
 
@@ -80,6 +83,8 @@ how a tape records the same dependencies for a backward calculation.
 [`main.fwp`](main.fwp):
 
 ```fwp
+import linear
+
 a = matrix [[4.0, 1.0], [1.0, 3.0]]
 b = vector [1.0, 2.0]
 
@@ -91,8 +96,8 @@ newton-step = fn x -> let slope = derivative f x in x - f x / slope
 
 main = [
     a | matmul a | echo,
-    b | solve a | echo,
-    a | determinant | echo,
+    a | linear.lu | option.map (fn factors -> b | linear.solve factors) | echo,
+    a | linear.lu | option.map linear.determinant | echo,
     complex 1.0 2.0 | mul (complex 3.0 -1.0) | echo,
     3.0 | derivative f | echo,
     1.0 | iterate 5 newton-step | last | echo,
@@ -110,7 +115,7 @@ Run `fwp run docs/tutorials/12-numerics/main.fwp`. Expected [`main.out`](main.ou
 ```
 Matrix {cols = 2, data = array[17.0, 7.0, 7.0, 10.0], rows = 2}
 Some (Vector {data = array[0.09090909090909091, 0.6363636363636364]})
-11.0
+Some 11.0
 Complex {im = 5.0, re = 5.0}
 6.0
 Some 1.4142135623746899

@@ -1,5 +1,5 @@
 # Solutions and determinants from `linear` for fixed pseudorandom matrices, as
-# bits. The F64 ones must equal those of the routines `linear` is to replace.
+# bits.
 import linear
 import prng
 
@@ -21,8 +21,6 @@ numbers = fn seed -> fn n ->
 solutions : I64 -> I64 -> String
 solutions = fn seed -> fn n ->
     let (a, b) = numbers seed n
-    in let old =
-        b | linalg.lu-solve n a | option.map bits | option.unwrap-or "none"
     in let factors = a | matrix.square n | linear.lu
     in let new =
         factors
@@ -30,12 +28,7 @@ solutions = fn seed -> fn n ->
         | option.unwrap-or "none"
     in let determinant =
         factors | option.map linear.determinant | option.unwrap-or 0.0
-    in [
-        same old new,
-        same
-            (a | linalg.det n | f64.to-bits | show)
-            (determinant | f64.to-bits | show),
-    ] | join " "
+    in [new, determinant | f64.to-bits | show] | join " "
 
 # The derivative of the first unknown with respect to the first element.
 slope : I64 -> F64
@@ -81,13 +74,16 @@ inverses = fn seed -> fn n ->
                 (factors | linear.inverse | transpose | .data | bits))
     | option.unwrap-or "none"
 
-# Cholesky factors of m mᵀ, from the library and from the old routine.
+# Cholesky factors of m mᵀ.
 triangles : I64 -> I64 -> String
 triangles = fn seed -> fn n ->
     let m = numbers seed n | .0 | matrix.square n
-    in let a = m | matmul (transpose m)
-    in let show-factor = option.map (.data | bits) | option.unwrap-or "none"
-    in same (cholesky a | show-factor) (linear.cholesky a | show-factor)
+    in
+        m
+        | matmul (transpose m)
+        | linear.cholesky
+        | option.map (.data | bits)
+        | option.unwrap-or "none"
 
 # Whether q r is the matrix, then the bits of q and r.
 reflections : I64 -> I64 -> String
