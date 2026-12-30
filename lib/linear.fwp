@@ -2479,7 +2479,7 @@ _inverse-size = fn factors ->
 condition-estimate : Lu[t, n] -> Matrix[t, n, n] -> t where Pivot[t]
 condition-estimate = fn factors -> fn a ->
     let (n, data) = _square a
-    in n == factors.size | match
+    in n == (factors | .size) | match
         False -> prim.trap "linear.condition-estimate: the matrix has another size"
         True -> n == 0 | match
             True -> one
@@ -2502,7 +2502,7 @@ condition-estimate = fn factors -> fn a ->
 least-squares-svd : t -> Matrix[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Real[t]
 least-squares-svd = fn tolerance -> fn a -> fn b ->
     let b = b | .data
-    in array.length b == a.rows | match
+    in array.length b == (a | .rows) | match
         False -> prim.trap "linear.least-squares-svd: the vector has another size"
         True ->
             a

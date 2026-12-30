@@ -60,6 +60,6 @@ only-eigen =
     | found
     | .vectors
     | .data
-    | array.fold (fn sum -> fn x -> sum + x.re) 0.0
+    | array.fold (fn sum -> fn x -> sum + (x | .re)) 0.0
 
 main = SIZE | SELECTED | f64.to-bits | echo
