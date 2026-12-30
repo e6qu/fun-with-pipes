@@ -414,7 +414,7 @@ def damaged(case, parts):
             if case.routine == "condition" and (index == 1 or "condition" not in ratios(case, parts)):
                 continue
             if case.routine == "condition":
-                copy[index][0] *= 1 + (change - 1) * float(part[0])
+                copy[index][0] = Fraction(part[0]) * (1 + (Fraction(change) - 1) * Fraction(part[0]))
             elif index == 2 and case.routine in ("lu", "qr") or case.routine == "least-squares-svd":
                 sizes = [max(abs(x) for x in case.a[j::case.cols]) for j in range(case.cols)]
                 copy[index][sizes.index(max(sizes))] += max(abs(x) for x in part)

@@ -7,18 +7,21 @@ Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
 time and open its PR.** Part B adds eigenvalues, singular values, pivoted QR, rank,
 condition and the shortest least-squares solution under the
 [frozen contract](measurements/linear-algebra.md). All of them are written in
-`lib/linear.fwp`. The interpreter gave symmetric eigenvalues within a third of
-every limit up to 100 rows (run 52787097652, cancelled later); F32 matrices of ones
-gave no answer there, which is changed but not checked yet. The other routines have
-passed only the library tests.
+`lib/linear.fwp`. At `76df9a83` (run 52810654733) the language, library, golden and
+ownership tests pass, and pivoted QR is within its storage limit. The accuracy of the
+new routines is not measured yet, except symmetric eigenvalues in the interpreter
+(run 52787097652, cancelled later): `svd` read outside its array, which stopped the
+checks. That is changed but not tested. F32 matrices of ones gave no singular values
+or symmetric eigenvalues; both are changed and not checked in fwp yet.
 
 ## Delivered: matrix factorizations in fwp (#295)
 
 [PR #295](https://github.com/e6qu/fun-with-pipes/pull/295) squash-merged on
 2026-12-30 as `913126ca`; tested head `6bb7d403` has the same tree. All nine
 production jobs (run 52754600601) and the documentation audit (52754600743) passed,
-and the complete logs were searched. On main, CI run 52779849314 and audit
-52779849311 are not finished yet.
+and the complete logs were searched. On main all nine jobs (52779849314, second
+attempt: GitHub had no ARM64 Mac for two jobs before) and the audit (52779849311)
+passed.
 
 `lib/linear.fwp` has LU, Cholesky, QR, least squares and the inverse. The maintainer
 decided on 2026-12-30 to delete the old `solve`, `determinant`, `inverse`, `cholesky`
