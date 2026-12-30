@@ -1,4 +1,4 @@
-//! Linear algebra checks independent output sizes and owns temporary storage.
+//! Conjugate gradients own their temporary storage and their result.
 use std::process::{Command, Output};
 
 fn checked(command: &mut Command) -> Output {
@@ -8,85 +8,7 @@ fn checked(command: &mut Command) -> Output {
 }
 
 #[test]
-fn qr_checks_square_output_before_allocation_and_preserves_input_errors() {
-    let directory = fwp::cgen::TempDir::new("qr-output-size").unwrap();
-    let compiler = env!("CARGO_BIN_EXE_fwp");
-    for (label, rows, count, expected, error) in [
-        ("empty", 0, "id", "0\n", ""),
-        ("zero-rows", 0, "add 3", "9\n", ""),
-        ("byte-overflow", 0, "add 2147483648", "", "array too large"),
-        (
-            "square-overflow",
-            0,
-            "add 4294967296",
-            "",
-            "array too large",
-        ),
-        (
-            "largest",
-            0,
-            "add 9223372036854775807",
-            "",
-            "array too large",
-        ),
-        ("negative", 0, "sub 1", "", "linalg.qr: negative dimension"),
-        (
-            "input-error-first",
-            1,
-            "add 4294967296",
-            "",
-            "linalg.qr: 0 elements given for a 1x4294967296 matrix",
-        ),
-    ] {
-        let input = directory.join(format!("{label}.fwp"));
-        std::fs::write(&input, format!(
-            "export qr-size : I64 -> I64\nqr-size = {count} | linalg.qr {rows} | apply ([] | array.from-list) | .1 | array.length\n"
-        )).unwrap();
-        let reference = Command::new(compiler)
-            .env("FWP_NO_OPT", "1")
-            .args(["exec", "--interp"])
-            .arg(&input)
-            .args(["qr-size", "0"])
-            .output()
-            .unwrap();
-        assert_eq!(
-            reference.status.code(),
-            Some(if error.is_empty() { 0 } else { 101 }),
-            "{label}: {reference:?}"
-        );
-        assert_eq!(reference.stdout, expected.as_bytes(), "{label}");
-        let stderr = if error.is_empty() {
-            String::new()
-        } else {
-            format!("fwp: trap: {error}\n")
-        };
-        assert_eq!(reference.stderr, stderr.as_bytes(), "{label}");
-        for optimization in ["-O1", "-O2"] {
-            let binary = directory.join(format!("{label}-{optimization}.exe"));
-            checked(
-                Command::new(compiler)
-                    .env_remove("FWP_NO_OPT")
-                    .args(["build", "--fn", "qr-size", optimization])
-                    .arg(&input)
-                    .arg("-o")
-                    .arg(&binary),
-            );
-            let actual = Command::new(binary).arg("0").output().unwrap();
-            assert_eq!(
-                (actual.status.code(), actual.stdout, actual.stderr),
-                (
-                    reference.status.code(),
-                    reference.stdout.clone(),
-                    reference.stderr.clone()
-                ),
-                "{label} {optimization}"
-            );
-        }
-    }
-}
-
-#[test]
-fn solvers_preserve_values_and_reclaim_scratch_and_partial_results() {
+fn the_solver_preserves_values_and_reclaims_scratch_and_results() {
     let dir = fwp::cgen::TempDir::new("linalg-ownership").unwrap();
     let input = dir.join("solvers.fwp");
     std::fs::write(&input, include_str!("fixtures/linalg_ownership.fwp")).unwrap();
@@ -123,18 +45,7 @@ fn solvers_preserve_values_and_reclaim_scratch_and_partial_results() {
             "owner->scratch[slot] = buffer;",
             "owner->scratch[slot] = buffer; la_event();",
         )
-        .replace(
-            "owner->results[slot] = r;",
-            "owner->results[slot] = r; la_event();",
-        )
-        .replace(
-            "V result = fwp_rc_fresh(fwp_some(",
-            "la_event();\n    V result = fwp_rc_fresh(fwp_some(",
-        )
-        .replace(
-            "V result = fwp_rc_fresh(fwp_tuple2(",
-            "la_event();\n    V result = fwp_rc_fresh(fwp_tuple2(",
-        );
+        .replace("owner->result = r;", "owner->result = r; la_event();");
     let measured = format!(
         "{}static void la_event(void);\n{body}{}\n{}",
         &source[..start],

@@ -58,6 +58,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Special functions](#special-functions)
 - [Probability distributions](#probability-distributions)
 - [Descriptive statistics](#descriptive-statistics)
+- [Factorizations and equations](#factorizations-and-equations)
 
 ## Prelude
 
@@ -634,7 +635,24 @@ array.map : (a -> b ! e) -> Array[a] -> Array[b] ! e
 # `xs | array.zip-with f ys` combines elements at the same position as `f y x`,
 # in the argument order of `zip-with`. It stops at the shorter array.
 array.zip-with : (b -> a -> c ! e) -> Array[b] -> Array[a] -> Array[c] ! e
+
+# `xs | array.update-from f from to count` replaces `count` elements, starting
+# at `to`, by combining each with one from the same array, starting at `from`:
+# element `to + k` becomes `f xs[from + k] xs[to + k]`. Both ranges must lie in
+# the array and may not partly overlap; otherwise the program stops. An array
+# nobody else holds is updated in place, with one check for the whole range.
+array.update-from : (a -> a -> a ! e) -> I64 -> I64 -> I64 -> Array[a] -> Array[a] ! e
+
+# `xs | array.exchange i j count` swaps the `count` elements starting at `i` with
+# those starting at `j`, under the same rules for the two ranges.
+array.exchange : I64 -> I64 -> I64 -> Array[a] -> Array[a]
 array.fold : (b -> a -> b ! e) -> b -> Array[a] -> b ! e
+
+# `xs | array.fold-pairs f start i ys j count` folds over `count` pairs, one
+# element of each array: `f` takes the result so far, `ys[j + k]` and `xs[i + k]`.
+# Both ranges must lie in their arrays; otherwise the program stops. With `f` as
+# `fn sum -> fn y -> fn x -> sum + x * y` this is the dot product of two ranges.
+array.fold-pairs : (b -> a -> a -> b ! e) -> b -> I64 -> Array[a] -> I64 -> I64 -> Array[a] -> b ! e
 array.slice : I64 -> I64 -> Array[a] -> Array[a]
 array.append : Array[a] -> Array[a] -> Array[a]
 array.sort : Array[a] -> Array[a] where Ord[a]
@@ -2496,24 +2514,8 @@ matmul : Matrix[t, k, n] -> Matrix[t, m, k] -> Matrix[t, m, n] where Ring[t]
 matrix.apply : Vector[t, n] -> Matrix[t, m, n] -> Vector[t, m] where Ring[t]
 bool.to-num : Bool -> t where Zero[t], One[t]
 identity : I64 -> Matrix[t, _n, _n] where Zero[t], One[t]
-linalg.lu-solve : I64 -> Array[F64] -> Array[F64] -> Option[Array[F64]]
-linalg.det : I64 -> Array[F64] -> F64
-linalg.inverse : I64 -> Array[F64] -> Option[Array[F64]]
-linalg.cholesky : I64 -> Array[F64] -> Option[Array[F64]]
-linalg.qr : I64 -> I64 -> Array[F64] -> (Array[F64], Array[F64])
 linalg.cg : I64 -> F64 -> I64 -> Array[F64] -> Array[F64] -> Array[F64]
 list.transpose : List[List[a]] -> List[List[a]]
-
-# `b | solve a` solves a·x = b (None when a is singular)
-solve : Matrix[F64, n, n] -> Vector[F64, n] -> Option[Vector[F64, n]]
-determinant : Matrix[F64, n, n] -> F64
-inverse : Matrix[F64, n, n] -> Option[Matrix[F64, n, n]]
-
-# lower-triangular L with a = L·Lᵀ (None if a is not positive definite)
-cholesky : Matrix[F64, n, n] -> Option[Matrix[F64, n, n]]
-
-# a = Q·R with orthonormal columns in Q (m×n) and upper-triangular R (n×n)
-qr : Matrix[F64, m, n] -> (Matrix[F64, m, n], Matrix[F64, n, n])
 
 # `b | cg iterations tolerance a`: conjugate gradient for symmetric
 # positive-definite a
@@ -3224,4 +3226,92 @@ Histogram = {
 # value into a neighboring bin. `None` unless `low` is below `high`, both are
 # within 1e290 of zero, and `bins` is from 1 to 2^31.
 stats.histogram : F64 -> F64 -> I64 -> Array[F64] -> Option[Histogram]
+```
+
+## Factorizations and equations
+
+`lib/linear.fwp`
+
+Matrix factorizations and solving equations: `import linear`.
+
+    import linear
+    main =
+        let a = matrix [[4.0, 1.0], [1.0, 3.0]]
+        in linear.lu a | match
+            None -> "singular" | print
+            Some factors -> vector [1.0, 2.0] | linear.solve factors | echo
+
+| Function | Result |
+|---|---|
+| `a \| linear.lu` | the factors of a square matrix; `None` when a pivot is zero |
+| `b \| linear.solve factors` | the vector `x` with `a x = b` |
+| `factors \| linear.determinant` | the determinant of `a` |
+| `factors \| linear.inverse` | the inverse of `a`; to solve equations, use `linear.solve` instead |
+| `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
+| `a \| linear.qr` | the factors of any matrix by Householder reflections |
+| `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
+| `b \| linear.least-squares factors` | the `x` that makes `a x` nearest to `b`; `None` when columns of `a` depend on each other |
+
+Factoring takes most of the work, so one `linear.lu` serves any number of
+right sides. The functions accept F32, F64, F128 and `Dual` elements, and
+give the same bits on every platform.
+[Accuracy limits](measurements/linear-algebra.md) are tested.
+
+```fwp
+import linear
+
+# Numbers that elimination can choose pivots from.
+trait Pivot[T] : Field[T], Neg[T], Dup[T] =
+    # `x | exceeds y` tells whether the size of `x` is above that of `y`.
+    exceeds : T -> T -> Bool
+    vanishes : T -> Bool
+    # False for a NaN.
+    positive : T -> Bool
+
+# The factors of a square matrix. `data` holds U on and above the diagonal and
+# the multipliers of L below it. Row `i` of the factors was row `order[i]` of
+# the matrix; `odd` tells whether that took an odd number of exchanges.
+Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
+
+# Gaussian elimination with partial pivoting. `None` when a pivot is zero,
+# which means that the matrix is singular.
+linear.lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
+
+# `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
+linear.solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
+
+# The inverse of the matrix that was factored. Its columns solve `a x = b` for
+# the columns `b` of the identity; whole rows are eliminated at a time.
+linear.inverse : Lu[t, n] -> Matrix[t, n, n] where Pivot[t]
+
+# The determinant of the matrix that was factored. A matrix without factors
+# has determinant zero.
+linear.determinant : Lu[t, n] -> t where Pivot[t]
+
+# The lower triangular `l` with `l lᵀ = a`, for a symmetric `a`; only its lower
+# triangle is read. `None` when `a` is not positive definite.
+linear.cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t]
+
+# The factors of an m by n matrix as reflections `x - s v (v · x)`, one for each
+# column up to the smaller size. `data` holds R on and above the diagonal, the
+# elements of each `v` below its first one, which is 1, and a last row for
+# intermediate sums. `scales` holds each `s`; it is zero for a zero column.
+Qr[T, M, N] = { rows: I64, cols: I64, data: Array[T], scales: Array[T] }
+
+# Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
+# for every matrix. Read the factors with `linear.orthogonal-triangular`.
+linear.qr : Matrix[t, m, n] -> Qr[t, m, n] where Pivot[t], Floating[t]
+
+# The orthogonal columns: as many as the smaller size of the matrix.
+linear.orthogonal : Qr[t, m, n] -> Matrix[t, m, _k] where Pivot[t]
+
+# The upper triangular factor, with a row for each orthogonal column.
+linear.triangular : Qr[t, m, n] -> Matrix[t, _k, n] where Pivot[t]
+
+# Both factors, `(q, r)`, with sizes that agree: `q | matmul r` is the matrix.
+linear.orthogonal-triangular : Qr[t, m, n] -> (Matrix[t, m, _k], Matrix[t, _k, n]) where Pivot[t]
+
+# `b | linear.least-squares factors` is the `x` that makes `a x` nearest to `b`,
+# for the factors of `a`. `None` when the columns of `a` are not independent.
+linear.least-squares : Qr[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Pivot[t]
 ```

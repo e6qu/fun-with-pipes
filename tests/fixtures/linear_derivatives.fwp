@@ -1,0 +1,86 @@
+# Derivatives of matrix routines in one direction. Each line of standard input
+# has a routine, a shape and F64 encodings: the matrix and the right side, then the
+# direction in which both change, in the same order.
+#
+#     lu N N A... B... DA... DB...
+#     cholesky N N A... DA...
+#     qr ROWS COLS A... B... DA... DB...
+#
+# Each gives one line of encodings, in parts that end with `;`: the derivatives
+# of the solution, the determinant and the inverse; of the triangle; or of q, r and
+# the nearest solution. scripts/check-linear-derivatives.py checks them.
+import linear
+import prng
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+decoded : String -> F64
+decoded = parse-int | match
+    Some bits -> f64.from-bits bits
+    None -> prim.trap "not a number"
+
+at : I64 -> Array[F64] -> F64
+at = fn i -> array.get i | option.unwrap-or 0.0
+
+# The second half of the numbers is the direction of the first half.
+moving : Array[F64] -> Array[Dual[F64]]
+moving = fn xs ->
+    let half = array.length xs / 2
+    in array.generate half (fn i -> dual (at i xs) (at (i + half) xs))
+
+part : Array[Dual[F64]] -> String
+part = array.to-list | map (.eps | f64.to-bits | show) | append [";"] | join " "
+
+found : Option[a] -> a
+found = match
+    Some x -> x
+    None -> prim.trap "no result"
+
+slopes : String -> I64 -> I64 -> Array[Dual[F64]] -> String
+slopes = fn routine -> fn rows -> fn cols -> fn xs ->
+    let count = rows * cols
+    in let a = xs | array.slice 0 count
+    in let b = xs | array.slice count (array.length xs - count) | vector.wrap
+    in routine | match
+        "lu" ->
+            let factors = a | matrix.square rows | linear.lu | found
+            in [
+                b | linear.solve factors | .data | part,
+                factors | linear.determinant | array.make 1 | part,
+                factors | linear.inverse | .data | part,
+            ] | join " "
+        "cholesky" ->
+            a | matrix.square rows | linear.cholesky | found | .data | part
+        "qr" ->
+            let factors = Matrix { rows, cols, data = a } | linear.qr
+            in let (q, r) = factors | linear.orthogonal-triangular
+            in [
+                q | .data | part,
+                r | .data | part,
+                b | linear.least-squares factors | found | .data | part,
+            ] | join " "
+        _ -> prim.trap "unknown routine"
+
+answer : List[String] -> String
+answer = match
+    Cons "numbers" (Cons seed (Cons count Nil)) ->
+        seed
+        | parse-int
+        | option.unwrap-or 0
+        | prng.seed
+        | prng.f64s (number count)
+        | .0
+        | array.map (dual 0.0)
+        | part
+    Cons routine (Cons rows (Cons cols words)) ->
+        words
+        | map decoded
+        | array.from-list
+        | moving
+        | slopes routine (number rows) (number cols)
+    _ -> prim.trap "unknown line"
+
+main = () | read-lines | each (split " " | answer | print)

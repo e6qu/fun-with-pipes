@@ -509,6 +509,9 @@ struct Gen<'p> {
     /// Known left folds whose flat numeric accumulator stays in worker fields.
     record_folds: Vec<FuncId>,
     owned_right_fold_callbacks: Vec<FuncId>,
+    /// Definitions of `fwp_range<i>` (`FnGen::float_range`) without repeats, as
+    /// the text before and after the name.
+    ranges: Vec<(&'static str, String)>,
 }
 
 /// Whether `e` is local `x`, under reference count changes.
@@ -2715,6 +2718,9 @@ struct LoopGen {
     unpacked_parameters: bool,
     /// Array inputs passed unchanged through every Again state.
     cached_arrays: Vec<usize>,
+    /// The step may remember in `known` which array it has written: nothing in
+    /// it gives such an array another owner (see `keeps_array_owner`).
+    known_array: bool,
     tails: std::collections::HashSet<*const Expr>,
     record: bool,
     /// Per field of a record state: its first slot in the state struct,
@@ -3627,6 +3633,110 @@ fn invariant_f64_arrays(prog: &Program, e: &Expr, locals: &[MT], arity: usize) -
     }).collect()
 }
 
+/// A match arm that retains the only field of the matched variant and then drops
+/// that variant: the variant, the field and the rest of the arm.
+fn moved_payload<'e>(scrut: &Expr, pat: &Pat, body: &'e Expr) -> Option<(Local, Local, &'e Expr)> {
+    let (Expr::Local(parent), Pat::Construct(_, fields), Expr::Dup(kept, after)) =
+        (scrut, pat, body)
+    else {
+        return None;
+    };
+    let ([Pat::Bind(field)], Expr::Drop(dropped, rest)) = (fields.as_slice(), &**after) else {
+        return None;
+    };
+    (kept == field && dropped == parent && parent != field).then_some((*parent, *field, &**rest))
+}
+
+/// Whether a loop step writes to an array of plain numbers and nowhere gives an
+/// array another owner. The array it wrote last then still has one owner at its
+/// next write, also in later iterations, so that its count is read only once.
+fn keeps_array_owner(prog: &Program, e: &Expr, locals: &[MT]) -> bool {
+    struct Walk<'a> {
+        prog: &'a Program,
+        locals: &'a [MT],
+        writes: bool,
+    }
+    impl Walk<'_> {
+        fn counted(&self, ty: &MT) -> bool {
+            crate::rc::needs_rc(&self.prog.shapes, ty)
+        }
+        fn uncounted_signature(&self, id: FuncId, count: usize) -> bool {
+            let (parameters, result) = self.prog.funcs[id].ty.params(count);
+            !self.counted(result) && !parameters.iter().any(|ty| self.counted(ty))
+        }
+        fn all(&mut self, xs: &[Expr]) -> bool {
+            xs.iter().all(|e| self.keeps(e))
+        }
+        fn keeps(&mut self, e: &Expr) -> bool {
+            match e {
+                Expr::Local(_) | Expr::Const(_) | Expr::Func(_) => true,
+                Expr::Let(_, value, body) => self.keeps(value) && self.keeps(body),
+                Expr::Match(value, arms) => {
+                    // Taking the field out of a variant that ends there leaves as
+                    // many owners as before.
+                    self.keeps(value)
+                        && arms.iter().all(|(pat, body)| {
+                            self.keeps(moved_payload(value, pat, body).map_or(body, |m| m.2))
+                        })
+                }
+                Expr::Trace(_, body) | Expr::Drop(_, body) | Expr::ResourceRegion { body, .. } => {
+                    self.keeps(body)
+                }
+                Expr::Dup(l, body) => {
+                    let ty = &self.locals[*l as usize];
+                    (matches!(ty, MT::Fun(..)) || !self.counted(ty)) && self.keeps(body)
+                }
+                Expr::Record(xs) | Expr::Construct(_, xs) => self.all(xs),
+                // A partial application of plain numbers holds no array.
+                Expr::Apply(f, xs) => {
+                    let Expr::Func(id) = **f else {
+                        return false;
+                    };
+                    let (parameters, _) = self.prog.funcs[id].ty.params(xs.len());
+                    !parameters.iter().any(|ty| self.counted(ty)) && self.all(xs)
+                }
+                Expr::Call(id, xs) => {
+                    let allowed = match &self.prog.funcs[*id].body {
+                        Body::Prim(symbol) => match symbol.as_str() {
+                            "array.set" | "array.update-from" => {
+                                let array = &self.prog.funcs[*id].locals[xs.len() - 1];
+                                let plain = matches!(array, MT::Con(name, element)
+                                    if name == "std::Array" && element.len() == 1 && scalar(&element[0]).is_some());
+                                self.writes |= plain;
+                                plain
+                            }
+                            // It changes the only owner's array in place, or gives
+                            // a copy with one owner, which is not the array this
+                            // loop wrote and so has its count read again.
+                            "array.exchange" => {
+                                let array = &self.prog.funcs[*id].locals[xs.len() - 1];
+                                matches!(array, MT::Con(name, element)
+                                    if name == "std::Array" && element.len() == 1 && scalar(&element[0]).is_some())
+                            }
+                            "array.get" | "array.length" | "prim.trap" => true,
+                            // Reads both arrays. A function that captures an array
+                            // is a partial application, which is refused below.
+                            "array.fold-pairs" => {
+                                !self.counted(self.prog.funcs[*id].ty.params(xs.len()).1)
+                            }
+                            _ => false,
+                        },
+                        _ => false,
+                    };
+                    (allowed || self.uncounted_signature(*id, xs.len())) && self.all(xs)
+                }
+                Expr::Field(..) | Expr::SetFields(..) | Expr::BorrowGlobal(..) => false,
+            }
+        }
+    }
+    let mut walk = Walk {
+        prog,
+        locals,
+        writes: false,
+    };
+    walk.keeps(e) && walk.writes
+}
+
 fn loop_state_expr(e: &Expr) -> Expr {
     match e {
         Expr::Construct(0, xs) if xs.len() == 1 => {
@@ -3800,10 +3910,17 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
 
     /// The number of fields of a record `e` can give without building it.
     fn unboxed(&self, e: &Expr) -> Option<usize> {
+        self.unboxed_within(e, MAX_UNBOXED)
+    }
+
+    /// The same for records of up to `limit` fields. Fields that become separate
+    /// variables or arguments, not a C struct, need no limit of their own.
+    fn unboxed_within(&self, e: &Expr, limit: usize) -> Option<usize> {
         fn fields(
             fg: &FnGen<'_, '_, '_>,
             e: &Expr,
             known: &HashMap<Local, usize>,
+            limit: usize,
         ) -> Option<usize> {
             if let Some((_, n)) = fg.state_field(e) {
                 return Some(n);
@@ -3813,35 +3930,35 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                 | Expr::Dup(_, body)
                 | Expr::Drop(_, body)
                 | Expr::BorrowGlobal(_, _, body)
-                | Expr::ResourceRegion { body, .. } => fields(fg, body, known),
+                | Expr::ResourceRegion { body, .. } => fields(fg, body, known, limit),
                 Expr::Local(l) => known
                     .get(l)
                     .copied()
                     .or_else(|| fg.fields.get(l).map(Vec::len)),
                 Expr::Let(l, value, body) => {
                     let mut known = known.clone();
-                    if let Some(n) = fields(fg, value, &known) {
+                    if let Some(n) = fields(fg, value, &known, limit) {
                         known.insert(*l, n);
                     } else {
                         known.remove(l);
                     }
-                    fields(fg, body, &known)
+                    fields(fg, body, &known, limit)
                 }
                 Expr::Call(id, args) => match &fg.g.abis[*id] {
                     Some(abi) => abi.ret,
                     None => fg.g.loop_struct_call(*id, args).map(|(_, _, n)| n),
                 },
-                Expr::Record(xs) if (1..=MAX_UNBOXED).contains(&xs.len()) => Some(xs.len()),
+                Expr::Record(xs) if (1..=limit).contains(&xs.len()) => Some(xs.len()),
                 Expr::Match(_, arms) => {
-                    let n = fields(fg, &arms.first()?.1, known)?;
+                    let n = fields(fg, &arms.first()?.1, known, limit)?;
                     arms.iter()
-                        .all(|(_, body)| fields(fg, body, known) == Some(n))
+                        .all(|(_, body)| fields(fg, body, known, limit) == Some(n))
                         .then_some(n)
                 }
                 _ => None,
             }
         }
-        fields(self, e, &HashMap::new())
+        fields(self, e, &HashMap::new(), limit)
     }
 
     /// The `n` fields of the record `e`, as C expressions, building it
@@ -3903,7 +4020,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             Expr::Let(x, v, b)
                 if !self.resource_slots.contains_key(x)
                     && self.field_uses(b, *x, n, true)
-                    && self.unboxed(v) == Some(n) =>
+                    && self.unboxed_within(v, n.max(MAX_UNBOXED)) == Some(n) =>
             {
                 let fs = self.expr_fields(v, n);
                 let names: Vec<String> = fs.into_iter().map(|f| self.bind(f)).collect();
@@ -4401,10 +4518,17 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     };
                     let array = self.g.drop_id(&element);
                     let descriptor = self.g.desc(&item);
-                    self.line(&format!(
-                        "fwp_option_result {result} = fwp_array_set_fields({}, {}, {}, {keep}, {release}, fwp_drop{array}, {descriptor});",
-                        values[0], values[1], values[2]
-                    ));
+                    if self.known_array() && scalar(&item).is_some() {
+                        self.line(&format!(
+                            "fwp_option_result {result} = fwp_array_set_known({}, {}, {}, fwp_drop{array}, {descriptor}, known);",
+                            values[0], values[1], values[2]
+                        ));
+                    } else {
+                        self.line(&format!(
+                            "fwp_option_result {result} = fwp_array_set_fields({}, {}, {}, {keep}, {release}, fwp_drop{array}, {descriptor});",
+                            values[0], values[1], values[2]
+                        ));
+                    }
                 } else if matches!(&self.g.prog.funcs[*id].body, Body::Prim(symbol) if symbol == "task.await")
                 {
                     self.line(&format!(
@@ -5494,28 +5618,17 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         // sequence retains that field and immediately drops the variant,
         // transfer its owner instead. No operation or other child intervenes.
         // Keep the original nodes: later unwind plans use their addresses.
-        let (Expr::Local(parent), Pat::Construct(_, fields), Expr::Dup(kept, after_dup)) =
-            (scrut, pat, body)
-        else {
-            return (known, body);
-        };
-        let [Pat::Bind(field)] = fields.as_slice() else {
-            return (known, body);
-        };
-        if kept == field
-            && parent != field
-            && self.vlocals.contains_key(parent)
-            && !self.resource_slots.contains_key(parent)
-            && !self.resource_slots.contains_key(field)
-        {
-            if let Expr::Drop(dropped, rest) = &**after_dup {
-                if dropped == parent {
-                    self.line("/* move matched variant payload */");
-                    return (known, rest);
-                }
+        match moved_payload(scrut, pat, body) {
+            Some((parent, field, rest))
+                if self.vlocals.contains_key(&parent)
+                    && !self.resource_slots.contains_key(&parent)
+                    && !self.resource_slots.contains_key(&field) =>
+            {
+                self.line("/* move matched variant payload */");
+                (known, rest)
             }
+            _ => (known, body),
         }
-        (known, body)
     }
 
     fn arm_end(&mut self, known: Option<Local>, after: &mut [bool]) {
@@ -6210,6 +6323,331 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
         }
     }
 
+    /// Whether the loop step being generated remembers the array it wrote.
+    fn known_array(&self) -> bool {
+        self.in_loop.as_ref().is_some_and(|l| l.known_array)
+    }
+
+    /// Whether a known function only does F32 and F64 arithmetic, which never
+    /// stops the program, so that no cleanup has to be registered around it.
+    fn float_arithmetic(&self, id: FuncId) -> bool {
+        fn walk(functions: &[Func], e: &Expr) -> bool {
+            match e {
+                Expr::Local(_) | Expr::Const(_) => true,
+                Expr::Let(_, value, body) => walk(functions, value) && walk(functions, body),
+                Expr::Call(id, args) => {
+                    let function = &functions[*id];
+                    matches!(&function.body, Body::Prim(s) if matches!(s.as_str(), "prim.add" | "prim.sub" | "prim.mul" | "prim.div" | "prim.neg"))
+                        && matches!(
+                            scalar(function.ty.params(args.len()).1),
+                            Some(Scalar::F32 | Scalar::F64)
+                        )
+                        && args.iter().all(|arg| walk(functions, arg))
+                }
+                _ => false,
+            }
+        }
+        matches!(&self.g.prog.funcs[id].body, Body::Expr(body) if walk(&self.g.prog.funcs, body))
+    }
+
+    /// The number of the C function that runs a `float_arithmetic` body over two
+    /// ranges: it updates the second one, or with `fold` returns the result of
+    /// folding over their pairs. Inside a large function GCC 15 reshapes an
+    /// update loop until it can no longer use vector instructions, and keeps
+    /// the captured numbers in memory, so that one always stays a function.
+    fn float_range(
+        &mut self,
+        body: &Expr,
+        kind: NativeNumber,
+        captures: usize,
+        fold: bool,
+    ) -> usize {
+        let number = kind.c_type();
+        let descriptor = match kind {
+            NativeNumber::F32 => "K_F32",
+            _ => "K_F64",
+        };
+        let out = std::mem::take(&mut self.out);
+        let tmp = std::mem::replace(&mut self.tmp, 0);
+        let indent = std::mem::replace(&mut self.indent, 1);
+        let arguments: &[&str] = if fold { &["z", "x", "y"] } else { &["x", "y"] };
+        let mut names: HashMap<Local, String> = (0..captures)
+            .map(|i| format!("c{i}"))
+            .chain(arguments.iter().map(|name| name.to_string()))
+            .enumerate()
+            .map(|(local, name)| (local as Local, name))
+            .collect();
+        self.line(&format!(
+            "const size_t stride = fwp_array_stride(&(const fwp_desc){{.kind = {descriptor}}});"
+        ));
+        // Updated ranges are the same or apart, so no element depends on another.
+        // At O2, GCC uses vector instructions here only when it is told so.
+        if !fold {
+            self.line("#pragma omp simd");
+        }
+        self.line("for (size_t i = 0; i < count; i++) {");
+        self.indent += 1;
+        self.line(&format!("{number} x, y;"));
+        self.line("__builtin_memcpy(&x, from + i * stride, sizeof x);");
+        self.line("__builtin_memcpy(&y, to + i * stride, sizeof y);");
+        let value = self.float_expression(body, kind, &mut names);
+        if fold {
+            self.line(&format!("z = {value};"));
+        } else {
+            self.line(&format!("y = {value};"));
+            self.line("__builtin_memcpy(to + i * stride, &y, sizeof y);");
+        }
+        self.indent -= 1;
+        self.line("}");
+        if fold {
+            self.line("return z;");
+        }
+        let lines = std::mem::replace(&mut self.out, out);
+        self.tmp = tmp;
+        self.indent = indent;
+        let captured: String = (0..captures).map(|i| format!(", {number} c{i}")).collect();
+        let (result, target, start) = match (fold, kind) {
+            (false, _) => ("__attribute__((noinline)) void", "unsigned char", ""),
+            (true, NativeNumber::F32) => ("float", "const unsigned char", ", float z"),
+            (true, _) => ("double", "const unsigned char", ", double z"),
+        };
+        let range = (
+            result,
+            format!("(const unsigned char *from, {target} *to, size_t count{captured}{start}) {{\n{lines}}}\n"),
+        );
+        match self.g.ranges.iter().position(|known| *known == range) {
+            Some(i) => i,
+            None => {
+                self.g.ranges.push(range);
+                self.g.ranges.len() - 1
+            }
+        }
+    }
+
+    /// `array.fold-pairs` with a known function of F32 or F64 numbers: both
+    /// ranges are checked once, and neither array is counted.
+    fn array_fold_pairs(
+        &mut self,
+        args: &[Expr],
+        tail: bool,
+        call_key: *const Expr,
+    ) -> Option<String> {
+        let [callback, numbers @ ..] = args else {
+            return None;
+        };
+        if numbers.len() != 6
+            || !matches!(callback, Expr::Func(_) | Expr::Local(_) | Expr::Apply(_, _))
+        {
+            return None;
+        }
+        let (step, captures) = self.callback_origin(callback)?;
+        let function = self.g.prog.funcs[step].clone();
+        let element = function.locals.first()?.clone();
+        let kind = match scalar(&element)? {
+            Scalar::F64 => NativeNumber::F64,
+            Scalar::F32 => NativeNumber::F32,
+            _ => return None,
+        };
+        if function.arity as usize != captures + 3
+            || function.locals.iter().any(|ty| *ty != element)
+            || !self.float_arithmetic(step)
+        {
+            return None;
+        }
+        let Body::Expr(body) = &function.body else {
+            return None;
+        };
+        // Captures come first in argument order; all are plain numbers.
+        let values = match callback {
+            Expr::Func(_) => Vec::new(),
+            Expr::Local(l) => match self.callback_captures.get(l) {
+                Some(values) => values.clone(),
+                None => (0..captures)
+                    .map(|j| format!("CLO(l{l})->a[{j}]"))
+                    .collect(),
+            },
+            Expr::Apply(_, values) => self.args(values),
+            _ => unreachable!(),
+        };
+        let captured: Vec<String> = values.into_iter().map(|v| self.bind(v)).collect();
+        let bound: Vec<String> = numbers
+            .iter()
+            .map(|e| {
+                let value = self.expr(e);
+                self.bind(value)
+            })
+            .collect();
+        let [start, i, ys, j, count, xs] = bound.as_slice() else {
+            unreachable!()
+        };
+        self.tail_tokens(tail);
+        let owner_cleanup = self.begin_call(call_key);
+        self.line("/* direct numeric fold over two ranges; one check for each */");
+        self.line(&format!(
+            "fwp_array_pairs_check({i}, {ys}, {j}, {count}, {xs});"
+        ));
+        let stride = format!("fwp_array_stride({})", self.g.desc(&element));
+        let range = self.float_range(body, kind, captures, true);
+        let list: Vec<String> = [(ys, j), (xs, i)]
+            .into_iter()
+            .map(|(array, at)| format!("fwp_array_data({array}) + (size_t){at} * {stride}"))
+            .chain(std::iter::once(format!("(size_t){count}")))
+            .chain(captured.iter().chain([start]).map(|v| kind.decode_word(v)))
+            .collect();
+        let result = self.bind(kind.to_word(&format!("fwp_range{range}({})", list.join(", "))));
+        self.end_call(owner_cleanup);
+        Some(result)
+    }
+
+    /// The result of a `float_arithmetic` body in C, on `double` or `float`
+    /// variables: `names` holds those of its locals. Conversions between number
+    /// and word on every element would keep GCC from using vector instructions.
+    fn float_expression(
+        &mut self,
+        e: &Expr,
+        kind: NativeNumber,
+        names: &mut HashMap<Local, String>,
+    ) -> String {
+        match e {
+            Expr::Local(l) => names[l].clone(),
+            Expr::Let(l, value, body) => {
+                let value = self.float_expression(value, kind, names);
+                let name = self.fresh();
+                self.line(&format!("{} {name} = {value};", kind.c_type()));
+                names.insert(*l, name);
+                self.float_expression(body, kind, names)
+            }
+            Expr::Call(id, args) => {
+                let Body::Prim(symbol) = self.g.prog.funcs[*id].body.clone() else {
+                    unreachable!("float arithmetic calls primitives")
+                };
+                let args: Vec<String> = args
+                    .iter()
+                    .map(|arg| self.float_expression(arg, kind, names))
+                    .collect();
+                // The last argument is the left operand.
+                match (symbol.as_str(), args.as_slice()) {
+                    ("prim.neg", [x]) => format!("(-{x})"),
+                    ("prim.add", [y, x]) => format!("({x} + {y})"),
+                    ("prim.sub", [y, x]) => format!("({x} - {y})"),
+                    ("prim.mul", [y, x]) => format!("({x} * {y})"),
+                    ("prim.div", [y, x]) => format!("({x} / {y})"),
+                    _ => unreachable!("float arithmetic has known operations"),
+                }
+            }
+            other => {
+                let word = self.expr(other);
+                kind.decode_word(&word)
+            }
+        }
+    }
+
+    /// `array.update-from` with a known function of plain numbers: the ranges
+    /// and the owner are checked once, then a loop the C compiler can vectorize.
+    fn array_update(&mut self, args: &[Expr], tail: bool, call_key: *const Expr) -> Option<String> {
+        let [callback, from, to, count, input] = args else {
+            return None;
+        };
+        if !matches!(callback, Expr::Func(_) | Expr::Local(_) | Expr::Apply(_, _)) {
+            return None;
+        }
+        let (step, captures) = self.callback_origin(callback)?;
+        let function = self.g.prog.funcs[step].clone();
+        let (parameters, _) = function.ty.params(captures + 2);
+        if function.arity as usize != captures + 2
+            || parameters.len() != captures + 2
+            || parameters.iter().any(|ty| scalar(ty).is_none())
+        {
+            return None;
+        }
+        let element = parameters[captures].clone();
+        let word = match scalar(&element)? {
+            Scalar::F64 | Scalar::Signed(64) | Scalar::Unsigned(64) => "V",
+            Scalar::F32 => "uint32_t",
+            _ => return None,
+        };
+        // Captures come first in argument order; all are plain numbers.
+        let values = match callback {
+            Expr::Func(_) => Vec::new(),
+            Expr::Local(l) => match self.callback_captures.get(l) {
+                Some(values) => values.clone(),
+                None => (0..captures)
+                    .map(|j| format!("CLO(l{l})->a[{j}]"))
+                    .collect(),
+            },
+            Expr::Apply(_, values) => self.args(values),
+            _ => unreachable!(),
+        };
+        let mut arguments: Vec<String> = values.into_iter().map(|v| self.bind(v)).collect();
+        let [from, to, count, input] = [from, to, count, input].map(|e| {
+            let value = self.expr(e);
+            self.bind(value)
+        });
+        let descriptor = self.g.desc(&element);
+        // Without packed arrays an F32 fills the low half of a wider slot.
+        let stride = format!("fwp_array_stride({descriptor})");
+        let drop = self
+            .g
+            .value_drop(&MT::Con("std::Array".into(), vec![element.clone()]));
+        self.tail_tokens(tail);
+        let owner_cleanup = self.begin_call(call_key);
+        let [array, owner, cleanup, source, target, index, x, y] = [(); 8].map(|()| self.fresh());
+        self.line("/* direct numeric array update; one check for the whole range */");
+        let known = if self.known_array() { "known" } else { "NULL" };
+        self.line(&format!("V {array} = fwp_array_ranges_known(\"array.update-from\", {from}, {to}, {count}, {input}, {drop}, {descriptor}, {known});"));
+        let guarded = !self.float_arithmetic(step);
+        if guarded {
+            self.line(&format!("fwp_value_owner {owner} = {{{array}, {drop}}}; fwp_cleanup {cleanup}; fwp_value_protect(&{owner}, &{cleanup});"));
+        }
+        self.line(&format!(
+            "const unsigned char *{source} = fwp_array_data({array}) + (size_t){from} * {stride};"
+        ));
+        self.line(&format!("unsigned char *{target} = (unsigned char *)(uintptr_t)fwp_array_data({array}) + (size_t){to} * {stride};"));
+        let float = match scalar(&element) {
+            _ if guarded || function.locals.iter().any(|ty| *ty != element) => None,
+            Some(Scalar::F64) => Some(NativeNumber::F64),
+            Some(Scalar::F32) => Some(NativeNumber::F32),
+            _ => None,
+        };
+        if let (Some(kind), Body::Expr(body)) = (float, &function.body) {
+            let range = self.float_range(body, kind, captures, false);
+            let numbers = arguments.iter().map(|value| kind.decode_word(value));
+            let list: Vec<String> = [source, target, format!("(size_t){count}")]
+                .into_iter()
+                .chain(numbers)
+                .collect();
+            self.line(&format!("fwp_range{range}({});", list.join(", ")));
+        } else {
+            if !guarded {
+                self.line("#pragma omp simd");
+            }
+            self.line(&format!(
+                "for (size_t {index} = 0; {index} < (size_t){count}; {index}++) {{"
+            ));
+            self.indent += 1;
+            self.line(&format!("{word} {x}, {y};"));
+            for (value, data) in [(&x, &source), (&y, &target)] {
+                self.line(&format!(
+                    "__builtin_memcpy(&{value}, {data} + {index} * {stride}, sizeof({word}));"
+                ));
+            }
+            arguments.extend([format!("(V){x}"), format!("(V){y}")]);
+            self.line(&format!("{y} = ({word})f{step}({});", arguments.join(", ")));
+            self.line(&format!(
+                "__builtin_memcpy({target} + {index} * {stride}, &{y}, sizeof({word}));"
+            ));
+            self.indent -= 1;
+            self.line("}");
+        }
+        let result = if guarded {
+            self.bind(format!("fwp_value_finish(&{owner}, &{cleanup})"))
+        } else {
+            array
+        };
+        self.end_call(owner_cleanup);
+        Some(result)
+    }
+
     // Return an evaluated value. Inline loops must protect caller owners before
     // emitting their work, just as ordinary call expressions do at bind_call.
     fn owned_hof(
@@ -6318,6 +6756,12 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             let result = self.bind(format!("fwp_array_builder_finish(&{builder}, &{cleanup})"));
             self.end_call(owner_cleanup);
             return Some(result);
+        }
+        if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.update-from") {
+            return self.array_update(args, tail, call_key);
+        }
+        if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.fold-pairs") {
+            return self.array_fold_pairs(args, tail, call_key);
         }
         if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.fold") {
             let [Expr::Func(callback), initial, input] = args else {
@@ -6641,7 +7085,8 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                                 .is_none_or(|fields| fields.is_empty())
                         })
                     });
-                if flat && self.unboxed(&args[1]) == Some(width) {
+                // Each field is an argument of its own.
+                if flat && self.unboxed_within(&args[1], width.max(MAX_UNBOXED)) == Some(width) {
                     if !self.g.loops.iter().any(|(step, _)| *step == g) {
                         self.g.loops.push((g, Some(width)));
                     }
@@ -8317,11 +8762,6 @@ impl<'p> Gen<'p> {
                     ("bytes.slice", "fwp_p_bytes_slice(l0, l1, l2)"),
                     ("bytes.append", "fwp_p_concat(l0, l1)"),
                     ("print", "fwp_p_print(l0)"),
-                    ("linalg.lu-solve", "fwp_p_lu_solve(l0, l1, l2)"),
-                    ("linalg.det", "fwp_p_det(l0, l1)"),
-                    ("linalg.inverse", "fwp_p_inverse(l0, l1)"),
-                    ("linalg.cholesky", "fwp_p_cholesky(l0, l1)"),
-                    ("linalg.qr", "fwp_p_qr(l0, l1, l2)"),
                     ("linalg.cg", "fwp_p_cg(l0, l1, l2, l3, l4)"),
                     ("list.transpose", "fwp_p_list_transpose(l0)"),
                     ("ad.scope", "fwp_p_ad_scope(l0, l1)"),
@@ -8671,25 +9111,34 @@ impl<'p> Gen<'p> {
         } else {
             Vec::new()
         };
-        let data_parameters = cached_arrays
+        let known_array =
+            unpacked_parameters && keeps_array_owner(self.prog, e, &body_function.locals);
+        let mut data_parameters = cached_arrays
             .iter()
             .map(|i| format!(", const unsigned char *array_data_{i}"))
             .collect::<String>();
-        let data_arguments = cached_arrays
+        let mut data_arguments = cached_arrays
             .iter()
             .map(|i| format!(", array_data_{i}"))
             .collect::<String>();
-        let data_initializers = cached_arrays
+        let mut data_initializers = cached_arrays
             .iter()
             .map(|i| {
                 format!("    const unsigned char *array_data_{i} = fwp_array_data(st.v{i});\n")
             })
             .collect::<String>();
+        if known_array {
+            data_parameters.push_str(", V *known");
+            data_arguments.push_str(", &known");
+            data_initializers
+                .push_str("    V known = 0; /* the array this loop wrote, with one owner */\n");
+        }
         let result = self.loop_result(step);
         let lg = LoopGen {
             result,
             unpacked_parameters,
             cached_arrays,
+            known_array,
             tails: ts.iter().map(|t| *t as *const Expr).collect(),
             record: record.is_some(),
             slots: slots.clone(),
@@ -9559,6 +10008,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                         | "array.map"
                                         | "array.zip-with"
                                         | "array.fold"
+                                        | "array.fold-pairs"
                                 ) {
                                     let ty = if sym == "array.make" {
                                         func.locals[1].clone()
@@ -9586,7 +10036,10 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                     });
                                     element = Some(ty);
                                 }
-                                if matches!(sym.as_str(), "array.set" | "array.push") {
+                                if matches!(
+                                    sym.as_str(),
+                                    "array.set" | "array.push" | "array.update-from"
+                                ) {
                                     let ty = element.as_ref().unwrap();
                                     args.push(if crate::rc::needs_rc(&self.prog.shapes, ty) {
                                         format!("fwp_drop{}", self.drop_id(ty))
@@ -9596,7 +10049,12 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                 }
                                 if matches!(
                                     sym.as_str(),
-                                    "array.set" | "array.push" | "array.sort" | "array.from-list"
+                                    "array.set"
+                                        | "array.push"
+                                        | "array.exchange"
+                                        | "array.update-from"
+                                        | "array.sort"
+                                        | "array.from-list"
                                 ) {
                                     let array = &func.locals[func.arity as usize - 1];
                                     args.push(format!("fwp_drop{}", self.drop_id(array)));
@@ -9642,7 +10100,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                         self.value_drop(func.ty.params(func.arity as usize).1),
                                     );
                                 }
-                                if sym == "array.fold" {
+                                if matches!(sym.as_str(), "array.fold" | "array.fold-pairs") {
                                     args.push(self.value_drop(&func.locals[1]));
                                 }
                                 s = format!(
@@ -11327,6 +11785,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         owned_fold_callbacks: Vec::new(),
         record_folds: Vec::new(),
         owned_right_fold_callbacks: Vec::new(),
+        ranges: Vec::new(),
     };
     representation.count("functions", prog.funcs.len());
     drop(representation);
@@ -12149,6 +12608,9 @@ static const fwp_exec_spec exec_spec{i} = {{
         }
     }
     out.push_str(&record_fold_defs);
+    for (i, (result, rest)) in g.ranges.iter().enumerate() {
+        let _ = writeln!(out, "static {result} fwp_range{i}{rest}");
+    }
     for id in g.owned_fold_callbacks.clone() {
         let ty = prog.funcs[id].ty.params(2).0[0].clone();
         let drop = g.value_drop(&ty);
@@ -12654,7 +13116,13 @@ pub(crate) fn preprocess_linked_sources(
         .arg(opt)
         .args(parallel_codegen(&cc.0, opt, c_source))
         // Keep line markers: they distinguish includes and translation units.
-        .args(["-std=gnu11", "-ffp-contract=off", "-w", "-E"])
+        .args([
+            "-std=gnu11",
+            "-ffp-contract=off",
+            "-fopenmp-simd",
+            "-w",
+            "-E",
+        ])
         .args(inputs);
     let output = command
         .output()
@@ -12823,11 +13291,18 @@ pub fn compile_fat(c_source: &str, output: &std::path::Path, opt: &str) -> Resul
     for (i, (_, flags, _)) in variants.iter().enumerate() {
         let obj = dir.join(format!("fat-{}.o", i));
         let mut cmd = cc_command(&cc);
-        cmd.args([opt, "-std=gnu11", "-ffp-contract=off", "-w", "-c"])
-            .arg(format!("-Dmain=fwp_variant_{}", i))
-            // Each variant embeds its own runtime, including the assembly
-            // entry on Darwin and musl; those symbols must not collide.
-            .arg(format!("-Dfwp_ctx_swap=fwp_ctx_swap_{}", i));
+        cmd.args([
+            opt,
+            "-std=gnu11",
+            "-ffp-contract=off",
+            "-fopenmp-simd",
+            "-w",
+            "-c",
+        ])
+        .arg(format!("-Dmain=fwp_variant_{}", i))
+        // Each variant embeds its own runtime, including the assembly
+        // entry on Darwin and musl; those symbols must not collide.
+        .arg(format!("-Dfwp_ctx_swap=fwp_ctx_swap_{}", i));
         if !flags.is_empty() {
             cmd.arg(flags);
         }
@@ -12917,6 +13392,7 @@ pub fn compile_library(
                 opt,
                 "-std=gnu11",
                 "-ffp-contract=off",
+                "-fopenmp-simd",
                 "-w",
                 "-fPIC",
                 "-c",
@@ -13017,7 +13493,14 @@ pub fn compile_for(
         let target_flag = "--target=wasm32-wasi";
         let result = run_cc(
             std::process::Command::new(&cc)
-                .args([target_flag, opt, "-std=gnu11", "-ffp-contract=off", "-w"])
+                .args([
+                    target_flag,
+                    opt,
+                    "-std=gnu11",
+                    "-ffp-contract=off",
+                    "-fopenmp-simd",
+                    "-w",
+                ])
                 .args(["-mllvm", "-wasm-enable-sjlj", "-c", "-o"])
                 .arg(&obj)
                 .arg(&c_path),
@@ -13098,7 +13581,13 @@ pub fn compile_for(
                 };
                 run_cc(
                     cc_command(&cc)
-                        .args([opt, "-std=gnu11", "-ffp-contract=off", "-w"])
+                        .args([
+                            opt,
+                            "-std=gnu11",
+                            "-ffp-contract=off",
+                            "-fopenmp-simd",
+                            "-w",
+                        ])
                         .args([flag.as_str(), "-Wno-missing-profile", "-c", "-o"])
                         .arg(&obj)
                         .arg(&src),
@@ -13127,6 +13616,8 @@ pub fn compile_for(
                     .arg("-std=gnu11")
                     // no fused multiply-add: results must match the interpreter exactly
                     .arg("-ffp-contract=off")
+                    // only marks loops whose elements do not depend on each other
+                    .arg("-fopenmp-simd")
                     .arg("-w")
                     .args(link_static)
                     .arg("-o")

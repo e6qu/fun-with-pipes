@@ -138,36 +138,29 @@ compare the same dot-product workloads with C/Rust, explain removed temporary
 values and retain the remaining overhead. [Ownership](ownership.md#representation-and-numerics)
 records the current value contract.
 
-## Dense F64 solvers
+## Dense matrices
 
-A dense matrix stores every element, including zeros. The existing solvers use
-F64 arithmetic and copy input elements into temporary buffers so the original
-immutable arrays, including slices, remain unchanged. They perform no automatic
-precision conversion or differentiation of the solver itself.
+A dense matrix stores every element, including zeros. `import linear` gives LU,
+Cholesky and QR factorizations, solving, least squares, determinants and inverses.
+They are written in fwp once, for F32, F64, F128 and `Dual` elements, so that
+derivatives pass through them. The [library reference](stdlib.md) lists them.
 
-| Operation | Result | Temporary storage, excluding returned arrays |
+| Operation | Method | Storage requested beyond the input matrix |
 |---|---|---|
-| LU solve | Solve `A x = b`; `None` for a singular matrix | Matrix copy and one vector |
-| Determinant | Scalar measure of a square matrix; zero when singular | Matrix copy |
-| Inverse | Matrix that reverses multiplication; `None` when singular | Two matrices |
-| Cholesky | Lower triangular factor for a positive definite matrix; `None` when a diagonal step is nonpositive | Two matrices |
-| QR | Orthogonal columns and an upper triangular factor | An `m` by `n` matrix and an `n` by `n` matrix |
-| Conjugate gradient | Iterative solution for a symmetric positive definite system | Matrix copy and four vectors |
+| `linear.lu`, then `solve` or `determinant` | Partial pivoting; one factorization serves any number of right sides | Vectors only |
+| `linear.inverse` | Solves for all columns of the identity | One matrix and vectors |
+| `linear.cholesky` | Lower triangle of a positive definite matrix | None |
+| `linear.qr`, then `least-squares` | Householder reflections | One matrix and vectors; one more matrix for each factor read out |
 
-For `n` by `n` inputs, a matrix buffer contains `n*n` doubles and a vector
-contains `n` doubles. Buffers also reserve one extra double for zero-length
-allocation safety. Dimensions and input lengths are checked before arithmetic.
-QR separately checks the square output size: even zero input rows must not allow
-an enormous column count to overflow output allocation.
+LU and Cholesky reuse the storage of a matrix that nothing else needs; otherwise
+they copy it once. The [contract](measurements/linear-algebra.md) has accuracy
+limits, tests and times. Against C programs for F64, on two Linux processors, they
+took 0.24 to 1.48 times as long at sizes 64 and 256, and 0.94 to 2.60 times at
+size 8.
 
-The native implementation now owns these buffers explicitly and releases them
-on return, singular-result paths and unwinding. Partial result arrays remain
-protected until their containing result is constructed. Checked ARC contracts
-cover all six primitives, with accepted evidence in
-[PR #147](roadmap-history.md#numerical-precision-and-filesystem-ownership-pr-147). These are existing algorithms with
-unchanged arithmetic order, not a claim of BLAS-level speed or improved numerical
-stability. Conjugate gradient keeps its explicit iteration limit and tolerance;
-it does not automatically switch algorithms on difficult inputs.
+Conjugate gradients (`cg`) solve symmetric positive definite F64 systems with an
+explicit number of steps and tolerance. They still have a native implementation,
+which copies the matrix and four vectors and releases them on return and unwinding.
 
 ## Forward mode
 

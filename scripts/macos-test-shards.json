@@ -23,6 +23,7 @@
     "special",
     "dist",
     "stats",
+    "linear",
     "services",
     "hash_ownership",
     "integer_output",

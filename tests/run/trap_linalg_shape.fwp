@@ -1,13 +1,16 @@
 # Linear algebra checks the array against the dimensions (a ragged matrix).
+import linear
 main = [
     [[1.0, 2.0], [3.0, 4.0]]
     | matrix.from-rows
     | matrix.as-square
-    | option.map determinant
+    | option.and-then linear.lu
+    | option.map linear.determinant
     | echo,
     [[1.0, 2.0], [3.0]]
     | matrix.from-rows
     | matrix.as-square
-    | option.map determinant
+    | option.and-then linear.lu
+    | option.map linear.determinant
     | echo,
 ] | ignore

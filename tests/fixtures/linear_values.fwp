@@ -1,0 +1,168 @@
+# Solutions and determinants from `linear` for fixed pseudorandom matrices, as
+# bits.
+import linear
+import prng
+
+bits : Array[F64] -> String
+bits = array.to-list | map (f64.to-bits | show) | join " "
+
+same : String -> String -> String
+same = fn old -> fn new ->
+    old == new | match
+        True -> new
+        False -> ["different:", old, "and", new] | join " "
+
+numbers : I64 -> I64 -> (Array[F64], Array[F64])
+numbers = fn seed -> fn n ->
+    let (a, state) =
+        seed | int.convert | option.unwrap-or 0 | prng.seed | prng.f64s (n * n)
+    in (a, prng.f64s n state | .0)
+
+solutions : I64 -> I64 -> String
+solutions = fn seed -> fn n ->
+    let (a, b) = numbers seed n
+    in let factors = a | matrix.square n | linear.lu
+    in let new =
+        factors
+        | option.map (fn f -> b | vector.wrap | linear.solve f | .data | bits)
+        | option.unwrap-or "none"
+    in let determinant =
+        factors | option.map linear.determinant | option.unwrap-or 0.0
+    in [new, determinant | f64.to-bits | show] | join " "
+
+# The derivative of the first unknown with respect to the first element.
+slope : I64 -> F64
+slope = fn n ->
+    let (a, b) = numbers 10 n
+    in
+        a
+        | array.map dual.const
+        | array.set 0 (a | array.get 0 | option.unwrap-or 0.0 | dual.var)
+        | option.unwrap-or (array.make 0 (dual.const 0.0))
+        | matrix.square n
+        | linear.lu
+        | option.map (fn f ->
+            b
+            | array.map dual.const
+            | vector.wrap
+            | linear.solve f
+            | .data
+            | array.get 0
+            | option.map .eps
+            | option.unwrap-or 0.0)
+        | option.unwrap-or 0.0
+
+# The inverse, against solving for each column of the identity.
+inverses : I64 -> I64 -> String
+inverses = fn seed -> fn n ->
+    numbers seed n
+    | .0
+    | matrix.square n
+    | linear.lu
+    | option.map (fn factors ->
+        let columns = array.generate n (fn i ->
+            array.generate n (fn j ->
+                i == j | match
+                    True -> 1.0
+                    False -> 0.0)
+            | vector.wrap
+            | linear.solve factors
+            | .data)
+        in
+            same
+                (columns | array.to-list | map bits | join " ")
+                (factors | linear.inverse | transpose | .data | bits))
+    | option.unwrap-or "none"
+
+# Cholesky factors of m mᵀ.
+triangles : I64 -> I64 -> String
+triangles = fn seed -> fn n ->
+    let m = numbers seed n | .0 | matrix.square n
+    in
+        m
+        | matmul (transpose m)
+        | linear.cholesky
+        | option.map (.data | bits)
+        | option.unwrap-or "none"
+
+# Whether q r is the matrix, then the bits of q and r.
+reflections : I64 -> I64 -> String
+reflections = fn rows -> fn cols ->
+    let data = 10 | prng.seed | prng.f64s (rows * cols) | .0
+    in let factors = Matrix { rows, cols, data } | linear.qr
+    in let (q, r) = factors | linear.orthogonal-triangular
+    in let difference =
+        q | matmul r | .data | array.zip-with sub data | array.map abs
+    in [
+        difference | array.fold max 0.0 | lt 0.00000000000001 | show,
+        q | .data | bits,
+        r | .data | bits,
+    ] | join " "
+
+# The line through three points, with the unknowns rounded.
+line : Matrix[F64, 3, 2] -> Option[List[F64]]
+line = fn a ->
+    vector [1.0, 3.0, 5.0]
+    | linear.least-squares (linear.qr a)
+    | option.map (.data | array.to-list | map (mul 1000.0 | round))
+
+main = [
+    [1, 2, 3, 8, 33]
+    | each (fn n -> [20261229, 10] | each (fn seed -> solutions seed n | print)),
+    [1, 2, 3, 8, 33]
+    | each (fn n -> [20261229, 10] | each (fn seed -> triangles seed n | print)),
+    slope 8 | f64.to-bits | show | print,
+    [[1.0, 2.0], [2.0, 4.0]]
+    | matrix
+    | linear.lu
+    | option.is-some
+    | show
+    | print,
+    [[2.0f32, 1.0f32], [1.0f32, 3.0f32]]
+    | matrix
+    | linear.lu
+    | option.map linear.determinant
+    | echo,
+    [[2.0f128, 1.0f128], [1.0f128, 3.0f128]]
+    | matrix
+    | linear.lu
+    | option.map linear.determinant
+    | echo,
+    # positive definite, not positive definite, and other number types
+    [[4.0, 9.0], [2.0, 5.0]] | matrix | linear.cholesky | echo,
+    [[1.0, 2.0], [2.0, 1.0]] | matrix | linear.cholesky | echo,
+    [[4.0f32, 0.0f32], [2.0f32, 5.0f32]] | matrix | linear.cholesky | echo,
+    [[4.0f128, 0.0f128], [2.0f128, 5.0f128]] | matrix | linear.cholesky | echo,
+    # d/dx of sqrt x at 4 is 1/4
+    dual.var 4.0
+    | array.make 1
+    | matrix.square 1
+    | linear.cholesky
+    | option.and-then (.data | array.get 0)
+    | option.map .eps
+    | echo,
+    [(1, 1), (3, 2), (2, 3), (8, 8), (33, 8)]
+    | each (fn (rows, cols) -> reflections rows cols | print),
+    [[1.0, 0.0], [1.0, 1.0], [1.0, 2.0]] | matrix | line | echo,
+    [[0.0, 0.0], [0.0, 1.0], [0.0, 2.0]] | matrix | line | echo,
+    # d/dx of -x is -1
+    dual.var 4.0
+    | array.make 1
+    | matrix.square 1
+    | linear.qr
+    | linear.triangular
+    | .data
+    | array.get 0
+    | option.map .eps
+    | echo,
+    [1, 2, 3, 8, 33]
+    | each (fn n -> [20261229, 10] | each (fn seed -> inverses seed n | print)),
+    # d/dx of 1/x at 4 is -1/16
+    dual.var 4.0
+    | array.make 1
+    | matrix.square 1
+    | linear.lu
+    | option.and-then (linear.inverse | .data | array.get 0)
+    | option.map .eps
+    | echo,
+] | ignore

@@ -1,0 +1,635 @@
+# Matrix factorizations and solving equations: `import linear`.
+#
+#     import linear
+#     main =
+#         let a = matrix [[4.0, 1.0], [1.0, 3.0]]
+#         in linear.lu a | match
+#             None -> "singular" | print
+#             Some factors -> vector [1.0, 2.0] | linear.solve factors | echo
+#
+# | Function | Result |
+# |---|---|
+# | `a \| linear.lu` | the factors of a square matrix; `None` when a pivot is zero |
+# | `b \| linear.solve factors` | the vector `x` with `a x = b` |
+# | `factors \| linear.determinant` | the determinant of `a` |
+# | `factors \| linear.inverse` | the inverse of `a`; to solve equations, use `linear.solve` instead |
+# | `a \| linear.cholesky` | lower triangular `l` with `l lᵀ = a`; `None` when `a` is not positive definite |
+# | `a \| linear.qr` | the factors of any matrix by Householder reflections |
+# | `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
+# | `b \| linear.least-squares factors` | the `x` that makes `a x` nearest to `b`; `None` when columns of `a` depend on each other |
+#
+# Factoring takes most of the work, so one `linear.lu` serves any number of
+# right sides. The functions accept F32, F64, F128 and `Dual` elements, and
+# give the same bits on every platform.
+# [Accuracy limits](measurements/linear-algebra.md) are tested.
+
+# Numbers that elimination can choose pivots from.
+trait Pivot[T] : Field[T], Neg[T], Dup[T] =
+    # `x | exceeds y` tells whether the size of `x` is above that of `y`.
+    exceeds : T -> T -> Bool
+    vanishes : T -> Bool
+    # False for a NaN.
+    positive : T -> Bool
+
+impl Pivot[F32] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    vanishes = fn x -> x == 0.0f32
+    positive = fn x -> x > 0.0f32
+
+impl Pivot[F64] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    vanishes = fn x -> x == 0.0
+    positive = fn x -> x > 0.0
+
+impl Pivot[F128] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    vanishes = fn x -> x == 0.0f128
+    positive = fn x -> x > 0.0f128
+
+# The derivative does not take part in choosing a pivot.
+impl Pivot[Dual[t]] where Pivot[t] =
+    exceeds = fn y -> fn x -> x | .re | exceeds (y | .re)
+    vanishes = .re | vanishes
+    positive = .re | positive
+
+_at : I64 -> Array[a] -> a
+_at = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "linear: an index is out of range"
+
+_put : I64 -> a -> Array[a] -> Array[a]
+_put = fn i -> fn x ->
+    array.set i x | match
+        Some items -> items
+        None -> prim.trap "linear: an index is out of range"
+
+# The elements of a square matrix, after checking that none is missing.
+_square : Matrix[t, n, n] -> (I64, Array[t])
+_square = fn { rows, cols, data } ->
+    rows == cols | and (array.length data == rows * cols) | match
+        True -> (rows, data)
+        False -> prim.trap "linear: the data does not fill a square matrix"
+
+# `xs | _less-products start i ys j count` is `start` less the products of `count`
+# elements of `xs`, from `i` on, and `ys`, from `j` on, one after the other.
+_less-products : t -> I64 -> Array[t] -> I64 -> I64 -> Array[t] -> t where Pivot[t]
+_less-products = array.fold-pairs (fn rest -> fn y -> fn x -> rest - x * y)
+
+# ------------------------------------------------------------------- LU
+
+# The factors of a square matrix. `data` holds U on and above the diagonal and
+# the multipliers of L below it. Row `i` of the factors was row `order[i]` of
+# the matrix; `odd` tells whether that took an odd number of exchanges.
+Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
+
+# The loops below step from one row to the next by adding `n` to the position of
+# an element, so that a small matrix does not spend its time on index arithmetic.
+
+# The first row with the largest element in column 0.
+_first-pivot : I64 -> Array[t] -> I64 where Pivot[t]
+_first-pivot = fn n -> fn data ->
+    n == 0 | match
+        True -> 0
+        False ->
+            (1, n, 0, _at 0 data)
+            | loop (fn (i, at, best, largest) ->
+                i < n | match
+                    False -> Stop best
+                    True ->
+                        let x = _at at data
+                        in x | exceeds largest | match
+                            True -> Again (i + 1, at + n, i, x)
+                            False -> Again (i + 1, at + n, best, largest))
+
+# Gaussian elimination with partial pivoting. `None` when a pivot is zero,
+# which means that the matrix is singular.
+lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
+lu = fn a ->
+    let (n, data) = _square a
+    in
+        # One loop over columns and the rows below their pivots, which also looks
+        # for the next pivot. `k` is the column of that pivot, and `best` the first
+        # row with the largest element in it so far. `at` is the position of that
+        # column in row `i`, and `above` its position in the last pivot's row.
+        (0, n, 0, 0, one, _first-pivot n data, zero, data, array.generate n id, False)
+        | loop (fn (k, i, at, above, pivot, best, largest, data, order, odd) ->
+            i < n | match
+                True ->
+                    # Subtract a multiple of the pivot's row from row `i`, and
+                    # keep the multiplier in the column of the pivot.
+                    let factor = _at (at - 1) data / pivot
+                    in let data =
+                        data
+                        | _put (at - 1) factor
+                        | array.update-from
+                            (fn y -> fn x -> x - factor * y)
+                            above
+                            at
+                            (n - k)
+                    in let x = _at at data
+                    in i == k | or (x | exceeds largest) | match
+                        True -> Again (
+                            k,
+                            i + 1,
+                            at + n,
+                            above,
+                            pivot,
+                            i,
+                            x,
+                            data,
+                            order,
+                            odd,
+                        )
+                        False -> Again (
+                            k,
+                            i + 1,
+                            at + n,
+                            above,
+                            pivot,
+                            best,
+                            largest,
+                            data,
+                            order,
+                            odd,
+                        )
+                False -> k < n | match
+                    False -> Stop (Some Lu { size = n, data, order, odd })
+                    True ->
+                        let row = k * n
+                        in let other = best * n
+                        in let pivot = _at (other + k) data
+                        in vanishes pivot | match
+                            True -> Stop None
+                            # Exchanging a row with itself changes nothing.
+                            False -> Again (
+                                k + 1,
+                                k + 1,
+                                row + n + k + 1,
+                                row + k + 1,
+                                pivot,
+                                best,
+                                largest,
+                                data | array.exchange row other n,
+                                order | array.exchange k best 1,
+                                best == k | match
+                                    True -> odd
+                                    False -> not odd,
+                            ))
+
+# Solve `u x = b` in place, for the upper triangle `u` of the first `size` rows.
+_back-substitute : I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
+_back-substitute = fn size -> fn data -> fn x ->
+    # `at` is the position of diagonal element `i`.
+    (size - 1, size * size - 1, x)
+    | loop (fn (i, at, x) ->
+        i < 0 | match
+            True -> Stop x
+            False ->
+                let rest =
+                    x
+                    | _less-products (_at i x) (i + 1) data (at + 1) (size - i - 1)
+                in let value = rest / _at at data
+                in Again (i - 1, at - size - 1, _put i value x))
+
+# `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
+solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
+solve = fn { size, data, order } -> fn b ->
+    let b = b | .data
+    in array.length b == size | match
+        False -> prim.trap "linear.solve: the vector has another size"
+        True ->
+            # `row` is the position of the first element of row `i`.
+            (0, 0, array.make size zero)
+            | loop (fn (i, row, x) ->
+                i < size | match
+                    False -> Stop x
+                    True ->
+                        let start = _at (_at i order) b
+                        in let rest = x | _less-products start 0 data row i
+                        in Again (i + 1, row + size, _put i rest x))
+            | _back-substitute size data
+            | vector.wrap
+
+# Subtract `factor` times row `r` from row `i` of a square matrix.
+_less-row : I64 -> t -> I64 -> I64 -> Array[t] -> Array[t] where Pivot[t]
+_less-row = fn size -> fn factor -> fn r -> fn i ->
+    array.update-from
+        (fn y -> fn x -> x - factor * y)
+        (r * size)
+        (i * size)
+        size
+
+# The inverse of the matrix that was factored. Its columns solve `a x = b` for
+# the columns `b` of the identity; whole rows are eliminated at a time.
+inverse : Lu[t, n] -> Matrix[t, n, n] where Pivot[t]
+inverse = fn { size, data, order } ->
+    # The identity with its rows in the order of the pivots.
+    (0, array.make (size * size) zero)
+    | loop (fn (i, x) ->
+        i < size | match
+            False -> Stop x
+            True -> Again (i + 1, _put (i * size + _at i order) one x))
+    | (fn x ->
+        (0, 0, x)
+        | loop (fn (i, r, x) ->
+            i < size | match
+                False -> Stop x
+                True -> r < i | match
+                    False -> Again (i + 1, 0, x)
+                    True ->
+                        let factor = _at (i * size + r) data
+                        in Again (i, r + 1, _less-row size factor r i x)))
+    | (fn x ->
+        (size - 1, size, x)
+        | loop (fn (i, r, x) ->
+            i < 0 | match
+                True -> Stop x
+                False -> r < size | match
+                    True ->
+                        let factor = _at (i * size + r) data
+                        in Again (i, r + 1, _less-row size factor r i x)
+                    False ->
+                        let pivot = _at (i * size + i) data
+                        in let row = i * size
+                        in Again (
+                            i - 1,
+                            i,
+                            x
+                            | array.update-from
+                                (fn _ -> fn x -> x / pivot)
+                                row
+                                row
+                                size,
+                        )))
+    | matrix.square size
+
+# The determinant of the matrix that was factored. A matrix without factors
+# has determinant zero.
+determinant : Lu[t, n] -> t where Pivot[t]
+determinant = fn { size, data, odd } ->
+    (
+        0,
+        odd | match
+            True -> neg one
+            False -> one,
+    )
+    | loop (fn (i, product) ->
+        i < size | match
+            False -> Stop product
+            True -> Again (i + 1, product * _at (i * size + i) data))
+
+# ------------------------------------------------------------- Cholesky
+
+# The lower triangular `l` with `l lᵀ = a`, for a symmetric `a`; only its lower
+# triangle is read. `None` when `a` is not positive definite.
+cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t]
+cholesky = fn a ->
+    let (n, data) = _square a
+    in
+        # One loop over row `i` and column `j`, up to the diagonal. Rows `i` and
+        # `j` start at the positions `row` and `above`.
+        (0, 0, 0, 0, data)
+        | loop (fn (i, row, j, above, data) ->
+            i < n | match
+                False -> Stop (Some (matrix.square n data))
+                True ->
+                    let at = row + j
+                    in let rest =
+                        data | _less-products (_at at data) row data above j
+                    in j < i | match
+                        True ->
+                            let value = rest / _at (above + j) data
+                            in Again (
+                                i,
+                                row,
+                                j + 1,
+                                above + n,
+                                _put at value data,
+                            )
+                        False -> positive rest | match
+                            False -> Stop None
+                            True -> Again (
+                                i + 1,
+                                row + n,
+                                0,
+                                0,
+                                data
+                                | _put at (sqrt rest)
+                                # Clear the rest of the row.
+                                | array.update-from
+                                    (fn _ -> fn _ -> zero)
+                                    (at + 1)
+                                    (at + 1)
+                                    (n - i - 1),
+                            ))
+
+# ------------------------------------------------------------------- QR
+
+# The factors of an m by n matrix as reflections `x - s v (v · x)`, one for each
+# column up to the smaller size. `data` holds R on and above the diagonal, the
+# elements of each `v` below its first one, which is 1, and a last row for
+# intermediate sums. `scales` holds each `s`; it is zero for a zero column.
+Qr[T, M, N] = { rows: I64, cols: I64, data: Array[T], scales: Array[T] }
+
+# The largest of the first `rows` elements of `xs`, from position `k` on.
+_largest : I64 -> I64 -> Array[t] -> t where Pivot[t]
+_largest = fn rows -> fn k -> fn xs ->
+    (k, zero)
+    | loop (fn (i, best) ->
+        i < rows | match
+            False -> Stop best
+            True ->
+                let x = _at i xs
+                in x | exceeds best | match
+                    True -> Again (i + 1, x)
+                    False -> Again (i + 1, best))
+
+# Copy column `k` from row `first` down, from `data` into `v`.
+_column : I64 -> I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
+_column = fn rows -> fn cols -> fn k -> fn first -> fn data -> fn v ->
+    (first, first * cols + k, v)
+    | loop (fn (i, at, v) ->
+        i < rows | match
+            False -> Stop v
+            True -> Again (i + 1, at + cols, _put i (_at at data) v))
+
+# Copy `v` into column `k` below the diagonal.
+_put-column : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
+_put-column = fn rows -> fn cols -> fn k -> fn v -> fn data ->
+    (k + 1, (k + 1) * cols + k, data)
+    | loop (fn (i, at, data) ->
+        i < rows | match
+            False -> Stop data
+            True -> Again (i + 1, at + cols, _put at (_at i v) data))
+
+# Reflect the columns of `data` from `first` on, below row `k`. The row after the
+# last one collects `v · x` for every column.
+_reflect : I64 -> I64 -> I64 -> I64 -> Array[t] -> t -> Array[t] -> Array[t] where Pivot[t]
+_reflect = fn rows -> fn cols -> fn k -> fn first -> fn v -> fn scale ->
+    fn data ->
+        let sums = rows * cols + first
+        in let count = cols - first
+        in let top = k * cols + first
+        in let data =
+            data | array.update-from (fn x -> fn _ -> x) top sums count
+        in let data =
+            (k + 1, top + cols, data)
+            | loop (fn (i, at, data) ->
+                i < rows | match
+                    False -> Stop data
+                    True ->
+                        let factor = _at i v
+                        in Again (
+                            i + 1,
+                            at + cols,
+                            data
+                            | array.update-from
+                                (fn x -> fn sum -> sum + factor * x)
+                                at
+                                sums
+                                count,
+                        ))
+        in let data =
+            data
+            | array.update-from
+                (fn sum -> fn x -> x - scale * sum)
+                sums
+                top
+                count
+        in
+            (k + 1, top + cols, data)
+            | loop (fn (i, at, data) ->
+                i < rows | match
+                    False -> Stop data
+                    True ->
+                        let factor = scale * _at i v
+                        in Again (
+                            i + 1,
+                            at + cols,
+                            data
+                            | array.update-from
+                                (fn sum -> fn x -> x - factor * sum)
+                                sums
+                                at
+                                count,
+                        ))
+
+# Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
+# for every matrix. Read the factors with `linear.orthogonal-triangular`.
+qr : Matrix[t, m, n] -> Qr[t, m, n] where Pivot[t], Floating[t]
+qr = fn { rows, cols, data } ->
+    let steps = min rows cols
+    in array.length data == rows * cols | match
+        False -> prim.trap "linear.qr: the data does not fill the matrix"
+        True ->
+            (
+                0,
+                data | array.append (array.make cols zero),
+                array.make steps zero,
+                array.make rows zero,
+            )
+            | loop (fn (k, data, scales, v) ->
+                k < steps | match
+                    False -> Stop Qr { rows, cols, data, scales }
+                    True ->
+                        # Work on a copy of the column, whose elements are next to
+                        # each other.
+                        let v = _column rows cols k k data v
+                        in let largest = _largest rows k v
+                        in vanishes largest | match
+                            True -> Again (k + 1, data, scales, v)
+                            False ->
+                                # The reflection comes from the column divided
+                                # by `size`. Its own numbers can be so small
+                                # that they have few digits left.
+                                let size = positive largest | match
+                                    True -> largest
+                                    False -> neg largest
+                                in let count = rows - k
+                                in let v =
+                                    v
+                                    | array.update-from
+                                        (fn _ -> fn x -> x / size)
+                                        k
+                                        k
+                                        count
+                                in let length =
+                                    v
+                                    | array.fold-pairs
+                                        (fn sum -> fn y -> fn x -> sum + x * y)
+                                        zero
+                                        k
+                                        v
+                                        k
+                                        count
+                                    | sqrt
+                                in let head = _at k v
+                                # The sign that adds sizes instead of
+                                # cancelling digits.
+                                in let diagonal = positive head | match
+                                    True -> neg length
+                                    False -> length
+                                in let scale = (diagonal - head) / diagonal
+                                # The product of `size` and `by` could be too
+                                # small to be accurate, so divide twice.
+                                in let by = head - diagonal
+                                in let v =
+                                    v
+                                    | array.update-from
+                                        (fn _ -> fn x -> x / by)
+                                        (k + 1)
+                                        (k + 1)
+                                        (count - 1)
+                                in let data =
+                                    data
+                                    | _put-column rows cols k v
+                                    | _put (k * cols + k) (size * diagonal)
+                                in Again (
+                                    k + 1,
+                                    _reflect rows cols k (k + 1) v scale data,
+                                    _put k scale scales,
+                                    v,
+                                ))
+
+# The orthogonal columns: as many as the smaller size of the matrix.
+orthogonal : Qr[t, m, n] -> Matrix[t, m, _k] where Pivot[t]
+orthogonal = fn { rows, cols, data, scales } ->
+    let steps = array.length scales
+    in
+        # Each step first sets its own element of the identity to one: the steps
+        # before it do not read that column. The last row holds intermediate sums.
+        (
+            steps - 1,
+            array.make ((rows + 1) * steps) zero,
+            array.make rows zero,
+        )
+        | loop (fn (k, q, v) ->
+            k < 0 | match
+                True -> Stop q
+                False ->
+                    let v = _column rows cols k (k + 1) data v
+                    in let scale = _at k scales
+                    in let q = _put (k * steps + k) one q
+                    in Again (k - 1, _reflect rows steps k k v scale q, v))
+        | array.slice 0 (rows * steps)
+        | (fn data -> Matrix { rows, cols = steps, data })
+
+# The upper triangular factor, with a row for each orthogonal column.
+triangular : Qr[t, m, n] -> Matrix[t, _k, n] where Pivot[t]
+triangular = fn { cols, data, scales } ->
+    let rows = array.length scales
+    in Matrix {
+        rows,
+        cols,
+        # Clear the start of each row after the first.
+        data =
+            (1, array.slice 0 (rows * cols) data)
+            | loop (fn (i, r) ->
+                i < rows | match
+                    False -> Stop r
+                    True -> Again (
+                        i + 1,
+                        r
+                        | array.update-from
+                            (fn _ -> fn _ -> zero)
+                            (i * cols)
+                            (i * cols)
+                            i,
+                    )),
+    }
+
+# Both factors, `(q, r)`, with sizes that agree: `q | matmul r` is the matrix.
+orthogonal-triangular : Qr[t, m, n] -> (Matrix[t, m, _k], Matrix[t, _k, n]) where Pivot[t]
+orthogonal-triangular = fn factors ->
+    (factors | orthogonal | matrix.cast, factors | triangular | matrix.cast)
+
+# Reflect one vector by reflection `k` of the factors.
+_reflect-vector : I64 -> I64 -> I64 -> Array[t] -> t -> Array[t] -> Array[t] where Pivot[t]
+_reflect-vector = fn rows -> fn cols -> fn k -> fn factors -> fn scale ->
+    fn b ->
+        let sum =
+            (k + 1, _at k b)
+            | loop (fn (i, sum) ->
+                i < rows | match
+                    False -> Stop sum
+                    True ->
+                        let product = _at (i * cols + k) factors * _at i b
+                        in Again (i + 1, sum + product))
+        in let step = scale * sum
+        in
+            (k + 1, _put k (_at k b - step) b)
+            | loop (fn (i, b) ->
+                i < rows | match
+                    False -> Stop b
+                    True ->
+                        let change = step * _at (i * cols + k) factors
+                        in Again (i + 1, _put i (_at i b - change) b))
+
+# `b | linear.least-squares factors` is the `x` that makes `a x` nearest to `b`,
+# for the factors of `a`. `None` when the columns of `a` are not independent.
+least-squares : Qr[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Pivot[t]
+least-squares = fn { rows, cols, data, scales } -> fn b ->
+    let b = b | .data
+    in let independent =
+        (0, cols <= rows)
+        | loop (fn (k, independent) ->
+            independent | and (k < cols) | match
+                False -> Stop independent
+                True -> Again (k + 1, _at (k * cols + k) data | vanishes | not))
+    in array.length b == rows | match
+        False -> prim.trap "linear.least-squares: the vector has another size"
+        True -> independent | match
+            False -> None
+            True ->
+                (0, b)
+                | loop (fn (k, b) ->
+                    k < cols | match
+                        False -> Stop b
+                        True ->
+                            let scale = _at k scales
+                            in Again (
+                                k + 1,
+                                _reflect-vector rows cols k data scale b,
+                            ))
+                | _back-substitute cols data
+                | array.slice 0 cols
+                | vector.wrap
+                | Some
+
+# --------------------------------------------------------------- tests
+
+test "linear.solve" =
+    matrix [[2.0, 0.0], [0.0, 4.0]]
+    | lu
+    | option.map
+        (fn factors -> vector [3.0, 5.0] | solve factors | vector.to-list)
+    | eq (Some [1.5, 1.25])
+test "linear.lu singular" =
+    matrix [[1.0, 2.0], [2.0, 4.0]] | lu | option.is-none
+test "linear.determinant" =
+    matrix [[2.0, 1.0], [1.0, 3.0]]
+    | lu
+    | option.map determinant
+    | eq (Some 5.0)
+test "linear.inverse" =
+    matrix [[2.0, 0.0], [0.0, 4.0]]
+    | lu
+    | option.map (inverse | matrix.rows-of)
+    | eq (Some [[0.5, 0.0], [0.0, 0.25]])
+test "linear.cholesky" =
+    matrix [[4.0, 0.0], [0.0, 9.0]]
+    | cholesky
+    | option.map matrix.rows-of
+    | eq (Some [[2.0, 0.0], [0.0, 3.0]])
+test "linear.cholesky not positive definite" =
+    matrix [[1.0, 2.0], [2.0, 1.0]] | cholesky | option.is-none
+test "linear.qr" =
+    let (q, r) = matrix [[1.0, 2.0], [3.0, 4.0]] | qr | orthogonal-triangular
+    in
+        q
+        | matmul r
+        | matrix.rows-of
+        | flatten
+        | zip-with sub [1.0, 2.0, 3.0, 4.0]
+        | all (abs | lt 1e-12)

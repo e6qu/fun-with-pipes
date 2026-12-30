@@ -1,0 +1,109 @@
+name: Linear algebra speed
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # The library against C with the same formulas. The other routines were compared
+  # with the C copies they replaced up to 1e7bc73d.
+  qr:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked --bin fwp
+      # Each measurement is a process; C runs before and after the library.
+      - name: Time QR
+        run: |
+          set -euo pipefail
+          mkdir -p linear-speed
+          lscpu > linear-speed/host.txt
+          source=tests/fixtures/linear_qr_speed
+          target/release/fwp build -O2 $source.fwp -o linear-speed/qr
+          target/release/fwp build -O2 --emit-c $source.fwp -o linear-speed/qr.c
+          # The library's programs choose the same instructions when they start.
+          arch=; if [ "$(uname -m)" = x86_64 ]; then arch=-march=x86-64-v3; fi
+          gcc -O2 $arch -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror $source.c -o linear-speed/qr-c -lm
+          gcc --version | head -1
+          python3 - <<'PY'
+          import subprocess
+          from statistics import median
+          def run(program, *args):
+              check, time = subprocess.run([f'linear-speed/{program}', *map(str, args)], check=True, text=True, capture_output=True).stdout.split()
+              return check, int(time)
+          for n, repeats in ((8, 60000), (64, 500), (256, 8)):
+              rows = []
+              for _ in range(15):
+                  results = [run(program, n, repeats) for program in ('qr-c', 'qr', 'qr-c')]
+                  assert len({check for check, _ in results}) == 1, results
+                  rows.append([time for _, time in results])
+              with open(f'linear-speed/qr-{n}.txt', 'w') as out:
+                  out.writelines(' '.join(map(str, row)) + '\n' for row in rows)
+              print('qr', n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
+                    'C again/C %.3f' % median(c / a for a, b, c in rows))
+          PY
+      # Fresh processes that emit C for one line, with and without the module.
+      - name: Time to import the module
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          import subprocess, time
+          from statistics import median
+          programs = {'none': 'main = 1 | echo\n', 'linear': 'import linear\nmain = 1 | echo\n'}
+          for name, text in programs.items():
+              with open(f'linear-speed/import-{name}.fwp', 'w') as out:
+                  out.write(text)
+          times = {name: [] for name in programs}
+          for turn in range(41):
+              for name in sorted(programs, reverse=turn % 2 == 1):
+                  start = time.perf_counter_ns()
+                  subprocess.run(['target/release/fwp', 'build', '-O2', '--emit-c', f'linear-speed/import-{name}.fwp', '-o', 'linear-speed/import.c'], check=True)
+                  if turn:
+                      times[name].append((time.perf_counter_ns() - start) / 1e6)
+          without, imported = median(times['none']), median(times['linear'])
+          report = f'without {without:.1f} ms, with linear {imported:.1f} ms, difference {imported - without:.1f} ms'
+          print(report)
+          with open('linear-speed/import.txt', 'w') as out:
+              out.write(report + '\n')
+          PY
+      # Which row updates the compiler turned into vector instructions, or why not.
+      - name: Vector instructions
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          gcc -O2 -std=gnu11 -ffp-contract=off -fopenmp-simd -w -fopt-info-vec-all=linear-speed/vector.txt -c linear-speed/qr.c -o linear-speed/qr.o
+          for line in $(grep -n '#pragma omp simd' linear-speed/qr.c | cut -d: -f1); do
+            echo "== line $line"
+            awk -F: -v a="$line" '$2 >= a && $2 <= a + 8' linear-speed/vector.txt | sort -u | head -40
+          done
+      # Where the instructions of a small system go, and those of a larger QR; this
+      # has no limit.
+      - name: Profile
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          jobs=()
+          sudo apt-get update -qq && sudo apt-get install -y -qq valgrind
+          profile() {
+            name=$1; shift
+            valgrind --tool=callgrind --dump-instr=yes --callgrind-out-file=linear-speed/$name.callgrind "$@"
+            callgrind_annotate linear-speed/$name.callgrind > linear-speed/$name-profile.txt
+            head -60 linear-speed/$name-profile.txt
+          }
+          # The profiles are independent.
+          profile qr linear-speed/qr 8 2000 & jobs+=($!)
+          profile qr-64 linear-speed/qr 64 30 & jobs+=($!)
+          for job in "${jobs[@]}"; do wait "$job"; done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: linear-speed-${{ matrix.runner }}
+          path: linear-speed/

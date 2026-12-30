@@ -1,0 +1,47 @@
+# array.update-from over plain, small, wide and boxed elements.
+numbers : () -> Array[F64]
+numbers = fn _ -> [1.0, 2.0, 3.0, 10.0, 20.0, 30.0] | array.from-list
+
+# A captured factor, as in a matrix row update.
+less : F64 -> Array[F64] -> Array[F64]
+less = fn factor -> array.update-from (fn y -> fn x -> x - factor * y) 0 3 3
+
+# The array that was updated stays usable when somebody else holds it.
+both-versions : Array[F64] -> (Array[F64], Array[F64])
+both-versions = fn xs -> (less 2.0 xs, xs)
+
+pick : Bool -> F64 -> F64 -> F64
+pick = fn sum -> fn y -> fn x ->
+    sum | match
+        True -> x + y
+        False -> x * y
+
+main = [
+    () | numbers | less 2.0 | echo,
+    () | numbers | both-versions | echo,
+    () | numbers | array.update-from (pick True) 3 0 2 | echo,
+    # the same range twice: each element with itself
+    () | numbers | array.update-from (pick False) 1 1 4 | echo,
+    # empty ranges, also at the end
+    () | numbers | array.update-from add 6 6 0 | echo,
+    () | numbers | array.update-from add 0 1 0 | echo,
+    [1, 2, 3, 4] | array.from-list | array.update-from sub 0 2 2 | echo,
+    [1.5f32, 2.5f32, 4.0f32] | array.from-list | array.update-from mul 0 2 1 | echo,
+    [250u8, 3u8, 4u8] | array.from-list | array.update-from max 0 2 1 | echo,
+    [1.0f128, 3.0f128] | array.from-list | array.update-from div 0 1 1 | echo,
+    ["a", "b", "c", "d"] | array.from-list | array.update-from concat 0 2 2 | echo,
+    [[1], [2, 3]] | array.from-list | array.update-from append 1 0 1 | echo,
+    # a slice shares its storage with the whole array
+    () | numbers | array.slice 1 4 | array.update-from add 0 2 2 | echo,
+    # effects happen in order
+    [1, 2, 3, 4]
+    | array.from-list
+    | array.update-from
+        (fn y -> fn x ->
+            let _ = [y, x] | echo
+            in x)
+        0
+        2
+        2
+    | echo,
+] | ignore

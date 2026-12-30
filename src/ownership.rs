@@ -591,9 +591,6 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         "simd.add" | "simd.sub" | "simd.mul" | "simd.div" | "simd.min" | "simd.max" => {
             (&[B, B], ResultOwnership::OwnedTree, None, &[])
         }
-        "linalg.lu-solve" | "linalg.qr" => (&[B, B, B], ResultOwnership::OwnedTree, None, &[]),
-        "linalg.inverse" | "linalg.cholesky" => (&[B, B], ResultOwnership::OwnedTree, None, &[]),
-        "linalg.det" => (&[B, B], ResultOwnership::Numeric, None, &[]),
         "linalg.cg" => (&[B, B, B, B, B], ResultOwnership::OwnedTree, None, &[]),
         "list.transpose" => (&[B], ResultOwnership::CopiedStructure, None, &[0]),
         "nth" => (&[B, B], ResultOwnership::FreshOuter, None, &[1]),
@@ -658,6 +655,18 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             None,
             &[1, 2],
         ),
+        "array.exchange" => (
+            &[B, B, B, C],
+            ResultOwnership::ArrayOperation { consumed: Some(3) },
+            None,
+            &[3],
+        ),
+        "array.update-from" => (
+            &[B, B, B, B, C],
+            ResultOwnership::ArrayOperation { consumed: Some(4) },
+            Some(Callback::Borrowed(0)),
+            &[0, 4],
+        ),
         "array.push" => (
             &[B, C],
             ResultOwnership::ArrayOperation { consumed: Some(1) },
@@ -710,6 +719,12 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             ResultOwnership::ArrayOperation { consumed: Some(1) },
             Some(Callback::Borrowed(0)),
             &[0, 1, 2],
+        ),
+        "array.fold-pairs" => (
+            &[B, C, B, B, B, B, B],
+            ResultOwnership::ArrayOperation { consumed: Some(1) },
+            Some(Callback::Borrowed(0)),
+            &[0, 1, 3, 6],
         ),
         "array.slice" => (
             &[B, B, B],
@@ -1045,6 +1060,8 @@ mod tests {
         assert_eq!(last.aliases, &[0]);
         assert!(primitive("array.map").unwrap().borrows_callback());
         assert!(primitive("array.zip-with").unwrap().borrows_callback());
+        assert!(primitive("array.update-from").unwrap().borrows_callback());
+        assert!(primitive("array.fold-pairs").unwrap().borrows_callback());
         assert!(primitive("map.map-values").unwrap().borrows_callback());
         assert!(primitive("unknown").is_none());
     }

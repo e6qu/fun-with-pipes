@@ -65,6 +65,19 @@ fn trap<T>(msg: impl Into<String>) -> R<T> {
     Err(Ctl::Trap(msg.into()))
 }
 
+/// The starts and the length of two ranges of one array, after checking that
+/// they lie in it and do not partly overlap.
+fn array_ranges(name: &str, ranges: &[Value], length: usize) -> R<(usize, usize, usize)> {
+    let [from, to, count] = [0, 1, 2].map(|i| i128::from(int(&ranges[i])));
+    if from < 0 || to < 0 || count < 0 || from.max(to) + count > length as i128 {
+        return trap(format!("{name}: a range is outside the array"));
+    }
+    if from != to && (from - to).abs() < count {
+        return trap(format!("{name}: the ranges overlap"));
+    }
+    Ok((from as usize, to as usize, count as usize))
+}
+
 /// `[+-]?[0-9]+`
 pub fn valid_int(s: &str) -> bool {
     let d = s.strip_prefix(['+', '-']).unwrap_or(s);
@@ -707,42 +720,6 @@ impl<'p> Interp<'p> {
                     acc
                 }
                 // ----- linear algebra
-                "linalg.lu-solve" => {
-                    let n = int(&a[0]);
-                    let (am, bv) = (f64s(&a[1]), f64s(&a[2]));
-                    la_check(sym, am.len(), n, n)?;
-                    la_check(sym, bv.len(), n, 1)?;
-                    let n = n as usize;
-                    opt(crate::linalg::lu_solve(n, &am, &bv).map(|x| f64_array(&x)))
-                }
-                "linalg.det" => {
-                    let (n, am) = (int(&a[0]), f64s(&a[1]));
-                    la_check(sym, am.len(), n, n)?;
-                    Value::F64(crate::linalg::det(n as usize, &am))
-                }
-                "linalg.inverse" => {
-                    let (n, am) = (int(&a[0]), f64s(&a[1]));
-                    la_check(sym, am.len(), n, n)?;
-                    opt(crate::linalg::inverse(n as usize, &am).map(|x| f64_array(&x)))
-                }
-                "linalg.cholesky" => {
-                    let (n, am) = (int(&a[0]), f64s(&a[1]));
-                    la_check(sym, am.len(), n, n)?;
-                    opt(crate::linalg::cholesky(n as usize, &am).map(|x| f64_array(&x)))
-                }
-                "linalg.qr" => {
-                    let (m, n, am) = (int(&a[0]), int(&a[1]), f64s(&a[2]));
-                    la_check(sym, am.len(), m, n)?;
-                    // Zero input rows do not bound the square output. Check
-                    // its native array/header limit before multiplying usize.
-                    let limit =
-                        (usize::MAX - std::mem::size_of::<u64>()) / std::mem::size_of::<u64>();
-                    if (n as u128) * (n as u128) > limit as u128 {
-                        return trap("array too large");
-                    }
-                    let (q, r) = crate::linalg::qr(m as usize, n as usize, &am);
-                    Value::tuple(vec![f64_array(&q), f64_array(&r)])
-                }
                 "linalg.cg" => {
                     let n = int(&a[2]);
                     let tol = a[1].as_f64().unwrap_or(0.0);
@@ -785,6 +762,26 @@ impl<'p> Interp<'p> {
                         v[i as usize] = a[1].clone();
                         some(Value::Array(Rc::new(v)))
                     }
+                }
+                "array.exchange" => {
+                    let mut v = arr(&a[3]).to_vec();
+                    let (from, to, count) = array_ranges(sym, &a[..3], v.len())?;
+                    if from != to {
+                        for k in 0..count {
+                            v.swap(from + k, to + k);
+                        }
+                    }
+                    Value::Array(Rc::new(v))
+                }
+                "array.update-from" => {
+                    let f = a[0].clone();
+                    let mut v = arr(&a[4]).to_vec();
+                    let (from, to, count) = array_ranges(sym, &a[1..4], v.len())?;
+                    for k in 0..count {
+                        let (from, to) = (from + k, to + k);
+                        v[to] = self.apply(f.clone(), vec![v[from].clone(), v[to].clone()])?;
+                    }
+                    Value::Array(Rc::new(v))
                 }
                 "array.push" => {
                     let mut v = arr(&a[1]).to_vec();
@@ -831,6 +828,25 @@ impl<'p> Interp<'p> {
                     let mut acc = a[1].clone();
                     for x in arr(&a[2]).iter() {
                         acc = self.apply(f.clone(), vec![acc, x.clone()])?;
+                    }
+                    acc
+                }
+                "array.fold-pairs" => {
+                    let f = a[0].clone();
+                    let mut acc = a[1].clone();
+                    let (ys, xs) = (arr(&a[3]), arr(&a[6]));
+                    let [i, j, count] = [2, 4, 5].map(|n| i128::from(int(&a[n])));
+                    if i < 0
+                        || j < 0
+                        || count < 0
+                        || i + count > xs.len() as i128
+                        || j + count > ys.len() as i128
+                    {
+                        return trap("array.fold-pairs: a range is outside its array");
+                    }
+                    for k in 0..count {
+                        let (x, y) = (&xs[(i + k) as usize], &ys[(j + k) as usize]);
+                        acc = self.apply(f.clone(), vec![acc, y.clone(), x.clone()])?;
                     }
                     acc
                 }

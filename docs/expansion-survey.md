@@ -81,7 +81,7 @@ float formats from F16 to F128.
 |---|---|---|
 | Random numbers | Global `random.u64` and `random.f64` | Generator values with explicit seeds, independent streams, ranges, shuffle, sampling |
 | Probability and statistics | None | Distributions, special functions, descriptive statistics, tests, regression |
-| Linear algebra | Dense F64 LU, determinant, inverse, Cholesky, QR, conjugate gradient ([numerics](numerics.md#dense-f64-solvers)) | Eigenvalues, SVD, least squares, other precisions, sparse matrices |
+| Linear algebra | LU, determinant, inverse, Cholesky, QR and least squares for F32, F64, F128 and derivatives; F64 conjugate gradient ([numerics](numerics.md#dense-matrices)) | Eigenvalues, SVD, sparse matrices |
 | Transforms and calculus | Autodiff | FFT, interpolation, quadrature, ODE solvers, root finding, optimizers |
 | Inference and search | None | Bayesian models, MCMC, filters, tree search, nearest-neighbor indexes |
 | Collections | List, lazy iterator, array, ordered map/set, bytes | Hash map/set, deque, priority queue; many array, map and iterator operations that lists have |

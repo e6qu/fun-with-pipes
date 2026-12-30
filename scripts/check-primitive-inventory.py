@@ -74,14 +74,17 @@ float_bits = {
     'f64.to-bits': 'F64 -> U64', 'f64.from-bits': 'U64 -> F64',
     'f32.to-bits': 'F32 -> U32', 'f32.from-bits': 'U32 -> F32',
 }
-removed_symbols = {'device.gpu-available', 'device.gpu-run'}
+removed_devices = {'device.gpu-available', 'device.gpu-run'}
+# lib/linear.fwp calculates these.
+removed_solvers = {'linalg.lu-solve', 'linalg.det', 'linalg.inverse', 'linalg.cholesky', 'linalg.qr'}
+removed_symbols = removed_devices | removed_solvers
 weak_channels = {
     'channel.downgrade': 'Channel[a] -> WeakChannel[a] ! {Async}',
     'channel.upgrade': 'WeakChannel[a] -> Option[Channel[a]] ! {Async}',
 }
-assert len(rows) == len(baseline['rows']) + 5 + len(scalar_math) + len(float_bits) + len(weak_channels) + 5 - len(removed_symbols)
+assert len(rows) == len(baseline['rows']) + 8 + len(scalar_math) + len(float_bits) + len(weak_channels) + 5 - len(removed_symbols)
 assert len({(row['file'], row['declared']) for row in rows}) == len(rows)
-assert len({row['symbol'] for row in rows}) == baseline['distinctSymbols'] + 5 + len(scalar_math) + len(float_bits) + len(weak_channels) + 5 - len(removed_symbols)
+assert len({row['symbol'] for row in rows}) == baseline['distinctSymbols'] + 8 + len(scalar_math) + len(float_bits) + len(weak_channels) + 5 - len(removed_symbols)
 assert sum(row['aliased'] for row in rows) == 40
 raw_symbols = {'mem.alloc', 'mem.free', 'mem.string', 'ptr.cast', 'ptr.at',
                'ptr.read', 'ptr.write', 'ptr.read-string', 'ptr.address'}
@@ -107,8 +110,12 @@ new_keys |= {('lib/prelude.fwp', name) for name in float_bits}
 new_keys.add(('lib/list.fwp', 'last'))
 new_keys.add(('lib/list.fwp', 'list._fold-until'))
 new_keys.add(('lib/collections.fwp', 'array.zip-with'))
+new_keys.add(('lib/collections.fwp', 'array.update-from'))
+new_keys.add(('lib/collections.fwp', 'array.exchange'))
+new_keys.add(('lib/collections.fwp', 'array.fold-pairs'))
 leaf_symbols = {'json.encode', 'json.write', 'url.encode', 'int.to-hex', 'cli.help', 'zlib.gzip', 'zlib.gzip-chunk', 'zlib.deflate', 'ws.accept', 'ws.deflate', 'ws.key', 'zlib.gzip-end', 'ws.close-payload', 'ws.frame'}
-removed_keys = {('lib/tensor.fwp', symbol) for symbol in removed_symbols}
+removed_keys = ({('lib/tensor.fwp', symbol) for symbol in removed_devices}
+                | {('lib/numeric.fwp', symbol) for symbol in removed_solvers})
 assert removed_keys <= set(baseline_rows)
 assert not removed_symbols & {row['symbol'] for row in rows}
 assert (set(baseline_rows) | new_keys) - removed_keys == {(row['file'], row['declared']) for row in rows}
@@ -212,10 +219,7 @@ for symbol in ['simd.splat', 'simd.from-array', 'simd.sum']:
     bundle_contracts[symbol] = (1, 'OwnedTree', [])
 for symbol in ['simd.add', 'simd.sub', 'simd.mul', 'simd.div', 'simd.min', 'simd.max']:
     bundle_contracts[symbol] = (2, 'OwnedTree', [])
-for symbol, arity in [('linalg.lu-solve', 3), ('linalg.inverse', 2),
-                      ('linalg.cholesky', 2), ('linalg.qr', 3), ('linalg.cg', 5)]:
-    bundle_contracts[symbol] = (arity, 'OwnedTree', [])
-bundle_contracts['linalg.det'] = (2, 'Numeric', [])
+bundle_contracts['linalg.cg'] = (5, 'OwnedTree', [])
 for symbol in ['csv.decode', 'json.parse', 'json.read']:
     bundle_contracts[symbol] = (1, 'OwnedTree', [])
 promoted = []
@@ -227,6 +231,24 @@ for row in rows:
             aliased=False, bucket='contract',
             signature='(s -> a -> Step[s, s] ! e) -> s -> List[a] -> s ! e where Dup[s], Dup[a]',
             contract='Some(Contract { arguments: [Borrow, Borrow, Borrow], result: OwnedTree, callback: Some(Borrowed(0)), aliases: [0, 1, 2] })')
+        continue
+    if row['symbol'] == 'array.update-from':
+        assert row == dict(file='lib/collections.fwp', declared='array.update-from', symbol='array.update-from',
+            aliased=False, bucket='contract',
+            signature='(a -> a -> a ! e) -> I64 -> I64 -> I64 -> Array[a] -> Array[a] ! e',
+            contract='Some(Contract { arguments: [Borrow, Borrow, Borrow, Borrow, Consume], result: ArrayOperation { consumed: Some(4) }, callback: Some(Borrowed(0)), aliases: [0, 4] })')
+        continue
+    if row['symbol'] == 'array.exchange':
+        assert row == dict(file='lib/collections.fwp', declared='array.exchange', symbol='array.exchange',
+            aliased=False, bucket='contract',
+            signature='I64 -> I64 -> I64 -> Array[a] -> Array[a]',
+            contract='Some(Contract { arguments: [Borrow, Borrow, Borrow, Consume], result: ArrayOperation { consumed: Some(3) }, callback: None, aliases: [3] })')
+        continue
+    if row['symbol'] == 'array.fold-pairs':
+        assert row == dict(file='lib/collections.fwp', declared='array.fold-pairs', symbol='array.fold-pairs',
+            aliased=False, bucket='contract',
+            signature='(b -> a -> a -> b ! e) -> b -> I64 -> Array[a] -> I64 -> I64 -> Array[a] -> b ! e',
+            contract='Some(Contract { arguments: [Borrow, Consume, Borrow, Borrow, Borrow, Borrow, Borrow], result: ArrayOperation { consumed: Some(1) }, callback: Some(Borrowed(0)), aliases: [0, 1, 3, 6] })')
         continue
     if row['symbol'] == 'array.zip-with':
         assert row == dict(file='lib/collections.fwp', declared='array.zip-with', symbol='array.zip-with',
@@ -424,7 +446,7 @@ for row in rows:
     changed_symbols.add(row['symbol'])
 assert changed_symbols == raw_symbols | leaf_symbols | set(bundle_contracts) | set(service_scopes) | {'trim', 'trim-start', 'trim-end', 'lower', 'upper', 'replace', 'task.spawn', 'task.within', 'channel.send', 'http2.serve', 'grpc._force', 'map.empty', 'set.empty', 'ad.tape', 'ad.push', 'ad.backward', 'list.ap', 'list.flat-map', 'get', 'put', 'modify', 'run-state', 'fail', 'parse-int', 'parse-float', 'array.sort', 'array.from-list'}
 expected_counts = dict(baseline['counts'])
-expected_counts['contract'] += len(raw_symbols) + 28 + len(owned_tapes) + len(scalar_math) + len(float_bits) + len(weak_channels)
+expected_counts['contract'] += len(raw_symbols) + 31 + len(owned_tapes) + len(scalar_math) + len(float_bits) + len(weak_channels)
 expected_counts['runtime_or_specialization_review'] -= len(raw_symbols) + 22
 for key in removed_keys:
     expected_counts[baseline_rows[key]['bucket']] -= 1

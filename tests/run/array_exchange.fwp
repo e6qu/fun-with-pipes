@@ -1,0 +1,25 @@
+# array.exchange over plain, small, wide and boxed elements.
+swapped : Array[I64] -> (Array[I64], Array[I64])
+swapped = fn xs -> (xs | array.exchange 0 2 2, xs)
+
+main = [
+    [1, 2, 3, 4] | array.from-list | swapped | echo,
+    # longer than one block, with a remainder: 0..6 and 7..13 change places
+    range 0 15 | array.from-list | array.exchange 7 0 7 | echo,
+    # the same range twice, and empty ranges
+    [1.5, 2.5] | array.from-list | array.exchange 0 0 2 | echo,
+    [1.5, 2.5] | array.from-list | array.exchange 2 1 0 | echo,
+    [1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8]
+    | array.from-list
+    | array.exchange 0 4 3
+    | echo,
+    [1.0f32, 2.0f32, 3.0f32] | array.from-list | array.exchange 2 0 1 | echo,
+    [1.0f128, 2.0f128, 3.0f128] | array.from-list | array.exchange 0 2 1 | echo,
+    ["a", "b", "c", "d", "e"] | array.from-list | array.exchange 3 0 2 | echo,
+    [[1], [2, 3]] | array.from-list | array.exchange 0 1 1 | echo,
+    # a slice shares its storage with the whole array
+    [1, 2, 3, 4, 5]
+    | array.from-list
+    | (fn xs -> (xs | array.slice 1 4 | array.exchange 0 3 1, xs))
+    | echo,
+] | ignore

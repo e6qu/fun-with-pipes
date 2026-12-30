@@ -2172,10 +2172,16 @@ static V fwp_array_typed_copy(V a, size_t extra, void (*dup)(V), const fwp_desc 
     size_t n = fwp_array_len(a);
     if (extra > SIZE_MAX - n) fwp_trap("array too large");
     fwp_array_builder result = {fwp_array_typed_new(n + extra, elem), 0, elem};
+    if (!dup || elem->kind == K_F128) {
+        /* The elements need no owners of their own: copy their bytes. */
+        memcpy((unsigned char *)(uintptr_t)fwp_array_data(result.value), fwp_array_data(a),
+               n * fwp_array_stride(elem));
+        return result.value;
+    }
     fwp_cleanup cleanup; fwp_array_builder_protect(&result, &cleanup);
     for (size_t i = 0; i < n; i++) {
         V value = fwp_array_load(a, i, elem);
-        if (dup && elem->kind != K_F128) dup(value);
+        dup(value);
         fwp_array_store(result.value, i, value, elem);
         result.filled++;
     }
@@ -2266,7 +2272,7 @@ static V fwp_p_array_get_typed(V i, V a, void (*dup)(V), const fwp_desc *elem) {
     return result;
 }
 /* Consume the array: tag 0 when the index is out of range, else the result. */
-static fwp_option_result fwp_array_set_fields(V i, V x, V a, void (*dup)(V),
+static __attribute__((noinline)) fwp_option_result fwp_array_set_general(V i, V x, V a, void (*dup)(V),
                               void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
     fwp_value_owner owner = {a, drop_array}; fwp_cleanup cleanup;
     fwp_value_protect(&owner, &cleanup);
@@ -2291,6 +2297,36 @@ static fwp_option_result fwp_array_set_fields(V i, V x, V a, void (*dup)(V),
 
     return (fwp_option_result){1, result};
 }
+/* A plain element of an array nobody else holds is written directly: nothing
+ * here can stop the program, so no cleanup is registered. */
+static inline fwp_option_result fwp_array_set_fields(V i, V x, V a, void (*dup)(V),
+                              void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
+    if (!dup && !drop_element && (uint64_t)i < fwp_array_len(a)
+        && !fwp_array_is_view(a) && fwp_rc_unique_mut(a)) {
+        fwp_array_store(a, (size_t)i, x, elem);
+        return (fwp_option_result){1, a};
+    }
+    return fwp_array_set_general(i, x, a, dup, drop_element, drop_array, elem);
+}
+/* In a loop that never gives the array another owner, `*known` is the array the
+ * loop wrote last. It still has one owner, so its count is not read again. */
+static inline int fwp_array_is_known(V a, const V *known) {
+#ifdef FWP_NO_REUSE
+    (void)a; (void)known; return 0;
+#else
+    return known && a == *known;
+#endif
+}
+static inline __attribute__((always_inline)) fwp_option_result fwp_array_set_known(V i, V x, V a, void (*drop_array)(V),
+                              const fwp_desc *elem, V *known) {
+    if (fwp_array_is_known(a, known) && (uint64_t)i < fwp_array_len(a)) {
+        fwp_array_store(a, (size_t)i, x, elem);
+        return (fwp_option_result){1, a};
+    }
+    fwp_option_result result = fwp_array_set_fields(i, x, a, NULL, NULL, drop_array, elem);
+    if (result.tag) *known = result.value;
+    return result;
+}
 static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
                               void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
     fwp_option_result set = fwp_array_set_fields(i, x, a, dup, drop_element, drop_array, elem);
@@ -2301,6 +2337,92 @@ static V fwp_p_array_set_typed(V i, V x, V a, void (*dup)(V),
     (void)fwp_value_finish(&owner, &cleanup);
 
     return result;
+}
+/* As unsigned numbers, negative ones lie outside every array. */
+static inline int fwp_array_ranges_inside(uint64_t length, uint64_t from, uint64_t to, uint64_t count) {
+    return count <= length && from <= length - count && to <= length - count;
+}
+/* Ranges inside an array: the same one twice is allowed. */
+static inline int fwp_array_ranges_apart(uint64_t from, uint64_t to, uint64_t count) {
+    return from == to || (from > to ? from - to : to - from) >= count;
+}
+/* Consume the array and return it, or a copy when it is shared, after checking
+ * the two ranges of the operation `name`. */
+static __attribute__((noinline)) V fwp_array_ranges_other(const char *name, V from, V to, V count, V a, void (*dup)(V),
+                                void (*drop_array)(V), const fwp_desc *elem) {
+    const char *problem = NULL;
+    if (!fwp_array_ranges_inside(fwp_array_len(a), from, to, count)) problem = "a range is outside the array";
+    else if (!fwp_array_ranges_apart(from, to, count)) problem = "the ranges overlap";
+    fwp_value_owner owner = {a, drop_array}; fwp_cleanup cleanup;
+    fwp_value_protect(&owner, &cleanup);
+    if (problem) {
+        char message[128];
+        snprintf(message, sizeof message, "%s: %s", name, problem);
+        fwp_trap(message);
+    }
+    /* Copying preserves each existing owner's children. */
+    owner.value = fwp_array_typed_copy(a, 0, dup, elem);
+    drop_array(a);
+    return fwp_value_finish(&owner, &cleanup);
+}
+static inline V fwp_array_ranges_begin(const char *name, V from, V to, V count, V a, void (*dup)(V),
+                                       void (*drop_array)(V), const fwp_desc *elem) {
+    if (fwp_array_ranges_inside(fwp_array_len(a), from, to, count)
+        && fwp_array_ranges_apart(from, to, count)
+        && !fwp_array_is_view(a) && fwp_rc_unique_mut(a))
+        return a;
+    return fwp_array_ranges_other(name, from, to, count, a, dup, drop_array, elem);
+}
+static inline V fwp_array_ranges_known(const char *name, V from, V to, V count, V a,
+                                void (*drop_array)(V), const fwp_desc *elem, V *known) {
+    if (fwp_array_is_known(a, known) && fwp_array_ranges_inside(fwp_array_len(a), from, to, count)
+        && fwp_array_ranges_apart(from, to, count))
+        return a;
+    a = fwp_array_ranges_begin(name, from, to, count, a, NULL, drop_array, elem);
+    if (known) *known = a;
+    return a;
+}
+/* Elements only change places, so their counts stay as they are. */
+static V fwp_p_array_exchange_typed(V from, V to, V count, V a, void (*dup)(V),
+                                    void (*drop_array)(V), const fwp_desc *elem) {
+    if (from == to && fwp_array_ranges_inside(fwp_array_len(a), from, to, count)) return a;
+    a = fwp_array_ranges_begin("array.exchange", from, to, count, a, dup, drop_array, elem);
+    size_t stride = fwp_array_stride(elem), bytes = (size_t)count * stride;
+    size_t words = bytes / sizeof(V) * sizeof(V);
+    unsigned char *data = (unsigned char *)(uintptr_t)fwp_array_data(a);
+    unsigned char *x = data + (size_t)from * stride, *y = data + (size_t)to * stride;
+    /* The ranges are the same or apart. */
+#pragma omp simd
+    for (size_t i = 0; i < words; i += sizeof(V)) {
+        V s, t;
+        memcpy(&s, x + i, sizeof s); memcpy(&t, y + i, sizeof t);
+        memcpy(x + i, &t, sizeof t); memcpy(y + i, &s, sizeof s);
+    }
+    for (size_t i = words; i < bytes; i++) { unsigned char byte = x[i]; x[i] = y[i]; y[i] = byte; }
+    return a;
+}
+static V fwp_p_array_update_from_typed(V f, V from, V to, V count, V a, void (*dup)(V),
+                                       void (*drop_element)(V), void (*drop_array)(V),
+                                       const fwp_desc *elem) {
+    fwp_value_owner owner = {fwp_array_ranges_begin("array.update-from", from, to, count, a, dup, drop_array, elem), drop_array};
+    fwp_cleanup cleanup; fwp_value_protect(&owner, &cleanup);
+    uint32_t owned = elem->kind == K_F128 ? 2 : 0;
+    for (size_t i = 0; i < (size_t)count; i++) {
+        size_t target = (size_t)to + i;
+        V args[] = {fwp_array_load(owner.value, (size_t)from + i, elem), fwp_array_load(owner.value, target, elem)};
+        if (owned) {
+            args[0] = fwp_array_retain(args[0], NULL, elem);
+            fwp_value_owner pending = {args[0], elem->drop};
+            fwp_cleanup pending_cleanup; fwp_value_protect(&pending, &pending_cleanup);
+            args[1] = fwp_array_retain(args[1], NULL, elem);
+            (void)fwp_value_finish(&pending, &pending_cleanup);
+        }
+        V next = fwp_apply_borrowed_prefix(f, 2, args, owned);
+        V previous = fwp_array_load(owner.value, target, elem);
+        fwp_array_store_owned(owner.value, target, next, elem);
+        if (drop_element && elem->kind != K_F128) drop_element(previous);
+    }
+    return fwp_value_finish(&owner, &cleanup);
 }
 static V fwp_p_array_push_typed(V x, V a, void (*dup)(V),
                                void (*drop_element)(V), void (*drop_array)(V), const fwp_desc *elem) {
@@ -2404,6 +2526,32 @@ static V fwp_p_array_fold_typed(V f, V z, V a, const fwp_desc *elem, void (*drop
     }
 
 
+    return fwp_value_finish(&owner, &cleanup);
+}
+static inline void fwp_array_pairs_check(V i, V ys, V j, V count, V xs) {
+    if (!fwp_array_ranges_inside(fwp_array_len(xs), i, i, count)
+        || !fwp_array_ranges_inside(fwp_array_len(ys), j, j, count))
+        fwp_trap("array.fold-pairs: a range is outside its array");
+}
+static V fwp_p_array_fold_pairs_typed(V f, V z, V i, V ys, V j, V count, V xs,
+                                      const fwp_desc *elem, void (*drop_accumulator)(V)) {
+    fwp_value_owner owner = {z, drop_accumulator}; fwp_cleanup cleanup;
+    fwp_value_protect(&owner, &cleanup);
+    fwp_array_pairs_check(i, ys, j, count, xs);
+    int wide = elem->kind == K_F128;
+    for (size_t k = 0; k < (size_t)count; k++) {
+        V args[] = {0, fwp_array_load(ys, (size_t)j + k, elem), fwp_array_load(xs, (size_t)i + k, elem)};
+        if (wide) {
+            args[1] = fwp_array_retain(args[1], NULL, elem);
+            fwp_value_owner pending = {args[1], elem->drop};
+            fwp_cleanup pending_cleanup; fwp_value_protect(&pending, &pending_cleanup);
+            args[2] = fwp_array_retain(args[2], NULL, elem);
+            (void)fwp_value_finish(&pending, &pending_cleanup);
+        }
+        args[0] = owner.value;
+        owner.value = 0;
+        owner.value = fwp_apply_borrowed_prefix(f, 3, args, wide ? 3 : 1);
+    }
     return fwp_value_finish(&owner, &cleanup);
 }
 static V fwp_p_array_slice_typed(V start, V len, V a, void (*dup)(V), const fwp_desc *elem) {
@@ -4078,18 +4226,16 @@ static V fwp_p_syntax_show(V v) {
 }
 
 /* ------------------------------------------------------- linear algebra */
-/* Same algorithms and operation order as src/linalg.rs. */
+/* Same algorithm and operation order as src/linalg.rs. */
 
-/* A solver owns its scratch and any result arrays not yet transferred into
- * the returned value. These fields stay on the C stack, not the managed heap. */
-typedef struct { double *scratch[5]; V results[2]; } fwp_la_owner;
+/* A solver owns its scratch and a result array it has not returned yet.
+ * These fields stay on the C stack, not the managed heap. */
+typedef struct { double *scratch[5]; V result; } fwp_la_owner;
 static void la_release(void *arg) {
     fwp_la_owner *owner = arg;
-    for (size_t i = 2; i > 0; i--) {
-        V value = owner->results[i - 1];
-        owner->results[i - 1] = 0;
-        if (value) { fwp_rc_free_arr(value); }
-    }
+    V value = owner->result;
+    owner->result = 0;
+    if (value) { fwp_rc_free_arr(value); }
     for (size_t i = 5; i > 0; i--) {
         double *buffer = owner->scratch[i - 1];
         owner->scratch[i - 1] = NULL;
@@ -4139,166 +4285,11 @@ static void la_check(const char *name, V arr, int64_t rows, int64_t cols) {
     }
 }
 
-static V la_put(fwp_la_owner *owner, size_t slot, const double *d, size_t n) {
+static V la_put(fwp_la_owner *owner, const double *d, size_t n) {
     V r = fwp_rc_fresh(fwp_arr_new(n));
-    owner->results[slot] = r;
+    owner->result = r;
     for (size_t i = 0; i < n; i++) ARR(r)->d[i] = fwp_from_f64(d[i]);
     return r;
-}
-
-static V fwp_p_lu_solve(V nv, V av, V bv) {
-    la_check("linalg.lu-solve", av, (int64_t)nv, (int64_t)nv);
-    la_check("linalg.lu-solve", bv, (int64_t)nv, 1);
-    size_t n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *a = la_get(&owner, 0, av, n * n), *x = la_get(&owner, 1, bv, n);
-    for (size_t k = 0; k < n; k++) {
-        size_t p = k;
-        for (size_t i = k + 1; i < n; i++)
-            if (fabs(a[i * n + k]) > fabs(a[p * n + k])) p = i;
-        if (a[p * n + k] == 0.0) { la_finish(&owner, &cleanup); return FWP_NONE; }
-        if (p != k) {
-            for (size_t j = 0; j < n; j++) { double t = a[k * n + j]; a[k * n + j] = a[p * n + j]; a[p * n + j] = t; }
-            double t = x[k]; x[k] = x[p]; x[p] = t;
-        }
-        for (size_t i = k + 1; i < n; i++) {
-            double f = a[i * n + k] / a[k * n + k];
-            for (size_t j = k; j < n; j++) a[i * n + j] -= f * a[k * n + j];
-            x[i] -= f * x[k];
-        }
-    }
-    for (size_t ii = n; ii > 0; ii--) {
-        size_t i = ii - 1;
-        double s = x[i];
-        for (size_t j = i + 1; j < n; j++) s -= a[i * n + j] * x[j];
-        x[i] = s / a[i * n + i];
-    }
-    V result = fwp_rc_fresh(fwp_some(la_put(&owner, 0, x, n)));
-    owner.results[0] = 0;
-    la_finish(&owner, &cleanup);
-    return result;
-}
-
-static V fwp_p_det(V nv, V av) {
-    la_check("linalg.det", av, (int64_t)nv, (int64_t)nv);
-    size_t n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *a = la_get(&owner, 0, av, n * n), d = 1.0;
-    for (size_t k = 0; k < n; k++) {
-        size_t p = k;
-        for (size_t i = k + 1; i < n; i++)
-            if (fabs(a[i * n + k]) > fabs(a[p * n + k])) p = i;
-        if (a[p * n + k] == 0.0) { la_finish(&owner, &cleanup); return fwp_from_f64(0.0); }
-        if (p != k) {
-            for (size_t j = 0; j < n; j++) { double t = a[k * n + j]; a[k * n + j] = a[p * n + j]; a[p * n + j] = t; }
-            d = -d;
-        }
-        d *= a[k * n + k];
-        for (size_t i = k + 1; i < n; i++) {
-            double f = a[i * n + k] / a[k * n + k];
-            for (size_t j = k; j < n; j++) a[i * n + j] -= f * a[k * n + j];
-        }
-    }
-    la_finish(&owner, &cleanup);
-    return fwp_from_f64(d);
-}
-
-static V fwp_p_inverse(V nv, V av) {
-    la_check("linalg.inverse", av, (int64_t)nv, (int64_t)nv);
-    size_t n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *a = la_get(&owner, 0, av, n * n);
-    double *inv = la_alloc(&owner, 1, n * n);
-    for (size_t i = 0; i < n * n; i++) inv[i] = 0.0;
-    for (size_t i = 0; i < n; i++) inv[i * n + i] = 1.0;
-    for (size_t k = 0; k < n; k++) {
-        size_t p = k;
-        for (size_t i = k + 1; i < n; i++)
-            if (fabs(a[i * n + k]) > fabs(a[p * n + k])) p = i;
-        if (a[p * n + k] == 0.0) { la_finish(&owner, &cleanup); return FWP_NONE; }
-        if (p != k)
-            for (size_t j = 0; j < n; j++) {
-                double t = a[k * n + j]; a[k * n + j] = a[p * n + j]; a[p * n + j] = t;
-                t = inv[k * n + j]; inv[k * n + j] = inv[p * n + j]; inv[p * n + j] = t;
-            }
-        double d = a[k * n + k];
-        for (size_t j = 0; j < n; j++) { a[k * n + j] /= d; inv[k * n + j] /= d; }
-        for (size_t i = 0; i < n; i++) {
-            if (i == k) continue;
-            double f = a[i * n + k];
-            for (size_t j = 0; j < n; j++) {
-                a[i * n + j] -= f * a[k * n + j];
-                inv[i * n + j] -= f * inv[k * n + j];
-            }
-        }
-    }
-    V result = fwp_rc_fresh(fwp_some(la_put(&owner, 0, inv, n * n)));
-    owner.results[0] = 0;
-    la_finish(&owner, &cleanup);
-    return result;
-}
-
-static V fwp_p_cholesky(V nv, V av) {
-    la_check("linalg.cholesky", av, (int64_t)nv, (int64_t)nv);
-    size_t n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *a = la_get(&owner, 0, av, n * n);
-    double *l = la_alloc(&owner, 1, n * n);
-    for (size_t i = 0; i < n * n; i++) l[i] = 0.0;
-    for (size_t i = 0; i < n; i++)
-        for (size_t j = 0; j <= i; j++) {
-            double s = a[i * n + j];
-            for (size_t k = 0; k < j; k++) s -= l[i * n + k] * l[j * n + k];
-            if (i == j) {
-                if (s <= 0.0) { la_finish(&owner, &cleanup); return FWP_NONE; }
-                l[i * n + j] = sqrt(s);
-            } else {
-                l[i * n + j] = s / l[j * n + j];
-            }
-        }
-    V result = fwp_rc_fresh(fwp_some(la_put(&owner, 0, l, n * n)));
-    owner.results[0] = 0;
-    la_finish(&owner, &cleanup);
-    return result;
-}
-
-static V fwp_p_qr(V mv, V nv, V av) {
-    la_check("linalg.qr", av, (int64_t)mv, (int64_t)nv);
-    /* A zero-row input can have arbitrarily many columns. Bound the square
-     * output before size_t conversion, multiplication or scratch allocation. */
-    uint64_t columns = (uint64_t)nv;
-    uint64_t limit = (SIZE_MAX - sizeof(fwp_arr)) / sizeof(V);
-    if (columns && columns > limit / columns) fwp_trap("array too large");
-    size_t m = (size_t)(int64_t)mv, n = (size_t)(int64_t)nv;
-    fwp_la_owner owner = {0}; fwp_cleanup cleanup;
-    la_protect(&owner, &cleanup);
-    double *q = la_get(&owner, 0, av, m * n);
-    double *r = la_alloc(&owner, 1, n * n);
-    for (size_t i = 0; i < n * n; i++) r[i] = 0.0;
-    for (size_t j = 0; j < n; j++) {
-        for (size_t i = 0; i < j; i++) {
-            double d = 0.0;
-            for (size_t k = 0; k < m; k++) d += q[k * n + i] * q[k * n + j];
-            r[i * n + j] = d;
-            for (size_t k = 0; k < m; k++) q[k * n + j] -= d * q[k * n + i];
-        }
-        double s = 0.0;
-        for (size_t k = 0; k < m; k++) s += q[k * n + j] * q[k * n + j];
-        double norm = sqrt(s);
-        r[j * n + j] = norm;
-        if (norm != 0.0)
-            for (size_t k = 0; k < m; k++) q[k * n + j] /= norm;
-    }
-    V qv = la_put(&owner, 0, q, m * n);
-    V rv = la_put(&owner, 1, r, n * n);
-    V result = fwp_rc_fresh(fwp_tuple2(qv, rv));
-    owner.results[0] = owner.results[1] = 0;
-    la_finish(&owner, &cleanup);
-    return result;
 }
 
 static double la_dot(const double *x, const double *y, size_t n) {
@@ -4334,8 +4325,8 @@ static V fwp_p_cg(V itv, V tolv, V nv, V av, V bv) {
         for (size_t i = 0; i < n; i++) p[i] = r[i] + beta * p[i];
         rs = rs_new;
     }
-    V result = la_put(&owner, 0, x, n);
-    owner.results[0] = 0;
+    V result = la_put(&owner, x, n);
+    owner.result = 0;
     la_finish(&owner, &cleanup);
     return result;
 }

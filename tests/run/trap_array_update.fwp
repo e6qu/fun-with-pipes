@@ -1,0 +1,6 @@
+# Partly overlapping ranges stop the program.
+main =
+    [1, 2, 3, 4, 5]
+    | array.from-list
+    | array.update-from (fn y -> fn x -> x + y) 0 1 3
+    | echo

@@ -1,0 +1,117 @@
+# Factor the matrix that each line of standard input describes, with numbers
+# given as F32 or F64 encodings, row by row. An F128 is given as an F64, and
+# printed as three F64 numbers that add up to it:
+#
+#     numbers SEED COUNT
+#     lu TYPE N N A... B...
+#     cholesky TYPE N N A...
+#     qr TYPE ROWS COLS A... B...
+#
+# Each gives one line of encodings, in parts that end with `;`: the numbers of
+# `prng`; the row order, the factors and the solution of `a x = b`; the triangle;
+# or q, r and the nearest solution. A missing result is `none`.
+# scripts/check-linear-accuracy.py makes the input and checks the output.
+import linear
+import prng
+
+size : String -> I64
+size = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+wide : String -> F64
+wide = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
+
+narrow : String -> F32
+narrow = fn word ->
+    word | parse-int | match
+        Some n -> f32.from-bits n
+        None -> prim.trap "not a number"
+
+parts : F128 -> String
+parts = fn x ->
+    let first = float.convert x
+    in let rest = x - float.convert first
+    in let second = float.convert rest
+    in let third = float.convert (rest - float.convert second)
+    in [first, second, third] | map (f64.to-bits | show) | join " "
+
+part : (t -> String) -> Array[t] -> String
+part = fn encode -> fn xs ->
+    xs | array.to-list | map encode | append [";"] | join " "
+
+or-none : Option[String] -> String
+or-none = option.unwrap-or "none ;"
+
+factored : (t -> String) -> String -> I64 -> I64 -> Array[t] -> Array[t] -> String where linear.Pivot[t], Floating[t]
+factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
+    routine | match
+        "lu" ->
+            a
+            | matrix.square rows
+            | linear.lu
+            | option.map (fn factors ->
+                [
+                    factors | .order | part show,
+                    factors | .data | part encode,
+                    b | vector.wrap | linear.solve factors | .data | part encode,
+                ] | join " ")
+            | or-none
+        "cholesky" ->
+            a
+            | matrix.square rows
+            | linear.cholesky
+            | option.map (.data | part encode)
+            | or-none
+        "qr" ->
+            let factors = Matrix { rows, cols, data = a } | linear.qr
+            in let (q, r) = factors | linear.orthogonal-triangular
+            in [
+                q | .data | part encode,
+                r | .data | part encode,
+                b
+                | vector.wrap
+                | linear.least-squares factors
+                | option.map (.data | part encode)
+                | or-none,
+            ] | join " "
+        _ -> prim.trap "unknown routine"
+
+answer : List[String] -> String
+answer = match
+    Cons "numbers" (Cons seed (Cons count Nil)) ->
+        seed
+        | parse-int
+        | option.unwrap-or 0
+        | prng.seed
+        | prng.f64s (size count)
+        | .0
+        | part (f64.to-bits | show)
+    Cons routine (Cons "F64" (Cons rows (Cons cols words))) ->
+        let xs = words | map wide | array.from-list
+        in separated (f64.to-bits | show) routine (size rows) (size cols) xs
+    Cons routine (Cons "F32" (Cons rows (Cons cols words))) ->
+        let xs = words | map narrow | array.from-list
+        in separated (f32.to-bits | show) routine (size rows) (size cols) xs
+    Cons routine (Cons "F128" (Cons rows (Cons cols words))) ->
+        let xs = words | map (wide | float.convert) | array.from-list
+        in separated parts routine (size rows) (size cols) xs
+    _ -> prim.trap "unknown line"
+
+# The first numbers are the matrix, the rest the right side.
+separated : (t -> String) -> String -> I64 -> I64 -> Array[t] -> String where linear.Pivot[t], Floating[t]
+separated = fn encode -> fn routine -> fn rows -> fn cols -> fn xs ->
+    let count = rows * cols
+    in
+        factored
+            encode
+            routine
+            rows
+            cols
+            (xs | array.slice 0 count)
+            (xs | array.slice count (array.length xs - count))
+
+main = () | read-lines | each (split " " | answer | print)

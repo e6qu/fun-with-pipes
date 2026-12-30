@@ -1,0 +1,2 @@
+# Partly overlapping ranges stop the program.
+main = [1, 2, 3, 4, 5] | array.from-list | array.exchange 1 0 2 | echo

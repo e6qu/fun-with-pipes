@@ -26,7 +26,7 @@ collected = fn word -> fn n ->
             False -> Stop (words, word)
             True -> Again (i + 1, words | append [word]))
 
-# more outside values than fit in the state
+# more values than a C struct returns, which still fit in the state
 weighted : I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64
 weighted = fn a -> fn b -> fn c -> fn d -> fn e -> fn f -> fn n ->
     (0, 0, 1)
@@ -35,6 +35,19 @@ weighted = fn a -> fn b -> fn c -> fn d -> fn e -> fn f -> fn n ->
             False -> Stop total
             True ->
                 Again (i + 1, total + sign * (a + b + c + d + e + f), 0 - sign))
+
+# more outside values than fit in the state
+crowded : List[I64] -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64 -> I64
+crowded = fn a -> fn b -> fn c -> fn d -> fn e -> fn f -> fn g -> fn h ->
+    fn i -> fn j -> fn k -> fn l -> fn m -> fn n ->
+        (0, 0, 1)
+        | loop (fn (at, total, sign) ->
+            at < n | match
+                False -> Stop total
+                True ->
+                    let some = length a + b + c + d + e + f + g
+                    in let others = h + i + j + k + l + m
+                    in Again (at + 1, total + sign * (some + others), 0 - sign))
 
 # a result of numbers with a pair inside, after a check that can trap
 multiple : I64 -> (I64, I64) -> (I64, (I64, I64))
@@ -67,5 +80,6 @@ main = [
     2 | collected "ab" | echo,
     0 | collected "ab" | echo,
     3 | weighted 1 2 3 4 5 6 | echo,
+    3 | crowded [7] 2 3 4 5 6 7 8 9 10 11 12 13 | echo,
     1 | summed 0 | echo,
 ] | ignore
