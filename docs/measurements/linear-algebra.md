@@ -359,6 +359,17 @@ reported rather than forbidden. Also report the time to import each module.
 - **The 100-row cases in the interpreter did not finish** in that run: the job reached
   its limit of 60 minutes. The interpreter copies an array for each write. The job is
   now divided by number type and into four parallel shares.
+- **Compile cost of programs that do not import `linear`: one miss** at `08d6adcd`,
+  2.1% more time in one of 64 comparisons, with a limit of 2%.
+  [Report](eigenvalues-compile-cost-2026-12-30/README.md).
+- **Importing `linear` takes 73 to 77 ms** at `08d6adcd`
+  ([run 52833146039](https://github.com/e6qu/fun-with-pipes/actions/runs/52833146039)):
+  emitting C for one line takes 240.0 ms without it and 317.6 ms with it on ARM64
+  (Neoverse-N2), and 237.9 and 311.0 ms on AMD64 (Xeon 8573C). It was 11 to 12 ms for
+  part A, on other processors. The module has 4.8 times as much code now.
+- **QR time with the shared reflection** (same run), at sizes 8, 64 and 256: 2.65,
+  **0.79** and **0.65** times C on ARM64, and 2.54, 1.56 and **1.05** on AMD64. That is
+  within the range of part A.
 - **Repairs found by these checks:** F32 matrices of ones gave no singular values or
   symmetric eigenvalues; `linear.svd` read outside its array; the vectors of
   `linear.eigen` were wrong while its balancing factors shared storage with a scratch

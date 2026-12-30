@@ -33,10 +33,7 @@ squares = fn wide -> fn narrow -> fn n ->
         general | .vectors | .re | .data | digest wide,
         general | .vectors | .im | .data | digest wide,
         a | linear.condition | found | array.make 1 | digest wide,
-        a
-        | linear.condition-estimate factors
-        | array.make 1
-        | digest wide,
+        a | linear.condition-estimate factors | array.make 1 | digest wide,
     ]
 
 shapes : (t -> F64) -> (F64 -> t) -> I64 -> I64 -> List[String] where linear.Real[t]
@@ -63,6 +60,13 @@ shapes = fn wide -> fn narrow -> fn rows -> fn cols ->
         | digest wide,
     ]
 
+# Named conversions fix the number type; `float.convert` alone would leave it open.
+single : F64 -> F32
+single = float.convert
+
+quadruple : F64 -> F128
+quadruple = float.convert
+
 report : String -> (t -> F64) -> (F64 -> t) -> I64 -> () ! {IO} where linear.Real[t]
 report = fn name -> fn wide -> fn narrow -> fn n ->
     [
@@ -74,6 +78,6 @@ report = fn name -> fn wide -> fn narrow -> fn n ->
 
 main = [
     [1, 2, 3, 8, 20] | each (report "F64" (fn x -> x) (fn x -> x)),
-    [1, 2, 3, 8] | each (report "F32" float.convert float.convert),
-    [1, 2, 3, 8] | each (report "F128" float.convert float.convert),
+    [1, 2, 3, 8] | each (report "F32" float.convert single),
+    [1, 2, 3, 8] | each (report "F128" float.convert quadruple),
 ] | ignore
