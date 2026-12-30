@@ -120,19 +120,20 @@ factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
             | linear.eigen
             | option.map (fn { values, vectors } ->
                 [
-                    values | .data | array.map .re | part encode,
-                    values | .data | array.map .im | part encode,
-                    vectors | .data | array.map .re | part encode,
-                    vectors | .data | array.map .im | part encode,
+                    values | .re | .data | part encode,
+                    values | .im | .data | part encode,
+                    vectors | .re | .data | part encode,
+                    vectors | .im | .data | part encode,
                 ] | join " ")
             | or-none
         "qr-pivoted" ->
-            let factors = Matrix { rows, cols, data = a } | linear.qr-pivoted
+            let found = Matrix { rows, cols, data = a } | linear.qr-pivoted
+            in let (q, r) = found | .factors | linear.orthogonal-triangular
             in [
-                factors | .order | part show,
-                linear.rank (last b) factors | array.make 1 | part show,
-                factors | .orthogonal | .data | part encode,
-                factors | .triangular | .data | part encode,
+                found | .order | part show,
+                found | linear.rank (last b) | array.make 1 | part show,
+                q | .data | part encode,
+                r | .data | part encode,
             ] | join " "
         "condition" ->
             let a = matrix.square rows a

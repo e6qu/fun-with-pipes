@@ -273,6 +273,7 @@ def ratios(case, parts):
             "QtQ-I": (norm(q.transposed().times(q).minus(Matrix.identity(steps))), 20 * k * u),
         }
     if case.routine == "condition":
+        assert parts[0] is not None, "no condition number"
         (condition,), estimate = parts
         if case.eigenvalues is None:
             case.eigenvalues = reference_singular_values(case.rows, case.cols, case.a), reference_condition(case.rows, case.a)

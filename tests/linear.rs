@@ -131,24 +131,26 @@ fn factorizations_allocate_results_and_vectors_only() {
         report.allocated
     };
     // Every program makes one matrix. Beyond it, a routine may request its
-    // result matrices, four vectors, and small records of a fixed size.
+    // result arrays, four vectors, and small records of a fixed size.
     let matrix_only = requested("only-matrix");
     let mut failures = Vec::new();
-    for (name, results) in [
-        ("lu", 1),
-        ("inverse", 2),
-        ("cholesky", 1),
-        ("qr", 2),
-        ("orthogonal", 2),
-        ("eigen-symmetric", 1),
+    for (name, matrices, vectors) in [
+        ("lu", 1, 0),
+        ("inverse", 2, 0),
+        ("cholesky", 1, 0),
+        ("qr", 2, 0),
+        ("orthogonal", 2, 0),
+        // One more result: the order of the columns.
+        ("qr-pivoted", 2, 1),
+        ("eigen-symmetric", 1, 1),
         // Two results; the contract allows two more.
-        ("svd", 4),
-        // Complex vectors take two; the contract allows two more.
-        ("eigen", 4),
+        ("svd", 4, 1),
+        // Real and imaginary parts are two; the contract allows two more.
+        ("eigen", 4, 2),
     ] {
         let bytes = requested(&format!("only-{name}")).saturating_sub(matrix_only);
         println!("{name}: {bytes} bytes");
-        let limit = 8 * (results * SIZE * SIZE + 4 * SIZE) + 4096;
+        let limit = 8 * (matrices * SIZE * SIZE + (vectors + 4) * SIZE) + 4096;
         if bytes > limit {
             failures.push(format!("{name}: {bytes} bytes over {limit}"));
         }
