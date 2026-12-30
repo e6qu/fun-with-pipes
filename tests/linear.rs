@@ -141,6 +141,10 @@ fn factorizations_allocate_results_and_vectors_only() {
         ("qr", 2),
         ("orthogonal", 2),
         ("eigen-symmetric", 1),
+        // Two results; the contract allows two more.
+        ("svd", 4),
+        // Complex vectors take two; the contract allows two more.
+        ("eigen", 4),
     ] {
         let bytes = requested(&format!("only-{name}")).saturating_sub(matrix_only);
         println!("{name}: {bytes} bytes");

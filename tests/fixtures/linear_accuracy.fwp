@@ -7,11 +7,14 @@
 #     cholesky TYPE N N A...
 #     qr TYPE ROWS COLS A... B...
 #     eigen-symmetric TYPE N N A...
+#     svd TYPE ROWS COLS A...
+#     eigen TYPE N N A...
 #
 # Each gives one line of encodings, in parts that end with `;`: the numbers of
 # `prng`; the row order, the factors and the solution of `a x = b`; the triangle;
-# q, r and the nearest solution; or the eigenvalues and the eigenvectors, by rows
-# of the matrix of vectors. A missing result is `none`.
+# q, r and the nearest solution; the eigenvalues and the matrix of eigenvectors;
+# the singular values and the left and right matrices; or the real and imaginary
+# parts of the eigenvalues, then those of the eigenvectors. A missing result is `none`.
 # scripts/check-linear-accuracy.py makes the input and checks the output.
 import linear
 import prng
@@ -88,6 +91,28 @@ factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
                 [
                     found | .values | .data | part encode,
                     found | .vectors | .data | part encode,
+                ] | join " ")
+            | or-none
+        "svd" ->
+            Matrix { rows, cols, data = a }
+            | linear.svd
+            | option.map (fn found ->
+                [
+                    found | .values | .data | part encode,
+                    found | .left | .data | part encode,
+                    found | .right | .data | part encode,
+                ] | join " ")
+            | or-none
+        "eigen" ->
+            a
+            | matrix.square rows
+            | linear.eigen
+            | option.map (fn { values, vectors } ->
+                [
+                    values | .data | array.map .re | part encode,
+                    values | .data | array.map .im | part encode,
+                    vectors | .data | array.map .re | part encode,
+                    vectors | .data | array.map .im | part encode,
                 ] | join " ")
             | or-none
         _ -> prim.trap "unknown routine"

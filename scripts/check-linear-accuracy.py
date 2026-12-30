@@ -105,12 +105,12 @@ def norm(m):
     return root(m.square_sum())
 
 
-def reference_eigenvalues(n, a):
+def reference_eigenvalues(n, a, tiny=Decimal(10) ** -55):
     """Eigenvalues of a symmetric matrix in 60-digit arithmetic, ascending.
 
     A separate, textbook version: reflections, then implicit QL without vectors.
     """
-    zero, one, tiny = Decimal(0), Decimal(1), Decimal(10) ** -55
+    zero, one = Decimal(0), Decimal(1)
     a = [[Decimal(x.numerator) / x.denominator for x in map(Fraction, a[i * n:(i + 1) * n])] for i in range(n)]
     for k in range(n - 2):
         v = [a[i][k] if i > k else zero for i in range(n)]
@@ -153,6 +153,22 @@ def reference_eigenvalues(n, a):
         else:
             raise AssertionError("the reference did not converge")
     return [Fraction(x) for x in sorted(d)]
+
+
+def reference_singular_values(rows, cols, a):
+    """Singular values, descending, as roots of the eigenvalues of A At or At A.
+
+    Squaring halves the correct digits, so this works with 120.
+    """
+    if rows < cols:
+        rows, cols, a = cols, rows, [a[i * cols + j] for j in range(cols) for i in range(rows)]
+    m = Matrix.of(rows, cols, a)
+    gram = m.transposed().times(m)
+    scale = Fraction(2) ** gram.exponent
+    with decimal.localcontext() as context:
+        context.prec = 120
+        squares = reference_eigenvalues(cols, [x * scale for x in gram.whole], Decimal(10) ** -112)
+    return [root(max(x, Fraction(0))) for x in reversed(squares)]
 
 
 class Case:
@@ -222,6 +238,43 @@ def ratios(case, parts):
             "AV-VL": (share(norm(a.times(v).minus(products)), size), 20 * k * u),
             "VtV-I": (norm(v.transposed().times(v).minus(Matrix.identity(n))), 20 * k * u),
         }
+    if case.routine == "eigen":
+        n = case.rows
+        re, im, real, imaginary = parts
+        assert len(re) == len(im) == n, "wrong number of eigenvalues"
+        real, imaginary = Matrix.of(n, n, real), Matrix.of(n, n, imaginary)
+        re, im = ([Fraction(x) for x in xs] for xs in (re, im))
+        across = [Matrix.of(n, n, [x if i == j else 0 for i, x in enumerate(xs) for j in range(n)]) for xs in (re, im)]
+        first = a.times(real).minus(real.times(across[0]).minus(imaginary.times(across[1])))
+        second = a.times(imaginary).minus(real.times(across[1])).minus(imaginary.times(across[0]))
+        lengths = [real.transposed().row(j) for j in range(n)], [imaginary.transposed().row(j) for j in range(n)]
+        squares = [sum(x * x for x in xs) * Fraction(2) ** (2 * m.exponent) for m, part in zip((real, imaginary), lengths) for xs in part]
+        apart = max(abs(root(x + y) - 1) for x, y in zip(squares, squares[n:]))
+        trace = sum(Fraction(x) for x in case.a[::n + 1])
+        return {
+            "AV-VL": (share(root(first.square_sum() + second.square_sum()), size), 50 * k * u),
+            "length": (apart, 20 * k * u),
+            # Finds a value given twice in place of another. Its limit is what
+            # the one above allows for every value, not part of the contract.
+            "sum": (share(abs(sum(re) - trace) + abs(sum(im)), size), 50 * k * k * u),
+        }
+    if case.routine == "svd":
+        steps = min(case.rows, case.cols)
+        values, left, right = parts
+        assert len(values) == steps and all(x >= y for x, y in zip(values, [*values[1:], 0])), "values do not descend"
+        left, right = Matrix.of(case.rows, steps, left), Matrix.of(case.cols, steps, right)
+        if case.eigenvalues is None:
+            case.eigenvalues = reference_singular_values(case.rows, case.cols, case.a)
+        exact = case.eigenvalues
+        error = max(abs(Fraction(x) - y) for x, y in zip(values, exact))
+        scaled = Matrix.of(steps, steps, [x if i == j else 0.0 for i, x in enumerate(values) for j in range(steps)])
+        one = Matrix.identity(steps)
+        apart = max(norm(m.transposed().times(m).minus(one)) for m in (left, right))
+        return {
+            "singular values": (share(error, exact[0]), 10 * k * u),
+            "A-USVt": (share(norm(a.minus(left.times(scaled).times(right.transposed()))), size), 20 * k * u),
+            "UtU-I, VtV-I": (apart, 20 * k * u),
+        }
     q, r, x = parts
     steps = min(case.rows, case.cols)
     assert all(r[i * case.cols + j] == 0 for i in range(steps) for j in range(min(i, case.cols))), "not triangular"
@@ -254,7 +307,7 @@ def parse(case, line):
     result = [[int(w) for w in part] for part in parts[:first]]
     for part in parts[first:]:
         result.append(None if part == ["none"] else numbers_of(case.kind, part))
-    assert len(result) == {"lu": 3, "cholesky": 1, "qr": 3, "eigen-symmetric": 2}[case.routine], "wrong number of parts"
+    assert len(result) == {"lu": 3, "cholesky": 1, "qr": 3, "eigen-symmetric": 2, "svd": 3, "eigen": 4}[case.routine], "wrong number of parts"
     return result
 
 
@@ -273,8 +326,22 @@ def damaged(case, parts):
             if case.routine == "lu" and index == 2 and not case.solve_limit:
                 continue
             copy = [None if p is None else list(p) for p in parts]
+            if case.routine == "eigen":
+                # A part can hold rounding errors only, so scaling it would change
+                # nothing. Eigenvalues change in proportion to the matrix instead,
+                # and small vector parts stay.
+                place = max(range(len(part)), key=lambda i: abs(part[i]))
+                if index < 2:
+                    more = 4 * (Fraction(change) - 1) * max(abs(Fraction(x)) for x in case.a)
+                    copy[index][place] = Fraction(part[place]) + more
+                elif abs(part[place]) > 0.2:
+                    copy[index][place] *= change
+                else:
+                    continue
+                yield index, copy
+                continue
             place = max(range(len(part)), key=lambda i: abs(part[i]))
-            if index == 2:
+            if index == 2 and case.routine in ("lu", "qr"):
                 sizes = [max(abs(x) for x in case.a[j::case.cols]) for j in range(case.cols)]
                 copy[index][sizes.index(max(sizes))] += max(abs(x) for x in part)
             else:
@@ -326,6 +393,9 @@ def cases(numbers, kinds=tuple(FORMATS)):
                 # Rounding decides whether nearly dependent columns count as such.
                 nearest = {"zero": False, "repeated-columns": None, "ones": None}.get(name, True)
                 yield Case("qr", kind, name, n, n, a, b, nearest)
+                if name != "growth":
+                    yield Case("eigen", kind, name, n, n, a, (), True)
+                    yield Case("svd", kind, name, n, n, a, (), True)
             for name in ("identity", "zero", "diagonal", "second-difference", "hilbert"):
                 if name in square:
                     definite = name != "zero"
@@ -351,16 +421,40 @@ def cases(numbers, kinds=tuple(FORMATS)):
                     a = numbers(seed, n * other)
                     yield Case("qr", kind, f"tall-{seed}", n, other, a, b, True)
                     yield Case("qr", kind, f"wide-{seed}", other, n, a, b[:other], False)
+                    yield Case("svd", kind, f"tall-{seed}", n, other, a, (), True)
+                    yield Case("svd", kind, f"wide-{seed}", other, n, a, (), True)
+        for n in SIZES[1:]:
+            jordan = [2.0 if i == j else float(j == i + 1) for i in range(n) for j in range(n)]
+            yield Case("eigen", kind, "jordan", n, n, jordan, (), True)
+            # Its eigenvalues are the n complex roots of 1.
+            cycle = [float(j == (i + 1) % n) for i in range(n) for j in range(n)]
+            yield Case("eigen", kind, "cycle", n, n, cycle, (), True)
+        # The companion matrix of (x - 1) (x - 2) ... (x - 8), whose elements
+        # differ in size.
+        factors = [1]
+        for r in range(1, 9):
+            factors = [x - r * y for x, y in zip([*factors, 0], [0, *factors])]
+        companion = [float(-factors[j + 1]) if i == 0 else float(j == i - 1) for i in range(8) for j in range(8)]
+        yield Case("eigen", kind, "companion", 8, 8, companion, (), True)
+        yield Case("eigen", kind, "rotation", 2, 2, [0.6, -0.8, 0.8, 0.6], (), True)
+        yield Case("eigen", kind, "infinite", 2, 2, [math.inf, 0.0, 0.0, 1.0], (), False)
+        yield Case("eigen", kind, "nan", 2, 2, [1.0, 0.0, math.nan, 1.0], (), False)
         tiny = {"F32": 2e-4, "F64": 1e-8, "F128": 1e-17}[kind]
         a = [1.0] * 3 + [tiny if i == j else 0.0 for i in range(3) for j in range(3)]
         yield Case("qr", kind, "lauchli", 4, 3, a, numbers(10, 4), True)
+        yield Case("svd", kind, "lauchli", 4, 3, a, (), True)
+        yield Case("svd", kind, "infinite", 2, 2, [math.inf, 0.0, 0.0, 1.0], (), False)
+        yield Case("svd", kind, "nan", 2, 2, [1.0, 0.0, math.nan, 1.0], (), False)
         yield Case("cholesky", kind, "indefinite", 2, 2, [1.0, 2.0, 2.0, 1.0], (), False)
         yield Case("eigen-symmetric", kind, "infinite", 2, 2, [math.inf, 0.0, 0.0, 1.0], (), False)
         yield Case("eigen-symmetric", kind, "nan", 2, 2, [1.0, math.nan, math.nan, 1.0], (), False)
 
 
-def run(answer, largest, kinds):
-    """Check every case of these types up to `largest` rows; `answer` maps input lines to output lines."""
+def run(answer, largest, kinds, quick=False):
+    """Check every case of these types up to `largest` rows; `answer` maps input lines to output lines.
+
+    `quick` leaves out general eigenvalues above 33 rows, which plain Python finds slowly.
+    """
     known = {}
 
     def numbers(seed, count):
@@ -370,6 +464,8 @@ def run(answer, largest, kinds):
         return known[seed, count]
 
     every = [case for case in cases(numbers, kinds) if max(case.rows, case.cols) <= largest]
+    if quick:
+        every = [case for case in every if case.routine != "eigen" or case.rows <= 33]
     lines = answer([case.line() for case in every])
     assert len(lines) == len(every), f"{len(lines)} results for {len(every)} cases"
     worst, problems, controls = {}, [], 0
@@ -484,6 +580,130 @@ def python_answer(line):
                 break
         order = sorted(range(rows), key=lambda i: a[i][i])
         return show([f(a[i][i]) for i in order]) + " " + show([f(row[i]) for row in v for i in order])
+    if routine == "eigen":
+        # Single-shift QR in complex numbers, without the library's balancing.
+        if not all(map(math.isfinite, xs)):
+            return "none ;"
+        n, largest = rows, max(map(abs, xs)) or 1.0
+        t = [[complex(x / largest) for x in row] for row in a]
+        q = [[complex(i == j) for j in range(n)] for i in range(n)]
+
+        def turn(p, r, c, s):
+            above, below = t[p], t[r]
+            t[p] = [c * x + s * y for x, y in zip(above, below)]
+            t[r] = [c * y - s.conjugate() * x for x, y in zip(above, below)]
+
+        def turn_columns(p, r, c, s):
+            for m in (t, q):
+                for row in m:
+                    x, y = row[p], row[r]
+                    row[p], row[r] = c * x + s.conjugate() * y, c * y - s * x
+
+        def rotation(x, y):
+            length = math.hypot(abs(x), abs(y))
+            if abs(x) == 0:
+                return 0.0, 1.0 + 0j
+            return abs(x) / length, x / abs(x) * y.conjugate() / length
+
+        for k in range(n - 2):
+            for i in range(k + 2, n):
+                if t[i][k]:
+                    c, s = rotation(t[k + 1][k], t[i][k])
+                    turn(k + 1, i, c, s)
+                    turn_columns(k + 1, i, c, s)
+                    t[i][k] = 0j
+        hi, tries = n - 1, 0
+        while hi > 0:
+            l = hi
+            # The largest element is 1, so 2^-60 is below its rounding error.
+            while l > 0 and abs(t[l][l - 1]) > max(2.0 ** -60, 2.0 ** -53 * (abs(t[l][l]) + abs(t[l - 1][l - 1]))):
+                l -= 1
+            if l > 0:
+                t[l][l - 1] = 0j
+            if l == hi:
+                hi, tries = hi - 1, 0
+                continue
+            tries += 1
+            assert tries < 300, "the Python version did not converge"
+            x, y, z, w = t[hi - 1][hi - 1], t[hi - 1][hi], t[hi][hi - 1], t[hi][hi]
+            half = (x - w) / 2
+            r = (half * half + y * z) ** 0.5
+            shift = min((x + w) / 2 + r, (x + w) / 2 - r, key=lambda v: abs(v - w))
+            if tries % 10 == 0:
+                shift = w + abs(z)
+            for i in range(n):
+                t[i][i] -= shift
+            turns = []
+            for i in range(l, hi):
+                c, s = rotation(t[i][i], t[i + 1][i])
+                turn(i, i + 1, c, s)
+                turns.append((i, c, s))
+            for i, c, s in turns:
+                turn_columns(i, i + 1, c, s)
+            for i in range(n):
+                t[i][i] += shift
+        values, vectors = [t[i][i] for i in range(n)], []
+        for k in range(n):
+            x = [0j] * n
+            x[k] = 1 + 0j
+            for i in reversed(range(k)):
+                by = t[i][i] - values[k]
+                x[i] = -sum(map(mul, t[i][i + 1:k + 1], x[i + 1:k + 1])) / (by if abs(by) > 2.0 ** -53 else 2.0 ** -53)
+                size = abs(x[i])
+                if size > 1e100:
+                    x = [y / size for y in x]
+            size = max(map(abs, x))
+            y = [sum(p * r / size for p, r in zip(row, x)) for row in q]
+            length = math.hypot(*map(abs, y))
+            vectors.append([v / length for v in y])
+        flat = [vectors[j][i] for i in range(n) for j in range(n)]
+        parts = [v.real * largest for v in values], [v.imag * largest for v in values], [v.real for v in flat], [v.imag for v in flat]
+        return " ".join(show([f(x) for x in part]) for part in parts)
+    if routine == "svd":
+        # One-sided Jacobi on the matrix itself, without the library's QR step.
+        if not all(map(math.isfinite, xs)):
+            return "none ;"
+        long, short = max(rows, cols), min(rows, cols)
+        g = a if cols > rows else [list(column) for column in zip(*a)]
+        g = [row + [float(i == j) for j in range(short)] for i, row in enumerate(g)]
+        for _ in range(60):
+            moved = False
+            for i in range(short):
+                for j in range(i + 1, short):
+                    p, q = math.hypot(*g[i][:long]), math.hypot(*g[j][:long])
+                    if p < q:
+                        g[i], g[j], p, q = g[j], g[i], q, p
+                    if q <= 1e-18 * p:
+                        continue
+                    cosine = math.fsum((x / p) * (y / q) for x, y in zip(g[i][:long], g[j][:long]))
+                    if abs(cosine) <= 2.0 ** -52:
+                        continue
+                    moved = True
+                    z = (q / p - p / q) / (2 * cosine)
+                    t = math.copysign(1.0, z) / (abs(z) + math.hypot(1.0, z))
+                    c = 1 / math.hypot(1.0, t)
+                    s = c * t
+                    g[i], g[j] = ([c * x - s * y for x, y in zip(g[i], g[j])], [s * x + c * y for x, y in zip(g[i], g[j])])
+            if not moved:
+                break
+        values = [math.hypot(*row[:long]) for row in g]
+        order = sorted(range(short), key=lambda i: -values[i])
+        first, second, place = [], [], 0
+        for i in order:
+            u = [x / values[i] for x in g[i][:long]] if values[i] > 1e-17 * values[order[0]] else None
+            while u is None:
+                u, place = [float(k == place) for k in range(long)], place + 1
+                for _ in range(2):
+                    for other in first:
+                        part = math.fsum(map(mul, other, u))
+                        u = [x - part * y for x, y in zip(u, other)]
+                length = math.hypot(*u)
+                u = [x / length for x in u] if length > 0.5 / math.sqrt(long) else None
+            first.append(u)
+            second.append(g[i][long:])
+        left, right = (second, first) if cols > rows else (first, second)
+        parts = [values[i] for i in order], [x for row in zip(*left) for x in row], [x for row in zip(*right) for x in row]
+        return " ".join(show([f(x) for x in part]) for part in parts)
     steps = min(rows, cols)
     reflections = []
 
@@ -545,7 +765,7 @@ def main():
         done = subprocess.run(options.command, input="\n".join(lines) + "\n", text=True, stdout=subprocess.PIPE, check=True)
         return done.stdout.splitlines()
 
-    report, problems = run(answer, options.largest, kinds)
+    report, problems = run(answer, options.largest, kinds, quick=options.self_test)
     text = "\n".join(report + problems) + "\n"
     print(text, end="")
     if options.report:
