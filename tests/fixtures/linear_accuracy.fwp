@@ -155,7 +155,7 @@ factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
             b
             | array.slice 0 rows
             | vector.wrap
-            | linear.least-squares-svd (last b) (Matrix { rows, cols, data = a })
+            | linear.least-squares-svd (last b) Matrix { rows, cols, data = a }
             | option.map (.data | part encode)
             | or-none
         _ -> prim.trap "unknown routine"

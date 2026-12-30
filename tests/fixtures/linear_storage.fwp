@@ -58,12 +58,6 @@ only-svd : I64 -> F64
 only-svd = pseudorandom | linear.svd | found | .left | total
 
 only-eigen : I64 -> F64
-only-eigen =
-    pseudorandom
-    | linear.eigen
-    | found
-    | .vectors
-    | .re
-    | total
+only-eigen = pseudorandom | linear.eigen | found | .vectors | .re | total
 
 main = SIZE | SELECTED | f64.to-bits | echo

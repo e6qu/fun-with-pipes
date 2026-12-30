@@ -625,7 +625,8 @@ impl Real[F64] =
     headroom = 1267650600228229401496703205376.0
 
 impl Real[F128] =
-    unit = 0.0000000000000000000000000000000000962964972193617926527988971292463659f128
+    unit =
+        0.0000000000000000000000000000000000962964972193617926527988971292463659f128
     floor = 1e-291f128 * 1e-291f128
     headroom = 1267650600228229401496703205376.0f128
 
@@ -635,8 +636,6 @@ EigenSymmetric[T, N] = { values: Vector[T, N], vectors: Matrix[T, N, N] }
 
 _two : t where Pivot[t]
 _two = one + one
-
-
 
 # False for an infinity or a NaN.
 _finite : Array[t] -> Bool where Pivot[t]
@@ -718,8 +717,7 @@ _reflect-both = fn n -> fn k -> fn scale -> fn data ->
                     ))
     in let part = scale * (data | _dot sums data first count) / _two
     in let data =
-        data
-        | array.update-from (fn v -> fn w -> w - part * v) first sums count
+        data | array.update-from (fn v -> fn w -> w - part * v) first sums count
     in
         (0, first + n, data)
         | loop (fn (i, row, data) ->
@@ -808,16 +806,22 @@ _least = sqrt floor
 _part-end : I64 -> I64 -> Array[t] -> Array[t] -> I64 where Real[t]
 _part-end = fn n -> fn l -> fn diagonal -> fn beside ->
     let least = _least
-    in l
-    | loop (fn m ->
-        m + 1 < n | match
-            False -> Stop m
-            True ->
-                let near = _size (_at m diagonal) + _size (_at (m + 1) diagonal)
-                in let e = _at m beside
-                in e | exceeds (unit * near) | and (e | exceeds least) | match
-                    True -> Again (m + 1)
-                    False -> Stop m)
+    in
+        l
+        | loop (fn m ->
+            m + 1 < n | match
+                False -> Stop m
+                True ->
+                    let near =
+                        _size (_at m diagonal) + _size (_at (m + 1) diagonal)
+                    in let e = _at m beside
+                    in
+                        e
+                        | exceeds (unit * near)
+                        | and (e | exceeds least)
+                        | match
+                            True -> Again (m + 1)
+                            False -> Stop m)
 
 # The length of the vector `(x, y)`, without overflow in the squares.
 _length-of : t -> t -> t where Real[t]
@@ -1025,7 +1029,11 @@ eigen-symmetric = fn a ->
 # descending order, and orthogonal columns of length 1 in `left` and `right`.
 # `a` is the sum of `values[j]` times column `j` of `left` times column `j` of
 # `right` as a row.
-Svd[T, M, K, N] = { left: Matrix[T, M, K], values: Vector[T, K], right: Matrix[T, N, K] }
+Svd[T, M, K, N] = {
+    left: Matrix[T, M, K],
+    values: Vector[T, K],
+    right: Matrix[T, N, K],
+}
 
 # The length of `count` elements, from `first` on. Lengths near the smallest
 # numbers count as zero: their digits are too few to work with.
@@ -1070,13 +1078,14 @@ _cosine = fn p -> fn q -> fn x -> fn y -> fn count -> fn data ->
                 y
                 count
 
-# Rows for `_reduce` with space for a triangle after them. Element `i` of row `j` is number `i along + j across` of
+# Rows for `_reduce` with space for a triangle after them, and one more row that
+# `_turn` uses. Element `i` of row `j` is number `i along + j across` of
 # `data`, scaled so that sizes are near `headroom`.
 _spread : I64 -> I64 -> I64 -> I64 -> t -> Array[t] -> Array[t] where Real[t]
 _spread = fn rows -> fn cols -> fn along -> fn across -> fn power -> fn data ->
     let width = rows + cols
     in
-        (0, 0, array.make (rows * width) zero)
+        (0, 0, array.make ((rows + 1) * width) zero)
         | loop (fn (j, i, work) ->
             j < rows | match
                 False -> Stop work
@@ -1178,43 +1187,51 @@ _unpack : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] wher
 _unpack = fn rows -> fn cols -> fn width -> fn diagonal -> fn scales ->
     fn data ->
         let steps = min rows cols
-        in (0, 0, data)
-        | loop (fn (i, j, data) ->
-            i < rows | match
-                False -> Stop data
-                True -> j < min i steps | match
-                    True -> Again (
-                        i,
-                        j + 1,
-                        data
-                        | _put (j * width + cols + i) (_at (i * width + j) data)
-                        | _put (i * width + j) zero,
-                    )
-                    False -> i < steps | match
-                        False -> Again (i + 1, 0, data)
+        in
+            (0, 0, data)
+            | loop (fn (i, j, data) ->
+                i < rows | match
+                    False -> Stop data
+                    True -> j < min i steps | match
                         True -> Again (
-                            i + 1,
-                            0,
-                            data | _put (i * width + cols + i) (_at i diagonal),
-                        ))
-        | (fn data ->
-            (steps - 1, data)
-            | loop (fn (k, data) ->
-                k < 0 | match
-                    True -> Stop data
-                    False ->
-                        let first = k * width + k
-                        in let count = cols - k
-                        in let scale = _at k scales
-                        in let data = data | _reflect-rows steps width k count scale
-                        in let data =
+                            i,
+                            j + 1,
                             data
-                            | array.update-from
-                                (fn _ -> fn v -> neg (scale * v))
-                                first
-                                first
-                                count
-                        in Again (k - 1, _put first (_at first data + one) data)))
+                            | _put
+                                (j * width + cols + i)
+                                (_at (i * width + j) data)
+                            | _put (i * width + j) zero,
+                        )
+                        False -> i < steps | match
+                            False -> Again (i + 1, 0, data)
+                            True -> Again (
+                                i + 1,
+                                0,
+                                data
+                                | _put (i * width + cols + i) (_at i diagonal),
+                            ))
+            | (fn data ->
+                (steps - 1, data)
+                | loop (fn (k, data) ->
+                    k < 0 | match
+                        True -> Stop data
+                        False ->
+                            let first = k * width + k
+                            in let count = cols - k
+                            in let scale = _at k scales
+                            in let data =
+                                data | _reflect-rows steps width k count scale
+                            in let data =
+                                data
+                                | array.update-from
+                                    (fn _ -> fn v -> neg (scale * v))
+                                    first
+                                    first
+                                    count
+                            in Again (
+                                k - 1,
+                                _put first (_at first data + one) data,
+                            )))
 
 # One-sided Jacobi: turn pairs of rows until the ends of all rows, from element
 # `cols` on, are orthogonal. Longer ends come first. The starts of the rows turn
@@ -1394,11 +1411,10 @@ _less-directions = fn cols -> fn width -> fn i -> fn data ->
                     ))
 
 # A matrix whose columns are parts of the rows of `data`, from element `first`
-# on. Element `k` of a part goes to row `places[k]`.
-_columns : Array[I64] -> I64 -> I64 -> I64 -> Array[t] -> Matrix[t, m, k] where Pivot[t]
-_columns = fn places -> fn cols -> fn width -> fn first -> fn data ->
-    let rows = array.length places
-    in Matrix {
+# on. Element `k` of a part goes to row `place k`.
+_columns : (I64 -> I64) -> I64 -> I64 -> I64 -> I64 -> Array[t] -> Matrix[t, m, k] where Pivot[t]
+_columns = fn place -> fn rows -> fn cols -> fn width -> fn first -> fn data ->
+    Matrix {
         rows,
         cols,
         data =
@@ -1410,11 +1426,7 @@ _columns = fn places -> fn cols -> fn width -> fn first -> fn data ->
                         False -> Again (j + 1, 0, out)
                         True ->
                             let x = _at (j * width + first + k) data
-                            in Again (
-                                j,
-                                k + 1,
-                                _put (_at k places * cols + j) x out,
-                            )),
+                            in Again (j, k + 1, _put (place k * cols + j) x out)),
     }
 
 # The singular values and vectors of any matrix. `None` when an element is
@@ -1450,9 +1462,9 @@ svd = fn { rows, cols, data } ->
                             let work = work | _directions small large width lengths
                             in let long =
                                 work
-                                | _columns (array.generate large id) small width 0
+                                | _columns id large small width 0
                             in let short =
-                                work | _columns order small width large
+                                work | _columns (fn k -> _at k order) small small width large
                             in let values =
                                 lengths
                                 | array.update-from
@@ -1479,7 +1491,10 @@ svd = fn { rows, cols, data } ->
 # of a conjugate pair are neighbors. Column `j` of `vectors` belongs to value `j`
 # and has length 1. The real parts are one vector or matrix, and the imaginary
 # parts another.
-Eigen[T, N] = { values: Complex[Vector[T, N]], vectors: Complex[Matrix[T, N, N]] }
+Eigen[T, N] = {
+    values: Complex[Vector[T, N]],
+    vectors: Complex[Matrix[T, N, N]],
+}
 
 # In this section `data` has rows of `width = 2 n` elements. The first half of
 # row `i` is row `i` of the matrix; the second half is row `i` of the transposed
@@ -1520,41 +1535,42 @@ _balance : I64 -> I64 -> Array[t] -> Array[t] where Real[t]
 _balance = fn n -> fn width -> fn data ->
     let powers = n * width + n
     in let data = data | array.update-from (fn _ -> fn _ -> one) powers powers n
-    in (0, 0, False, data)
-    | loop (fn (pass, i, changed, data) ->
-        i < n | match
-            False -> changed | and (pass < 100) | match
-                True -> Again (pass + 1, 0, False, data)
-                False -> Stop data
-            True ->
-                let c = data | _largest-other n width i i
-                in let r = data | _largest-other n 1 i (i * width)
-                in vanishes c | or (vanishes r) | match
-                    True -> Again (pass, i + 1, changed, data)
-                    False ->
-                        let (f, less-c, less-r) = _evening c r
-                        in let power = _at (powers + i) data * f
-                        in let sum = c + r
-                        in let worth =
-                            sum
-                            | exceeds (less-c + less-r + sum / _float 16)
-                            | and (headroom | exceeds power)
-                            | and (power * headroom | exceeds one)
-                        in worth | match
-                            False -> Again (pass, i + 1, changed, data)
-                            True -> Again (
-                                pass,
-                                i + 1,
-                                True,
-                                data
-                                | _put (powers + i) power
-                                | array.update-from
-                                    (fn _ -> fn x -> x / f)
-                                    (i * width)
-                                    (i * width)
-                                    n
-                                | _scale-column n width i f,
-                            ))
+    in
+        (0, 0, False, data)
+        | loop (fn (pass, i, changed, data) ->
+            i < n | match
+                False -> changed | and (pass < 100) | match
+                    True -> Again (pass + 1, 0, False, data)
+                    False -> Stop data
+                True ->
+                    let c = data | _largest-other n width i i
+                    in let r = data | _largest-other n 1 i (i * width)
+                    in vanishes c | or (vanishes r) | match
+                        True -> Again (pass, i + 1, changed, data)
+                        False ->
+                            let (f, less-c, less-r) = _evening c r
+                            in let power = _at (powers + i) data * f
+                            in let sum = c + r
+                            in let worth =
+                                sum
+                                | exceeds (less-c + less-r + sum / _float 16)
+                                | and (headroom | exceeds power)
+                                | and (power * headroom | exceeds one)
+                            in worth | match
+                                False -> Again (pass, i + 1, changed, data)
+                                True -> Again (
+                                    pass,
+                                    i + 1,
+                                    True,
+                                    data
+                                    | _put (powers + i) power
+                                    | array.update-from
+                                        (fn _ -> fn x -> x / f)
+                                        (i * width)
+                                        (i * width)
+                                        n
+                                    | _scale-column n width i f,
+                                ))
 
 _scale-column : I64 -> I64 -> I64 -> t -> Array[t] -> Array[t] where Pivot[t]
 _scale-column = fn n -> fn width -> fn i -> fn f -> fn data ->
@@ -1683,20 +1699,26 @@ _reflect-across = fn n -> fn width -> fn first -> fn scale -> fn data ->
 _block-start : I64 -> I64 -> t -> Array[t] -> I64 where Real[t]
 _block-start = fn width -> fn hi -> fn largest -> fn data ->
     let least = _least
-    in hi
-    | loop (fn l ->
-        l == 0 | match
-            True -> Stop l
-            False ->
-                let at = l * width + l
-                in let near = _size (_at at data) + _size (_at (at - width - 1) data)
-                in let near = vanishes near | match
-                    True -> largest
-                    False -> near
-                in let x = _at (at - 1) data
-                in x | exceeds (unit * near) | and (x | exceeds least) | match
-                    True -> Again (l - 1)
-                    False -> Stop l)
+    in
+        hi
+        | loop (fn l ->
+            l == 0 | match
+                True -> Stop l
+                False ->
+                    let at = l * width + l
+                    in let near =
+                        _size (_at at data) + _size (_at (at - width - 1) data)
+                    in let near = vanishes near | match
+                        True -> largest
+                        False -> near
+                    in let x = _at (at - 1) data
+                    in
+                        x
+                        | exceeds (unit * near)
+                        | and (x | exceeds least)
+                        | match
+                            True -> Again (l - 1)
+                            False -> Stop l)
 
 # The larger size of two numbers.
 _larger : t -> t -> t where Pivot[t]
@@ -1770,9 +1792,7 @@ _finish-block = fn n -> fn width -> fn l -> fn data ->
             (_at (at + width) data)
             (_at (at + width + 1) data)
     in let data =
-        data
-        | _turn n width l (l + 1) (neg s) c
-        | _turn-columns n width l c s
+        data | _turn n width l (l + 1) (neg s) c | _turn-columns n width l c s
     in real | match
         False -> data
         True -> _put (at + width) zero data
@@ -1819,7 +1839,8 @@ _step-start = fn width -> fn l -> fn hi -> fn sum -> fn product -> fn data ->
         in m == l | match
             True -> Stop (m, x, y, z)
             False ->
-                let near = _size (_at (at - width - 1) data) + _size a + _size next
+                let near =
+                    _size (_at (at - width - 1) data) + _size a + _size next
                 in let left = _at (at - 1) data * (_size y + _size z)
                 in left | exceeds (unit * _size x * near) | match
                     True -> Again (m - 1)
@@ -1855,7 +1876,11 @@ _reflect-few = fn n -> fn width -> fn k -> fn first -> fn three -> fn scale ->
                 let by = scale * w
                 in
                     data
-                    | array.update-from (fn sum -> fn x -> x - by * sum) sums z count
+                    | array.update-from
+                        (fn sum -> fn x -> x - by * sum)
+                        sums
+                        z
+                        count
 
 # Reflect elements `k` to `k + 2`, or only two, of the first `rows` rows.
 _reflect-few-columns : I64 -> I64 -> I64 -> Bool -> t -> t -> t -> Array[t] -> Array[t] where Pivot[t]
@@ -1947,7 +1972,8 @@ _schur = fn n -> fn width -> fn largest -> fn data ->
                 False ->
                     let data = data | _step n width l hi m k x y z
                     in k + 1 < hi | match
-                        False -> Again (hi, steps, l, m, -1, zero, zero, zero, data)
+                        False ->
+                            Again (hi, steps, l, m, -1, zero, zero, zero, data)
                         True ->
                             let at = (k + 1) * width + k
                             in let z = k + 2 < hi | match
@@ -1970,7 +1996,8 @@ _schur = fn n -> fn width -> fn largest -> fn data ->
                         True -> data
                         False -> _put (l * width + l - 1) zero data
                     in l == hi | match
-                        True -> Again (hi - 1, 0, 0, 0, -1, zero, zero, zero, data)
+                        True ->
+                            Again (hi - 1, 0, 0, 0, -1, zero, zero, zero, data)
                         False -> l + 1 == hi | match
                             True -> Again (
                                 hi - 2,
@@ -1996,8 +2023,7 @@ _schur = fn n -> fn width -> fn largest -> fn data ->
 
 _quotient : t -> t -> t -> t -> (t, t) where Pivot[t]
 _quotient = fn a -> fn b -> fn c -> fn d ->
-    let size = c * c + d * d
-    in ((a * c + b * d) / size, (b * c - a * d) / size)
+    let size = c * c + d * d in ((a * c + b * d) / size, (b * c - a * d) / size)
 
 # Write a complex number whose real part belongs at `at`.
 _put-complex : I64 -> I64 -> (t, t) -> Array[t] -> Array[t] where Pivot[t]
@@ -2102,8 +2128,8 @@ _divided = fn first -> fn count -> fn size ->
 # `top`. It goes to the second extra row and has length 1, with real parts before
 # imaginary parts.
 _eigenvector : I64 -> I64 -> I64 -> I64 -> t -> t -> t -> Array[t] -> Array[t] where Real[t]
-_eigenvector = fn n -> fn width -> fn k -> fn top -> fn least -> fn re -> fn im ->
-    fn data ->
+_eigenvector = fn n -> fn width -> fn k -> fn top -> fn least -> fn re ->
+    fn im -> fn data ->
         let at = k * width + k
         in let x = n * width
         in let y = x + width
@@ -2135,7 +2161,8 @@ _eigenvector = fn n -> fn width -> fn k -> fn top -> fn least -> fn re -> fn im 
                 i < n | match
                     False -> Stop data
                     True ->
-                        let new = data | _complex-dot n (i * width + n) x (top + 1)
+                        let new =
+                            data | _complex-dot n (i * width + n) x (top + 1)
                         in Again (i + 1, _put-complex n (y + i) new data))
         in let length = data | _length width y
         in data | _divided y width length
@@ -2575,7 +2602,8 @@ condition-estimate : Lu[t, n] -> Matrix[t, n, n] -> t where Pivot[t]
 condition-estimate = fn factors -> fn a ->
     let (n, data) = _square a
     in n == (factors | .size) | match
-        False -> prim.trap "linear.condition-estimate: the matrix has another size"
+        False ->
+            prim.trap "linear.condition-estimate: the matrix has another size"
         True -> n == 0 | match
             True -> one
             False ->
@@ -2598,7 +2626,8 @@ least-squares-svd : t -> Matrix[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]]
 least-squares-svd = fn tolerance -> fn a -> fn b ->
     let b = b | .data
     in array.length b == (a | .rows) | match
-        False -> prim.trap "linear.least-squares-svd: the vector has another size"
+        False ->
+            prim.trap "linear.least-squares-svd: the vector has another size"
         True ->
             a
             | svd
@@ -2625,7 +2654,10 @@ least-squares-svd = fn tolerance -> fn a -> fn b ->
                                             False -> Stop sum
                                             True ->
                                                 let u = _at (i * count + j) left
-                                                in Again (i + 1, sum + u * _at i b))
+                                                in Again (
+                                                    i + 1,
+                                                    sum + u * _at i b,
+                                                ))
                                 in let step = part / _at j values
                                 in Again (
                                     j + 1,
@@ -2637,7 +2669,10 @@ least-squares-svd = fn tolerance -> fn a -> fn b ->
                                                 let v = _at (i * count + j) data
                                                 in Again (
                                                     i + 1,
-                                                    _put i (_at i x + step * v) x,
+                                                    _put
+                                                        i
+                                                        (_at i x + step * v)
+                                                        x,
                                                 )),
                                 ))
                     | vector.wrap)
@@ -2681,7 +2716,10 @@ test "linear.qr" =
 test "linear.eigen-symmetric" =
     matrix [[2.0, 1.0], [1.0, 2.0]]
     | eigen-symmetric
-    | option.map (.values | vector.to-list | zip-with sub [1.0, 3.0] | all (abs | lt 1e-12))
+    | option.map (.values
+        | vector.to-list
+        | zip-with sub [1.0, 3.0]
+        | all (abs | lt 1e-12))
     | eq (Some True)
 test "linear.eigen-symmetric diagonal" =
     matrix [[3.0, 0.0], [0.0, 1.0]]
@@ -2693,7 +2731,10 @@ test "linear.eigen-symmetric infinite" =
 test "linear.svd" =
     matrix [[3.0, 0.0], [0.0, -4.0], [0.0, 0.0]]
     | svd
-    | option.map (.values | vector.to-list | zip-with sub [4.0, 3.0] | all (abs | lt 1e-12))
+    | option.map (.values
+        | vector.to-list
+        | zip-with sub [4.0, 3.0]
+        | all (abs | lt 1e-12))
     | eq (Some True)
 test "linear.eigen" =
     matrix [[0.0, -1.0], [1.0, 0.0]]
@@ -2709,7 +2750,10 @@ test "linear.condition" =
     matrix [[4.0, 0.0], [0.0, 0.5]] | condition | eq (Some 8.0)
 test "linear.condition-estimate" =
     let a = matrix [[4.0, 0.0], [0.0, 0.5]]
-    in lu a | option.map (fn factors -> a | condition-estimate factors) | eq (Some 8.0)
+    in
+        lu a
+        | option.map (fn factors -> a | condition-estimate factors)
+        | eq (Some 8.0)
 test "linear.least-squares-svd" =
     vector [2.0, 2.0]
     | least-squares-svd 1e-12 (matrix [[1.0, 1.0], [1.0, 1.0]])
