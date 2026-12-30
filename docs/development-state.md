@@ -3,11 +3,14 @@
 Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
 10)**, part B, on branch `eigenvalues` from main `913126ca`.
 
-**Next: pass the tests of `linear.eigen-symmetric` on GitHub, then write
-`linear.svd` and `linear.eigen`.** Part B adds eigenvalues, singular values, rank and
-condition under the [frozen contract](measurements/linear-algebra.md). Python
-versions of all three methods met its limits at sizes 1 to 100, compared with
-60-digit arithmetic; the fwp versions follow them.
+**Next: pass the tests of part B on GitHub, then measure compile cost and import
+time and open its PR.** Part B adds eigenvalues, singular values, pivoted QR, rank,
+condition and the shortest least-squares solution under the
+[frozen contract](measurements/linear-algebra.md). All of them are written in
+`lib/linear.fwp`. The interpreter gave symmetric eigenvalues within a third of
+every limit up to 100 rows (run 52787097652, cancelled later); F32 matrices of ones
+gave no answer there, which is changed but not checked yet. The other routines have
+passed only the library tests.
 
 ## Delivered: matrix factorizations in fwp (#295)
 

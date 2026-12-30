@@ -171,6 +171,25 @@ def reference_singular_values(rows, cols, a):
     return [root(max(x, Fraction(0))) for x in reversed(squares)]
 
 
+def reference_condition(n, a):
+    """The exact 1-norm condition number of a square matrix, or None when it is singular."""
+    rows = [[Decimal(x.numerator) / x.denominator for x in map(Fraction, a[i * n:(i + 1) * n])] for i in range(n)]
+    sums = max(sum(abs(row[j]) for row in rows) for j in range(n))
+    rows = [row + [Decimal(int(i == j)) for j in range(n)] for i, row in enumerate(rows)]
+    for k in range(n):
+        p = max(range(k, n), key=lambda i: abs(rows[i][k]))
+        if abs(rows[p][k]) <= sums * Decimal(10) ** -50 and not (n > 1 and rows[p][k] and not any(rows[p][:k] + rows[p][k + 1:n])):
+            return None
+        rows[k], rows[p] = rows[p], rows[k]
+        pivot = [x / rows[k][k] for x in rows[k]]
+        rows[k] = pivot
+        for i in range(n):
+            if i != k and rows[i][k]:
+                factor = rows[i][k]
+                rows[i] = [x - factor * y if y else x for x, y in zip(rows[i], pivot)]
+    return Fraction(sums * max(sum(abs(row[n + j]) for row in rows) for j in range(n)))
+
+
 class Case:
     def __init__(self, routine, kind, name, rows, cols, a, b=(), answer=None, solve_limit=True):
         self.routine, self.kind, self.name = routine, kind, name
@@ -179,7 +198,7 @@ class Case:
         self.b = [rounded(kind, x) for x in b]
         # True when there must be a result, False when there must be none.
         self.answer, self.solve_limit = answer, solve_limit
-        self.eigenvalues = None
+        self.eigenvalues, self.rank = None, None
 
     def line(self):
         words = [encode(self.kind, x) for x in self.a + self.b]
@@ -238,6 +257,55 @@ def ratios(case, parts):
             "AV-VL": (share(norm(a.times(v).minus(products)), size), 20 * k * u),
             "VtV-I": (norm(v.transposed().times(v).minus(Matrix.identity(n))), 20 * k * u),
         }
+    if case.routine == "qr-pivoted":
+        order, (rank,), q, r = parts
+        steps, cols = min(case.rows, case.cols), case.cols
+        assert sorted(order) == list(range(cols)), "not an order of the columns"
+        assert all(r[i * cols + j] == 0 for i in range(steps) for j in range(min(i, cols))), "not triangular"
+        assert case.rank is None or rank == case.rank, f"rank {rank} instead of {case.rank}"
+        diagonal = [abs(Fraction(r[i * cols + i])) for i in range(steps)]
+        # Equal lengths can come out in another order by rounding.
+        assert all(y <= x * (1 + 100 * k * u) for x, y in zip(diagonal, diagonal[1:])), "the diagonal does not descend"
+        ordered = Matrix.of(case.rows, cols, [case.a[i * cols + j] for i in range(case.rows) for j in order])
+        q, r = Matrix.of(case.rows, steps, q), Matrix.of(steps, cols, r)
+        return {
+            "AP-QR": (share(norm(ordered.minus(q.times(r))), size), 10 * k * u),
+            "QtQ-I": (norm(q.transposed().times(q).minus(Matrix.identity(steps))), 20 * k * u),
+        }
+    if case.routine == "condition":
+        (condition,), estimate = parts
+        if case.eigenvalues is None:
+            case.eigenvalues = reference_singular_values(case.rows, case.cols, case.a), reference_condition(case.rows, case.a)
+        values, true = case.eigenvalues
+        found = {}
+        # Both singular values can be off by 10 k u times the largest one.
+        if values[-1] and values[0] / values[-1] * 1000 * k * u < 1:
+            exact = values[0] / values[-1]
+            found["condition"] = (share(abs(Fraction(condition) - exact), exact), 25 * k * u * exact)
+        if true is not None and true < 10 ** 10 and true * 1000 * k * u < 1:
+            assert estimate is not None, "no estimate"
+            low, high = Fraction(1, 10), 1 + Fraction(1, 10 ** 6)
+            if case.kind == "F32":
+                high += 25 * k * u * true
+            part = Fraction(estimate[0]) / true
+            assert part >= low, f"the estimate is only {float(part):.3g} of the true value"
+            found["estimate"] = (part, high)
+        return found
+    if case.routine == "least-squares-svd":
+        (x,) = parts
+        x = [Fraction(y) for y in x]
+        b = case.b[:-1]
+        if case.name == "ones":
+            # All unknowns are the same: the mean of b, shared by the columns.
+            exact = sum(map(Fraction, b)) / (case.rows * case.cols)
+            return {"shortest": (share(max(abs(y - exact) for y in x), abs(exact)), 50 * k * u)}
+        b, m = Matrix.of(case.rows, 1, b), Matrix.of(case.cols, 1, x)
+        slope = norm(a.transposed().times(b.minus(a.times(m))))
+        found = {"At(b-Ax)": (share(slope, size * (size * norm(m) + norm(b))), 20 * k * u)}
+        if case.name == "repeated-columns":
+            # Equal columns get equal shares in the shortest solution.
+            found["shortest"] = (share(abs(x[0] - x[-1]), norm(m)), 20 * k * u)
+        return found
     if case.routine == "eigen":
         n = case.rows
         re, im, real, imaginary = parts
@@ -295,7 +363,8 @@ def numbers_of(kind, words):
     if kind != "F128":
         return found
     assert len(found) % 3 == 0, "an F128 has three parts"
-    return [sum(map(Fraction, found[i:i + 3])) for i in range(0, len(found), 3)]
+    found = [found[i:i + 3] for i in range(0, len(found), 3)]
+    return [sum(map(Fraction, xs)) if math.isfinite(xs[0]) else xs[0] for xs in found]
 
 
 def parse(case, line):
@@ -303,11 +372,11 @@ def parse(case, line):
     parts = [part.split() for part in line.split(";")[:-1]]
     if parts == [["none"]]:
         return None
-    first = 1 if case.routine == "lu" else 0
+    first = {"lu": 1, "qr-pivoted": 2}.get(case.routine, 0)
     result = [[int(w) for w in part] for part in parts[:first]]
     for part in parts[first:]:
         result.append(None if part == ["none"] else numbers_of(case.kind, part))
-    assert len(result) == {"lu": 3, "cholesky": 1, "qr": 3, "eigen-symmetric": 2, "svd": 3, "eigen": 4}[case.routine], "wrong number of parts"
+    assert len(result) == {"lu": 3, "cholesky": 1, "qr": 3, "eigen-symmetric": 2, "svd": 3, "eigen": 4, "qr-pivoted": 4, "condition": 2, "least-squares-svd": 1}[case.routine], "wrong number of parts"
     return result
 
 
@@ -341,7 +410,11 @@ def damaged(case, parts):
                 yield index, copy
                 continue
             place = max(range(len(part)), key=lambda i: abs(part[i]))
-            if index == 2 and case.routine in ("lu", "qr"):
+            if case.routine == "condition" and (index == 1 or "condition" not in ratios(case, parts)):
+                continue
+            if case.routine == "condition":
+                copy[index][0] *= 1 + (change - 1) * float(part[0])
+            elif index == 2 and case.routine in ("lu", "qr") or case.routine == "least-squares-svd":
                 sizes = [max(abs(x) for x in case.a[j::case.cols]) for j in range(case.cols)]
                 copy[index][sizes.index(max(sizes))] += max(abs(x) for x in part)
             else:
@@ -393,6 +466,13 @@ def cases(numbers, kinds=tuple(FORMATS)):
                 # Rounding decides whether nearly dependent columns count as such.
                 nearest = {"zero": False, "repeated-columns": None, "ones": None}.get(name, True)
                 yield Case("qr", kind, name, n, n, a, b, nearest)
+                tolerance = 100.0 * n * 2.0 ** -FORMATS[kind][2]
+                yield Case("condition", kind, name, n, n, a)
+                pivoted = Case("qr-pivoted", kind, name, n, n, a, [tolerance], True)
+                pivoted.rank = {"zero": 0, "ones": 1, "repeated-columns": n - 1, "identity": n, "second-difference": n}.get(name)
+                yield pivoted
+                if name != "diagonal":
+                    yield Case("least-squares-svd", kind, name, n, n, a, [*b, tolerance], True)
                 if name != "growth":
                     yield Case("eigen", kind, name, n, n, a, (), True)
                     yield Case("svd", kind, name, n, n, a, (), True)
@@ -422,6 +502,11 @@ def cases(numbers, kinds=tuple(FORMATS)):
                     yield Case("qr", kind, f"tall-{seed}", n, other, a, b, True)
                     yield Case("qr", kind, f"wide-{seed}", other, n, a, b[:other], False)
                     yield Case("svd", kind, f"tall-{seed}", n, other, a, (), True)
+                    for shape in ((n, other), (other, n)):
+                        pivoted = Case("qr-pivoted", kind, f"random-{seed}", *shape, a, [tolerance], True)
+                        pivoted.rank = other
+                        yield pivoted
+                        yield Case("least-squares-svd", kind, f"random-{seed}", *shape, a, [*b[:shape[0]], tolerance], True)
                     yield Case("svd", kind, f"wide-{seed}", other, n, a, (), True)
         for n in SIZES[1:]:
             jordan = [2.0 if i == j else float(j == i + 1) for i in range(n) for j in range(n)]
@@ -580,6 +665,19 @@ def python_answer(line):
                 break
         order = sorted(range(rows), key=lambda i: a[i][i])
         return show([f(a[i][i]) for i in order]) + " " + show([f(row[i]) for row in v for i in order])
+    if routine in ("condition", "least-squares-svd"):
+        answer = python_answer(f"svd {kind} {rows} {cols} " + " ".join(rest[3:3 + rows * cols]))
+        values, left, right = parse(Case("svd", kind, "", rows, cols, ()), answer)
+        if routine == "condition":
+            true = reference_condition(rows, xs)
+            ratio = values[0] / values[-1] if values[-1] else math.inf
+            return show([f(ratio)]) + " " + ("none ;" if true is None or true > 1e30 else show([f(true)]))
+        steps, x = len(values), [0.0] * cols
+        for j, value in enumerate(values):
+            if value > values[0] * b[rows]:
+                part = math.fsum(left[i * steps + j] * b[i] for i in range(rows)) / value
+                x = [y + part * right[i * steps + j] for i, y in enumerate(x)]
+        return show(map(f, x))
     if routine == "eigen":
         # Single-shift QR in complex numbers, without the library's balancing.
         if not all(map(math.isfinite, xs)):
@@ -717,7 +815,12 @@ def python_answer(line):
             for i in range(k + 1, rows):
                 m[i][j] = f(m[i][j] - f(step * v[i]))
 
+    order = list(range(cols))
     for k in range(steps):
+        if routine == "qr-pivoted":
+            best = max(range(k, cols), key=lambda j: math.hypot(*(a[i][j] for i in range(k, rows))))
+            for row in [*a, order]:
+                row[k], row[best] = row[best], row[k]
         size = max(abs(a[i][k]) for i in range(k, rows))
         v, scale = [0.0] * rows, 0.0
         if size:
@@ -738,6 +841,9 @@ def python_answer(line):
     for k in reversed(range(steps)):
         reflect(q, k, k, *reflections[k])
     text = show([x for row in q for x in row]) + " " + show([x for row in a[:steps] for x in row])
+    if routine == "qr-pivoted":
+        rank = sum(abs(a[k][k]) > abs(a[0][0]) * b[0] for k in range(steps))
+        return " ".join(map(str, order)) + f" ; {rank} ; " + text
     if cols > rows or any(a[k][k] == 0 for k in range(cols)):
         return text + " none ;"
     y = [[x] for x in b]

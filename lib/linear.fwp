@@ -17,13 +17,16 @@
 # | `a \| linear.qr` | the factors of any matrix by Householder reflections |
 # | `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
 # | `b \| linear.least-squares factors` | the `x` that makes `a x` nearest to `b`; `None` when columns of `a` depend on each other |
+# | `b \| linear.least-squares-svd tolerance a` | the shortest such `x`, also when columns depend on each other |
+# | `a \| linear.qr-pivoted` | `orthogonal`, `triangular` and the `order` of the columns; `linear.rank tolerance` counts the independent ones |
+# | `a \| linear.condition` | how much errors can grow when solving equations; `a \| linear.condition-estimate factors` is faster and approximate |
 # | `a \| linear.eigen-symmetric` | `values` in ascending order and `vectors`, one column each, of a symmetric matrix |
 # | `a \| linear.eigen` | complex `values` and `vectors`, one column each, of any square matrix |
 # | `a \| linear.svd` | singular `values` in descending order, with the columns of `left` and `right` for them |
 #
 # Factoring takes most of the work, so one `linear.lu` serves any number of
 # right sides. The functions accept F32, F64 and F128 elements, and give the same
-# bits on every platform. All but the eigenvalue functions and `svd` also
+# bits on every platform. The functions for LU, Cholesky and plain QR also
 # accept `Dual` elements.
 # [Accuracy limits](measurements/linear-algebra.md) are tested.
 
@@ -1100,12 +1103,34 @@ _cosine = fn p -> fn q -> fn x -> fn y -> fn count -> fn data ->
                 y
                 count
 
+# Rows for `_reduce` with space for a triangle after them, and one more row for
+# intermediate values. Element `i` of row `j` is number `i along + j across` of
+# `data`, scaled so that sizes are near `headroom`.
+_spread : I64 -> I64 -> I64 -> I64 -> t -> Array[t] -> Array[t] where Real[t]
+_spread = fn rows -> fn cols -> fn along -> fn across -> fn power -> fn data ->
+    let width = rows + cols
+    in
+        (0, 0, array.make ((rows + 1) * width) zero)
+        | loop (fn (j, i, work) ->
+            j < rows | match
+                False -> Stop work
+                True -> i < cols | match
+                    False -> Again (j + 1, 0, work)
+                    True ->
+                        let x = _at (i * along + j * across) data
+                        in Again (
+                            j,
+                            i + 1,
+                            _put (j * width + i) (x / power * headroom) work,
+                        ))
+
 # Reflections with pivoting for `rows` rows of `cols` elements, `width` apart.
 # Row `k` keeps the `v` of its reflection from element `k` on. The elements
 # before it, and `diagonal[k]`, are row `k` of a lower triangle.
 _reduce : I64 -> I64 -> I64 -> Array[t] -> (Array[t], Array[t], Array[t], Array[I64]) where Real[t]
 _reduce = fn rows -> fn cols -> fn width -> fn data ->
-    (
+    let steps = min rows cols
+    in (
         0,
         data,
         array.make rows zero,
@@ -1113,7 +1138,7 @@ _reduce = fn rows -> fn cols -> fn width -> fn data ->
         array.generate rows id,
     )
     | loop (fn (k, data, diagonal, scales, order) ->
-        k < rows | match
+        k < steps | match
             False -> Stop (data, diagonal, scales, order)
             True ->
                 let count = cols - k
@@ -1186,11 +1211,12 @@ _reflect-rows = fn rows -> fn width -> fn k -> fn count -> fn scale ->
 _unpack : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
 _unpack = fn rows -> fn cols -> fn width -> fn diagonal -> fn scales ->
     fn data ->
-        (0, 0, data)
+        let steps = min rows cols
+        in (0, 0, data)
         | loop (fn (i, j, data) ->
             i < rows | match
                 False -> Stop data
-                True -> j < i | match
+                True -> j < min i steps | match
                     True -> Again (
                         i,
                         j + 1,
@@ -1198,13 +1224,15 @@ _unpack = fn rows -> fn cols -> fn width -> fn diagonal -> fn scales ->
                         | _put (j * width + cols + i) (_at (i * width + j) data)
                         | _put (i * width + j) zero,
                     )
-                    False -> Again (
-                        i + 1,
-                        0,
-                        data | _put (i * width + cols + i) (_at i diagonal),
-                    ))
+                    False -> i < steps | match
+                        False -> Again (i + 1, 0, data)
+                        True -> Again (
+                            i + 1,
+                            0,
+                            data | _put (i * width + cols + i) (_at i diagonal),
+                        ))
         | (fn data ->
-            (rows - 1, data)
+            (steps - 1, data)
             | loop (fn (k, data) ->
                 k < 0 | match
                     True -> Stop data
@@ -1212,7 +1240,7 @@ _unpack = fn rows -> fn cols -> fn width -> fn diagonal -> fn scales ->
                         let first = k * width + k
                         in let count = cols - k
                         in let scale = _at k scales
-                        in let data = data | _reflect-rows rows width k count scale
+                        in let data = data | _reflect-rows steps width k count scale
                         in let data =
                             data
                             | array.update-from
@@ -1426,27 +1454,13 @@ svd = fn { rows, cols, data } ->
                 in let width = large + small
                 in let power = data | _largest (rows * cols) 0 | _power
                 # Row `j` starts with column `j` of a tall matrix, or row `j` of
-                # a wide one. One more row holds intermediate values.
+                # a wide one.
                 in let (along, across) = tall | match
                     True -> (cols, 1)
                     False -> (1, cols)
                 in let (work, diagonal, scales, order) =
-                    (0, 0, array.make ((small + 1) * width) zero)
-                    | loop (fn (j, i, work) ->
-                        j < small | match
-                            False -> Stop work
-                            True -> i < large | match
-                                False -> Again (j + 1, 0, work)
-                                True ->
-                                    let x = _at (i * along + j * across) data
-                                    in Again (
-                                        j,
-                                        i + 1,
-                                        _put
-                                            (j * width + i)
-                                            (x / power * headroom)
-                                            work,
-                                    ))
+                    data
+                    | _spread small large along across power
                     | _reduce small large width
                 in
                     work
@@ -2262,6 +2276,277 @@ eigen = fn a ->
                                                 y,
                                             ))
 
+# ---------------------------------------- rank, condition, least squares
+
+# The factors of an m by n matrix whose columns were put in another order, with
+# `k` the smaller size: column `j` of `orthogonal | matmul triangular` was column
+# `order[j]` of the matrix. The diagonal of `triangular` descends in size.
+QrPivoted[T, M, K, N] = {
+    orthogonal: Matrix[T, M, K],
+    triangular: Matrix[T, K, N],
+    order: Array[I64],
+}
+
+# Householder reflections that take the longest remaining column first. It
+# answers for every matrix; an infinity or a NaN in it makes all elements NaN.
+qr-pivoted : Matrix[t, m, n] -> QrPivoted[t, m, _k, n] where Real[t]
+qr-pivoted = fn { rows, cols, data } ->
+    let steps = min rows cols
+    in array.length data == rows * cols | match
+        False -> prim.trap "linear.qr-pivoted: the data does not fill the matrix"
+        True -> _finite data | match
+            False -> QrPivoted {
+                orthogonal = Matrix {
+                    rows,
+                    cols = steps,
+                    data = array.make (rows * steps) (zero / zero),
+                },
+                triangular = Matrix {
+                    rows = steps,
+                    cols,
+                    data = array.make (steps * cols) (zero / zero),
+                },
+                order = array.generate cols id,
+            }
+            True ->
+                let width = rows + cols
+                in let power = data | _largest (rows * cols) 0 | _power
+                in let (work, diagonal, scales, order) =
+                    data
+                    | _spread cols rows cols 1 power
+                    | _reduce cols rows width
+                in let work = work | _unpack cols rows width diagonal scales
+                in QrPivoted {
+                    orthogonal =
+                        work | _columns (array.generate rows id) steps width 0,
+                    triangular = Matrix {
+                        rows = steps,
+                        cols,
+                        data =
+                            (0, 0, array.make (steps * cols) zero)
+                            | loop (fn (i, j, r) ->
+                                i < steps | match
+                                    False -> Stop r
+                                    True -> j < cols | match
+                                        False -> Again (i + 1, 0, r)
+                                        True ->
+                                            let x = _at (i * width + rows + j) work
+                                            in Again (
+                                                i,
+                                                j + 1,
+                                                _put
+                                                    (i * cols + j)
+                                                    (x / headroom * power)
+                                                    r,
+                                            )),
+                    },
+                    order,
+                }
+
+# `factors | linear.rank tolerance` counts the independent columns: the diagonal
+# elements of the triangle above `tolerance` times the first one.
+rank : t -> QrPivoted[t, m, k, n] -> I64 where Real[t]
+rank = fn tolerance -> fn { triangular } ->
+    let { rows, cols, data } = triangular
+    in rows == 0 | match
+        True -> 0
+        False ->
+            let least = _size (_at 0 data) * tolerance
+            in
+                0
+                | loop (fn k ->
+                    k < rows | match
+                        False -> Stop k
+                        True -> _at (k * cols + k) data | exceeds least | match
+                            True -> Again (k + 1)
+                            False -> Stop k)
+
+# The largest singular value divided by the smallest: how many times larger a
+# relative error can become when solving equations. It is infinite when columns
+# or rows depend on each other. `None` when `linear.svd` gives `None`.
+condition : Matrix[t, m, n] -> Option[t] where Real[t]
+condition =
+    svd
+    | option.map (fn { values } ->
+        let values = values | .data
+        in let count = array.length values
+        in count == 0 | match
+            True -> one
+            False ->
+                let smallest = _at (count - 1) values
+                in vanishes smallest | match
+                    True -> one / zero
+                    False -> _at 0 values / smallest)
+
+# The `x` with `aᵀ x = b`, for the factors of `a`.
+_solve-transposed : Lu[t, n] -> Array[t] -> Array[t] where Pivot[t]
+_solve-transposed = fn { size, data, order } -> fn b ->
+    # First the triangle U, transposed, then L, transposed.
+    (0, 0, _at 0 b, b)
+    | loop (fn (i, j, value, x) ->
+        i < size | match
+            False -> Stop x
+            True -> j < size | match
+                False -> Again (i + 1, i + 1, zero, x)
+                True -> i == j | match
+                    True ->
+                        let value = _at i x / _at (i * size + i) data
+                        in Again (i, j + 1, value, _put i value x)
+                    False ->
+                        let new = _at j x - value * _at (i * size + j) data
+                        in Again (i, j + 1, value, _put j new x))
+    | (fn x ->
+        (size - 1, 0, x)
+        | loop (fn (i, j, x) ->
+            i < 0 | match
+                True -> Stop x
+                False -> j < i | match
+                    False -> Again (i - 1, 0, x)
+                    True ->
+                        let new = _at j x - _at i x * _at (i * size + j) data
+                        in Again (i, j + 1, _put j new x)))
+    | (fn y ->
+        (0, array.make size zero)
+        | loop (fn (i, x) ->
+            i < size | match
+                False -> Stop x
+                True -> Again (i + 1, _put (_at i order) (_at i y) x)))
+
+_sum-of-sizes : Array[t] -> t where Pivot[t]
+_sum-of-sizes = array.fold (fn sum -> fn x -> sum + _size x) zero
+
+# 1 or -1 for each element.
+_signs : Array[t] -> Array[t] where Pivot[t]
+_signs = array.map (fn x ->
+    positive (neg x) | match
+        True -> neg one
+        False -> one)
+
+_first-largest : Array[t] -> I64 where Pivot[t]
+_first-largest = fn xs ->
+    (1, 0, _at 0 xs)
+    | loop (fn (i, best, largest) ->
+        i < array.length xs | match
+            False -> Stop best
+            True ->
+                let x = _at i xs
+                in x | exceeds largest | match
+                    True -> Again (i + 1, i, x)
+                    False -> Again (i + 1, best, largest))
+
+# An estimate of the largest sum of sizes in a column of the inverse, by Hager's
+# method with Higham's changes. It never exceeds that sum, but for rounding.
+_inverse-size : Lu[t, n] -> t where Pivot[t]
+_inverse-size = fn factors ->
+    let n = factors | .size
+    in let solved = fn b -> b | vector.wrap | solve factors | .data
+    in let first = array.make n (one / _float n) | solved
+    in let start = _sum-of-sizes first
+    in n == 1 | match
+        True -> start
+        False ->
+            let found =
+                (0, -1, start, _signs first)
+                | loop (fn (steps, last, best, signs) ->
+                    let slopes = signs | _solve-transposed factors
+                    in let j = _first-largest slopes
+                    in steps == 5 | or (j == last) | match
+                        True -> Stop best
+                        False ->
+                            let column = array.make n zero | _put j one | solved
+                            in let sum = _sum-of-sizes column
+                            in sum | exceeds best | match
+                                False -> Stop best
+                                True -> Again (steps + 1, j, sum, _signs column))
+            # A vector with alternating signs, for the matrices that the steps
+            # above judge far too low.
+            in let other =
+                array.generate
+                    n
+                    (fn i ->
+                        let x = one + _float i / _float (n - 1)
+                        in i % 2 == 0 | match
+                            True -> x
+                            False -> neg x)
+                | solved
+                | _sum-of-sizes
+            in _larger found (_two * other / (_float 3 * _float n))
+
+# `a | linear.condition-estimate factors`, with the factors of `a`, estimates the
+# condition number in the 1-norm: the largest sum of sizes in a column of `a`
+# times that of its inverse. It is usually within a factor of 3 and needs far
+# less work than `linear.condition`.
+condition-estimate : Lu[t, n] -> Matrix[t, n, n] -> t where Pivot[t]
+condition-estimate = fn factors -> fn a ->
+    let (n, data) = _square a
+    in n == factors.size | match
+        False -> prim.trap "linear.condition-estimate: the matrix has another size"
+        True -> n == 0 | match
+            True -> one
+            False ->
+                (0, 0, zero, zero)
+                | loop (fn (i, j, sum, largest) ->
+                    j < n | match
+                        False -> Stop largest
+                        True -> i < n | match
+                            True ->
+                                let x = _at (i * n + j) data
+                                in Again (i + 1, j, sum + _size x, largest)
+                            False -> Again (0, j + 1, zero, _larger largest sum))
+                | mul (_inverse-size factors)
+
+# `b | linear.least-squares-svd tolerance a` is the shortest `x` that makes `a x`
+# nearest to `b`, also when columns of `a` depend on each other. Singular values
+# up to `tolerance` times the largest count as zero. `None` when `linear.svd`
+# gives `None`.
+least-squares-svd : t -> Matrix[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Real[t]
+least-squares-svd = fn tolerance -> fn a -> fn b ->
+    let b = b | .data
+    in array.length b == a.rows | match
+        False -> prim.trap "linear.least-squares-svd: the vector has another size"
+        True ->
+            a
+            | svd
+            | option.map (fn { left, values, right } ->
+                let count = left | .cols
+                in let left = left | .data
+                in let values = values | .data
+                in let { rows, data } = right
+                in
+                    (0, array.make rows zero)
+                    | loop (fn (j, x) ->
+                        let used = j < count | match
+                            False -> False
+                            True ->
+                                let least = _at 0 values * tolerance
+                                in _at j values | exceeds least
+                        in used | match
+                            False -> Stop x
+                            True ->
+                                let part =
+                                    (0, zero)
+                                    | loop (fn (i, sum) ->
+                                        i < array.length b | match
+                                            False -> Stop sum
+                                            True ->
+                                                let u = _at (i * count + j) left
+                                                in Again (i + 1, sum + u * _at i b))
+                                in let step = part / _at j values
+                                in Again (
+                                    j + 1,
+                                    (0, x)
+                                    | loop (fn (i, x) ->
+                                        i < rows | match
+                                            False -> Stop x
+                                            True ->
+                                                let v = _at (i * count + j) data
+                                                in Again (
+                                                    i + 1,
+                                                    _put i (_at i x + step * v) x,
+                                                )),
+                                ))
+                    | vector.wrap)
+
 # --------------------------------------------------------------- tests
 
 test "linear.solve" =
@@ -2320,3 +2605,18 @@ test "linear.eigen" =
     | eigen
     | option.map (.values | vector.to-list)
     | eq (Some [Complex { re = 0.0, im = 1.0 }, Complex { re = 0.0, im = -1.0 }])
+test "linear.rank" =
+    matrix [[1.0, 2.0, 3.0], [2.0, 4.0, 6.0], [1.0, 0.0, 1.0]]
+    | qr-pivoted
+    | rank 1e-12
+    | eq 2
+test "linear.condition" =
+    matrix [[4.0, 0.0], [0.0, 0.5]] | condition | eq (Some 8.0)
+test "linear.condition-estimate" =
+    let a = matrix [[4.0, 0.0], [0.0, 0.5]]
+    in lu a | option.map (fn factors -> a | condition-estimate factors) | eq (Some 8.0)
+test "linear.least-squares-svd" =
+    vector [2.0, 2.0]
+    | least-squares-svd 1e-12 (matrix [[1.0, 1.0], [1.0, 1.0]])
+    | option.map (vector.to-list | all (sub 1.0 | abs | lt 1e-12))
+    | eq (Some True)

@@ -9,12 +9,17 @@
 #     eigen-symmetric TYPE N N A...
 #     svd TYPE ROWS COLS A...
 #     eigen TYPE N N A...
+#     qr-pivoted TYPE ROWS COLS A... TOLERANCE
+#     condition TYPE N N A...
+#     least-squares-svd TYPE ROWS COLS A... B... TOLERANCE
 #
 # Each gives one line of encodings, in parts that end with `;`: the numbers of
 # `prng`; the row order, the factors and the solution of `a x = b`; the triangle;
 # q, r and the nearest solution; the eigenvalues and the matrix of eigenvectors;
 # the singular values and the left and right matrices; or the real and imaginary
-# parts of the eigenvalues, then those of the eigenvectors. A missing result is `none`.
+# parts of the eigenvalues, then those of the eigenvectors; the order of the
+# columns and the rank, then q and r; the condition number and its estimate; or
+# the shortest nearest solution. A missing result is `none`.
 # scripts/check-linear-accuracy.py makes the input and checks the output.
 import linear
 import prng
@@ -47,6 +52,12 @@ parts = fn x ->
 part : (t -> String) -> Array[t] -> String
 part = fn encode -> fn xs ->
     xs | array.to-list | map encode | append [";"] | join " "
+
+last : Array[t] -> t
+last = fn xs ->
+    xs | array.get (array.length xs - 1) | match
+        Some x -> x
+        None -> prim.trap "no tolerance"
 
 or-none : Option[String] -> String
 or-none = option.unwrap-or "none ;"
@@ -114,6 +125,37 @@ factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
                     vectors | .data | array.map .re | part encode,
                     vectors | .data | array.map .im | part encode,
                 ] | join " ")
+            | or-none
+        "qr-pivoted" ->
+            let factors = Matrix { rows, cols, data = a } | linear.qr-pivoted
+            in [
+                factors | .order | part show,
+                linear.rank (last b) factors | array.make 1 | part show,
+                factors | .orthogonal | .data | part encode,
+                factors | .triangular | .data | part encode,
+            ] | join " "
+        "condition" ->
+            let a = matrix.square rows a
+            in [
+                a
+                | linear.condition
+                | option.map (array.make 1 | part encode)
+                | or-none,
+                a
+                | linear.lu
+                | option.map (fn factors ->
+                    a
+                    | linear.condition-estimate factors
+                    | array.make 1
+                    | part encode)
+                | or-none,
+            ] | join " "
+        "least-squares-svd" ->
+            b
+            | array.slice 0 rows
+            | vector.wrap
+            | linear.least-squares-svd (last b) (Matrix { rows, cols, data = a })
+            | option.map (.data | part encode)
             | or-none
         _ -> prim.trap "unknown routine"
 

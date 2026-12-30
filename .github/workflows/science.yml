@@ -158,13 +158,15 @@ jobs:
           source=tests/fixtures/linear_accuracy.fwp
           for level in O1 O2; do target/debug/fwp build -$level $source -o science-evidence/accuracy-$level; done
           check() { python3 -I scripts/check-linear-accuracy.py --report science-evidence/accuracy-$1.txt "${@:2}"; }
-          status=0
-          check python --self-test || status=1
+          jobs=()
+          check python --self-test & jobs+=($!)
           # The interpreter copies an array for each write, which is slow for 100 rows.
-          check interpreter --largest 33 -- target/debug/fwp run --interp $source || status=1
-          check O2-small --largest 33 -- science-evidence/accuracy-O2 || status=1
-          check O1 -- science-evidence/accuracy-O1 || status=1
-          check O2 -- science-evidence/accuracy-O2 || status=1
+          check interpreter --largest 33 -- target/debug/fwp run --interp $source & jobs+=($!)
+          check O2-small --largest 33 -- science-evidence/accuracy-O2 & jobs+=($!)
+          check O1 -- science-evidence/accuracy-O1 & jobs+=($!)
+          check O2 -- science-evidence/accuracy-O2 & jobs+=($!)
+          status=0
+          for job in "${jobs[@]}"; do wait "$job" || status=1; done
           cmp science-evidence/accuracy-O1.txt science-evidence/accuracy-O2.txt || status=1
           cmp science-evidence/accuracy-interpreter.txt science-evidence/accuracy-O2-small.txt || status=1
           exit $status
