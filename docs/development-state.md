@@ -1,13 +1,26 @@
 # Current work
 
 Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
-10)**, on branch `linear-algebra` from main `cef215c5`.
+10)**, part B, on branch `eigenvalues` from main `913126ca`.
 
-**Next: pass the nine production jobs and the audit of PR A, then merge it.** The
-maintainer decided on 2026-12-30 to delete `solve`, `determinant`, `inverse`,
-`cholesky` and `qr` although some times miss the limit of the
-[frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
-has LU, Cholesky, QR, least squares and the inverse.
+**Next: pass the tests of `linear.eigen-symmetric` on GitHub, then write
+`linear.svd` and `linear.eigen`.** Part B adds eigenvalues, singular values, rank and
+condition under the [frozen contract](measurements/linear-algebra.md). Python
+versions of all three methods met its limits at sizes 1 to 100, compared with
+60-digit arithmetic; the fwp versions follow them.
+
+## Delivered: matrix factorizations in fwp (#295)
+
+[PR #295](https://github.com/e6qu/fun-with-pipes/pull/295) squash-merged on
+2026-12-30 as `913126ca`; tested head `6bb7d403` has the same tree. All nine
+production jobs (run 52754600601) and the documentation audit (52754600743) passed,
+and the complete logs were searched. On main, CI run 52779849314 and audit
+52779849311 are not finished yet.
+
+`lib/linear.fwp` has LU, Cholesky, QR, least squares and the inverse. The maintainer
+decided on 2026-12-30 to delete the old `solve`, `determinant`, `inverse`, `cholesky`
+and `qr` although some times miss the
+[limit](measurements/linear-algebra.md#results-so-far).
 
 | Part | State at `1e7bc73d` |
 |---|---|

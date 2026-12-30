@@ -10,15 +10,19 @@ damaged on purpose, and the check of the damaged result must fail. The self-test
 checks plain Python versions of the routines, without fwp.
 """
 import argparse
+import decimal
 import math
 import struct
 import subprocess
 import sys
+from decimal import Decimal
 from fractions import Fraction
 from operator import mul
 
 SIZES = (1, 2, 3, 8, 33, 100)
 SEEDS = (20261229, 10)
+# Room for squares of numbers from 1e-150 to 1e150.
+decimal.setcontext(decimal.Context(prec=60, Emin=-99999, Emax=99999))
 # Each type is read as F64 or F32 encodings; an F128 result is the sum of three.
 FORMATS = {"F64": ("<d", "<Q", 53), "F32": ("<f", "<I", 24), "F128": ("<d", "<Q", 113)}
 
@@ -101,6 +105,56 @@ def norm(m):
     return root(m.square_sum())
 
 
+def reference_eigenvalues(n, a):
+    """Eigenvalues of a symmetric matrix in 60-digit arithmetic, ascending.
+
+    A separate, textbook version: reflections, then implicit QL without vectors.
+    """
+    zero, one, tiny = Decimal(0), Decimal(1), Decimal(10) ** -55
+    a = [[Decimal(x.numerator) / x.denominator for x in map(Fraction, a[i * n:(i + 1) * n])] for i in range(n)]
+    for k in range(n - 2):
+        v = [a[i][k] if i > k else zero for i in range(n)]
+        if not any(v[k + 2:]):
+            continue
+        length = sum(x * x for x in v).sqrt()
+        v[k + 1] += length if v[k + 1] > 0 else -length
+        half = sum(x * x for x in v) / 2
+        w = [sum(map(mul, row, v)) / half for row in a]
+        part = sum(map(mul, v, w)) / (2 * half)
+        w = [y - part * x for x, y in zip(v, w)]
+        a = [[x - v[i] * w[j] - w[i] * v[j] for j, x in enumerate(row)] for i, row in enumerate(a)]
+    d = [a[i][i] for i in range(n)]
+    e = [a[i + 1][i] for i in range(n - 1)] + [zero]
+    for l in range(n):
+        for _ in range(300):
+            m = l
+            while m < n - 1 and abs(e[m]) > tiny * (abs(d[m]) + abs(d[m + 1])):
+                m += 1
+            if m == l:
+                break
+            g = (d[l + 1] - d[l]) / (2 * e[l])
+            r = (g * g + one).sqrt()
+            g = d[m] - d[l] + e[l] / (g + r if g >= 0 else g - r)
+            s, c, p, i = one, one, zero, m - 1
+            while i >= l:
+                f, b = s * e[i], c * e[i]
+                r = e[i + 1] = (f * f + g * g).sqrt()
+                if r == 0:
+                    d[i + 1] -= p
+                    break
+                s, c, g = f / r, g / r, d[i + 1] - p
+                r = (d[i] - g) * s + 2 * c * b
+                p = s * r
+                d[i + 1], g, i = g + p, c * r - b, i - 1
+            else:
+                d[l] -= p
+                e[l] = g
+            e[m] = zero
+        else:
+            raise AssertionError("the reference did not converge")
+    return [Fraction(x) for x in sorted(d)]
+
+
 class Case:
     def __init__(self, routine, kind, name, rows, cols, a, b=(), answer=None, solve_limit=True):
         self.routine, self.kind, self.name = routine, kind, name
@@ -109,6 +163,7 @@ class Case:
         self.b = [rounded(kind, x) for x in b]
         # True when there must be a result, False when there must be none.
         self.answer, self.solve_limit = answer, solve_limit
+        self.eigenvalues = None
 
     def line(self):
         words = [encode(self.kind, x) for x in self.a + self.b]
@@ -152,6 +207,21 @@ def ratios(case, parts):
         assert all(factor[i * n + j] == 0 for i in range(n) for j in range(i + 1, n)), "not triangular"
         low = Matrix.of(n, n, factor)
         return {"A-LLt": (share(norm(a.minus(low.times(low.transposed()))), size), 10 * k * u)}
+    if case.routine == "eigen-symmetric":
+        n = case.rows
+        values, vectors = parts
+        assert len(values) == n and all(x <= y for x, y in zip(values, values[1:])), "values do not ascend"
+        if case.eigenvalues is None:
+            case.eigenvalues = reference_eigenvalues(n, case.a)
+        exact = case.eigenvalues
+        error = max(abs(Fraction(x) - y) for x, y in zip(values, exact))
+        v = Matrix.of(n, n, vectors)
+        products = Matrix.of(n, n, [Fraction(x) * Fraction(values[i % n]) for i, x in enumerate(vectors)])
+        return {
+            "eigenvalues": (share(error, max(map(abs, exact))), 10 * k * u),
+            "AV-VL": (share(norm(a.times(v).minus(products)), size), 20 * k * u),
+            "VtV-I": (norm(v.transposed().times(v).minus(Matrix.identity(n))), 20 * k * u),
+        }
     q, r, x = parts
     steps = min(case.rows, case.cols)
     assert all(r[i * case.cols + j] == 0 for i in range(steps) for j in range(min(i, case.cols))), "not triangular"
@@ -184,7 +254,7 @@ def parse(case, line):
     result = [[int(w) for w in part] for part in parts[:first]]
     for part in parts[first:]:
         result.append(None if part == ["none"] else numbers_of(case.kind, part))
-    assert len(result) == {"lu": 3, "cholesky": 1, "qr": 3}[case.routine], "wrong number of parts"
+    assert len(result) == {"lu": 3, "cholesky": 1, "qr": 3, "eigen-symmetric": 2}[case.routine], "wrong number of parts"
     return result
 
 
@@ -262,6 +332,12 @@ def cases(numbers, kinds=tuple(FORMATS)):
                     if name == "hilbert" and n > {"F32": 3, "F64": 8, "F128": 12}[kind]:
                         definite = None
                     yield Case("cholesky", kind, name, n, n, square[name][0], (), definite)
+            for name, (a, _) in square.items():
+                if name in ("repeated-columns", "growth"):
+                    continue
+                # Only random matrices change: they take their lower triangle.
+                a = [a[max(i, j) * n + min(i, j)] for i in range(n) for j in range(n)]
+                yield Case("eigen-symmetric", kind, name, n, n, a, (), True)
             if n not in SIZES:
                 continue
             for seed in SEEDS:
@@ -279,6 +355,8 @@ def cases(numbers, kinds=tuple(FORMATS)):
         a = [1.0] * 3 + [tiny if i == j else 0.0 for i in range(3) for j in range(3)]
         yield Case("qr", kind, "lauchli", 4, 3, a, numbers(10, 4), True)
         yield Case("cholesky", kind, "indefinite", 2, 2, [1.0, 2.0, 2.0, 1.0], (), False)
+        yield Case("eigen-symmetric", kind, "infinite", 2, 2, [math.inf, 0.0, 0.0, 1.0], (), False)
+        yield Case("eigen-symmetric", kind, "nan", 2, 2, [1.0, math.nan, math.nan, 1.0], (), False)
 
 
 def run(answer, largest, kinds):
@@ -379,6 +457,33 @@ def python_answer(line):
                     return "none ;"
                 low[i][j] = f(math.sqrt(s)) if i == j else f(s / low[j][j])
         return show([x for row in low for x in row])
+    if routine == "eigen-symmetric":
+        # Cyclic Jacobi, a different method from the library's.
+        if not all(map(math.isfinite, xs)):
+            return "none ;"
+        v = [[float(i == j) for j in range(rows)] for i in range(rows)]
+        for _ in range(60):
+            moved = False
+            for p in range(rows):
+                for q in range(p + 1, rows):
+                    if abs(a[p][q]) <= 2.0 ** -FORMATS[kind][2] / 4 * math.sqrt(abs(a[p][p])) * math.sqrt(abs(a[q][q])):
+                        continue
+                    if abs(a[p][q]) <= 2.0 ** -60 * max(abs(a[p][p]), abs(a[q][q])):
+                        continue
+                    moved = True
+                    z = (a[q][q] - a[p][p]) / (2 * a[p][q])
+                    t = math.copysign(1.0, z) / (abs(z) + math.hypot(1.0, z))
+                    c = 1 / math.hypot(1.0, t)
+                    s = c * t
+                    for m in (a, v):
+                        for row in m:
+                            row[p], row[q] = c * row[p] - s * row[q], s * row[p] + c * row[q]
+                    a[p], a[q] = ([c * x - s * y for x, y in zip(a[p], a[q])], [s * x + c * y for x, y in zip(a[p], a[q])])
+                    a[p][q] = a[q][p] = 0.0
+            if not moved:
+                break
+        order = sorted(range(rows), key=lambda i: a[i][i])
+        return show([f(a[i][i]) for i in order]) + " " + show([f(row[i]) for row in v for i in order])
     steps = min(rows, cols)
     reflections = []
 

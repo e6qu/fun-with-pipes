@@ -6,10 +6,12 @@
 #     lu TYPE N N A... B...
 #     cholesky TYPE N N A...
 #     qr TYPE ROWS COLS A... B...
+#     eigen-symmetric TYPE N N A...
 #
 # Each gives one line of encodings, in parts that end with `;`: the numbers of
 # `prng`; the row order, the factors and the solution of `a x = b`; the triangle;
-# or q, r and the nearest solution. A missing result is `none`.
+# q, r and the nearest solution; or the eigenvalues and the eigenvectors, by rows
+# of the matrix of vectors. A missing result is `none`.
 # scripts/check-linear-accuracy.py makes the input and checks the output.
 import linear
 import prng
@@ -46,7 +48,7 @@ part = fn encode -> fn xs ->
 or-none : Option[String] -> String
 or-none = option.unwrap-or "none ;"
 
-factored : (t -> String) -> String -> I64 -> I64 -> Array[t] -> Array[t] -> String where linear.Pivot[t], Floating[t]
+factored : (t -> String) -> String -> I64 -> I64 -> Array[t] -> Array[t] -> String where linear.Real[t]
 factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
     routine | match
         "lu" ->
@@ -78,6 +80,16 @@ factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
                 | option.map (.data | part encode)
                 | or-none,
             ] | join " "
+        "eigen-symmetric" ->
+            a
+            | matrix.square rows
+            | linear.eigen-symmetric
+            | option.map (fn found ->
+                [
+                    found | .values | .data | part encode,
+                    found | .vectors | .data | part encode,
+                ] | join " ")
+            | or-none
         _ -> prim.trap "unknown routine"
 
 answer : List[String] -> String
@@ -102,7 +114,7 @@ answer = match
     _ -> prim.trap "unknown line"
 
 # The first numbers are the matrix, the rest the right side.
-separated : (t -> String) -> String -> I64 -> I64 -> Array[t] -> String where linear.Pivot[t], Floating[t]
+separated : (t -> String) -> String -> I64 -> I64 -> Array[t] -> String where linear.Real[t]
 separated = fn encode -> fn routine -> fn rows -> fn cols -> fn xs ->
     let count = rows * cols
     in

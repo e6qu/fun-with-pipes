@@ -17,10 +17,11 @@
 # | `a \| linear.qr` | the factors of any matrix by Householder reflections |
 # | `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
 # | `b \| linear.least-squares factors` | the `x` that makes `a x` nearest to `b`; `None` when columns of `a` depend on each other |
+# | `a \| linear.eigen-symmetric` | `values` in ascending order and `vectors`, one column each, of a symmetric matrix |
 #
 # Factoring takes most of the work, so one `linear.lu` serves any number of
-# right sides. The functions accept F32, F64, F128 and `Dual` elements, and
-# give the same bits on every platform.
+# right sides. The functions accept F32, F64 and F128 elements, and give the same
+# bits on every platform. All but `eigen-symmetric` also accept `Dual` elements.
 # [Accuracy limits](measurements/linear-algebra.md) are tested.
 
 # Numbers that elimination can choose pivots from.
@@ -597,6 +598,429 @@ least-squares = fn { rows, cols, data, scales } -> fn b ->
                 | vector.wrap
                 | Some
 
+# ------------------------------------------------ symmetric eigenvalues
+
+# Numbers with the precision that iterative methods need to know when to stop.
+# There is no `Dual` version: these methods do not carry derivatives.
+trait Real[T] : Pivot[T], Floating[T] =
+    # Half the gap between 1 and the next number.
+    unit : T
+
+impl Real[F32] =
+    unit = 0.000000059604644775390625f32
+
+impl Real[F64] =
+    unit = 0.00000000000000011102230246251565
+
+impl Real[F128] =
+    unit = 0.0000000000000000000000000000000000962964972193617926527988971292463659f128
+
+# Eigenvalues in ascending order. Column `j` of `vectors` belongs to value `j`;
+# the columns have length 1 and are orthogonal.
+EigenSymmetric[T, N] = { values: Vector[T, N], vectors: Matrix[T, N, N] }
+
+_two : t where Pivot[t]
+_two = one + one
+
+_size : t -> t where Pivot[t]
+_size = fn x ->
+    positive x | match
+        True -> x
+        False -> neg x
+
+# False for an infinity or a NaN.
+_finite : Array[t] -> Bool where Pivot[t]
+_finite = array.fold (fn finite -> fn x -> vanishes (x - x) | and finite) True
+
+# The largest power of two that is not above the size of `x`, or 1 for zero.
+# Dividing by it is exact, except for numbers that become too small.
+_power : t -> t where Pivot[t]
+_power = fn x ->
+    vanishes x | match
+        True -> one
+        False ->
+            one
+            | loop (fn power ->
+                power | exceeds x | match
+                    True -> Again (power / _two)
+                    False -> power * _two | exceeds x | match
+                        True -> Stop power
+                        False -> Again (power * _two))
+
+_scaled : t -> I64 -> Array[t] -> Array[t] where Pivot[t]
+_scaled = fn factor -> fn count ->
+    array.update-from (fn _ -> fn x -> x * factor) 0 0 count
+
+# Reflections that leave only the diagonal and the elements next to it. `data`
+# has one row more than the matrix, for intermediate values. Afterwards row `k`
+# holds the `v` of reflection `k` after its diagonal element. The other results
+# are the elements next to the diagonal and the scale of each reflection.
+_tridiagonal : I64 -> Array[t] -> (Array[t], Array[t], Array[t]) where Real[t]
+_tridiagonal = fn n -> fn data ->
+    (0, data, array.make n zero, array.make n zero)
+    | loop (fn (k, data, beside, scales) ->
+        k + 1 < n | match
+            False -> Stop (data, beside, scales)
+            True ->
+                let first = k * n + k + 1
+                in let end = k * n + n
+                in let count = n - k - 1
+                in data | _largest end (first + 1) | vanishes | match
+                    True -> Again (
+                        k + 1,
+                        data,
+                        _put k (_at first data) beside,
+                        scales,
+                    )
+                    False ->
+                        let size = data | _largest end first | _size
+                        in let data =
+                            data
+                            | array.update-from
+                                (fn _ -> fn x -> x / size)
+                                first
+                                first
+                                count
+                        in let length =
+                            data | _dot first data first count | sqrt
+                        in let head = _at first data
+                        # The sign that adds sizes instead of cancelling digits.
+                        in let next = positive head | match
+                            True -> neg length
+                            False -> length
+                        in let scale = (next - head) / next
+                        in let by = head - next
+                        in let data =
+                            data
+                            | array.update-from
+                                (fn _ -> fn x -> x / by)
+                                (first + 1)
+                                (first + 1)
+                                (count - 1)
+                            | _put first one
+                        in Again (
+                            k + 1,
+                            _reflect-both n k scale data,
+                            _put k (size * next) beside,
+                            _put k scale scales,
+                        ))
+
+# `xs | _dot i ys j count` is the sum of products of two ranges.
+_dot : I64 -> Array[t] -> I64 -> I64 -> Array[t] -> t where Pivot[t]
+_dot = array.fold-pairs (fn sum -> fn y -> fn x -> sum + x * y) zero
+
+# Reflect the rows and the columns after `k`, with the `v` in row `k`. The last
+# row collects a vector `w`, so that the change of row `i` is `v[i] w + w[i] v`.
+_reflect-both : I64 -> I64 -> t -> Array[t] -> Array[t] where Pivot[t]
+_reflect-both = fn n -> fn k -> fn scale -> fn data ->
+    let first = k * n + k + 1
+    in let sums = n * n + k + 1
+    in let count = n - k - 1
+    in let data =
+        (0, first + n, data)
+        | loop (fn (i, row, data) ->
+            i < count | match
+                False -> Stop data
+                True ->
+                    let sum = data | _dot row data first count
+                    in Again (
+                        i + 1,
+                        row + n,
+                        _put (sums + i) (scale * sum) data,
+                    ))
+    in let part = scale * (data | _dot sums data first count) / _two
+    in let data =
+        data
+        | array.update-from (fn v -> fn w -> w - part * v) first sums count
+    in
+        (0, first + n, data)
+        | loop (fn (i, row, data) ->
+            i < count | match
+                False -> Stop data
+                True ->
+                    let v = _at (first + i) data
+                    in let w = _at (sums + i) data
+                    in Again (
+                        i + 1,
+                        row + n,
+                        data
+                        | array.update-from
+                            (fn y -> fn x -> x - v * y)
+                            sums
+                            row
+                            count
+                        | array.update-from
+                            (fn y -> fn x -> x - w * y)
+                            first
+                            row
+                            count,
+                    ))
+
+# Replace the reflections in `data` by their product, transposed: its rows become
+# the eigenvectors. Working from the last reflection back, the rows and columns
+# after `k` hold the product so far, and row `k` still holds reflection `k`.
+_product : I64 -> Array[t] -> Array[t] -> Array[t] where Pivot[t]
+_product = fn n -> fn scales -> fn data ->
+    (n - 1, n, data)
+    | loop (fn (k, i, data) ->
+        k < 0 | match
+            True -> Stop data
+            False ->
+                let first = k * n + k + 1
+                in let count = n - k - 1
+                in i < n | match
+                    True ->
+                        let row = i * n + k + 1
+                        in let sum = data | _dot row data first count
+                        in let step = _at k scales * sum
+                        in Again (
+                            k,
+                            i + 1,
+                            data
+                            | array.update-from
+                                (fn v -> fn x -> x - step * v)
+                                first
+                                row
+                                count
+                            | _put (row - 1) zero,
+                        )
+                    False -> Again (
+                        k - 1,
+                        k,
+                        data
+                        | array.update-from
+                            (fn _ -> fn _ -> zero)
+                            first
+                            first
+                            count
+                        | _put (first - 1) one,
+                    ))
+
+# Turn rows `i` and `i + 1` into `c x - s y` and `s x + c y`. The last row keeps
+# a copy of `x`.
+_turn : I64 -> I64 -> t -> t -> Array[t] -> Array[t] where Pivot[t]
+_turn = fn n -> fn i -> fn s -> fn c -> fn data ->
+    let x = i * n
+    in let copy = n * n
+    in
+        data
+        | array.update-from (fn x -> fn _ -> x) x copy n
+        | array.update-from (fn y -> fn x -> c * x - s * y) (x + n) x n
+        | array.update-from (fn x -> fn y -> s * x + c * y) copy (x + n) n
+
+# The first position from `l` on whose element beside the diagonal is too small
+# to change the eigenvalues, or the last position.
+_part-end : I64 -> I64 -> Array[t] -> Array[t] -> I64 where Real[t]
+_part-end = fn n -> fn l -> fn diagonal -> fn beside ->
+    l
+    | loop (fn m ->
+        m + 1 < n | match
+            False -> Stop m
+            True ->
+                let near = _size (_at m diagonal) + _size (_at (m + 1) diagonal)
+                in _at m beside | exceeds (unit * near) | match
+                    True -> Again (m + 1)
+                    False -> Stop m)
+
+# The length of the vector `(x, y)`, without overflow in the squares.
+_length-of : t -> t -> t where Real[t]
+_length-of = fn x -> fn y ->
+    let largest = x | exceeds y | match
+        True -> _size x
+        False -> _size y
+    in vanishes largest | match
+        True -> zero
+        False ->
+            let x = x / largest
+            in let y = y / largest
+            in largest * sqrt (x * x + y * y)
+
+# The implicit QL method. `l` is the eigenvalue being found and `steps` counts
+# the attempts for it. A step turns rows from `m` back to `l`: while `i >= l`, the
+# state is inside a step. `None` after 60 steps for one eigenvalue.
+_ql : I64 -> Array[t] -> Array[t] -> Array[t] -> Option[(Array[t], Array[t])] where Real[t]
+_ql = fn n -> fn diagonal -> fn beside -> fn data ->
+    (0, 0, -1, 0, zero, one, zero, zero, diagonal, beside, data)
+    | loop (fn (l, steps, i, m, s, c, p, g, diagonal, beside, data) ->
+        l < n | match
+            False -> Stop (Some (diagonal, data))
+            True -> i < l | match
+                True ->
+                    let m = _part-end n l diagonal beside
+                    in m == l | match
+                        True -> Again (
+                            l + 1,
+                            0,
+                            -1,
+                            0,
+                            zero,
+                            one,
+                            zero,
+                            zero,
+                            diagonal,
+                            beside,
+                            data,
+                        )
+                        False -> steps == 60 | match
+                            True -> Stop None
+                            False ->
+                                # Shift by the eigenvalue of the first two rows
+                                # that is nearer to the first element.
+                                let start = _at l diagonal
+                                in let e = _at l beside
+                                in let g =
+                                    (_at (l + 1) diagonal - start) / (_two * e)
+                                in let r = sqrt (g * g + one)
+                                in let by = positive g | match
+                                    True -> g + r
+                                    False -> g - r
+                                in Again (
+                                    l,
+                                    steps + 1,
+                                    m - 1,
+                                    m,
+                                    one,
+                                    one,
+                                    zero,
+                                    _at m diagonal - start + e / by,
+                                    diagonal,
+                                    beside,
+                                    data,
+                                )
+                False ->
+                    let e = _at i beside
+                    in let f = s * e
+                    in let b = c * e
+                    in let r = _length-of f g
+                    in let beside = _put (i + 1) r beside
+                    in let below = _at (i + 1) diagonal - p
+                    in vanishes r | match
+                        # The matrix falls apart here; look for its parts again.
+                        True -> Again (
+                            l,
+                            steps,
+                            -1,
+                            m,
+                            s,
+                            c,
+                            p,
+                            g,
+                            _put (i + 1) below diagonal,
+                            _put m zero beside,
+                            data,
+                        )
+                        False ->
+                            let s = f / r
+                            in let c = g / r
+                            in let d = _at i diagonal
+                            in let t = (d - below) * s + _two * c * b
+                            in let p = s * t
+                            in let g = c * t - b
+                            in let diagonal = _put (i + 1) (below + p) diagonal
+                            in let data = _turn n i s c data
+                            in i == l | match
+                                False -> Again (
+                                    l,
+                                    steps,
+                                    i - 1,
+                                    m,
+                                    s,
+                                    c,
+                                    p,
+                                    g,
+                                    diagonal,
+                                    beside,
+                                    data,
+                                )
+                                True -> Again (
+                                    l,
+                                    steps,
+                                    -1,
+                                    m,
+                                    s,
+                                    c,
+                                    p,
+                                    g,
+                                    _put l (d - p) diagonal,
+                                    beside | _put l g | _put m zero,
+                                    data,
+                                ))
+
+# Exchange values, and their rows of `data`, until the values ascend.
+_ascending : I64 -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Pivot[t]
+_ascending = fn n -> fn values -> fn data ->
+    (0, 1, 0, values, data)
+    | loop (fn (k, i, least, values, data) ->
+        k < n | match
+            False -> Stop (values, data)
+            True -> i < n | match
+                True -> _at least values - _at i values | positive | match
+                    True -> Again (k, i + 1, i, values, data)
+                    False -> Again (k, i + 1, least, values, data)
+                False -> Again (
+                    k + 1,
+                    k + 2,
+                    k + 1,
+                    array.exchange k least 1 values,
+                    array.exchange (k * n) (least * n) n data,
+                ))
+
+# Turn the rows of the first `n` rows into columns, in place.
+_flipped : I64 -> Array[t] -> Array[t] where Pivot[t]
+_flipped = fn n -> fn data ->
+    (0, 1, data)
+    | loop (fn (i, j, data) ->
+        i < n | match
+            False -> Stop data
+            True -> j < n | match
+                False -> Again (i + 1, i + 2, data)
+                True ->
+                    let right = i * n + j
+                    in let left = j * n + i
+                    in let x = _at right data
+                    in Again (
+                        i,
+                        j + 1,
+                        data | _put right (_at left data) | _put left x,
+                    ))
+
+# The eigenvalues and eigenvectors of a symmetric matrix. `None` when an element
+# is infinite or NaN, or when the method does not converge.
+eigen-symmetric : Matrix[t, n, n] -> Option[EigenSymmetric[t, n]] where Real[t]
+eigen-symmetric = fn a ->
+    let (n, data) = _square a
+    in _finite data | match
+        False -> None
+        True ->
+            # Sizes near 1 keep products from overflowing.
+            let power = data | _largest (n * n) 0 | _power
+            in let (data, beside, scales) =
+                data
+                | array.append (array.make n zero)
+                | array.update-from (fn _ -> fn x -> x / power) 0 0 (n * n)
+                | _tridiagonal n
+            in let diagonal =
+                (0, array.make n zero)
+                | loop (fn (i, diagonal) ->
+                    i < n | match
+                        False -> Stop diagonal
+                        True -> Again (
+                            i + 1,
+                            _put i (_at (i * n + i) data) diagonal,
+                        ))
+            in data | _product n scales | _ql n diagonal beside | match
+                None -> None
+                Some (values, data) ->
+                    let (values, data) = _ascending n values data
+                    in Some EigenSymmetric {
+                        values = values | _scaled power n | vector.wrap,
+                        vectors =
+                            data
+                            | _flipped n
+                            | array.slice 0 (n * n)
+                            | matrix.square n,
+                    }
+
 # --------------------------------------------------------------- tests
 
 test "linear.solve" =
@@ -633,3 +1057,15 @@ test "linear.qr" =
         | flatten
         | zip-with sub [1.0, 2.0, 3.0, 4.0]
         | all (abs | lt 1e-12)
+test "linear.eigen-symmetric" =
+    matrix [[2.0, 1.0], [1.0, 2.0]]
+    | eigen-symmetric
+    | option.map (.values | vector.to-list | zip-with sub [1.0, 3.0] | all (abs | lt 1e-12))
+    | eq (Some True)
+test "linear.eigen-symmetric diagonal" =
+    matrix [[3.0, 0.0], [0.0, 1.0]]
+    | eigen-symmetric
+    | option.map (fork pair (.values | vector.to-list) (.vectors | matrix.rows-of))
+    | eq (Some ([1.0, 3.0], [[0.0, 1.0], [1.0, 0.0]]))
+test "linear.eigen-symmetric infinite" =
+    matrix [[1.0 / 0.0, 0.0], [0.0, 1.0]] | eigen-symmetric | option.is-none

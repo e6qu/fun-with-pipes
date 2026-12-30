@@ -46,4 +46,8 @@ only-qr = pseudorandom | linear.qr | linear.triangular | total
 only-orthogonal : I64 -> F64
 only-orthogonal = pseudorandom | linear.qr | linear.orthogonal | total
 
+only-eigen-symmetric : I64 -> F64
+only-eigen-symmetric =
+    definite | linear.eigen-symmetric | found | .vectors | total
+
 main = SIZE | SELECTED | f64.to-bits | echo
