@@ -356,9 +356,11 @@ reported rather than forbidden. Also report the time to import each module.
   were noticed. The 1-norm estimate reached the true value, which is its upper bound. Largest share of the other limits: orthogonality of singular vectors 0.913
   (F32, 100 rows), of symmetric eigenvectors 0.327, and general eigenvectors 0.093.
 - **Storage, F64 at 200 rows: within every limit** in the same run.
-- **The 100-row cases in the interpreter did not finish** in that run: the job reached
-  its limit of 60 minutes. The interpreter copies an array for each write. The job is
-  now divided by number type and into four parallel shares.
+- **Every size in the interpreter equals compiled code**, number by number, up to 100
+  rows, at `08d6adcd` ([run 52833120482](https://github.com/e6qu/fun-with-pipes/actions/runs/52833120482),
+  Linux ARM64 and AMD64). At `e5f4a12d` these jobs had reached their limit of 60
+  minutes, because the interpreter copies an array for each write; they are now
+  divided by number type and into four parallel shares.
 - **Compile cost of programs that do not import `linear`: one miss** at `08d6adcd`,
   2.1% more time in one of 64 comparisons, with a limit of 2%.
   [Report](eigenvalues-compile-cost-2026-12-30/README.md).

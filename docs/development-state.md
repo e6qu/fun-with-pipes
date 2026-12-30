@@ -3,16 +3,21 @@
 Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
 10)**, part B, on branch `eigenvalues` from main `913126ca`.
 
-**Next: pass the interpreter checks at 100 rows, then measure compile cost and import
-time and open the PR of part B.** Part B adds eigenvalues, singular values, pivoted
-QR, rank, condition and the shortest least-squares solution to `lib/linear.fwp`, under
-the [frozen contract](measurements/linear-algebra.md#part-b-eigenvalues-singular-values-and-pivoted-qr).
+**Next: pass the nine production jobs and the documentation audit on the PR of part B,
+search the complete logs and squash-merge it.** Part B adds eigenvalues, singular
+values, pivoted QR, rank, condition and the shortest least-squares solution to
+`lib/linear.fwp`, under the
+[frozen contract](measurements/linear-algebra.md#part-b-eigenvalues-singular-values-and-pivoted-qr).
+Then part C: `sin-pi`, `cos-pi` and `fourier`.
 
-At `e5f4a12d` (run 52821838073) 24 of 26 jobs pass, with every accuracy and storage
-limit met in compiled programs and up to 33 rows in the interpreter. The two jobs for
-100 rows in the interpreter reached their limit of 60 minutes. They are now divided by
-number type and into shares, and compare every number with compiled code; this is not
-tested on GitHub yet, nor is `tests/run/linear_spectra.fwp`.
+| Check | Run | Result |
+|---|---|---|
+| Accuracy, storage, library and ownership at `08d6adcd` | 52833120482 | pass, with every size in the interpreter; the golden jobs failed because `linear_spectra` had no expected output yet |
+| Compile cost at `08d6adcd` | 52833171493 | [one of 64 comparisons over its limit](measurements/eigenvalues-compile-cost-2026-12-30/README.md): 2.1% against 2% |
+| QR time and time to import `linear` at `08d6adcd` | 52833146039 | QR as in part A; importing takes 73–77 ms |
+
+Not run yet: the `wasm` suite and the golden jobs with the expected output of
+`linear_spectra`.
 
 ## Delivered: matrix factorizations in fwp (#295)
 
