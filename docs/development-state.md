@@ -3,16 +3,16 @@
 Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
 10)**, part B, on branch `eigenvalues` from main `913126ca`.
 
-**Next: pass the tests of part B on GitHub, then measure compile cost and import
-time and open its PR.** Part B adds eigenvalues, singular values, pivoted QR, rank,
-condition and the shortest least-squares solution under the
-[frozen contract](measurements/linear-algebra.md). All of them are written in
-`lib/linear.fwp`. At `76df9a83` (run 52810654733) the language, library, golden and
-ownership tests pass, and pivoted QR is within its storage limit. The accuracy of the
-new routines is not measured yet, except symmetric eigenvalues in the interpreter
-(run 52787097652, cancelled later): `svd` read outside its array, which stopped the
-checks. That is changed but not tested. F32 matrices of ones gave no singular values
-or symmetric eigenvalues; both are changed and not checked in fwp yet.
+**Next: pass the interpreter checks at 100 rows, then measure compile cost and import
+time and open the PR of part B.** Part B adds eigenvalues, singular values, pivoted
+QR, rank, condition and the shortest least-squares solution to `lib/linear.fwp`, under
+the [frozen contract](measurements/linear-algebra.md#part-b-eigenvalues-singular-values-and-pivoted-qr).
+
+At `e5f4a12d` (run 52821838073) 24 of 26 jobs pass, with every accuracy and storage
+limit met in compiled programs and up to 33 rows in the interpreter. The two jobs for
+100 rows in the interpreter reached their limit of 60 minutes. They are now divided by
+number type and into shares, and compare every number with compiled code; this is not
+tested on GitHub yet, nor is `tests/run/linear_spectra.fwp`.
 
 ## Delivered: matrix factorizations in fwp (#295)
 

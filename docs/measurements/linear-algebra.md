@@ -343,6 +343,30 @@ reported rather than forbidden. Also report the time to import each module.
   matrix around each search for a pivot takes about 1,050 instructions for each
   system, a tenth of the library's work.
 
+### Part B: eigenvalues, singular values and pivoted QR
+
+- **Two results have another form than planned.** `linear.eigen` gives the real and
+  the imaginary parts as two arrays, because an array of `Complex` records takes a
+  separate allocation for each element. `linear.qr-pivoted` gives the QR factors and
+  the column order; `linear.rank` reads the rank for an explicit tolerance.
+- **Accuracy: within every limit** at `e5f4a12d`
+  ([run 52821838073](https://github.com/e6qu/fun-with-pipes/actions/runs/52821838073),
+  Linux ARM64 and AMD64, with equal reports): 1,683 cases in F32, F64 and F128 at O1
+  and O2, and the 1,410 of up to 33 rows in the interpreter. All 2,971 damaged results
+  were noticed. The 1-norm estimate reached the true value, which is its upper bound. Largest share of the other limits: orthogonality of singular vectors 0.913
+  (F32, 100 rows), of symmetric eigenvectors 0.327, and general eigenvectors 0.093.
+- **Storage, F64 at 200 rows: within every limit** in the same run.
+- **The 100-row cases in the interpreter did not finish** in that run: the job reached
+  its limit of 60 minutes. The interpreter copies an array for each write. The job is
+  now divided by number type and into four parallel shares.
+- **Repairs found by these checks:** F32 matrices of ones gave no singular values or
+  symmetric eigenvalues; `linear.svd` read outside its array; the vectors of
+  `linear.eigen` were wrong while its balancing factors shared storage with a scratch
+  row; and the checker did not notice a damaged F128 condition number.
+- **Same bits on every platform:** `tests/run/linear_spectra.fwp` prints a digest of
+  each result for sizes up to 20. Its expected output comes from this library, not
+  from a separate program; the accuracy check above is what shows the numbers right.
+
 ## Delivery
 
 | PR | Contents |

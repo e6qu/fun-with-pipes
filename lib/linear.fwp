@@ -1850,9 +1850,7 @@ _step-start = fn width -> fn l -> fn hi -> fn sum -> fn product -> fn data ->
                 let (x, y, z) = data | _step-column width m sum product
                 in let at = m * width + m
                 in let near =
-                    _size (_at (at - width - 1) data)
-                    + _size (_at at data)
-                    + _size (_at (at + width + 1) data)
+                    (_size (_at (at - width - 1) data) + _size (_at at data) + _size (_at (at + width + 1) data))
                 in let left = _at (at - 1) data * (_size y + _size z)
                 in left | exceeds (unit * _size x * near) | match
                     True -> Again (m - 1)
@@ -2029,7 +2027,8 @@ _schur = fn n -> fn width -> fn largest -> fn data ->
                                     in let (sum, product) =
                                         data | _shifts width hi steps
                                     in let m =
-                                        data | _step-start width l hi sum product
+                                        data
+                                        | _step-start width l hi sum product
                                     in let (x, y, z) =
                                         data | _step-column width m sum product
                                     in Again (hi, steps, l, m, m, x, y, z, data))

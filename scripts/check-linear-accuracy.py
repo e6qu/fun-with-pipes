@@ -536,10 +536,11 @@ def cases(numbers, kinds=tuple(FORMATS)):
         yield Case("eigen-symmetric", kind, "nan", 2, 2, [1.0, math.nan, math.nan, 1.0], (), False)
 
 
-def run(answer, largest, kinds, quick=False):
+def run(answer, largest, kinds, quick=False, share=(0, 1)):
     """Check every case of these types up to `largest` rows; `answer` maps input lines to output lines.
 
     `quick` leaves out general eigenvalues above 33 rows, which plain Python finds slowly.
+    `share` is (i, n): of the cases in order of size and routine, take every n-th from case i on.
     """
     known = {}
 
@@ -552,6 +553,9 @@ def run(answer, largest, kinds, quick=False):
     every = [case for case in cases(numbers, kinds) if max(case.rows, case.cols) <= largest]
     if quick:
         every = [case for case in every if case.routine != "eigen" or case.rows <= 33]
+    first, count = share
+    if count > 1:
+        every = sorted(every, key=lambda case: (max(case.rows, case.cols), case.routine))[first::count]
     lines = answer([case.line() for case in every])
     assert len(lines) == len(every), f"{len(lines)} results for {len(every)} cases"
     worst, problems, controls = {}, [], 0
@@ -858,21 +862,41 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--report")
     parser.add_argument("--largest", type=int, default=max(SIZES))
+    parser.add_argument("--type", choices=list(FORMATS), help="check only this type")
+    parser.add_argument("--share", default="1/1", help="check only share I of N, written I/N")
+    parser.add_argument("--same-as", help="a program that must print the same numbers as the command")
     parser.add_argument("command", nargs="*")
     options = parser.parse_args()
     if options.self_test == bool(options.command):
         parser.error("give either --self-test or a command")
 
+    if options.self_test and options.same_as:
+        parser.error("--same-as needs a command")
+    index, count = map(int, options.share.split("/"))
+    if not 1 <= index <= count:
+        parser.error("--share takes I/N with I from 1 to N")
+
     # Plain Python has no F128.
-    kinds = [kind for kind in FORMATS if not (options.self_test and kind == "F128")]
+    kinds = [kind for kind in FORMATS if options.type in (None, kind) and not (options.self_test and kind == "F128")]
 
     def answer(lines):
         if options.self_test:
             return [python_answer(line) for line in lines]
-        done = subprocess.run(options.command, input="\n".join(lines) + "\n", text=True, stdout=subprocess.PIPE, check=True)
-        return done.stdout.splitlines()
+        outputs = []
+        for command in [options.command, *([[options.same_as]] if options.same_as else [])]:
+            done = subprocess.run(command, input="\n".join(lines) + "\n", text=True, stdout=subprocess.PIPE, check=True)
+            outputs.append(done.stdout.splitlines())
+        if options.same_as:
+            found, expected = outputs
+            assert len(found) == len(expected), f"{len(found)} lines, but {len(expected)} from {options.same_as}"
+            for line, one, other in zip(lines, found, expected):
+                if one != other:
+                    differences.append(f"{' '.join(line.split()[:4])}: not the numbers of {options.same_as}")
+        return outputs[0]
 
-    report, problems = run(answer, options.largest, kinds, quick=options.self_test)
+    differences = []
+    report, problems = run(answer, options.largest, kinds, options.self_test, (index - 1, count))
+    problems += differences
     text = "\n".join(report + problems) + "\n"
     print(text, end="")
     if options.report:
