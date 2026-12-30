@@ -101,7 +101,7 @@ The [frozen contract](docs/measurements/linear-algebra.md) fixes the routines, n
 types, accuracy, storage, peers and compile-cost limits. Four PRs deliver it:
 
 - **A:** LU, Cholesky, QR and least squares, written once in fwp; the separate Rust
-  and C copies are deleted if the fwp versions meet the contract's time limit.
+  and C copies are deleted, by decision, although small matrices miss the time limit.
 - **B:** symmetric and general eigenvalues, singular values, rank and condition.
 - **C:** Fourier transforms of any length.
 - **D:** sparse matrices and solvers, workers, peer measurements and a tutorial.

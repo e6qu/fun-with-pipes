@@ -183,7 +183,12 @@ reported rather than forbidden. Also report the time to import each module.
   ([run 52733349548](https://github.com/e6qu/fun-with-pipes/actions/runs/52733349548)):
   `tests/run/linear_bits.fwp` prints what the C program calculated, in the
   interpreter and in compiled programs, for sizes 1 to 20. The run itself failed,
-  only because `lib/linear.fwp` was not formatted.
+  only because `lib/linear.fwp` was not formatted. The whole suite passes at
+  `14c6764f` ([run 52748232029](https://github.com/e6qu/fun-with-pipes/actions/runs/52748232029)).
+- **Importing `linear` takes 11 to 12 ms** at `14c6764f`
+  ([run 52748227511](https://github.com/e6qu/fun-with-pipes/actions/runs/52748227511)): emitting C for one line takes 175.6 ms without
+  it and 186.3 ms with it on ARM64 (Neoverse-V3), and 207.5 and 219.7 ms on AMD64
+  (Xeon 6975P-C). Medians of 40 fresh processes each.
 - **LU agreement: met** at `87ac47f8`
   ([run 52470336217](https://github.com/e6qu/fun-with-pipes/actions/runs/52470336217),
   Linux ARM64 and AMD64). Interpreter, O1 and O2 give the same bits, and solutions

@@ -3,11 +3,11 @@
 Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: open PR A and pass its nine production jobs and the audit.** The
+**Next: pass the nine production jobs and the audit of PR A, then merge it.** The
 maintainer decided on 2026-12-30 to delete `solve`, `determinant`, `inverse`,
 `cholesky` and `qr` although some times miss the limit of the
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
-has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
+has LU, Cholesky, QR, least squares and the inverse.
 
 | Part | State at `1e7bc73d` |
 |---|---|
@@ -15,9 +15,9 @@ has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 | Cholesky time (same run) | within the limit at 64 and 256; size 8 takes 1.24 times C on ARM64 and 1.60 on AMD64 |
 | QR time (same run) | within the limit at 256, and at 64 on ARM64 (AMD64: 1.48); size 8 takes 2.60 times C on ARM64 and 2.05 on AMD64 |
 | Tests, accuracy, derivatives and storage without the old copies, at `899557a1` (run 52733321705) | all 26 jobs pass, with every size in the interpreter too; every measured quantity is within its limit |
-| WebAssembly at `899557a1` (run 52733349548) | same bits as a separate C program; the run failed only on formatting, now repaired |
+| WebAssembly at `14c6764f` (run 52748232029) | all pass, with the same bits as a separate C program |
 | Compile cost at `899557a1` (run 52733807857) | [within limits](measurements/linear-compile-cost-2026-12-30/README.md) |
-| Not finished yet | time to import `linear` |
+| Time to import `linear` at `14c6764f` (run 52748227511) | 11–12 ms |
 
 ## Delivered: statistics and faster numeric loops (#294)
 
