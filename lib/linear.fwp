@@ -1065,7 +1065,7 @@ test "linear.eigen-symmetric" =
 test "linear.eigen-symmetric diagonal" =
     matrix [[3.0, 0.0], [0.0, 1.0]]
     | eigen-symmetric
-    | option.map (fork pair (.values | vector.to-list) (.vectors | matrix.rows-of))
+    | option.map (both (.values | vector.to-list) (.vectors | matrix.rows-of))
     | eq (Some ([1.0, 3.0], [[0.0, 1.0], [1.0, 0.0]]))
 test "linear.eigen-symmetric infinite" =
     matrix [[1.0 / 0.0, 0.0], [0.0, 1.0]] | eigen-symmetric | option.is-none
