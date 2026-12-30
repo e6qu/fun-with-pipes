@@ -45,10 +45,7 @@ fn the_solver_preserves_values_and_reclaims_scratch_and_results() {
             "owner->scratch[slot] = buffer;",
             "owner->scratch[slot] = buffer; la_event();",
         )
-        .replace(
-            "owner->result = r;",
-            "owner->result = r; la_event();",
-        );
+        .replace("owner->result = r;", "owner->result = r; la_event();");
     let measured = format!(
         "{}static void la_event(void);\n{body}{}\n{}",
         &source[..start],

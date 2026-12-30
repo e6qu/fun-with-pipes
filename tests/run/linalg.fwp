@@ -15,16 +15,27 @@ newton-step = fork sub (fork div (derivative f) f) id
 
 # A function of two variables, written generically.
 g : List[a] -> a where Ring[a], Floating[a], FromFloat[a]
-g = fork mul (nth 0 | option.unwrap-or zero | sin) (nth 1 | option.unwrap-or zero | fork mul id id)
+g =
+    fork
+        mul
+        (nth 0 | option.unwrap-or zero | sin)
+        (nth 1 | option.unwrap-or zero | fork mul id id)
 
 # h2 [x, y] = [x·y, x]
 h2 : List[a] -> List[a] where Ring[a]
-h2 = fork Cons
-    (both (nth 0 | option.unwrap-or zero) (nth 1 | option.unwrap-or zero) | uncurry mul)
-    (nth 0 | option.unwrap-or zero | singleton)
+h2 =
+    fork
+        Cons
+        (both (nth 0 | option.unwrap-or zero) (nth 1 | option.unwrap-or zero)
+            | uncurry mul)
+        (nth 0 | option.unwrap-or zero | singleton)
 
 poly : List[a] -> a where Ring[a]
-poly = fork mul (nth 0 | option.unwrap-or zero | fork mul id id) (nth 1 | option.unwrap-or zero)
+poly =
+    fork
+        mul
+        (nth 0 | option.unwrap-or zero | fork mul id id)
+        (nth 1 | option.unwrap-or zero)
 
 z1 = complex 1.0 2.0
 z2 = complex 3.0 -1.0

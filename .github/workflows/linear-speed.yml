@@ -50,6 +50,30 @@ jobs:
               print('qr', n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
                     'C again/C %.3f' % median(c / a for a, b, c in rows))
           PY
+      # Fresh processes that emit C for one line, with and without the module.
+      - name: Time to import the module
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          import subprocess, time
+          from statistics import median
+          programs = {'none': 'main = 1 | echo\n', 'linear': 'import linear\nmain = 1 | echo\n'}
+          for name, text in programs.items():
+              with open(f'linear-speed/import-{name}.fwp', 'w') as out:
+                  out.write(text)
+          times = {name: [] for name in programs}
+          for turn in range(41):
+              for name in sorted(programs, reverse=turn % 2 == 1):
+                  start = time.perf_counter_ns()
+                  subprocess.run(['target/release/fwp', 'build', '-O2', '--emit-c', f'linear-speed/import-{name}.fwp', '-o', 'linear-speed/import.c'], check=True)
+                  if turn:
+                      times[name].append((time.perf_counter_ns() - start) / 1e6)
+          without, imported = median(times['none']), median(times['linear'])
+          report = f'without {without:.1f} ms, with linear {imported:.1f} ms, difference {imported - without:.1f} ms'
+          print(report)
+          with open('linear-speed/import.txt', 'w') as out:
+              out.write(report + '\n')
+          PY
       # Which row updates the compiler turned into vector instructions, or why not.
       - name: Vector instructions
         if: ${{ !cancelled() }}

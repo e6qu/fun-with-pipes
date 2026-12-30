@@ -172,6 +172,18 @@ reported rather than forbidden. Also report the time to import each module.
   condition itself is unchanged. `cg` stays until `sparse` replaces it.
   `tests/run/linear_bits.fwp` now compares bits with a separate C program.
 
+- **Compile cost of programs that do not import `linear`: within the limits** at
+  `899557a1`, at most 1.7% more time and 0.1% more memory.
+  [Report](linear-compile-cost-2026-12-30/README.md).
+- **All tests pass without the old copies** at `899557a1`
+  ([run 52733321705](https://github.com/e6qu/fun-with-pipes/actions/runs/52733321705), Linux ARM64 and AMD64). This includes every
+  size of the accuracy and derivative checks in the interpreter, up to 151 rows; its
+  reports equal those of O2.
+- **WebAssembly gives the same bits** at `899557a1`
+  ([run 52733349548](https://github.com/e6qu/fun-with-pipes/actions/runs/52733349548)):
+  `tests/run/linear_bits.fwp` prints what the C program calculated, in the
+  interpreter and in compiled programs, for sizes 1 to 20. The run itself failed,
+  only because `lib/linear.fwp` was not formatted.
 - **LU agreement: met** at `87ac47f8`
   ([run 52470336217](https://github.com/e6qu/fun-with-pipes/actions/runs/52470336217),
   Linux ARM64 and AMD64). Interpreter, O1 and O2 give the same bits, and solutions
@@ -261,7 +273,7 @@ reported rather than forbidden. Also report the time to import each module.
   ([run 52549130251](https://github.com/e6qu/fun-with-pipes/actions/runs/52549130251),
   Linux ARM64 and AMD64): 330 cases at O1 and O2, and the 278 of up to 33 rows in
   the interpreter. The largest value is 0.21 of its limit. All 604 results damaged
-  on purpose were noticed. Size 100 in the interpreter is open.
+  on purpose were noticed. Size 100 in the interpreter followed at `899557a1`.
 - **Accuracy, F128: within every limit** at `d4d9c597`
   ([run 52575666709](https://github.com/e6qu/fun-with-pipes/actions/runs/52575666709),
   Linux ARM64 and AMD64), together with F64 and F32 again: 525 cases at O1 and O2,
@@ -316,6 +328,8 @@ reported rather than forbidden. Also report the time to import each module.
   2.77, **0.86** and **0.66**, and 2.49, 1.77 and **1.05**. Without an integer division
   for each element of the identity and the triangle, at `1e7bc73d`
   ([run 52612009860](https://github.com/e6qu/fun-with-pipes/actions/runs/52612009860)): 2.60, **0.79** and **0.65**, and 2.05, 1.48 and **0.97**.
+  At `899557a1` ([run 52733294288](https://github.com/e6qu/fun-with-pipes/actions/runs/52733294288)), on an EPYC 7763 as at
+  `32fa07e6`: 2.60, **0.80** and **0.65**, and 2.40, 1.63 and **1.04**.
   At size 64 the vector loops are those of C; the rest is checks and calls for each
   row. A first
   comparison at `c000fa45` was void: the programs factored different matrices, which

@@ -25,7 +25,10 @@ fn factorizations_agree_in_every_engine() {
     assert!(!expected.contains("different"), "{expected}");
     let lines: Vec<&str> = expected.lines().collect();
     assert_eq!(lines.len(), 48, "{expected}");
-    assert!(!lines[..20].iter().any(|line| line.contains("none")), "{expected}");
+    assert!(
+        !lines[..20].iter().any(|line| line.contains("none")),
+        "{expected}"
+    );
     let triangle = "Some (Matrix {cols = 2, data = array[2.0, 0.0, 1.0, 2.0], rows = 2})";
     assert_eq!(
         lines[21..29],

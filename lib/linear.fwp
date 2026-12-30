@@ -602,8 +602,8 @@ least-squares = fn { rows, cols, data, scales } -> fn b ->
 test "linear.solve" =
     matrix [[2.0, 0.0], [0.0, 4.0]]
     | lu
-    | option.map (fn factors ->
-        vector [3.0, 5.0] | solve factors | vector.to-list)
+    | option.map
+        (fn factors -> vector [3.0, 5.0] | solve factors | vector.to-list)
     | eq (Some [1.5, 1.25])
 test "linear.lu singular" =
     matrix [[1.0, 2.0], [2.0, 4.0]] | lu | option.is-none
@@ -625,10 +625,7 @@ test "linear.cholesky" =
 test "linear.cholesky not positive definite" =
     matrix [[1.0, 2.0], [2.0, 1.0]] | cholesky | option.is-none
 test "linear.qr" =
-    let (q, r) =
-        matrix [[1.0, 2.0], [3.0, 4.0]]
-        | qr
-        | orthogonal-triangular
+    let (q, r) = matrix [[1.0, 2.0], [3.0, 4.0]] | qr | orthogonal-triangular
     in
         q
         | matmul r

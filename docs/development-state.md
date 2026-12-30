@@ -3,7 +3,7 @@
 Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
 10)**, on branch `linear-algebra` from main `cef215c5`.
 
-**Next: pass the tests without the old Rust and C copies, then open PR A.** The
+**Next: open PR A and pass its nine production jobs and the audit.** The
 maintainer decided on 2026-12-30 to delete `solve`, `determinant`, `inverse`,
 `cholesky` and `qr` although some times miss the limit of the
 [frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
@@ -14,11 +14,10 @@ has LU, Cholesky, QR, least squares and the inverse; no PR is open yet.
 | LU, determinant, inverse time (run 52612009860) | within the limit, except size 8 on ARM64: 1.96, 2.19 and 1.23 times C |
 | Cholesky time (same run) | within the limit at 64 and 256; size 8 takes 1.24 times C on ARM64 and 1.60 on AMD64 |
 | QR time (same run) | within the limit at 256, and at 64 on ARM64 (AMD64: 1.48); size 8 takes 2.60 times C on ARM64 and 2.05 on AMD64 |
-| Tests, accuracy, derivatives and storage (run 52612040183) | all 24 jobs pass; every measured quantity is within its limit |
-| Not tested yet | WebAssembly; size 100 in the interpreter |
-
-Before the PR: size 100 in the interpreter, WebAssembly (golden programs run
-there, including the new `linear_bits`), and compile cost against `cef215c5`.
+| Tests, accuracy, derivatives and storage without the old copies, at `899557a1` (run 52733321705) | all 26 jobs pass, with every size in the interpreter too; every measured quantity is within its limit |
+| WebAssembly at `899557a1` (run 52733349548) | same bits as a separate C program; the run failed only on formatting, now repaired |
+| Compile cost at `899557a1` (run 52733807857) | [within limits](measurements/linear-compile-cost-2026-12-30/README.md) |
+| Not finished yet | time to import `linear` |
 
 ## Delivered: statistics and faster numeric loops (#294)
 

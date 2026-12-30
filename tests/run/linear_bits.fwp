@@ -10,7 +10,8 @@ digest = array.fold mix 0 | show
 
 numbers : I64 -> I64 -> Array[F64]
 numbers = fn seed -> fn count ->
-    array.generate count (fn i -> int.to-float ((31 * i * i * i + 17 * i + seed) % 1009))
+    array.generate count (fn i ->
+        int.to-float ((31 * i * i * i + 17 * i + seed) % 1009))
 
 factored : Option[a] -> a
 factored = match
@@ -34,7 +35,8 @@ triangle = fn n ->
 
 reflections : I64 -> I64 -> List[String]
 reflections = fn rows -> fn cols ->
-    let factors = Matrix { rows, cols, data = numbers 13 (rows * cols) } | linear.qr
+    let factors =
+        Matrix { rows, cols, data = numbers 13 (rows * cols) } | linear.qr
     in let (q, r) = factors | linear.orthogonal-triangular
     in [
         q | .data | digest,
@@ -47,14 +49,13 @@ reflections = fn rows -> fn cols ->
         | digest,
     ]
 
-main = [1, 2, 3, 8, 20] | each (fn n ->
-    [
-        [show n],
-        equations n,
-        [triangle n],
-        reflections n n,
-        reflections (n + 5) n,
-    ]
-    | flatten
-    | join " "
-    | print)
+main =
+    [1, 2, 3, 8, 20]
+    | each (fn n ->
+        [
+            [show n],
+            equations n,
+            [triangle n],
+            reflections n n,
+            reflections (n + 5) n,
+        ] | flatten | join " " | print)

@@ -2514,24 +2514,8 @@ matmul : Matrix[t, k, n] -> Matrix[t, m, k] -> Matrix[t, m, n] where Ring[t]
 matrix.apply : Vector[t, n] -> Matrix[t, m, n] -> Vector[t, m] where Ring[t]
 bool.to-num : Bool -> t where Zero[t], One[t]
 identity : I64 -> Matrix[t, _n, _n] where Zero[t], One[t]
-linalg.lu-solve : I64 -> Array[F64] -> Array[F64] -> Option[Array[F64]]
-linalg.det : I64 -> Array[F64] -> F64
-linalg.inverse : I64 -> Array[F64] -> Option[Array[F64]]
-linalg.cholesky : I64 -> Array[F64] -> Option[Array[F64]]
-linalg.qr : I64 -> I64 -> Array[F64] -> (Array[F64], Array[F64])
 linalg.cg : I64 -> F64 -> I64 -> Array[F64] -> Array[F64] -> Array[F64]
 list.transpose : List[List[a]] -> List[List[a]]
-
-# `b | solve a` solves a·x = b (None when a is singular)
-solve : Matrix[F64, n, n] -> Vector[F64, n] -> Option[Vector[F64, n]]
-determinant : Matrix[F64, n, n] -> F64
-inverse : Matrix[F64, n, n] -> Option[Matrix[F64, n, n]]
-
-# lower-triangular L with a = L·Lᵀ (None if a is not positive definite)
-cholesky : Matrix[F64, n, n] -> Option[Matrix[F64, n, n]]
-
-# a = Q·R with orthonormal columns in Q (m×n) and upper-triangular R (n×n)
-qr : Matrix[F64, m, n] -> (Matrix[F64, m, n], Matrix[F64, n, n])
 
 # `b | cg iterations tolerance a`: conjugate gradient for symmetric
 # positive-definite a
