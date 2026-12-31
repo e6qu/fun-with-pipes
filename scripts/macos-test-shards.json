@@ -26,6 +26,7 @@
     "linear",
     "fourier",
     "sparse",
+    "numerical",
     "services",
     "hash_ownership",
     "integer_output",

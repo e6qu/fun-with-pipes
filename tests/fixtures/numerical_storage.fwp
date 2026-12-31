@@ -1,0 +1,59 @@
+# Storage of interpolation and integrals; tests/numerical.rs replaces COUNT and
+# SELECTED. The work grows with COUNT, while the results stay as small.
+import interpolate
+import integrate
+
+# COUNT values of one curve through 100 points.
+values : (Array[F64] -> Array[F64] -> Option[interpolate.Curve[F64]]) -> I64 -> F64
+values = fn method -> fn count ->
+    let xs = array.generate 100 int.to-float
+    in array.generate 100 (fn i -> int.to-float (i % 7)) | method xs | match
+        None -> prim.trap "unusable points"
+        Some curve ->
+            (0, 0.0)
+            | loop (fn (i, sum) ->
+                i < count | match
+                    False -> Stop sum
+                    True ->
+                        let x = int.to-float (i % 9900) * 0.01
+                        in curve | interpolate.at x | match
+                            None -> prim.trap "outside the points"
+                            Some y -> Again (i + 1, sum + y))
+
+lines : I64 -> F64
+lines = values interpolate.linear
+
+curves : I64 -> F64
+curves = values (interpolate.spline interpolate.NotAKnot)
+
+# Curves through COUNT points.
+built : (Array[F64] -> Array[F64] -> Option[interpolate.Curve[F64]]) -> I64 -> F64
+built = fn method -> fn count ->
+    let xs = array.generate count int.to-float
+    in array.generate count (fn i -> int.to-float (i % 7)) | method xs | match
+        None -> prim.trap "unusable points"
+        Some curve -> curve | interpolate.at 2.5 | option.unwrap-or 0.0
+
+spline : I64 -> F64
+spline = built (interpolate.spline interpolate.Natural)
+
+monotone : I64 -> F64
+monotone = built interpolate.monotone
+
+value : Option[integrate.Integral] -> F64
+value = fn found -> found | match
+    None -> prim.trap "no integral"
+    Some { value } -> value
+
+# About COUNT evaluations: the tolerance is never met.
+adaptive : I64 -> F64
+adaptive = fn count ->
+    (fn x -> 1.0 / x) | integrate.adaptive count 1e-9 0.0 1.0 | value
+
+endpoints : I64 -> F64
+endpoints = fn count ->
+    (fn x -> x > 0.3 | match { True -> 1.0, False -> 0.0 })
+    | integrate.endpoints count 1e-12 0.0 1.0
+    | value
+
+main = COUNT | SELECTED | f64.to-bits | echo

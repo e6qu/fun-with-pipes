@@ -1,0 +1,82 @@
+# Evaluate the curve that each line of standard input describes:
+#
+#     METHOD TYPE N XS... YS... FIRST LAST POSITIONS...
+#
+# FIRST and LAST are the end slopes for the method `slopes`. Numbers are encoded as
+# in sparse_accuracy.fwp. The result is one line with the value and the slope at
+# each position, `-` outside the points, or `none` without a curve. The method
+# `samples` instead gives the integral of YS with the step FIRST.
+# scripts/check-numerical-accuracy.py makes the input and checks the output.
+import interpolate
+import integrate
+import real
+
+wide : String -> F64
+wide = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
+
+narrow : String -> F32
+narrow = fn word ->
+    word | parse-int | match
+        Some n -> f32.from-bits n
+        None -> prim.trap "not a number"
+
+parts : F128 -> String
+parts = fn x ->
+    let first = float.convert x
+    in let rest = x - float.convert first
+    in let second = float.convert rest
+    in let third = float.convert (rest - float.convert second)
+    in [first, second, third] | map (f64.to-bits | show) | join " "
+
+optional : (t -> String) -> Option[t] -> String
+optional = fn encode -> fn found -> found | match
+    Some x -> encode x
+    None -> "-"
+
+curve : String -> t -> t -> Array[t] -> Array[t] -> Option[interpolate.Curve[t]] where real.Real[t]
+curve = fn method -> fn first -> fn last -> fn xs -> fn ys -> method | match
+    "linear" -> ys | interpolate.linear xs
+    "monotone" -> ys | interpolate.monotone xs
+    "natural" -> ys | interpolate.spline interpolate.Natural xs
+    "slopes" -> ys | interpolate.spline (interpolate.Slopes first last) xs
+    "not-a-knot" -> ys | interpolate.spline interpolate.NotAKnot xs
+    _ -> prim.trap "unknown method"
+
+line : (String -> t) -> (t -> String) -> String -> I64 -> List[String] -> String where real.Real[t]
+line = fn decode -> fn encode -> fn method -> fn n -> fn words ->
+    let numbers = words | map decode | array.from-list
+    in let xs = numbers | array.slice 0 n
+    in let ys = numbers | array.slice n n
+    in let at = fn i -> numbers | array.get i | option.unwrap-or zero
+    in let (first, last) = (at (2 * n), at (2 * n + 1))
+    in method == "samples" | match
+        True -> ys | integrate.samples first | optional encode
+        False -> ys | curve method first last xs | match
+            None -> "none"
+            Some curve ->
+                numbers
+                | array.slice (2 * n + 2) (array.length numbers - 2 * n - 2)
+                | array.to-list
+                | map (fn x ->
+                    [
+                        curve | interpolate.at x | optional encode,
+                        curve | interpolate.slope x | optional encode,
+                    ]
+                    | join " ")
+                | join " "
+
+answer : List[String] -> String
+answer = fn words -> words | match
+    Cons method (Cons kind (Cons count rest)) ->
+        let n = count | parse-int | option.unwrap-or 0
+        in kind | match
+            "F64" -> line wide (f64.to-bits | show) method n rest
+            "F32" -> line narrow (f32.to-bits | show) method n rest
+            "F128" -> line (wide | float.convert) parts method n rest
+            _ -> prim.trap "unknown type"
+    _ -> prim.trap "a short line"
+
+main = () | read-lines | each (split " " | answer | print)

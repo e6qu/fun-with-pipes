@@ -1,0 +1,78 @@
+# Calculate the integral that each line of standard input names:
+#
+#     METHOD FUNCTION PARAMETER EVALUATIONS TOLERANCE A B
+#
+# F64 numbers are given as encodings. The result is one line: the encodings of the
+# value and the estimated error, the evaluations, and the outcome.
+# scripts/check-numerical-accuracy.py makes the input and checks the output.
+import integrate
+import real
+import special
+
+number : String -> F64
+number = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
+
+power : I64 -> F64 -> F64
+power = fn k -> fn x ->
+    (0, 1.0)
+    | loop (fn (i, y) ->
+        i < k | match
+            True -> Again (i + 1, y * x)
+            False -> Stop y)
+
+# Every function but `power` uses its parameter as a number.
+named : String -> F64 -> F64 -> F64
+named = fn name -> fn p -> name | match
+    "power" -> power (float.to-int p | option.unwrap-or 0)
+    "cosine" -> fn x -> special.cos-pi (p * x)
+    "peak" -> fn x -> let d = x - 0.3 in 1.0 / (p + d * d)
+    "step" -> fn x -> x > p | match { True -> 1.0, False -> 0.0 }
+    "corner" -> fn x -> abs (x - p)
+    "root" -> fn x -> 1.0 / sqrt x
+    "log" -> special.ln
+    "steep" -> fn x -> special.exp (0.0 - p * special.ln x)
+    "far-root" -> fn x -> 1.0 / sqrt (1.0 - x)
+    "both-roots" -> fn x -> 1.0 / sqrt (x * (1.0 - x))
+    "pole" -> fn x -> 1.0 / x
+    "square-pole" -> fn x -> 1.0 / (x * x)
+    "decay" -> (fn x -> special.exp (0.0 - x)) | integrate.upwards 0.0
+    "bell" -> (fn x -> special.exp (0.0 - x * x)) | integrate.everywhere
+    "cauchy" -> (fn x -> 1.0 / (1.0 + x * x)) | integrate.everywhere
+    "undefined" -> fn x -> sqrt (x - 0.5)
+    _ -> prim.trap "unknown function"
+
+outcome : real.Outcome -> String
+outcome = fn why -> why | match
+    real.Met -> "met"
+    real.Limit -> "limit"
+    real.Stalled -> "stalled"
+    real.Undefined -> "undefined"
+
+answer : List[String] -> String
+answer = fn words -> words | match
+    Cons method (Cons name (Cons p (Cons evaluations rest))) ->
+        let limit = evaluations | parse-int | option.unwrap-or 0
+        in let f = named name (number p)
+        in rest | map number | match
+            Cons tolerance (Cons a (Cons b _)) ->
+                let found = method | match
+                    "adaptive" -> f | integrate.adaptive limit tolerance a b
+                    "endpoints" -> f | integrate.endpoints limit tolerance a b
+                    _ -> prim.trap "unknown method"
+                in found | match
+                    None -> "none"
+                    Some { value, error, evaluations, outcome = why } ->
+                        [
+                            value | f64.to-bits | show,
+                            error | f64.to-bits | show,
+                            show evaluations,
+                            outcome why,
+                        ]
+                        | join " "
+            _ -> prim.trap "a short line"
+    _ -> prim.trap "a short line"
+
+main = () | read-lines | each (split " " | answer | print)
