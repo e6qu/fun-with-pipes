@@ -731,6 +731,7 @@ impl<'p> Interp<'p> {
                 }
                 // ----- arrays
                 "array.from-list" => Value::Array(Rc::new(a[0].list_items())),
+                "array._of" => Value::Array(Rc::new(a.to_vec())),
                 "array.to-list" => match &a[0] {
                     Value::Array(v) => Value::list(v.to_vec()),
                     _ => Value::list(vec![]),

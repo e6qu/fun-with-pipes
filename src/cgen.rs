@@ -7940,6 +7940,22 @@ impl<'p> Gen<'p> {
             let descriptor = self.desc(&result);
             return Ok(format!("return fwp_p_metrics_snapshot({descriptor});"));
         }
+        if sym == "array._of" {
+            let MT::Con(name, elements) = &result else {
+                return Err("a written array has no element type".into());
+            };
+            if name != "std::Array" || elements.len() != 1 || scalar(&elements[0]).is_none() {
+                return Err("a written array requires inline numbers".into());
+            }
+            let descriptor = self.desc(&elements[0]);
+            let count = params.len();
+            let stores: String = (0..count)
+                .map(|i| format!("fwp_array_store(array, {i}, l{i}, {descriptor}); "))
+                .collect();
+            return Ok(format!(
+                "V array = fwp_array_typed_new({count}, {descriptor}); {stores}return array;"
+            ));
+        }
         if matches!(sym, "array._range" | "set._range") {
             let (container, helper) = if sym == "array._range" {
                 ("std::Array", "fwp_p_array_range")

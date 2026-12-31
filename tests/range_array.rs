@@ -1,4 +1,5 @@
-//! Immediate integer range arrays preserve values, bounds and ownership.
+//! Arrays made at once from an integer range or a written list of numbers preserve
+//! values, evaluation order and ownership.
 use std::process::{Command, Output};
 
 fn checked(command: &mut Command) -> Output {
@@ -70,6 +71,109 @@ fn direct_range_arrays_preserve_values_and_bound_order() {
                 assert_eq!(
                     (&actual.stdout, &actual.stderr, actual.status.code()),
                     (&raw.stdout, &raw.stderr, raw.status.code()),
+                    "{name}/{fusion}/{opt}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn written_numbers_become_an_array_without_a_list() {
+    let dir = fwp::cgen::TempDir::new("written-array").unwrap();
+    let compiler = env!("CARGO_BIN_EXE_fwp");
+    let noisy = "noisy : I64 -> I64 ! {IO}\nnoisy = fn x -> let y = x | echo in x * 3\n";
+    let long: Vec<String> = (0..17).map(|i| format!("x + {i}")).collect();
+    // Each program, whether its numbers go straight into the array, and its status.
+    let cases = [
+        (
+            "order",
+            format!("{noisy}main = [noisy 1, noisy 2, noisy 3] | array.from-list | array.to-list | echo\n"),
+            true,
+            0,
+        ),
+        (
+            "trap",
+            format!("{noisy}main = [noisy 1, 7 / (noisy 0), noisy 3] | array.from-list | array.to-list | echo\n"),
+            true,
+            101,
+        ),
+        (
+            "small",
+            "f : I8 -> Array[I8]\nf = fn x -> [x, x + 1i8, x * 2i8] | array.from-list\nmain = [-3i8, 5i8] | map (f | array.to-list) | echo\n".into(),
+            true,
+            0,
+        ),
+        (
+            "bits",
+            "f : F64 -> Array[F64]\nf = fn x -> [x, 0.0 - x, x / 0.0] | array.from-list\nmain = [0.0, -2.5] | map (f | array.to-list | map f64.to-bits) | echo\n".into(),
+            true,
+            0,
+        ),
+        (
+            "too long",
+            format!("f : I64 -> Array[I64]\nf = fn x -> [{}] | array.from-list\nmain = [1, 2] | map (f | array.to-list) | echo\n", long.join(", ")),
+            false,
+            0,
+        ),
+        (
+            "wide",
+            "f : F128 -> Array[F128]\nf = fn x -> [x, x + x] | array.from-list\nmain = [1.5f128] | map (f | array.to-list) | echo\n".into(),
+            false,
+            0,
+        ),
+        (
+            "text",
+            "f : String -> Array[String]\nf = fn x -> [x, concat x x] | array.from-list\nmain = [\"a\", \"b\"] | map (f | array.to-list) | echo\n".into(),
+            false,
+            0,
+        ),
+    ];
+    for (name, source, direct, status) in cases {
+        let input = dir.join("main.fwp");
+        std::fs::write(&input, source).unwrap();
+        let raw = Command::new(compiler)
+            .env("FWP_NO_OPT", "1")
+            .args(["run", "--interp"])
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert_eq!(raw.status.code(), Some(status), "{name}: {raw:?}");
+        for fusion in ["0", "1"] {
+            let interpreted = Command::new(compiler)
+                .env_remove("FWP_NO_OPT")
+                .env("FWP_ARRAY_FUSION", fusion)
+                .args(["run", "--interp"])
+                .arg(&input)
+                .output()
+                .unwrap();
+            assert_eq!(
+                (&interpreted.stdout, interpreted.status.code()),
+                (&raw.stdout, raw.status.code()),
+                "{name} interp/{fusion}"
+            );
+            let cfile = dir.join("main.c");
+            checked(
+                Command::new(compiler)
+                    .env("FWP_ARRAY_FUSION", fusion)
+                    .args(["build", "--emit-c"])
+                    .arg(&input)
+                    .arg("-o")
+                    .arg(&cfile),
+            );
+            let code = std::fs::read_to_string(cfile).unwrap();
+            assert_eq!(
+                code.contains("/* array._of : "),
+                direct && fusion == "1",
+                "{name}/{fusion}"
+            );
+            for opt in ["-O1", "-O2"] {
+                let binary = dir.join("main.exe");
+                fwp::cgen::compile_c(&code, &binary, opt).unwrap();
+                let actual = Command::new(&binary).output().unwrap();
+                assert_eq!(
+                    (&actual.stdout, actual.status.code()),
+                    (&raw.stdout, raw.status.code()),
                     "{name}/{fusion}/{opt}"
                 );
             }
