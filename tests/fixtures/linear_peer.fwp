@@ -117,7 +117,7 @@ grid = fn width -> fn n ->
             4 -> i + width < n | match
                 True -> i + width
                 False -> i
-            _ -> i
+            own -> i
     in let value = fn k ->
         k % 5 == 2 | match
             True -> 4.0
