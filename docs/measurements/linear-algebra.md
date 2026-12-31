@@ -438,6 +438,13 @@ reported rather than forbidden. Also report the time to import each module.
 - **Workers:** 1, 2, 4 and 256 give the bits of the serial product. Every failure joins
   the workers and releases the result.
 - **`cg` in Rust and C is deleted**, with its test. `sparse.cg` replaces it.
+- **Derivatives and undefined numbers** are tested at `b3b7038b`: products carry `Dual`
+  derivatives, and both solvers stop for a NaN or an infinity in the matrix or the vector.
+- **Peers, caches, vector instructions and workers:** C, Rust, Swift and Go give the same
+  bits in all 14 cases. For matrices from 64 rows on, fwp takes 0.54–1.28 times as long as
+  C and 0.99–2.37 times as long as Rust; sparse products take 2.3–4.4 times as long as in
+  C. [Report](linear-peers-2026-12-31/README.md).
+- **Importing `sparse` takes 15 to 18 ms** in the same run.
 - **Adding `sparse` and deleting `cg` keeps the compile cost of the four applications
   within the limits** where the measurement qualifies.
   [Report](sparse-compile-cost-2026-12-31/README.md).

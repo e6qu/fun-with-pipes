@@ -3,12 +3,24 @@
 Updated 2026-12-31. **Active project: linear algebra and transforms (milestone
 10)**, part D, on branch `sparse` from main `04cd6d4a`.
 
-**Next: record the comparison with C, Rust, Swift and Go** (suite `linear-peers`), then
-open the PR for part D, under the [frozen contract](measurements/linear-algebra.md).
+**Next: pass the production jobs of the PR for part D**, merge it, then start milestone
+11 in [PLAN.md](../PLAN.md).
 
 `lib/sparse.fwp` has products, conjugate gradients and GMRES, and the old `cg` is
-deleted. At `4eb2c20e` the five peer programs give equal results for all 14 cases on
-Linux ARM64 and AMD64, and tutorial 26 prints its expected output.
+deleted. The [frozen contract](measurements/linear-algebra.md#part-d-sparse) has all
+results.
+
+| Check | Run | Result |
+|---|---|---|
+| Accuracy, storage, workers, library, ownership and golden files at `4eb2c20e` | 52912188317 | all 36 jobs pass, Linux ARM64 and AMD64 |
+| Derivatives and undefined numbers, library tests at `b3b7038b` | 52915806210 | 413 library tests pass; its other jobs had not finished when this was written |
+| WebAssembly at `42260488` | 52914996439 | not finished when this was written |
+| C, Rust, Swift, Go, LAPACK and FFTW at `42260488` | 52914983259 | [same results; times and storage](measurements/linear-peers-2026-12-31/README.md) |
+| Compile cost at `4eb2c20e` | 52912237777 | [within limits](measurements/sparse-compile-cost-2026-12-31/README.md) for the applications where it qualifies |
+
+Open: `sparse.apply` takes 2.3–4.4 times as long as C, and transforms 1.6–2.9 times. In
+the generated C, the loop of `sparse.apply` copies its 11 state values for every element,
+also those that never change. Whether that causes the gap is not measured.
 
 ## Delivered: Fourier transforms (#297)
 

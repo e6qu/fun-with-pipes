@@ -197,7 +197,9 @@ its value. For the matrix with rows `[4, 0, 1]`, `[0, 0, 0]` and `[0, 2, 0]`:
 
 `sparse.from-entries` makes it from entries in any order. `sparse.apply` multiplies it
 with a vector; `sparse.apply-on (CpuParallel 4)` does so on up to four threads, for F64
-only. Each thread takes whole rows, so their number changes no bit.
+only. Each thread takes whole rows, so their number changes no bit. Threads help with
+large matrices; with 1,000 rows, starting them takes longer than the product. For F64,
+`sparse.apply-on Cpu` is about twice as fast as `sparse.apply`, on the calling thread.
 
 Two solvers approach the solution `x` of `a x = b` step by step:
 
