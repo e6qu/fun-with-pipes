@@ -234,9 +234,7 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         "udp.recv-from" => (&[B, B], ResultOwnership::OwnedTree, None, &[]),
         "udp.close" => (&[B], R, None, &[]),
         "dns.resolve" => (&[B], ResultOwnership::OwnedTree, None, &[]),
-        "device.run" | "device.sparse" => {
-            (&[B, B, B, B, B], ResultOwnership::FreshLeaf, None, &[])
-        }
+        "device.run" | "device.sparse" => (&[B, B, B, B, B], ResultOwnership::FreshLeaf, None, &[]),
         "device.sum" => (&[B, B, B, B, B], R, None, &[]),
         "metrics.add" | "metrics.set" | "metrics.observe" => (&[B, B], R, None, &[]),
         "metrics.snapshot" => (&[B], ResultOwnership::OwnedTree, None, &[]),

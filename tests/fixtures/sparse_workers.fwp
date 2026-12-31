@@ -17,11 +17,15 @@ line = fn n ->
 compared : I64 -> List[String]
 compared = fn n ->
     let a = line n
-    in let x = array.generate n (fn i -> int.to-float (i % 11) - 4.5) | vector.wrap
+    in let x =
+        array.generate n (fn i -> int.to-float (i % 11) - 4.5) | vector.wrap
     in let serial = a | sparse.apply x | .data
-    in let same = fn device -> a | sparse.apply-on device x | .data | eq serial | show
-    in append
-        [serial | hash | show]
-        ([Cpu, CpuParallel 1, CpuParallel 2, CpuParallel 4, CpuParallel 256] | map same)
+    in let same =
+        fn device -> a | sparse.apply-on device x | .data | eq serial | show
+    in
+        append
+            [serial | hash | show]
+            ([Cpu, CpuParallel 1, CpuParallel 2, CpuParallel 4, CpuParallel 256]
+                | map same)
 
 main = [0, 1, 255, 256, 257, 1000] | each (compared | join " " | print)

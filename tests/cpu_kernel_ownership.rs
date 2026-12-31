@@ -111,15 +111,14 @@ fn probe_with(code: String, main: &str) -> String {
         start..end,
         &format!("{}\n{kernel}", include_str!("fixtures/cpu_kernel_ledger.c")),
     );
-    code[..code.find("int main(").unwrap()].to_string()
-        + main
+    code[..code.find("int main(").unwrap()].to_string() + main
 }
 
 #[test]
 fn sparse_products_release_their_result_after_workers_join() {
     let dir = fwp::cgen::TempDir::new("sparse-workers").unwrap();
     let program = include_str!("fixtures/sparse_workers.fwp");
-    let input = dir.join("sparse.fwp");
+    let input = dir.join("workers.fwp");
     std::fs::write(&input, program).unwrap();
     let reference = checked(
         Command::new(env!("CARGO_BIN_EXE_fwp"))

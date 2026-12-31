@@ -1,0 +1,3 @@
+check/err_sparse_dual.fwp:2:32: error: type mismatch in pipe input: expected `sparse.Sparse[Dual[a], b, b]`, found `Vector[Dual[c], 1]`
+2 | solved = vector [dual.var 1.0] | sparse.cg 1 (dual.const 0.1) sparse.plain
+  |                                ^

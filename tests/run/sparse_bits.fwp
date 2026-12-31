@@ -39,12 +39,13 @@ line = fn narrow -> fn drift -> fn n ->
         | found
 
 answer : (t -> F64) -> sparse.Solution[t, n] -> List[String]
-answer = fn wide -> fn { x, steps, residual, met } -> [
-    x | .data | digest wide,
-    show steps,
-    residual | array.make 1 | digest wide,
-    show met,
-]
+answer = fn wide -> fn { x, steps, residual, met } ->
+    [
+        x | .data | digest wide,
+        show steps,
+        residual | array.make 1 | digest wide,
+        show met,
+    ]
 
 report : String -> (t -> F64) -> (F64 -> t) -> F64 -> I64 -> () ! {IO} where sparse.Real[t]
 report = fn name -> fn wide -> fn narrow -> fn tolerance -> fn n ->
@@ -55,22 +56,18 @@ report = fn name -> fn wide -> fn narrow -> fn tolerance -> fn n ->
         | vector.wrap
     in let by-diagonal = drifting | sparse.jacobi | found
     in let small = narrow tolerance
-    in
+    in [
+        [name, show n],
         [
-            [name, show n],
-            [
-                drifting | sparse.apply b | .data | digest wide,
-                drifting | sparse.transpose | sparse.apply b | .data | digest wide,
-            ],
-            b | sparse.cg (4 * n) small sparse.plain a | answer wide,
-            b | sparse.cg (4 * n) small (a | sparse.jacobi | found) a | answer wide,
-            b | sparse.gmres 7 (9 * n) small sparse.plain drifting | answer wide,
-            b | sparse.gmres 7 (9 * n) small by-diagonal drifting | answer wide,
-            b | sparse.gmres 7 5 small by-diagonal drifting | answer wide,
-        ]
-        | flatten
-        | join " "
-        | print
+            drifting | sparse.apply b | .data | digest wide,
+            drifting | sparse.transpose | sparse.apply b | .data | digest wide,
+        ],
+        b | sparse.cg (4 * n) small sparse.plain a | answer wide,
+        b | sparse.cg (4 * n) small (a | sparse.jacobi | found) a | answer wide,
+        b | sparse.gmres 7 (9 * n) small sparse.plain drifting | answer wide,
+        b | sparse.gmres 7 (9 * n) small by-diagonal drifting | answer wide,
+        b | sparse.gmres 7 5 small by-diagonal drifting | answer wide,
+    ] | flatten | join " " | print
 
 # Named conversions fix the number type; `float.convert` alone would leave it open.
 single : F64 -> F32

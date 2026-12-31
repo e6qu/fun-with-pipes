@@ -237,9 +237,7 @@ to-dense = fn { rows, cols, starts, columns, values } ->
                 True -> Again (
                     i + 1,
                     data
-                        | _put
-                            (_at i groups * cols + _at i columns)
-                            (_at i values),
+                    | _put (_at i groups * cols + _at i columns) (_at i values),
                 ))
     in Matrix { rows = rows, cols = cols, data = data }
 
@@ -291,11 +289,11 @@ _product = fn { rows, starts, columns, values } -> fn x -> fn to -> fn y ->
 apply : Vector[t, n] -> Sparse[t, m, n] -> Vector[t, m] where Ring[t], Dup[t]
 apply = fn x -> fn a ->
     vector.length x == (a | .cols) | match
-        False -> prim.trap "sparse.apply: the vector needs one element for each column"
+        False ->
+            prim.trap
+                "sparse.apply: the vector needs one element for each column"
         True ->
-            array.make (a | .rows) zero
-            | _product a (x | .data) 0
-            | vector.wrap
+            array.make (a | .rows) zero | _product a (x | .data) 0 | vector.wrap
 
 # internal
 foreign "fwp" device.sparse : I64 -> Array[I64] -> Array[I64] -> Array[F64] -> Array[F64] -> Array[F64]
@@ -308,16 +306,15 @@ apply-on = fn device -> fn x -> fn { rows, cols, starts, columns, values } ->
     let workers = device | match
         Cpu -> 1
         CpuParallel n -> n
-    in
-        vector.length x == cols
-        | and (array.length starts == rows + 1)
-        | match
-            False -> prim.trap "sparse.apply-on: the vector needs one element for each column"
-            True ->
-                x
-                | .data
-                | device.sparse workers starts columns values
-                | vector.wrap
+    in vector.length x == cols | and (array.length starts == rows + 1) | match
+        False ->
+            prim.trap
+                "sparse.apply-on: the vector needs one element for each column"
+        True ->
+            x
+            | .data
+            | device.sparse workers starts columns values
+            | vector.wrap
 
 # --------------------------------------------------------------- Solvers
 
@@ -362,7 +359,7 @@ jacobi = fn a ->
         divisors
         | array.fold (fn good -> fn x -> good | and (size x | above zero)) True
         | match
-            True -> Some (Preconditioner { divisors = divisors })
+            True -> Some Preconditioner { divisors = divisors }
             False -> None
 
 _dot : I64 -> Array[t] -> Array[t] -> t where Real[t]
@@ -577,11 +574,11 @@ _orthogonal = fn n -> fn high -> fn j -> fn basis -> fn h ->
                     in Again (
                         i + 1,
                         basis
-                            | array.update-from
-                                (fn y -> fn x -> x - share * y)
-                                (i * n)
-                                to
-                                n,
+                        | array.update-from
+                            (fn y -> fn x -> x - share * y)
+                            (i * n)
+                            to
+                            n,
                         h | _put (j * high + i) share,
                     ))
 
@@ -758,23 +755,26 @@ _example = fn entries ->
         None -> prim.trap "sparse: a test has a bad entry"
 
 _symmetric : Sparse[F64, n, n]
-_symmetric =
-    [
-        (2, 2, 2.0),
-        (0, 1, -1.0),
-        (1, 0, -1.0),
-        (1, 1, 1.5),
-        (0, 0, 2.0),
-        (2, 1, -1.0),
-        (1, 1, 0.5),
-        (1, 2, -1.0),
-    ]
-    | _example
+_symmetric = [
+    (2, 2, 2.0),
+    (0, 1, -1.0),
+    (1, 0, -1.0),
+    (1, 1, 1.5),
+    (0, 0, 2.0),
+    (2, 1, -1.0),
+    (1, 1, 0.5),
+    (1, 2, -1.0),
+] | _example
 
 _general : Sparse[F64, n, n]
-_general =
-    [(0, 0, 1.0), (0, 2, 4.0), (1, 1, 2.0), (2, 0, -3.0), (2, 1, 1.0), (2, 2, 1.0)]
-    | _example
+_general = [
+    (0, 0, 1.0),
+    (0, 2, 4.0),
+    (1, 1, 2.0),
+    (2, 0, -3.0),
+    (2, 1, 1.0),
+    (2, 2, 1.0),
+] | _example
 
 _near : List[F64] -> Solution[F64, n] -> Bool
 _near = fn expected -> fn { x, met } ->
@@ -824,17 +824,18 @@ test "sparse.diagonal" =
     _general | diagonal | vector.to-list | eq [1.0, 2.0, 1.0]
 
 test "sparse.cg" =
-    vector [0.0, 0.0, 4.0] | cg 10 1e-14 plain _symmetric | _near [1.0, 2.0, 3.0]
+    vector [0.0, 0.0, 4.0]
+    | cg 10 1e-14 plain _symmetric
+    | _near [1.0, 2.0, 3.0]
 
 test "sparse.gmres" =
     vector [13.0, 4.0, 2.0]
     | gmres 3 10 1e-14 plain _general
     | _near [1.0, 2.0, 3.0]
 
-test "sparse.jacobi" =
-    _symmetric | jacobi | match
-        None -> False
-        Some by-diagonal ->
-            vector [0.0, 0.0, 4.0]
-            | gmres 2 100 1e-13 by-diagonal _symmetric
-            | _near [1.0, 2.0, 3.0]
+test "sparse.jacobi" = _symmetric | jacobi | match
+    None -> False
+    Some by-diagonal ->
+        vector [0.0, 0.0, 4.0]
+        | gmres 2 100 1e-13 by-diagonal _symmetric
+        | _near [1.0, 2.0, 3.0]

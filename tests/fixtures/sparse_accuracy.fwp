@@ -15,10 +15,16 @@ size = parse-int | match
     None -> prim.trap "not a number"
 
 wide : String -> F64
-wide = size | f64.from-bits
+wide = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
 
 narrow : String -> F32
-narrow = size | f32.from-bits
+narrow = fn word ->
+    word | parse-int | match
+        Some n -> f32.from-bits n
+        None -> prim.trap "not a number"
 
 parts : F128 -> String
 parts = fn x ->
@@ -47,22 +53,26 @@ preconditioned = fn by-diagonal -> fn a ->
             None -> prim.trap "a zero on the diagonal"
 
 result : (t -> String) -> String -> I64 -> I64 -> t -> sparse.Sparse[t, n, n] -> Vector[t, n] -> String where sparse.Real[t]
-result = fn encode -> fn routine -> fn restart -> fn steps -> fn tolerance -> fn a -> fn b ->
-    routine | match
-        "product" -> a | sparse.apply b | numbers encode
-        "transposed" -> a | sparse.transpose | sparse.apply b | numbers encode
-        "cg" -> b | sparse.cg steps tolerance sparse.plain a | solved encode
-        "cg-jacobi" ->
-            b
-            | sparse.cg steps tolerance (preconditioned True a) a
-            | solved encode
-        "gmres" ->
-            b | sparse.gmres restart steps tolerance sparse.plain a | solved encode
-        "gmres-jacobi" ->
-            b
-            | sparse.gmres restart steps tolerance (preconditioned True a) a
-            | solved encode
-        _ -> prim.trap "unknown routine"
+result = fn encode -> fn routine -> fn restart -> fn steps -> fn tolerance ->
+    fn a -> fn b ->
+        routine | match
+            "product" -> a | sparse.apply b | numbers encode
+            "transposed" ->
+                a | sparse.transpose | sparse.apply b | numbers encode
+            "cg" -> b | sparse.cg steps tolerance sparse.plain a | solved encode
+            "cg-jacobi" ->
+                b
+                | sparse.cg steps tolerance (preconditioned True a) a
+                | solved encode
+            "gmres" ->
+                b
+                | sparse.gmres restart steps tolerance sparse.plain a
+                | solved encode
+            "gmres-jacobi" ->
+                b
+                | sparse.gmres restart steps tolerance (preconditioned True a) a
+                | solved encode
+            _ -> prim.trap "unknown routine"
 
 line : (String -> t) -> (t -> String) -> String -> Array[I64] -> Array[String] -> String where sparse.Real[t]
 line = fn decode -> fn encode -> fn routine -> fn sizes -> fn words ->
