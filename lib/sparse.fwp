@@ -244,7 +244,7 @@ to-dense = fn { rows, cols, starts, columns, values } ->
 
 # The elements of a square matrix with equal row and column.
 diagonal : Sparse[t, n, n] -> Vector[t, n] where Ring[t], Dup[t]
-diagonal = fn { rows, starts, columns, values, .. } ->
+diagonal = fn { rows, starts, columns, values } ->
     (0, _at 0 starts, array.make rows zero)
     | loop (fn (row, i, found) ->
         row < rows | match
@@ -260,7 +260,7 @@ diagonal = fn { rows, starts, columns, values, .. } ->
 
 # Put the product with `x` into `y`, from position `to` on.
 _product : Sparse[t, m, n] -> Array[t] -> I64 -> Array[t] -> Array[t] where Ring[t], Dup[t]
-_product = fn { rows, starts, columns, values, .. } -> fn x -> fn to -> fn y ->
+_product = fn { rows, starts, columns, values } -> fn x -> fn to -> fn y ->
     rows == 0 | match
         True -> y
         False ->
@@ -754,7 +754,7 @@ _general =
     | _example
 
 _near : List[F64] -> Solution[F64, n] -> Bool
-_near = fn expected -> fn { x, met, .. } ->
+_near = fn expected -> fn { x, met } ->
     zip-with (fn a -> fn b -> abs (a - b) < 1e-12) expected (x | vector.to-list)
     | all id
     | and met
