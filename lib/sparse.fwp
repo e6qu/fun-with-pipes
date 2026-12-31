@@ -295,9 +295,6 @@ apply = fn x -> fn a ->
         True ->
             array.make (a | .rows) zero | _product a (x | .data) 0 | vector.wrap
 
-# internal
-foreign "fwp" device.sparse : I64 -> Array[I64] -> Array[I64] -> Array[F64] -> Array[F64] -> Array[F64]
-
 # `a | sparse.apply-on device x` is `a | sparse.apply x` with the workers that
 # `device` allows, for F64 only. Each takes whole rows, so their number changes no
 # bit. A worker count outside 1 to 256 traps.

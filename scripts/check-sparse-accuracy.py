@@ -7,7 +7,8 @@ The command is a build of tests/fixtures/sparse_accuracy.fwp, or the interpreter
 running it. It reads one line for each case and prints the encodings of the result.
 For the solvers, docs/measurements/linear-algebra.md limits the difference between
 the reported and the exact residual. The solvers must also meet their tolerance
-where that is expected, and say truthfully whether they did. That contract has no
+where that is expected, and say truthfully whether they did. A tolerance below the
+rounding error of `a x` itself, as limited here for products, need not be met. That contract has no
 limit for products. Here the error of each element is at most (c + 2) u times the
 sum of the sizes of its products, where the row has c entries.
 
@@ -244,6 +245,13 @@ def exact_residual(case, x):
     return norm([p - q for p, q in zip(b, out)]) / whole, limit
 
 
+def rounding(case, x):
+    """The largest error that computing `a x` may add to the reported residual."""
+    _, sizes, counts = case.applied(x)
+    errors = [(count + 2) * UNITS[case.kind] * total for total, count in zip(sizes, counts)]
+    return norm(errors) / norm([Fraction(value) for value in case.vector])
+
+
 def check(every, lines):
     assert len(lines) == len(every), f"{len(lines)} results for {len(every)} cases"
     worst, problems = {}, []
@@ -268,7 +276,10 @@ def check(every, lines):
                 problem(f"{steps} steps of {case.steps}")
             if met != (reported <= Fraction(case.tolerance)):
                 problem(f"the flag is {met} for a residual of {float(reported):.3g}")
-            if case.expected is not None and met != case.expected:
+            wanted = case.expected
+            if wanted and not met and reported <= rounding(case, found):
+                wanted = False
+            if wanted is not None and met != wanted:
                 problem(f"the tolerance was {'' if met else 'not '}met after {steps} steps; the residual is {float(reported):.3g}")
             damaged = residual_share(case, exact, reported + 4 * exact[1] + Fraction(1, 10**40))
         else:

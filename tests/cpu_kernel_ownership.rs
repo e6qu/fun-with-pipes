@@ -129,7 +129,7 @@ fn sparse_products_release_their_result_after_workers_join() {
     assert_eq!(rows.lines().count(), 6);
     assert!(rows
         .lines()
-        .all(|row| row.ends_with("True True True True True")));
+        .all(|row| row.starts_with("True True True True True ")));
     let code = emitted(program, &dir);
     let probe = probe_with(
         code.clone(),

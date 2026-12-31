@@ -113,7 +113,7 @@ new_keys.add(('lib/collections.fwp', 'array.zip-with'))
 new_keys.add(('lib/collections.fwp', 'array.update-from'))
 new_keys.add(('lib/collections.fwp', 'array.exchange'))
 new_keys.add(('lib/collections.fwp', 'array.fold-pairs'))
-new_keys.add(('lib/sparse.fwp', 'device.sparse'))
+new_keys.add(('lib/tensor.fwp', 'device.sparse'))
 leaf_symbols = {'json.encode', 'json.write', 'url.encode', 'int.to-hex', 'cli.help', 'zlib.gzip', 'zlib.gzip-chunk', 'zlib.deflate', 'ws.accept', 'ws.deflate', 'ws.key', 'zlib.gzip-end', 'ws.close-payload', 'ws.frame'}
 removed_keys = ({('lib/tensor.fwp', symbol) for symbol in removed_devices}
                 | {('lib/numeric.fwp', symbol) for symbol in removed_solvers})
@@ -251,7 +251,7 @@ for row in rows:
             contract='Some(Contract { arguments: [Borrow, Consume, Borrow, Borrow, Borrow, Borrow, Borrow], result: ArrayOperation { consumed: Some(1) }, callback: Some(Borrowed(0)), aliases: [0, 1, 3, 6] })')
         continue
     if row['symbol'] == 'device.sparse':
-        assert row == dict(file='lib/sparse.fwp', declared='device.sparse', symbol='device.sparse',
+        assert row == dict(file='lib/tensor.fwp', declared='device.sparse', symbol='device.sparse',
             aliased=False, bucket='contract',
             signature='I64 -> Array[I64] -> Array[I64] -> Array[F64] -> Array[F64] -> Array[F64]',
             contract='Some(Contract { arguments: [Borrow, Borrow, Borrow, Borrow, Borrow], result: FreshLeaf, callback: None, aliases: [] })')
@@ -452,7 +452,7 @@ for row in rows:
     changed_symbols.add(row['symbol'])
 assert changed_symbols == raw_symbols | leaf_symbols | set(bundle_contracts) | set(service_scopes) | {'trim', 'trim-start', 'trim-end', 'lower', 'upper', 'replace', 'task.spawn', 'task.within', 'channel.send', 'http2.serve', 'grpc._force', 'map.empty', 'set.empty', 'ad.tape', 'ad.push', 'ad.backward', 'list.ap', 'list.flat-map', 'get', 'put', 'modify', 'run-state', 'fail', 'parse-int', 'parse-float', 'array.sort', 'array.from-list'}
 expected_counts = dict(baseline['counts'])
-expected_counts['contract'] += len(raw_symbols) + 31 + len(owned_tapes) + len(scalar_math) + len(float_bits) + len(weak_channels)
+expected_counts['contract'] += len(raw_symbols) + 32 + len(owned_tapes) + len(scalar_math) + len(float_bits) + len(weak_channels)
 expected_counts['runtime_or_specialization_review'] -= len(raw_symbols) + 22
 for key in removed_keys:
     expected_counts[baseline_rows[key]['bucket']] -= 1
