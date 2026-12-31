@@ -70,7 +70,7 @@ implementation; do not invent a universal language-overhead target.
 | 13 | Core collections, text and exact numbers | Add hash maps and sets, a deque and a priority queue; give arrays, maps, sets, bytes and iterators the operations lists already have. Add string views and builders, regular expressions, Unicode case mapping and normalization, and format specifiers checked at compile time. Add public base64/hex, SHA-2, HMAC and a secure random source; calendar dates and time zones; big integers, decimals and rationals. State and measure each operation's complexity; record primitive ownership contracts; remeasure the word-frequency and parser gaps. |
 | 14 | Multi-core execution | Run user computation on several cores with results independent of worker count: parallel collection operations and task-level parallelism. Define how values cross threads without tracing or unproved sharing, keeping counts non-atomic where ownership is proved thread-local. Preserve cancellation and failure cleanup. Report scaling from one core to all cores against Go, Rust, Swift and C, and reproduce a seeded Monte Carlo result across worker counts. |
 | 15 | Bayesian models and inference | Express models as log densities over milestone 9 distributions with autodiff. Add conjugate updates, Markov chain Monte Carlo (random-walk and Hamiltonian with adaptation), variational approximation, Kalman and particle filters, and convergence diagnostics. Verify posterior recovery on models with analytic posteriors and published reference results under fixed seeds. Compare time and memory with handwritten peers; deliver a tutorial. |
-| 16 | Search, embeddings and statistical learning | Add Monte Carlo tree search over a user-supplied state type with parallel rollouts; dense embedding storage, similarity kernels, and exact and approximate nearest-neighbor indexes with measured recall; principal components, clustering, and linear and generalized regression. Verify against reference results, compare with peers, and deliver a game-search and a similarity-search example. |
+| 16 | Search, embeddings and statistical learning | Add a satisfiability (SAT) solver, module `sat`, with conflict-driven clause learning: it gives a solution that is checked against every clause, a proof of unsatisfiability that a separate checker verifies, or says that an explicit limit was reached. Read and write the DIMACS format. Add Monte Carlo tree search over a user-supplied state type with parallel rollouts; dense embedding storage, similarity kernels, and exact and approximate nearest-neighbor indexes with measured recall; principal components, clustering, and linear and generalized regression. Verify against reference results, compare with peers, and deliver a Sudoku tutorial with the SAT solver, a game-search and a similarity-search example. |
 | 17 | Astronomy and finance kits | Astronomy: time scales and Julian dates, coordinate transformations, orbital elements and propagation. Finance: day-count conventions and business calendars, cash flows and curve construction, closed-form and Monte Carlo option pricing, and risk measures, using decimals where money requires exactness. Verify against published reference values. State precision and uncovered cases explicitly. |
 | 18 | Charts and graphics | Describe charts as immutable data: marks, scales, axes and layout. Render deterministic SVG and PNG on every native target and canvas in the browser; display charts in the notebook and playground. Test with golden images. Measure rendering time and memory on large series. Chart the results of milestones 9–17 in their tutorials. |
 | 19 | WebGL/WebGPU rendering and GPU compute | In the browser target, render interactive 2D and 3D scenes through WebGPU and WebGL as explicitly selected peers. Give tensor kernels an explicit GPU device with no silent CPU substitution. Produce shader source at compile time; JIT stays excluded. Freeze tolerances against CPU results before implementation, since GPU arithmetic cannot keep the CPU's rounding and reduction order. Prove ownership and failure cleanup for GPU resources. Compare with the CPU kernels and a handwritten JavaScript/WGSL peer; name the browsers actually tested. |
@@ -95,16 +95,21 @@ Rules for the library milestones:
 - **Order follows dependencies.** A later milestone may move earlier only by an
   explicit decision recorded in the handoff.
 
-## Current work: linear algebra and transforms (milestone 10)
+## Current work: numerical methods (milestone 11)
 
-The [frozen contract](docs/measurements/linear-algebra.md) fixes the routines, number
+The [frozen contract](docs/measurements/numerical-methods.md) fixes the functions, number
 types, accuracy, storage, peers and compile-cost limits. Four PRs deliver it:
 
-- **A (delivered in #295):** LU, Cholesky, QR and least squares, written once in fwp; the separate Rust
-  and C copies are deleted, by decision, although small matrices miss the time limit.
-- **B (delivered in #296):** symmetric and general eigenvalues, singular values, rank and condition.
-- **C (delivered in #297):** Fourier transforms of any length.
-- **D:** sparse matrices and solvers, workers, peer measurements and a tutorial.
+- **A:** one shared module for real numbers, interpolation and integrals.
+- **B:** root finding and optimizers.
+- **C:** solvers for ordinary differential equations.
+- **D:** peer measurements and two tutorials.
+
+**Delivered in #295–298: linear algebra and transforms (milestone 10).** Factorizations,
+eigenvalues, singular values, Fourier transforms and sparse matrices, written once in
+fwp, under their own [contract](docs/measurements/linear-algebra.md). The separate Rust
+and C copies are deleted, by decision, although small matrices miss the time limit.
+Sparse products take 2.3–4.4 times as long as C; the cause is open.
 
 **Delivered in #291–294: science foundations (milestone 9).** PRNGs, special
 functions, distributions and statistics, under their own

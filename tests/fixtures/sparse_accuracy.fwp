@@ -8,6 +8,7 @@
 # and the residual. scripts/check-sparse-accuracy.py makes the input and checks the
 # output.
 import sparse
+import real
 
 size : String -> I64
 size = parse-int | match
@@ -44,7 +45,7 @@ solved = fn encode -> fn { x, steps, residual, met } ->
         False -> "0"
     in [numbers encode x, show steps, word, encode residual] | join " "
 
-preconditioned : Bool -> sparse.Sparse[t, n, n] -> sparse.Preconditioner[t, n] where sparse.Real[t]
+preconditioned : Bool -> sparse.Sparse[t, n, n] -> sparse.Preconditioner[t, n] where real.Real[t]
 preconditioned = fn by-diagonal -> fn a ->
     by-diagonal | match
         False -> sparse.plain
@@ -52,7 +53,7 @@ preconditioned = fn by-diagonal -> fn a ->
             Some divisors -> divisors
             None -> prim.trap "a zero on the diagonal"
 
-result : (t -> String) -> String -> I64 -> I64 -> t -> sparse.Sparse[t, n, n] -> Vector[t, n] -> String where sparse.Real[t]
+result : (t -> String) -> String -> I64 -> I64 -> t -> sparse.Sparse[t, n, n] -> Vector[t, n] -> String where real.Real[t]
 result = fn encode -> fn routine -> fn restart -> fn steps -> fn tolerance ->
     fn a -> fn b ->
         routine | match
@@ -74,7 +75,7 @@ result = fn encode -> fn routine -> fn restart -> fn steps -> fn tolerance ->
                 | solved encode
             _ -> prim.trap "unknown routine"
 
-line : (String -> t) -> (t -> String) -> String -> Array[I64] -> Array[String] -> String where sparse.Real[t]
+line : (String -> t) -> (t -> String) -> String -> Array[I64] -> Array[String] -> String where real.Real[t]
 line = fn decode -> fn encode -> fn routine -> fn sizes -> fn words ->
     let at = fn i -> sizes | array.get i | option.unwrap-or 0
     in let count = at 4

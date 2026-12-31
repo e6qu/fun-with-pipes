@@ -1,0 +1,3 @@
+# integrals of samples do not carry derivatives
+import integrate
+total = [dual.var 1.0] | array.from-list | integrate.samples (dual.const 0.1)

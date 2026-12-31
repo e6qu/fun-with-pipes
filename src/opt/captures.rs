@@ -5,9 +5,13 @@
 //! loop with its state in locals. So `(limit, state...)` becomes the state,
 //! each `Again` passes `limit` on unchanged, and `Stop` is the same.
 
-use super::nested::{any, map, observable, readable, results};
+use super::nested::{any, map, readable, results, trap};
 use super::{size, MAX_BODY};
 use crate::ir::*;
+use crate::resource::{
+    contains_channel, contains_resource, has_observable_captures, may_hold_resource,
+};
+use std::cell::OnceCell;
 use std::collections::HashMap;
 
 /// Most fields of the new state. A direct loop keeps each in a C variable, so the
@@ -151,8 +155,72 @@ fn plain_body(e: &Expr) -> bool {
     }
 }
 
+/// A trap never gives a result, so a step may say that it stops with one. The
+/// loop then sees `Again` or `Stop` at every end.
+fn stop_traps(prog: &Program, e: Expr, answer: FuncId) -> Expr {
+    match e {
+        Expr::Let(l, v, b) => Expr::Let(l, v, Box::new(stop_traps(prog, *b, answer))),
+        Expr::Trace(span, b) => Expr::Trace(span, Box::new(stop_traps(prog, *b, answer))),
+        Expr::Match(s, arms) => Expr::Match(
+            s,
+            arms.into_iter()
+                .map(|(p, b)| (p, stop_traps(prog, b, answer)))
+                .collect(),
+        ),
+        e if trap(prog, &e) => {
+            let Expr::Call(_, args) = e else {
+                unreachable!()
+            };
+            Expr::Construct(1, vec![Expr::Call(answer, args)])
+        }
+        e => e,
+    }
+}
+
+/// Write `Stop (prim.trap text)` for every `prim.trap text` that ends a step.
+fn close_traps(prog: &mut Program) {
+    let mut answers: HashMap<MT, FuncId> = HashMap::new();
+    for id in 0..prog.funcs.len() {
+        let f = &prog.funcs[id];
+        let Body::Expr(body) = &f.body else { continue };
+        let MT::Con(name, args) = f.ty.after_args(f.arity as usize) else {
+            continue;
+        };
+        let [_, answer] = args.as_slice() else {
+            continue;
+        };
+        if name != "std::Step" {
+            continue;
+        }
+        let mut found = Vec::new();
+        results(body, &mut found);
+        let Some(Expr::Call(used, _)) = found.into_iter().find(|e| trap(prog, e)) else {
+            continue;
+        };
+        let made = &prog.funcs[*used];
+        let MT::Fun(text, _) = &made.ty else { continue };
+        let made = Func {
+            ty: MT::Fun(text.clone(), Box::new(answer.clone())),
+            ..made.clone()
+        };
+        let body = body.clone();
+        let answer = match answers.get(answer) {
+            Some(known) => *known,
+            None => {
+                answers.insert(answer.clone(), prog.funcs.len());
+                prog.funcs.push(made);
+                prog.funcs.len() - 1
+            }
+        };
+        prog.funcs[id].body = Body::Expr(stop_traps(prog, body, answer));
+    }
+}
+
 struct Close<'a> {
     prog: &'a Program,
+    /// Whether a function may capture an owner whose release is observable. The
+    /// answer needs every type of the program, so it is found at the first use.
+    observable_captures: &'a OnceCell<bool>,
     made: Vec<Func>,
     shapes: Vec<(MT, TypeShape)>,
     known: HashMap<(FuncId, FuncId), Option<Closed>>,
@@ -160,6 +228,18 @@ struct Close<'a> {
 }
 
 impl Close<'_> {
+    /// Whether the loop's state may own a value of type `t`: releasing it with
+    /// the state must not be observable.
+    fn carried(&self, t: &MT) -> bool {
+        let shapes = &self.prog.shapes;
+        !contains_resource(shapes, t)
+            && !contains_channel(shapes, t)
+            && !(may_hold_resource(shapes, t)
+                && *self
+                    .observable_captures
+                    .get_or_init(|| has_observable_captures(&self.prog.funcs, shapes)))
+    }
+
     fn step(&mut self, prim: FuncId, h: FuncId, captures: usize) -> Option<Closed> {
         if let Some(known) = self.known.get(&(prim, h)) {
             return known.clone();
@@ -178,7 +258,7 @@ impl Close<'_> {
         if f.arity as usize != captures + 1
             || size(body) > MAX_BODY
             || !plain_body(body)
-            || f.locals[..=captures].iter().any(|t| observable(prog, t))
+            || !f.locals[..=captures].iter().all(|t| self.carried(t))
         {
             return None;
         }
@@ -306,21 +386,30 @@ impl Close<'_> {
 
 /// Close every loop step whose captures can be part of the loop's state.
 pub fn close(prog: &mut Program) {
+    close_traps(prog);
     let mut known = HashMap::new();
+    // New steps only have types that the program had before.
+    let observable_captures = OnceCell::new();
     // A new step can hold loops that capture values too.
     let mut first = 0;
     while first < prog.funcs.len() {
         let count = prog.funcs.len();
-        round(prog, first, &mut known);
+        round(prog, first, &mut known, &observable_captures);
         first = count;
     }
 }
 
 /// Close the loops in the functions from `first` on.
-fn round(prog: &mut Program, first: usize, known: &mut HashMap<(FuncId, FuncId), Option<Closed>>) {
+fn round(
+    prog: &mut Program,
+    first: usize,
+    known: &mut HashMap<(FuncId, FuncId), Option<Closed>>,
+    observable_captures: &OnceCell<bool>,
+) {
     let program: &Program = prog;
     let mut close = Close {
         prog: program,
+        observable_captures,
         made: Vec::new(),
         shapes: Vec::new(),
         known: std::mem::take(known),

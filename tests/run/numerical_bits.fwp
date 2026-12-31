@@ -1,0 +1,119 @@
+# The bits of interpolated values and integrals. scripts/check-numerical-accuracy.py
+# checks the same routines with 60-digit arithmetic; this program checks that every
+# platform gives the same numbers.
+import integrate
+import interpolate
+import real
+import special
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+digest : (t -> F64) -> Array[t] -> String
+digest = fn wide -> array.fold (fn check -> wide | mix check) 0 | show
+
+# Values and slopes at `4 * n` positions, some of them behind the last point.
+curve : (t -> F64) -> (F64 -> t) -> I64 -> Option[interpolate.Curve[t]] -> List[String] where real.Real[t]
+curve = fn wide -> fn narrow -> fn n -> fn made ->
+    made | match
+        None -> ["none"]
+        Some points ->
+            let outside = narrow -1000.0
+            in let position = fn i -> narrow (int.to-float i * 0.27)
+            in [
+                array.generate
+                    (4 * n)
+                    (fn i ->
+                        points
+                        | interpolate.at (position i)
+                        | option.unwrap-or outside)
+                | digest wide,
+                array.generate
+                    (4 * n)
+                    (fn i ->
+                        points
+                        | interpolate.slope (position i)
+                        | option.unwrap-or outside)
+                | digest wide,
+            ]
+
+report : String -> (t -> F64) -> (F64 -> t) -> I64 -> () ! {IO} where real.Real[t]
+report = fn name -> fn wide -> fn narrow -> fn n ->
+    let xs = array.generate n (fn i ->
+        narrow (int.to-float i + int.to-float (i * i % 5) * 0.1))
+    in let ys = array.generate n (fn i ->
+        narrow (int.to-float ((31 * i * i + 17 * i) % 23) * 0.1))
+    in let slopes = interpolate.Slopes (narrow 0.3) (narrow -0.7)
+    in [
+        [name, show n],
+        ys | interpolate.linear xs | curve wide narrow n,
+        ys | interpolate.spline interpolate.Natural xs | curve wide narrow n,
+        ys | interpolate.spline slopes xs | curve wide narrow n,
+        ys | interpolate.spline interpolate.NotAKnot xs | curve wide narrow n,
+        ys | interpolate.monotone xs | curve wide narrow n,
+        ys | integrate.samples (narrow 0.1) | match
+            None -> ["none"]
+            Some area -> [area | array.make 1 | digest wide],
+    ] | flatten | join " " | print
+
+outcome : real.Outcome -> String
+outcome = fn why ->
+    why | match
+        real.Met -> "met"
+        real.Limit -> "limit"
+        real.Stalled -> "stalled"
+        real.Undefined -> "undefined"
+
+integral : String -> Option[integrate.Integral] -> () ! {IO}
+integral = fn name -> fn found ->
+    found | match
+        None -> [name, "none"] | join " " | print
+        Some { value, error, evaluations, outcome = why } -> [
+            name,
+            value | f64.to-bits | show,
+            error | f64.to-bits | show,
+            show evaluations,
+            outcome why,
+        ] | join " " | print
+
+waves : F64 -> F64
+waves = fn x -> special.cos-pi (40.0 * x) * special.exp x
+
+peak : F64 -> F64
+peak = fn x -> let d = x - 0.3 in 1.0 / (0.0001 + d * d)
+
+decay : F64 -> F64
+decay = integrate.upwards 0.0 (fn x -> special.exp (0.0 - x))
+
+bell : F64 -> F64
+bell = integrate.everywhere (fn x -> special.exp (0.0 - x * x))
+
+# Named conversions fix the number type; `float.convert` alone would leave it open.
+single : F64 -> F32
+single = float.convert
+
+quadruple : F64 -> F128
+quadruple = float.convert
+
+both : String -> (F64 -> F64) -> (F64, F64) -> () ! {IO}
+both = fn name -> fn f -> fn (a, b) ->
+    [
+        (a, b)
+        | integrate.adaptive 5000 1e-10 f
+        | integral ([name, "adaptive"] | join " "),
+        (a, b)
+        | integrate.endpoints 5000 1e-10 f
+        | integral ([name, "endpoints"] | join " "),
+    ] | ignore
+
+main = [
+    [1, 2, 3, 4, 9, 40] | each (report "F64" (fn x -> x) (fn x -> x)),
+    [1, 2, 3, 4, 9, 40] | each (report "F32" float.convert single),
+    [1, 2, 3, 4, 9, 40] | each (report "F128" float.convert quadruple),
+    (0.0, 1.0) | both "waves" waves,
+    (1.0, -1.0) | both "peak" peak,
+    (0.0, 1.0) | both "log" special.ln,
+    (0.0, 1.0) | both "decay" decay,
+    (0.0, 1.0) | both "bell" bell,
+    (0.0, 1.0) | both "pole" (fn x -> 1.0 / x),
+] | ignore

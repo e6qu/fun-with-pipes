@@ -25,9 +25,9 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linear_spectra.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp tests/fixtures/fourier_accuracy.fwp tests/fixtures/fourier_storage.fwp tests/fixtures/fourier_lengths.fwp tests/run/fourier_bits.fwp tests/fixtures/fourier_speed.fwp tests/fixtures/sparse_accuracy.fwp tests/fixtures/sparse_storage.fwp tests/run/sparse_bits.fwp tests/fixtures/sparse_workers.fwp tests/fixtures/linear_peer.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/fixtures/interpolate_accuracy.fwp tests/fixtures/integrate_accuracy.fwp tests/fixtures/numerical_storage.fwp tests/run/numerical_bits.fwp tests/run/borrowed_field_arms.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linear_spectra.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp tests/fixtures/fourier_accuracy.fwp tests/fixtures/fourier_storage.fwp tests/fixtures/fourier_lengths.fwp tests/run/fourier_bits.fwp tests/fixtures/fourier_speed.fwp tests/fixtures/sparse_accuracy.fwp tests/fixtures/sparse_storage.fwp tests/run/sparse_bits.fwp tests/fixtures/sparse_workers.fwp tests/fixtures/linear_peer.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc --test golden_check
-          for name in sparse_accuracy sparse_workers linear_peer; do target/debug/fwp check tests/fixtures/$name.fwp; done
+          for name in sparse_accuracy sparse_workers linear_peer interpolate_accuracy integrate_accuracy; do target/debug/fwp check tests/fixtures/$name.fwp; done
           # Later jobs need a library that compiles and passes its own tests.
           target/debug/fwp test --std --interp
           target/debug/fwp run docs/tutorials/25-monte-carlo/main.fwp > science-generated/monte-carlo.out
@@ -35,6 +35,7 @@ jobs:
           target/debug/fwp run tests/run/linear_spectra.fwp > science-generated/linear_spectra.out
           target/debug/fwp run tests/run/fourier_bits.fwp > science-generated/fourier_bits.out
           target/debug/fwp run tests/run/sparse_bits.fwp > science-generated/sparse_bits.out
+          target/debug/fwp run tests/run/numerical_bits.fwp > science-generated/numerical_bits.out
           git diff --binary > science-generated/generated.patch
           git diff --stat
       - uses: actions/upload-artifact@v7
@@ -119,7 +120,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        part: [lint-and-unit, prng, special, dist, stats, linear, fourier, sparse, golden, library, tools, ownership, loops]
+        part: [lint-and-unit, prng, special, dist, stats, linear, fourier, sparse, numerical, golden, library, tools, ownership, loops]
         include:
           - part: lint-and-unit
             tests: --lib
@@ -137,6 +138,8 @@ jobs:
             tests: --test fourier
           - part: sparse
             tests: --test sparse --test cpu_kernel_ownership --test device_bounds
+          - part: numerical
+            tests: --test numerical
           - part: golden
             tests: --test golden_check --test golden_run
           - part: library
@@ -234,6 +237,24 @@ jobs:
           jobs=()
           check interpreter --largest 33 --same-as science-evidence/sparse-O2 -- target/debug/fwp run --interp $source & jobs+=($!)
           check levels --same-as science-evidence/sparse-O2 -- science-evidence/sparse-O1 & jobs+=($!)
+          status=0
+          for job in "${jobs[@]}"; do wait "$job" || status=1; done
+          exit $status
+      - name: Accuracy of interpolation and integrals
+        if: ${{ !cancelled() && matrix.part == 'numerical' }}
+        run: |
+          set -euo pipefail
+          mkdir -p science-evidence
+          python3 -I scripts/check-numerical-accuracy.py --self-test
+          check() { python3 -I scripts/check-numerical-accuracy.py --report science-evidence/$1-$2.txt "${@:3}"; }
+          jobs=()
+          for module in interpolate integrate; do
+            source=tests/fixtures/${module}_accuracy.fwp
+            for level in O1 O2; do target/debug/fwp build -$level $source -o science-evidence/$module-$level; done
+            # The interpreter copies an array for each write, which is slow for many points.
+            check $module interpreter --largest 100 --same-as science-evidence/$module-O2 $module -- target/debug/fwp run --interp $source & jobs+=($!)
+            check $module levels --same-as science-evidence/$module-O2 $module -- science-evidence/$module-O1 & jobs+=($!)
+          done
           status=0
           for job in "${jobs[@]}"; do wait "$job" || status=1; done
           exit $status

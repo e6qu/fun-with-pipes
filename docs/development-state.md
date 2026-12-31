@@ -1,10 +1,34 @@
 # Current work
 
-Updated 2026-12-31. **Active project: linear algebra and transforms (milestone
-10)**, part D, on branch `sparse` from main `04cd6d4a`.
+Updated 2026-12-31. **Active project: numerical methods (milestone
+11)**, part A, on branch `numerical-methods` from main `7c71a737`.
 
-**Next: pass the production jobs of the PR for part D**, merge it, then start milestone
-11 in [PLAN.md](../PLAN.md).
+**Next: merge part A**, then compile and check part B (`root` and `optimize`) on branch
+`root-optimize`, under the [frozen contract](measurements/numerical-methods.md). In part
+B, `root.newton` requests 64 bytes for each evaluation against a limit of 0, because
+calling a function with `Dual` numbers boxes its argument and its result.
+
+| Check of part A | Run | Result |
+|---|---|---|
+| Accuracy, storage and import time at `a878c1a4` | 52984546912, 52989116956 | [within the limits](measurements/numerical-methods.md#results-so-far) |
+| Compile cost at `a878c1a4` | 52984619537 | missed: HTTP takes 5.0–6.4% longer |
+| Compile cost at `c29265c5` | 52997661485 | [met](measurements/numerical-compile-cost-2026-12-31/README.md): HTTP takes 22–24% less time than on main |
+| WebAssembly at `c29265c5` | 52997684686 | pass |
+
+The module `real` has the traits and helpers that `linear`, `sparse` and `fourier`
+repeated. `linear` keeps its own calculation of a vector's length, which rounds
+differently from the one in `real`.
+
+The local guard works again: the computer has more than 64 GiB free. The Rust unit tests
+exceed its 1 GiB memory limit and run on GitHub.
+
+## Delivered: sparse matrices and peer comparisons (#298)
+
+[PR #298](https://github.com/e6qu/fun-with-pipes/pull/298) squash-merged on
+2026-12-31 as `7c71a737`; tested head `833b7a85` has the same tree. All nine
+production jobs (run 52918233335) and the documentation audit (52918233352) passed,
+and the complete logs were searched. On main all nine jobs (52933239729) and the audit
+(52933239629) passed.
 
 `lib/sparse.fwp` has products, conjugate gradients and GMRES, and the old `cg` is
 deleted. The [frozen contract](measurements/linear-algebra.md#part-d-sparse) has all
@@ -13,8 +37,8 @@ results.
 | Check | Run | Result |
 |---|---|---|
 | Accuracy, storage, workers, library, ownership and golden files at `4eb2c20e` | 52912188317 | all 36 jobs pass, Linux ARM64 and AMD64 |
-| Derivatives and undefined numbers, library tests at `b3b7038b` | 52915806210 | 413 library tests pass; its other jobs had not finished when this was written |
-| WebAssembly at `42260488` | 52914996439 | not finished when this was written |
+| Derivatives and undefined numbers, library tests at `b3b7038b` | 52915806210 | all 36 jobs pass; 413 library tests |
+| WebAssembly at `42260488` | 52914996439 | pass |
 | C, Rust, Swift, Go, LAPACK and FFTW at `42260488` | 52914983259 | [same results; times and storage](measurements/linear-peers-2026-12-31/README.md) |
 | Compile cost at `4eb2c20e` | 52912237777 | [within limits](measurements/sparse-compile-cost-2026-12-31/README.md) for the applications where it qualifies |
 
@@ -28,7 +52,7 @@ also those that never change. Whether that causes the gap is not measured.
 2026-12-31 as `04cd6d4a`; tested head `de0016c0` has the same tree. All nine
 production jobs (run 52888403029, second attempt: GitHub had no ARM64 Mac for one job
 before) and the documentation audit (52888403057) passed, and the complete logs were
-searched. The checks of main had not finished when this was written.
+searched. On main all nine jobs (52906992027) and the audit (52906991989) passed.
 
 | Check | Run | Result |
 |---|---|---|
@@ -266,8 +290,8 @@ no further work on them is planned.
 | 7 | Implemented | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
 | 8 | Implemented | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
 | 9 | Implemented | #291 PRNGs; #292 loops without heap storage; #293 special functions and distributions; #294 statistics, peers and tutorial; all gates | Unqualified peer and word-counting comparisons |
-| 10 | In progress | Frozen contract | Factorizations and least squares (PR A); eigenvalues and SVD (B, delivered); Fourier (C); sparse matrices and peers (D) |
-| 11 | Pending | Nothing | Interpolation, quadrature, ODE solvers, root finding and optimizers |
+| 10 | Implemented | #295 factorizations; #296 eigenvalues and singular values; #297 Fourier transforms; #298 sparse matrices and peers; all gates | Time limits for small matrices |
+| 11 | In progress | Frozen contract | Interpolation and integrals (PR A); root finding and optimizers (B); ODE solvers (C); peers and tutorials (D) |
 | 12 | Pending | Nothing | Wider benchmark coverage, then one structural ownership-cost change |
 | 13 | Pending | Nothing | Hash collections, text, encodings, dates and exact numbers |
 | 14 | Pending | Nothing | Parallel user computation with worker-independent results |

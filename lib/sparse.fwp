@@ -35,6 +35,8 @@
 # The solvers accept F32, F64 and F128 elements, products also `Dual` ones.
 # [Accuracy limits](measurements/linear-algebra.md) are tested.
 
+import real
+
 # Compressed rows: the elements of row `i` are those from `starts[i]` up to
 # `starts[i + 1]` in `values`, and `columns` has their columns in ascending order.
 Sparse[T, M, N] = {
@@ -44,18 +46,6 @@ Sparse[T, M, N] = {
     columns: Array[I64],
     values: Array[T],
 }
-
-_at : I64 -> Array[a] -> a
-_at = fn i ->
-    array.get i | match
-        Some x -> x
-        None -> prim.trap "sparse: an index is out of range"
-
-_put : I64 -> a -> Array[a] -> Array[a]
-_put = fn i -> fn x ->
-    array.set i x | match
-        Some items -> items
-        None -> prim.trap "sparse: an index is out of range"
 
 # ---------------------------------------------------------- Construction
 
@@ -75,8 +65,11 @@ _starts = fn count -> fn keys ->
             i < total | match
                 False -> Stop sizes
                 True ->
-                    let to = _at i keys + 1
-                    in Again (i + 1, sizes | _put to (_at to sizes + 1)))
+                    let to = real._at i keys + 1
+                    in Again (
+                        i + 1,
+                        sizes | real._put to (real._at to sizes + 1),
+                    ))
     in
         (1, sizes)
         | loop (fn (i, starts) ->
@@ -84,7 +77,8 @@ _starts = fn count -> fn keys ->
                 False -> Stop starts
                 True -> Again (
                     i + 1,
-                    starts | _put i (_at (i - 1) starts + _at i starts),
+                    starts
+                    | real._put i (real._at (i - 1) starts + real._at i starts),
                 ))
 
 # Sort by `keys`, keeping the order of equal ones: the starts of the groups, and
@@ -99,33 +93,33 @@ _grouped = fn count -> fn keys -> fn others -> fn values ->
             i < total | match
                 False -> Stop (moved, sorted)
                 True ->
-                    let key = _at i keys
-                    in let to = _at key next
+                    let key = real._at i keys
+                    in let to = real._at key next
                     in Again (
                         i + 1,
-                        next | _put key (to + 1),
-                        moved | _put to (_at i others),
-                        sorted | _put to (_at i values),
+                        next | real._put key (to + 1),
+                        moved | real._put to (real._at i others),
+                        sorted | real._put to (real._at i values),
                     ))
     in (starts, others, values)
 
 # The group of every element, from the starts of the groups.
 _groups : I64 -> Array[I64] -> Array[I64]
 _groups = fn count -> fn starts ->
-    let total = _at count starts
+    let total = real._at count starts
     in
         (0, 0, array.make total 0)
         | loop (fn (group, i, groups) ->
             i < total | match
                 False -> Stop groups
-                True -> i < _at (group + 1) starts | match
-                    True -> Again (group, i + 1, groups | _put i group)
+                True -> i < real._at (group + 1) starts | match
+                    True -> Again (group, i + 1, groups | real._put i group)
                     False -> Again (group + 1, i, groups))
 
 # Add neighbors in one row that have the same column.
 _merged : I64 -> Array[I64] -> Array[I64] -> Array[t] -> (Array[I64], Array[I64], Array[t]) where Ring[t], Dup[t]
 _merged = fn rows -> fn starts -> fn columns -> fn values ->
-    let total = _at rows starts
+    let total = real._at rows starts
     in
         # `to` elements are kept so far, those of this row from `first` on.
         (0, 0, 0, 0, array.make (rows + 1) 0, columns, values)
@@ -136,23 +130,23 @@ _merged = fn rows -> fn starts -> fn columns -> fn values ->
                     columns | array.slice 0 to,
                     values | array.slice 0 to,
                 )
-                True -> i < _at (row + 1) starts | match
+                True -> i < real._at (row + 1) starts | match
                     False -> Again (
                         row + 1,
                         i,
                         to,
                         to,
-                        kept | _put (row + 1) to,
+                        kept | real._put (row + 1) to,
                         columns,
                         values,
                     )
                     True ->
-                        let column = _at i columns
-                        in let value = _at i values
+                        let column = real._at i columns
+                        in let value = real._at i values
                         in to > first | match
-                            True -> _at (to - 1) columns == column | match
+                            True -> real._at (to - 1) columns == column | match
                                 True ->
-                                    let sum = _at (to - 1) values + value
+                                    let sum = real._at (to - 1) values + value
                                     in Again (
                                         row,
                                         i + 1,
@@ -160,7 +154,7 @@ _merged = fn rows -> fn starts -> fn columns -> fn values ->
                                         to,
                                         kept,
                                         columns,
-                                        values | _put (to - 1) sum,
+                                        values | real._put (to - 1) sum,
                                     )
                                 False -> Again (
                                     row,
@@ -168,8 +162,8 @@ _merged = fn rows -> fn starts -> fn columns -> fn values ->
                                     first,
                                     to + 1,
                                     kept,
-                                    columns | _put to column,
-                                    values | _put to value,
+                                    columns | real._put to column,
+                                    values | real._put to value,
                                 )
                             False -> Again (
                                 row,
@@ -177,8 +171,8 @@ _merged = fn rows -> fn starts -> fn columns -> fn values ->
                                 first,
                                 to + 1,
                                 kept,
-                                columns | _put to column,
-                                values | _put to value,
+                                columns | real._put to column,
+                                values | real._put to value,
                             ))
 
 # The `m` by `n` matrix with `values[i]` in row `rows[i]` and column `columns[i]`.
@@ -237,21 +231,27 @@ to-dense = fn { rows, cols, starts, columns, values } ->
                 True -> Again (
                     i + 1,
                     data
-                    | _put (_at i groups * cols + _at i columns) (_at i values),
+                    | real._put
+                        (real._at i groups * cols + real._at i columns)
+                        (real._at i values),
                 ))
     in Matrix { rows = rows, cols = cols, data = data }
 
 # The elements of a square matrix with equal row and column.
 diagonal : Sparse[t, n, n] -> Vector[t, n] where Ring[t], Dup[t]
 diagonal = fn { rows, starts, columns, values } ->
-    (0, _at 0 starts, array.make rows zero)
+    (0, real._at 0 starts, array.make rows zero)
     | loop (fn (row, i, found) ->
         row < rows | match
             False -> Stop found
-            True -> i < _at (row + 1) starts | match
+            True -> i < real._at (row + 1) starts | match
                 False -> Again (row + 1, i, found)
-                True -> _at i columns == row | match
-                    True -> Again (row, i + 1, found | _put row (_at i values))
+                True -> real._at i columns == row | match
+                    True -> Again (
+                        row,
+                        i + 1,
+                        found | real._put row (real._at i values),
+                    )
                     False -> Again (row, i + 1, found))
     | vector.wrap
 
@@ -263,24 +263,24 @@ _product = fn { rows, starts, columns, values } -> fn x -> fn to -> fn y ->
     rows == 0 | match
         True -> y
         False ->
-            (0, _at 0 starts, _at 1 starts, zero, y)
+            (0, real._at 0 starts, real._at 1 starts, zero, y)
             | loop (fn (row, i, end, sum, y) ->
                 i < end | match
                     True -> Again (
                         row,
                         i + 1,
                         end,
-                        sum + _at i values * _at (_at i columns) x,
+                        (sum + real._at i values * real._at (real._at i columns) x),
                         y,
                     )
                     False ->
-                        let y = y | _put (to + row) sum
+                        let y = y | real._put (to + row) sum
                         in row + 1 < rows | match
                             False -> Stop y
                             True -> Again (
                                 row + 1,
                                 i,
-                                _at (row + 2) starts,
+                                real._at (row + 2) starts,
                                 zero,
                                 y,
                             ))
@@ -315,29 +315,6 @@ apply-on = fn device -> fn x -> fn { rows, cols, starts, columns, values } ->
 
 # --------------------------------------------------------------- Solvers
 
-# Numbers that the solvers can compare.
-trait Real[T] : Field[T], Floating[T], Dup[T] =
-    # `x | above y` is `x > y`, and `x | at-most y` is `x <= y`; both are false
-    # for a NaN.
-    above : T -> T -> Bool
-    at-most : T -> T -> Bool
-    size : T -> T
-
-impl Real[F32] =
-    above = fn y -> fn x -> x > y
-    at-most = fn y -> fn x -> x <= y
-    size = abs
-
-impl Real[F64] =
-    above = fn y -> fn x -> x > y
-    at-most = fn y -> fn x -> x <= y
-    size = abs
-
-impl Real[F128] =
-    above = fn y -> fn x -> x > y
-    at-most = fn y -> fn x -> x <= y
-    size = abs
-
 # What a solver found. `residual` is the size of `b - a x` divided by that of `b`.
 Solution[T, N] = { x: Vector[T, N], steps: I64, residual: T, met: Bool }
 
@@ -349,104 +326,56 @@ plain : Preconditioner[t, n]
 plain = Preconditioner { divisors = [] | array.from-list }
 
 # Divide by the diagonal of `a`. `None` when that has a zero or a NaN.
-jacobi : Sparse[t, n, n] -> Option[Preconditioner[t, n]] where Real[t]
+jacobi : Sparse[t, n, n] -> Option[Preconditioner[t, n]] where real.Real[t]
 jacobi = fn a ->
     let divisors = a | diagonal | .data
     in
         divisors
-        | array.fold (fn good -> fn x -> good | and (size x | above zero)) True
+        | array.fold
+            (fn good -> fn x -> good | and (real.size x | real.above zero))
+            True
         | match
             True -> Some Preconditioner { divisors = divisors }
             False -> None
 
-_dot : I64 -> Array[t] -> Array[t] -> t where Real[t]
-_dot = fn n -> fn y -> fn x ->
-    array.fold-pairs (fn sum -> fn b -> fn a -> sum + a * b) zero 0 y 0 n x
-
 # `x | _add-scaled n scale y` is `x + scale * y`.
-_add-scaled : I64 -> t -> Array[t] -> Array[t] -> Array[t] where Real[t]
+_add-scaled : I64 -> t -> Array[t] -> Array[t] -> Array[t] where real.Real[t]
 _add-scaled = fn n -> fn scale -> fn y -> fn x ->
     (0, x)
     | loop (fn (i, x) ->
         i < n | match
             False -> Stop x
-            True -> Again (i + 1, x | _put i (_at i x + scale * _at i y)))
-
-# The largest size among `count` elements from `from` on.
-_largest : I64 -> I64 -> Array[t] -> t where Real[t]
-_largest = fn from -> fn count -> fn xs ->
-    (0, zero)
-    | loop (fn (i, largest) ->
-        i < count | match
-            False -> Stop largest
-            True ->
-                let x = size (_at (from + i) xs)
-                in x | above largest | match
-                    True -> Again (i + 1, x)
-                    False -> Again (i + 1, largest))
-
-# The size of a part of an array, also when the squares would be too large.
-_norm : I64 -> I64 -> Array[t] -> t where Real[t]
-_norm = fn from -> fn count -> fn xs ->
-    let largest = _largest from count xs
-    in largest | above zero | match
-        # The sum keeps a NaN.
-        False -> xs | array.slice from count | array.fold (fn s -> fn x -> s + x) zero
-        True ->
-            let sum =
-                (0, zero)
-                | loop (fn (i, sum) ->
-                    i < count | match
-                        False -> Stop sum
-                        True ->
-                            let x = _at (from + i) xs / largest
-                            in Again (i + 1, sum + x * x))
-            in largest * sqrt sum
-
-_half : t where Real[t]
-_half = one / (one + one)
-
-# A power of two from `largest` up to twice that. Dividing by it is exact, unless
-# the result is too small.
-_power : t -> t where Real[t]
-_power = fn largest ->
-    largest | above zero | match
-        False -> one
-        True ->
-            one
-            | loop (fn power ->
-                largest | above power | match
-                    True -> Again (power + power)
-                    False -> power * _half | above largest | match
-                        True -> Again (power * _half)
-                        False -> Stop power)
+            True -> Again (
+                i + 1,
+                x | real._put i (real._at i x + scale * real._at i y),
+            ))
 
 # Both solvers work in cycles. `cycle size steps x r` improves `x`, whose residual
 # is `r`, and gives the steps taken so far with the new `x`. After each cycle the
 # residual is computed again from `x`. Another cycle follows only if that was too
 # large, but smaller than before.
-_solve : I64 -> t -> Sparse[t, n, n] -> (t -> I64 -> Array[t] -> Array[t] -> (I64, Array[t])) -> Vector[t, n] -> Solution[t, n] where Real[t]
+_solve : I64 -> t -> Sparse[t, n, n] -> (t -> I64 -> Array[t] -> Array[t] -> (I64, Array[t])) -> Vector[t, n] -> Solution[t, n] where real.Real[t]
 _solve = fn steps -> fn tolerance -> fn a -> fn cycle -> fn b ->
     let n = vector.length b
     in (a | .rows) == n | and ((a | .cols) == n) | match
         False -> prim.trap "sparse: the matrix needs one row and one column for each element of the vector"
         True ->
-            # With elements of size 1 at most, products do not overflow.
-            let power = b | .data | _largest 0 n | _power
+            # With elements of size below 2, products do not overflow.
+            let power = b | .data | real.largest 0 n | real.power
             in let b = b | .data | array.map (fn x -> x / power)
-            in let whole = b | _norm 0 n
-            in whole | above zero | match
+            in let whole = b | real.norm 0 n
+            in whole | real.above zero | match
                 False -> Solution {
                     x = vector.wrap (array.make n zero),
                     steps = 0,
                     residual = whole,
-                    met = whole | at-most zero,
+                    met = whole | real.at-most zero,
                 }
                 True ->
                     let (x, taken, residual) =
                         (0, array.make n zero, b, one)
                         | loop (fn (step, x, r, residual) ->
-                            residual | above tolerance | and (step < steps) | match
+                            residual | real.above tolerance | and (step < steps) | match
                                 False -> Stop (x, step, residual)
                                 True ->
                                     let (next, x) = cycle whole step x r
@@ -455,22 +384,22 @@ _solve = fn steps -> fn tolerance -> fn a -> fn cycle -> fn b ->
                                     in let r =
                                         product
                                         | array.zip-with (fn y -> fn z -> y - z) b
-                                    in let now = (r | _norm 0 n) / whole
-                                    in residual | above now | match
+                                    in let now = (r | real.norm 0 n) / whole
+                                    in residual | real.above now | match
                                         True -> Again (next, x, r, now)
                                         False -> Stop (x, next, now))
                     in Solution {
                         x = x | array.map (fn y -> y * power) | vector.wrap,
                         steps = taken,
                         residual = residual,
-                        met = residual | at-most tolerance,
+                        met = residual | real.at-most tolerance,
                     }
 
 # The sum of the squares of `r`, each divided by the preconditioner's element.
-_weighted : I64 -> Array[t] -> Array[t] -> t where Real[t]
+_weighted : I64 -> Array[t] -> Array[t] -> t where real.Real[t]
 _weighted = fn n -> fn divisors -> fn r ->
     array.length divisors == 0 | match
-        True -> r | _dot n r
+        True -> r | real._dot 0 r 0 n
         False ->
             array.fold-pairs
                 (fn sum -> fn d -> fn x -> sum + x / d * x)
@@ -482,7 +411,7 @@ _weighted = fn n -> fn divisors -> fn r ->
                 r
 
 # `p | _direction n divisors scale r` is `r` after preconditioning, and `scale * p`.
-_direction : I64 -> Array[t] -> t -> Array[t] -> Array[t] -> Array[t] where Real[t]
+_direction : I64 -> Array[t] -> t -> Array[t] -> Array[t] -> Array[t] where real.Real[t]
 _direction = fn n -> fn divisors -> fn scale -> fn r -> fn p ->
     let without = array.length divisors == 0
     in
@@ -492,13 +421,13 @@ _direction = fn n -> fn divisors -> fn scale -> fn r -> fn p ->
                 False -> Stop p
                 True ->
                     let x = without | match
-                        True -> _at i r
-                        False -> _at i r / _at i divisors
-                    in Again (i + 1, p | _put i (x + scale * _at i p)))
+                        True -> real._at i r
+                        False -> real._at i r / real._at i divisors
+                    in Again (i + 1, p | real._put i (x + scale * real._at i p)))
 
 # Conjugate gradients, for a symmetric positive definite `a`. They stop early
 # when they notice that `a` is not positive definite.
-cg : I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where Real[t]
+cg : I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where real.Real[t]
 cg = fn steps -> fn tolerance -> fn { divisors } -> fn a ->
     let n = a | .rows
     in _solve steps tolerance a (fn whole -> fn step -> fn x -> fn r ->
@@ -510,19 +439,20 @@ cg = fn steps -> fn tolerance -> fn { divisors } -> fn a ->
                     False -> Stop (step, x)
                     True ->
                         let q = q | _product a p 0
-                        in let curvature = q | _dot n p
-                        in curvature | above zero | match
+                        in let curvature = q | real._dot 0 p 0 n
+                        in curvature | real.above zero | match
                             False -> Stop (step + 1, x)
                             True ->
                                 let length = before / curvature
                                 in let x = x | _add-scaled n length p
                                 in let r = r | _add-scaled n (zero - length) q
                                 in let now = r | _weighted n divisors
-                                in let left = sqrt (r | _dot n r) / whole
+                                in let left =
+                                    sqrt (r | real._dot 0 r 0 n) / whole
                                 in
                                     left
-                                    | above tolerance
-                                    | and (now | above zero)
+                                    | real.above tolerance
+                                    | and (now | real.above zero)
                                     | match
                                         False -> Stop (step + 1, x)
                                         True ->
@@ -536,13 +466,13 @@ cg = fn steps -> fn tolerance -> fn { divisors } -> fn a ->
                                             in Again (step + 1, x, r, p, q, now)))
 
 # The length of the vector `(a, b)`, also when the squares would be too large.
-_length : t -> t -> t where Real[t]
+_length : t -> t -> t where real.Real[t]
 _length = fn b -> fn a ->
-    let (a, b) = (size a, size b)
-    in let largest = a | above b | match
+    let (a, b) = (real.size a, real.size b)
+    in let largest = a | real.above b | match
         True -> a
         False -> b
-    in largest | above zero | match
+    in largest | real.above zero | match
         False -> a + b
         True ->
             let (c, d) = (a / largest, b / largest)
@@ -550,7 +480,7 @@ _length = fn b -> fn a ->
 
 # Make vector `j + 1` of the basis orthogonal to those before it, one after the
 # other, and keep the shares taken away in column `j` of `h`.
-_orthogonal : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_orthogonal : I64 -> I64 -> I64 -> Array[t] -> Array[t] -> (Array[t], Array[t]) where real.Real[t]
 _orthogonal = fn n -> fn high -> fn j -> fn basis -> fn h ->
     let to = (j + 1) * n
     in
@@ -576,11 +506,11 @@ _orthogonal = fn n -> fn high -> fn j -> fn basis -> fn h ->
                             (i * n)
                             to
                             n,
-                        h | _put (j * high + i) share,
+                        h | real._put (j * high + i) share,
                     ))
 
 # Turn column `j` of `h` by the rotations of the columns before it.
-_rotated : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] where Real[t]
+_rotated : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] where real.Real[t]
 _rotated = fn high -> fn j -> fn cosines -> fn sines -> fn h ->
     (0, h)
     | loop (fn (i, h) ->
@@ -588,15 +518,17 @@ _rotated = fn high -> fn j -> fn cosines -> fn sines -> fn h ->
             False -> Stop h
             True ->
                 let at = j * high + i
-                in let (c, s) = (_at i cosines, _at i sines)
-                in let (x, y) = (_at at h, _at (at + 1) h)
+                in let (c, s) = (real._at i cosines, real._at i sines)
+                in let (x, y) = (real._at at h, real._at (at + 1) h)
                 in Again (
                     i + 1,
-                    h | _put at (c * x + s * y) | _put (at + 1) (c * y - s * x),
+                    h
+                    | real._put at (c * x + s * y)
+                    | real._put (at + 1) (c * y - s * x),
                 ))
 
 # Solve the upper triangular equations of the first `count` columns of `h`.
-_shares : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where Real[t]
+_shares : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] where real.Real[t]
 _shares = fn high -> fn count -> fn h -> fn right ->
     (count - 1, count, right)
     | loop (fn (i, j, y) ->
@@ -606,16 +538,19 @@ _shares = fn high -> fn count -> fn h -> fn right ->
                 True -> Again (
                     i,
                     j + 1,
-                    y | _put i (_at i y - _at (j * high + i) h * _at j y),
+                    y
+                    | real._put
+                        i
+                        (real._at i y - real._at (j * high + i) h * real._at j y),
                 )
                 False -> Again (
                     i - 1,
                     i,
-                    y | _put i (_at i y / _at (i * high + i) h),
+                    y | real._put i (real._at i y / real._at (i * high + i) h),
                 ))
 
 # Add `share` times vector `j` of the basis, after preconditioning.
-_add-basis : I64 -> Array[t] -> Array[t] -> I64 -> t -> Array[t] -> Array[t] where Real[t]
+_add-basis : I64 -> Array[t] -> Array[t] -> I64 -> t -> Array[t] -> Array[t] where real.Real[t]
 _add-basis = fn n -> fn divisors -> fn basis -> fn j -> fn share -> fn x ->
     let without = array.length divisors == 0
     in
@@ -624,17 +559,21 @@ _add-basis = fn n -> fn divisors -> fn basis -> fn j -> fn share -> fn x ->
             i < n | match
                 False -> Stop x
                 True ->
-                    let y = share * _at (j * n + i) basis
+                    let y = share * real._at (j * n + i) basis
                     in without | match
-                        True -> Again (i + 1, x | _put i (_at i x + y))
+                        True ->
+                            Again (i + 1, x | real._put i (real._at i x + y))
                         False -> Again (
                             i + 1,
-                            x | _put i (_at i x + y / _at i divisors),
+                            x
+                            | real._put
+                                i
+                                (real._at i x + y / real._at i divisors),
                         ))
 
 # Generalized minimal residuals, for any square `a`. After `restart` steps it
 # starts again from the solution so far, which limits the storage.
-gmres : I64 -> I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where Real[t]
+gmres : I64 -> I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where real.Real[t]
 gmres = fn restart -> fn steps -> fn tolerance -> fn { divisors } -> fn a ->
     restart < 1 | match
         True -> prim.trap "sparse.gmres: it needs at least one step before each restart"
@@ -644,11 +583,11 @@ gmres = fn restart -> fn steps -> fn tolerance -> fn { divisors } -> fn a ->
             in let width = restart | min (max 1 n) | min (max 1 steps)
             in let high = width + 1
             in _solve steps tolerance a (fn whole -> fn step -> fn x -> fn r ->
-                let first = r | _norm 0 n
+                let first = r | real.norm 0 n
                 in let basis =
                     array.generate (high * n) (fn i ->
                         i < n | match
-                            True -> _at i r / first
+                            True -> real._at i r / first
                             False -> zero)
                 in let (step, count, basis, h, right) =
                     (
@@ -658,7 +597,7 @@ gmres = fn restart -> fn steps -> fn tolerance -> fn { divisors } -> fn a ->
                         array.make (high * width) zero,
                         array.make width zero,
                         array.make width zero,
-                        array.make high zero | _put 0 first,
+                        array.make high zero | real._put 0 first,
                         array.make n zero,
                     )
                     | loop (fn (step, j, basis, h, cosines, sines, right, z) ->
@@ -677,28 +616,28 @@ gmres = fn restart -> fn steps -> fn tolerance -> fn { divisors } -> fn a ->
                                         high
                                         j
                                         (basis | _product a z to)
-                                in let below = basis | _norm to n
+                                in let below = basis | real.norm to (to + n)
                                 in let h = h | _rotated high j cosines sines
                                 in let at = j * high + j
-                                in let corner = _at at h
+                                in let corner = real._at at h
                                 in let length = corner | _length below
-                                in length | above zero | match
+                                in length | real.above zero | match
                                     # This step adds nothing: `a` is singular.
                                     False -> Stop (step + 1, j, basis, h, right)
                                     True ->
                                         let (c, s) =
                                             (corner / length, below / length)
-                                        in let old = _at j right
+                                        in let old = real._at j right
                                         in let next = zero - s * old
-                                        in let h = h | _put at length
+                                        in let h = h | real._put at length
                                         in let right =
                                             right
-                                            | _put j (c * old)
-                                            | _put (j + 1) next
+                                            | real._put j (c * old)
+                                            | real._put (j + 1) next
                                         in
-                                            size next / whole
-                                            | above tolerance
-                                            | and (below | above zero)
+                                            real.size next / whole
+                                            | real.above tolerance
+                                            | and (below | real.above zero)
                                             | match
                                                 False -> Stop (
                                                     step + 1,
@@ -718,8 +657,8 @@ gmres = fn restart -> fn steps -> fn tolerance -> fn { divisors } -> fn a ->
                                                             to
                                                             n,
                                                     h,
-                                                    cosines | _put j c,
-                                                    sines | _put j s,
+                                                    cosines | real._put j c,
+                                                    sines | real._put j s,
                                                     right,
                                                     z,
                                                 ))
@@ -731,7 +670,7 @@ gmres = fn restart -> fn steps -> fn tolerance -> fn { divisors } -> fn a ->
                             False -> Stop x
                             True -> Again (
                                 j + 1,
-                                x | _add-basis n divisors basis j (_at j shares),
+                                x | _add-basis n divisors basis j (real._at j shares),
                             ))
                 in (step, x))
 

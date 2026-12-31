@@ -1379,7 +1379,17 @@ pub(crate) fn insert_function(
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Held {
     Owned(u32),
-    From(Local),
+    /// Borrowed from a local, with this many references of its own besides.
+    From(Local, u32),
+}
+
+impl Held {
+    /// The references that must still be given up.
+    fn references(&self) -> u32 {
+        match self {
+            Held::Owned(n) | Held::From(_, n) => *n,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -1405,10 +1415,8 @@ pub(crate) struct CallLiveness {
 
 fn owned_references(st: &State) -> Vec<(Local, u32)> {
     st.iter()
-        .filter_map(|(&l, h)| match h {
-            Held::Owned(n) if *n > 0 => Some((l, *n)),
-            _ => None,
-        })
+        .map(|(&l, h)| (l, h.references()))
+        .filter(|(_, n)| *n > 0)
         .collect()
 }
 
@@ -1437,7 +1445,7 @@ impl Checker<'_> {
         }
         match st.get(&l) {
             Some(Held::Owned(n)) => *n > 0,
-            Some(Held::From(p)) => self.alive(st, *p),
+            Some(Held::From(p, n)) => *n > 0 || self.alive(st, *p),
             None => false,
         }
     }
@@ -1456,11 +1464,11 @@ impl Checker<'_> {
             return Ok(());
         }
         match st.get_mut(&l) {
-            Some(Held::Owned(n)) if *n > 0 => {
+            Some(Held::Owned(n) | Held::From(_, n)) if *n > 0 => {
                 *n -= 1;
                 Ok(())
             }
-            Some(Held::From(_)) => Err(format!(
+            Some(Held::From(..)) => Err(format!(
                 "local {} {} without a reference of its own",
                 l, what
             )),
@@ -1595,7 +1603,7 @@ impl Checker<'_> {
                     // a field read is borrowed from its record
                     let held = match &**v {
                         Expr::Field(r, _) => match &**r {
-                            Expr::Local(p) => Held::From(*p),
+                            Expr::Local(p) => Held::From(*p, 0),
                             _ => return Err(format!("local {} reads a field of a temporary", l)),
                         },
                         _ => Held::Owned(1),
@@ -1644,7 +1652,7 @@ impl Checker<'_> {
                     pat_binds(p, &mut bound);
                     for v in bound {
                         if self.counted(v) {
-                            st2.insert(v, Held::From(*x));
+                            st2.insert(v, Held::From(*x, 0));
                         }
                     }
                     self.expr(b, &mut st2, consume)?;
@@ -1655,10 +1663,8 @@ impl Checker<'_> {
                         .copied()
                         .collect();
                     for v in inner {
-                        if let Some(Held::Owned(n)) = st2.get(&v) {
-                            if *n > 0 {
-                                return Err(format!("local {} is never released", v));
-                            }
+                        if st2.get(&v).is_some_and(|h| h.references() > 0) {
+                            return Err(format!("local {} is never released", v));
                         }
                         st2.remove(&v);
                     }
@@ -1691,7 +1697,8 @@ impl Checker<'_> {
                 if self.counted(*l) {
                     self.need_alive(st, *l, "is duplicated")?;
                     match st.get_mut(l) {
-                        Some(Held::Owned(n)) => *n += 1,
+                        // The extra reference does not end the borrow.
+                        Some(Held::Owned(n) | Held::From(_, n)) => *n += 1,
                         _ => {
                             st.insert(*l, Held::Owned(1));
                         }
@@ -1780,10 +1787,9 @@ fn check_with_calls(
     }
     c.expr(body, &mut st, true)?;
     for (l, h) in &st {
-        if let Held::Owned(n) = h {
-            if *n > 0 {
-                return Err(format!("local {} keeps {} reference(s)", l, n));
-            }
+        let n = h.references();
+        if n > 0 {
+            return Err(format!("local {} keeps {} reference(s)", l, n));
         }
     }
     Ok(())
@@ -3096,6 +3102,56 @@ mod tests {
         let calls = call_liveness(&p, &p.funcs[0], &body, &p.funcs[0].locals).unwrap();
         assert_eq!(calls.len(), 1);
         assert_eq!(calls.values().next().unwrap().at_entry, vec![(0, 1)]);
+    }
+
+    #[test]
+    fn an_extra_reference_does_not_end_a_borrow() {
+        // One arm keeps a field of a caller's record; the other ignores it.
+        let string = MT::con("std::String");
+        let pair = MT::Record(vec![
+            ("0".into(), string.clone()),
+            ("1".into(), string.clone()),
+        ]);
+        let choose = |kept: Expr| {
+            Expr::Let(
+                2,
+                Box::new(Expr::Field(Box::new(Expr::Local(0)), 0)),
+                Box::new(Expr::Match(
+                    Box::new(Expr::Local(1)),
+                    vec![
+                        (Pat::Lit(Value::I64(0)), kept),
+                        (Pat::Wild, Expr::Const(Value::Str("other".into()))),
+                    ],
+                )),
+            )
+        };
+        let mut p = prog(
+            vec![pair.clone(), MT::con("std::I64")],
+            vec![string.clone()],
+            choose(Expr::Local(2)),
+        );
+        p.funcs[0].ty = MT::Fun(
+            Box::new(pair),
+            Box::new(MT::Fun(Box::new(MT::con("std::I64")), Box::new(string))),
+        );
+        let (body, locals) = insert_function(&p, &p.funcs[0], &[0]).unwrap();
+        assert!(format!("{body:?}").contains("Dup(2,"), "{body:?}");
+        ownership_liveness(&p, &p.funcs[0], &body, &locals, &[0]).unwrap();
+        // The extra reference must still be given up, and only once.
+        let lost = Expr::Dup(2, Box::new(Expr::Const(Value::Str("lost".into()))));
+        let twice = Expr::Dup(
+            2,
+            Box::new(Expr::Drop(
+                2,
+                Box::new(Expr::Drop(
+                    2,
+                    Box::new(Expr::Const(Value::Str("twice".into()))),
+                )),
+            )),
+        );
+        for wrong in [lost, twice] {
+            assert!(ownership_liveness(&p, &p.funcs[0], &choose(wrong), &locals, &[0]).is_err());
+        }
     }
 
     #[test]

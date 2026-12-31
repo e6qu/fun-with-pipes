@@ -22,6 +22,7 @@
 # the shortest nearest solution. A missing result is `none`.
 # scripts/check-linear-accuracy.py makes the input and checks the output.
 import linear
+import real
 import prng
 
 size : String -> I64
@@ -62,7 +63,7 @@ last = fn xs ->
 or-none : Option[String] -> String
 or-none = option.unwrap-or "none ;"
 
-factored : (t -> String) -> String -> I64 -> I64 -> Array[t] -> Array[t] -> String where linear.Real[t]
+factored : (t -> String) -> String -> I64 -> I64 -> Array[t] -> Array[t] -> String where real.Real[t]
 factored = fn encode -> fn routine -> fn rows -> fn cols -> fn a -> fn b ->
     routine | match
         "lu" ->
@@ -182,7 +183,7 @@ answer = match
     _ -> prim.trap "unknown line"
 
 # The first numbers are the matrix, the rest the right side.
-separated : (t -> String) -> String -> I64 -> I64 -> Array[t] -> String where linear.Real[t]
+separated : (t -> String) -> String -> I64 -> I64 -> Array[t] -> String where real.Real[t]
 separated = fn encode -> fn routine -> fn rows -> fn cols -> fn xs ->
     let count = rows * cols
     in

@@ -83,7 +83,7 @@ float formats from F16 to F128.
 | Probability and statistics | None | Distributions, special functions, descriptive statistics, tests, regression |
 | Linear algebra | LU, determinant, inverse, Cholesky, QR and least squares for F32, F64, F128 and derivatives; F64 conjugate gradient ([numerics](numerics.md#dense-matrices)) | Eigenvalues, SVD, sparse matrices |
 | Transforms and calculus | Autodiff | FFT, interpolation, quadrature, ODE solvers, root finding, optimizers |
-| Inference and search | None | Bayesian models, MCMC, filters, tree search, nearest-neighbor indexes |
+| Inference and search | None | Bayesian models, MCMC, filters, SAT solver, tree search, nearest-neighbor indexes |
 | Collections | List, lazy iterator, array, ordered map/set, bytes | Hash map/set, deque, priority queue; many array, map and iterator operations that lists have |
 | Text | UTF-8 strings indexed by scalar; ASCII-only case change; `format` with bare `{}` | String views and builders, regex, Unicode case/normalization, width/precision/radix formatting |
 | Exact numbers | Integers to 128 bits | Big integers, decimals, rationals |
