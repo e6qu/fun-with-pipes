@@ -32,7 +32,6 @@ only-spectrum : I64 -> F64
 only-spectrum = fn n -> n / 2 + 1 | only-complex
 
 only-inverse-real : I64 -> F64
-only-inverse-real = fn n ->
-    n / 2 + 1 | signal | fourier.inverse-real n | total
+only-inverse-real = fn n -> n / 2 + 1 | signal | fourier.inverse-real n | total
 
 main = SIZE | SELECTED | f64.to-bits | echo

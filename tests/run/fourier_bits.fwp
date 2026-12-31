@@ -10,8 +10,7 @@ digest : (t -> F64) -> Array[t] -> String
 digest = fn wide -> array.fold (fn check -> wide | mix check) 0 | show
 
 both-parts : (t -> F64) -> Complex[Vector[t, n]] -> List[String]
-both-parts = fn wide -> fn { re, im } ->
-    [re, im] | map (.data | digest wide)
+both-parts = fn wide -> fn { re, im } -> [re, im] | map (.data | digest wide)
 
 numbers : I64 -> I64 -> Array[F64]
 numbers = fn seed -> fn count ->

@@ -1,0 +1,40 @@
+# Transforms by the library: `fourier_speed SIZE REPEATS` prints a check of the
+# bits of the results and the nanoseconds taken. fourier_speed.c does the same
+# work.
+import fourier
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+total : Vector[F64, n] -> F64
+total = .data | array.fold add 0.0
+
+numbers : I64 -> I64 -> Vector[F64, n]
+numbers = fn seed -> fn n ->
+    array.generate n (fn i -> int.to-float ((31 * i + 17 * (i % 101) + seed) % 1009))
+    | vector.wrap
+
+work : I64 -> I64 -> U64
+work = fn n -> fn repeats ->
+    (0, 0)
+    | loop (fn (i, check) ->
+        i < repeats | match
+            False -> Stop check
+            True ->
+                let { re, im } =
+                    Complex { re = numbers (i % 7) n, im = numbers 5 n }
+                    | fourier.forward
+                in Again (i + 1, mix (mix check (total re)) (total im)))
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+main = () | args | match
+    Cons size (Cons repeats Nil) ->
+        let start = time.monotonic () | duration.nanos
+        in let check = work (number size) (number repeats)
+        in let stop = time.monotonic () | duration.nanos
+        in [show check, show (stop - start)] | join " " | print
+    _ -> prim.trap "expected a size and a number of repeats"

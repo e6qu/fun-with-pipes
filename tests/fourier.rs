@@ -74,8 +74,8 @@ fn transforms_request_at_most_three_arrays_of_their_input() {
         ("forward-real", "real", 8),
         ("inverse-real", "spectrum", 8),
     ] {
-        let used = requested(&format!("only-{name}"))
-            .saturating_sub(requested(&format!("only-{input}")));
+        let used =
+            requested(&format!("only-{name}")).saturating_sub(requested(&format!("only-{input}")));
         println!("{name}: {used} bytes");
         let limit = 3 * bytes * SIZE + 4096;
         if used > limit {

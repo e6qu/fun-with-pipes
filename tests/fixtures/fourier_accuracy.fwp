@@ -44,8 +44,7 @@ transformed = fn routine -> fn n -> fn x -> fn y ->
             Complex { re = vector.wrap x, im = vector.wrap y }
             | fourier.inverse-real n
             | .data
-        "convolve" ->
-            x | vector.wrap | fourier.convolve (vector.wrap y) | .data
+        "convolve" -> x | vector.wrap | fourier.convolve (vector.wrap y) | .data
         _ -> prim.trap "unknown routine"
 
 line : (t -> String) -> String -> I64 -> I64 -> Array[t] -> String where fourier.Real[t]

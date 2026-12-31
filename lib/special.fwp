@@ -647,11 +647,12 @@ sin-pi = fn x ->
             False -> n == 3.0 | match
                 True -> 0.0 - _cos-part r
                 False -> _sin-part r
-    in x
-    | f64.to-bits
-    | bit.and 0x8000000000000000
-    | bit.xor (f64.to-bits value)
-    | f64.from-bits
+    in
+        x
+        | f64.to-bits
+        | bit.and 0x8000000000000000
+        | bit.xor (f64.to-bits value)
+        | f64.from-bits
 
 # The cosine of `pi * x`. Halves of odd numbers give zero.
 cos-pi : F64 -> F64
