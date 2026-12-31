@@ -772,7 +772,7 @@ test "sparse.from-entries refuses bad entries" =
         | from-entries 2 2 (rows | array.from-list) (columns | array.from-list)
         | match
             None -> True
-            Some _ -> False
+            Some a -> False
     in [none [2] [0], none [0] [-1], none [0, 1] [0, 1]] | all id
 
 test "sparse.apply" =

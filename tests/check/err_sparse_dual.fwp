@@ -1,0 +1,3 @@
+import sparse
+solved = vector [dual.var 1.0] | sparse.cg 1 (dual.const 0.1) sparse.plain
+main = 1 | echo

@@ -1,0 +1,86 @@
+# The bits of sparse products and solvers. scripts/check-sparse-accuracy.py checks
+# the same routines with exact arithmetic; this program checks that every platform
+# gives the same numbers.
+import sparse
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+digest : (t -> F64) -> Array[t] -> String
+digest = fn wide -> array.fold (fn check -> wide | mix check) 0 | show
+
+found : Option[a] -> a
+found = match
+    Some x -> x
+    None -> prim.trap "no answer"
+
+# Differences on a line of `n` points, with `drift` between the two directions. The
+# diagonal is given in two halves, which are added.
+line : (F64 -> t) -> F64 -> I64 -> sparse.Sparse[t, n, n] where sparse.Real[t]
+line = fn narrow -> fn drift -> fn n ->
+    let count = 4 * n - 2
+    in let row = array.generate count (fn i ->
+        i < 2 * n | match
+            True -> i / 2
+            False -> (i - 2 * n) / 2 + i % 2)
+    in let column = array.generate count (fn i ->
+        i < 2 * n | match
+            True -> i / 2
+            False -> (i - 2 * n) / 2 + 1 - i % 2)
+    in
+        array.generate count (fn i ->
+            i < 2 * n | match
+                True -> int.to-float (i / 2 % 3) * 0.1 + 1.1
+                False -> i % 2 == 0 | match
+                    True -> drift - 1.0
+                    False -> -1.0 - drift)
+        | array.map narrow
+        | sparse.from-entries n n row column
+        | found
+
+answer : (t -> F64) -> sparse.Solution[t, n] -> List[String]
+answer = fn wide -> fn { x, steps, residual, met } -> [
+    x | .data | digest wide,
+    show steps,
+    residual | array.make 1 | digest wide,
+    show met,
+]
+
+report : String -> (t -> F64) -> (F64 -> t) -> F64 -> I64 -> () ! {IO} where sparse.Real[t]
+report = fn name -> fn wide -> fn narrow -> fn tolerance -> fn n ->
+    let a = line narrow 0.0 n
+    in let drifting = line narrow 0.5 n
+    in let b =
+        array.generate n (fn i -> narrow (int.to-float (i * i % 11) + 0.3))
+        | vector.wrap
+    in let by-diagonal = drifting | sparse.jacobi | found
+    in let small = narrow tolerance
+    in
+        [
+            [name, show n],
+            [
+                drifting | sparse.apply b | .data | digest wide,
+                drifting | sparse.transpose | sparse.apply b | .data | digest wide,
+            ],
+            b | sparse.cg (4 * n) small sparse.plain a | answer wide,
+            b | sparse.cg (4 * n) small (a | sparse.jacobi | found) a | answer wide,
+            b | sparse.gmres 7 (9 * n) small sparse.plain drifting | answer wide,
+            b | sparse.gmres 7 (9 * n) small by-diagonal drifting | answer wide,
+            b | sparse.gmres 7 5 small by-diagonal drifting | answer wide,
+        ]
+        | flatten
+        | join " "
+        | print
+
+# Named conversions fix the number type; `float.convert` alone would leave it open.
+single : F64 -> F32
+single = float.convert
+
+quadruple : F64 -> F128
+quadruple = float.convert
+
+main = [
+    [1, 2, 3, 8, 40] | each (report "F64" (fn x -> x) (fn x -> x) 1e-12),
+    [1, 2, 3, 8, 40] | each (report "F32" float.convert single 1e-5),
+    [1, 2, 3, 8, 40] | each (report "F128" float.convert quadruple 1e-25),
+] | ignore

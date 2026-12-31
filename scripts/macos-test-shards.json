@@ -25,6 +25,7 @@
     "stats",
     "linear",
     "fourier",
+    "sparse",
     "services",
     "hash_ownership",
     "integer_output",
