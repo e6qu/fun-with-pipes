@@ -373,19 +373,6 @@ value-and-grad = fn objective -> fn inputs ->
 rev._value-and-grad : (List[Rev[t]] -> Rev[t]) -> List[t] -> (t, Array[t]) where ReverseScalar[t], One[t], Dup[t]
 rev._value-and-grad = second | compose rev._seed | flip compose rev._finish
 
-# internal: the same for an array, without lists. Call it within `ad.scope2`.
-rev._array-value-and-grad : (Array[Rev[t]] -> Rev[t]) -> Array[t] -> (t, Array[t]) where Float[t], ReverseScalar[t], One[t], Dup[t]
-rev._array-value-and-grad = fn objective -> fn inputs ->
-    let base = inputs | array.length | ad.tape
-    in let leaves =
-        array.generate
-            (array.length inputs)
-            (fn i ->
-                inputs | array.get i | match
-                    Some value -> Rev { value, vertex = base + i }
-                    None -> prim.trap "internal: no such input")
-    in (base, objective leaves) | rev._finish
-
 # All partial derivatives of a scalar function at a point, using reverse mode.
 # Evaluates the function once while recording operations, then traverses that
 # record backwards. Recording and traversal add time and storage; this is not
@@ -445,6 +432,20 @@ rev._row = curry (make {
 rev._basis : I64 -> I64 -> List[t] where Zero[t], One[t]
 rev._basis = curry (both (.0 | eq | flip compose bool.to-num) (.1 | range 0)
     | uncurry map)
+
+# internal: `rev._value-and-grad` for an array, without lists. Call it within
+# `ad.scope2`.
+rev._array-value-and-grad : (Array[Rev[t]] -> Rev[t]) -> Array[t] -> (t, Array[t]) where Float[t], ReverseScalar[t], One[t], Dup[t]
+rev._array-value-and-grad = fn objective -> fn inputs ->
+    let base = inputs | array.length | ad.tape
+    in let leaves =
+        array.generate
+            (array.length inputs)
+            (fn i ->
+                inputs | array.get i | match
+                    Some value -> Rev { value, vertex = base + i }
+                    None -> prim.trap "internal: no such input")
+    in (base, objective leaves) | rev._finish
 
 # Checkpointed vector-Jacobian products for repeated pure steps. A checkpoint
 # stores ordinary values, not a live tape. Backward replays each segment once.
