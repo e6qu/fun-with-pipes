@@ -1,10 +1,19 @@
 # Current work
 
-Updated 2026-12-31. **Active project: linear algebra and transforms (milestone
-10)**, part D, on branch `sparse` from main `04cd6d4a`.
+Updated 2026-12-31. **Active project: numerical methods (milestone
+11)**, part A, on branch `numerical-methods` from main `7c71a737`.
 
-**Next: pass the production jobs of the PR for part D**, merge it, then start milestone
-11 in [PLAN.md](../PLAN.md).
+**Next: write the module `real`** from the two traits `linear.Real` and `sparse.Real`
+and the helpers that both modules repeat, then `interpolate` and `integrate`, under the
+[frozen contract](measurements/numerical-methods.md). Nothing is implemented yet.
+
+## Delivered: sparse matrices and peer comparisons (#298)
+
+[PR #298](https://github.com/e6qu/fun-with-pipes/pull/298) squash-merged on
+2026-12-31 as `7c71a737`; tested head `833b7a85` has the same tree. All nine
+production jobs (run 52918233335) and the documentation audit (52918233352) passed,
+and the complete logs were searched. The checks of main (52933239729) had not finished
+when this was written.
 
 `lib/sparse.fwp` has products, conjugate gradients and GMRES, and the old `cg` is
 deleted. The [frozen contract](measurements/linear-algebra.md#part-d-sparse) has all
@@ -13,8 +22,8 @@ results.
 | Check | Run | Result |
 |---|---|---|
 | Accuracy, storage, workers, library, ownership and golden files at `4eb2c20e` | 52912188317 | all 36 jobs pass, Linux ARM64 and AMD64 |
-| Derivatives and undefined numbers, library tests at `b3b7038b` | 52915806210 | 413 library tests pass; its other jobs had not finished when this was written |
-| WebAssembly at `42260488` | 52914996439 | not finished when this was written |
+| Derivatives and undefined numbers, library tests at `b3b7038b` | 52915806210 | all 36 jobs pass; 413 library tests |
+| WebAssembly at `42260488` | 52914996439 | pass |
 | C, Rust, Swift, Go, LAPACK and FFTW at `42260488` | 52914983259 | [same results; times and storage](measurements/linear-peers-2026-12-31/README.md) |
 | Compile cost at `4eb2c20e` | 52912237777 | [within limits](measurements/sparse-compile-cost-2026-12-31/README.md) for the applications where it qualifies |
 
@@ -28,7 +37,7 @@ also those that never change. Whether that causes the gap is not measured.
 2026-12-31 as `04cd6d4a`; tested head `de0016c0` has the same tree. All nine
 production jobs (run 52888403029, second attempt: GitHub had no ARM64 Mac for one job
 before) and the documentation audit (52888403057) passed, and the complete logs were
-searched. The checks of main had not finished when this was written.
+searched. On main all nine jobs (52906992027) and the audit (52906991989) passed.
 
 | Check | Run | Result |
 |---|---|---|

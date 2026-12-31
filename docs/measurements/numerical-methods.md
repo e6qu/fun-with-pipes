@@ -1,0 +1,147 @@
+# Numerical methods: frozen contract
+
+Milestone 11 adds interpolation, integrals, root finding, optimizers and solvers for
+ordinary differential equations (ODEs). This contract was written on 2026-12-31,
+before any implementation. A limit that is missed stays recorded as missed; it is not
+relaxed after seeing results.
+
+## Reuse before adding
+
+The library has none of these methods yet, but it has parts of them:
+
+| Existing | Decision |
+|---|---|
+| `linear.Real` and `sparse.Real`, two traits for the same numbers | One trait in a small module `real`, used by both and by the new modules, with the helpers for indexing, norms and powers of two that they repeat |
+| `dist._solve`, a safeguarded Newton method | Replaced by `root.newton` if every quantile keeps its limit and takes at most 1.10 times as long; otherwise it stays and the miss is recorded |
+| `linear.lu`, `linear.qr`, `linear.least-squares` | Used for every linear system; no second elimination |
+| `derivative`, `jacobian`, `value-and-grad` | Used for every derivative; no finite differences |
+| `special.exp`, `special.ln` | Used for step sizes and variable changes, so bits do not depend on the platform |
+
+## Five modules, loaded only when imported
+
+Function names describe the required behavior. A spelling may change if the language
+rejects it; the change is recorded here.
+
+| Function | Method | Number types |
+|---|---|---|
+| `interpolate.linear` | Straight lines between points | F32, F64, F128 |
+| `interpolate.spline` | Cubic, with an explicit end condition: natural, given slopes, or not-a-knot | F32, F64, F128 |
+| `interpolate.monotone` | Fritsch and Carlson's cubic, which adds no new extremes | F32, F64, F128 |
+| `integrate.adaptive` | Gauss–Kronrod with 10 and 21 points, halving the interval with the largest error | F64 |
+| `integrate.endpoints` | Tanh-sinh, for integrands that are infinite at an end | F64 |
+| `integrate.samples` | Simpson's rule for equally spaced values | F32, F64, F128 |
+| `root.bracketed` | Brent's method between two points with different signs | F32, F64, F128 |
+| `root.newton` | Newton's method with `Dual`, kept inside a bracket | F32, F64, F128 |
+| `root.system` | Newton's method with the Jacobian matrix and a line search | F64 |
+| `optimize.minimum` | Brent's method for one variable, without derivatives | F64 |
+| `optimize.bfgs`, `optimize.l-bfgs` | Quasi-Newton with reverse-mode gradients and a Wolfe line search | F64 |
+| `optimize.least-squares` | Levenberg–Marquardt with the Jacobian matrix | F64 |
+| `optimize.simplex` | Nelder and Mead's method, without derivatives | F64 |
+| `ode.adaptive` | Dormand and Prince's method of order 5 with an error estimate of order 4 | F64 |
+| `ode.stiff` | Radau IIA of order 5, with the Jacobian matrix from `Dual` | F64 |
+| `ode.leapfrog` | Fixed steps for positions and velocities; keeps the energy error bounded | F32, F64, F128 |
+
+Infinite intervals use an explicit change of variable. Both ODE solvers can give values
+at requested times without shortening their steps. Differential-algebraic, partial and
+delay equations, constrained optimization and events are outside this milestone.
+
+**Derivatives.** Interpolated values carry `Dual` derivatives of the position and of the
+data. The other functions reject `Dual` when the program is compiled.
+
+## Explicit limits and honest results
+
+- Every tolerance and every largest number of steps or evaluations is an argument.
+  There are no defaults.
+- Every iterative method returns its answer, an error estimate, the evaluations used
+  and why it stopped: `Met`, `Limit`, `Stalled` (no further progress is possible in
+  this number type) or `Undefined` (the function gave a NaN or an infinity).
+- An interpolation outside its points gives `None`; it never extrapolates.
+- Unsorted or repeated positions, too few points, a bracket without a change of sign
+  and a tolerance that is negative or NaN give `None`.
+- No input causes an endless loop or an out-of-range access.
+
+## Accuracy limits
+
+*tol* is the requested tolerance and *u* half the gap between 1 and the next number.
+References use exact or 60-digit arithmetic, never the tested type.
+
+| Result | Quantity | Limit |
+|---|---|---|
+| Interpolation at its own points | Error | 0, exact |
+| Interpolation elsewhere | Relative to the largest data value, against the same formula in 60 digits, condition below 100 | 100 *u* |
+| Spline through a cubic, not-a-knot | Relative to the largest data value | 100 *u* |
+| Monotone interpolation | New extremes in 1,000 positions per interval | none |
+| Integrals reported `Met` | True error / max(*tol*, 50 *u* · ∫\|f\|) | 1 |
+| Roots reported `Met` | True distance to a root / max(*tol*, 4 *u* · \|root\|) | 1 |
+| Systems reported `Met` | Size of the function's value / *tol* | 1 |
+| Minimum of one variable, `Met` | True distance / max(*tol*, 4 √*u* · \|x\|) | 1 |
+| Optimizers with gradients, `Met` | Gradient's largest element / *tol* | 1 |
+| Least squares | Parameters against certified values, *tol* 1e−12 | 6 equal digits |
+| ODE solvers, `Met` | True error at the end / *tol*, problems that do not amplify errors | 100 |
+| Order of both ODE solvers | Slope of error against work | at least 4.5 |
+| Leapfrog, two bodies, eccentricity 0.5, 1,000 orbits of 1,000 steps | Relative energy error, first and last 100 orbits | last at most 1.1 times first |
+
+A result that says `Met` but misses its limit is a failure. One that stops for another
+reason is not, but the checker lists it, and at most 5% of the solvable problems of each
+function may do so.
+
+**Problems**
+
+| Function | Problems with known answers |
+|---|---|
+| Interpolation | Random points from `prng`, seeds **20261231** and **11**; a cubic; steps; Runge's function; 2, 3, 4, 10, 100 and 10,000 points |
+| Integrals | Polynomials to degree 31; oscillating, peaked and discontinuous integrands; 1/√x, ln x; Gaussian and 1/(1+x²) on infinite intervals; a divergent one, which must not say `Met` |
+| Roots | Simple, triple and very flat ones; the pole of 1/x, which must not say `Met`; systems by Rosenbrock, Powell and Broyden |
+| Optimizers | Rosenbrock with 2, 10 and 100 variables, Beale, Powell's singular function, a quadratic with condition 1e6 |
+| Least squares | NIST's certified nonlinear problems Misra1a, Thurber, MGH09, MGH10, Eckerle4 and Rat43, from both starting points |
+| ODEs, not stiff | Decay, oscillator, two bodies with eccentricity 0, 0.5 and 0.9, Lorenz to time 5 |
+| ODEs, stiff | Robertson, Van der Pol with μ = 1000, a linear system with rates 1 and 1e6 |
+
+`ode.stiff` must take at most a hundredth of the steps of `ode.adaptive` on the last
+problem at *tol* 1e−6.
+
+**Engines.** The interpreter, native O1 and O2 give the same bits on all six native
+platforms and in WebAssembly, except for the bits of a NaN. User functions in the tests
+call `special`, not platform math functions.
+
+Each check also gets a deliberately damaged result that must fail.
+
+## Time, memory and compile cost
+
+**Storage.** No loop of the library allocates per element. Evaluating an interpolation
+allocates nothing. With an integrand or root function that allocates nothing,
+evaluations allocate nothing, apart from the list of intervals. An ODE step
+requests at most 16 arrays of the state's size for `adaptive`, and for `stiff` at most
+8 matrices and 32 such arrays.
+
+**Peers.** C, Rust, Swift and Go use the same algorithms and must print the same bits.
+Two sessions on each native Linux architecture, balanced order, with the existing 2%
+identical-copy qualification.
+
+| Workload | Sizes |
+|---|---|
+| Spline, build and evaluate at as many positions | 1,000 and 1,000,000 points |
+| Adaptive integral of an oscillating function | tolerance 1e−10 |
+| BFGS on Rosenbrock | 10 and 100 variables |
+| Levenberg–Marquardt curve fit, 4 parameters | 100 and 10,000 points |
+| Two bodies, `adaptive` | 100 orbits at tolerance 1e−10 |
+| Robertson, `stiff` | to time 1e4 at tolerance 1e−6 |
+
+The peers write their derivatives by hand, while fwp calculates them automatically. The
+report states that difference and also times fwp's gradient alone against its function.
+Report time ratios, allocation and process memory. No ratio is a target, because no
+starting point has been measured. SciPy is timed as a reference, not as a goal.
+
+**Programs that import none of the modules.** Emit-C time grows by at most 2% and peak
+memory by at most 5% for the four maintained applications, against main before each PR.
+Also report the time to import each module. Importing `linear` or `sparse` may not take
+more than 2% longer after `real` is split off.
+
+## Delivery
+
+| PR | Contents |
+|---|---|
+| A | `real`, `interpolate`, `integrate` |
+| B | `root`, `optimize` |
+| C | `ode` |
+| D | Peers, storage report, and tutorials for integrating an orbit and fitting a curve |

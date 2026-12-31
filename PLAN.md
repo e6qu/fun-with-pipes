@@ -95,16 +95,21 @@ Rules for the library milestones:
 - **Order follows dependencies.** A later milestone may move earlier only by an
   explicit decision recorded in the handoff.
 
-## Current work: linear algebra and transforms (milestone 10)
+## Current work: numerical methods (milestone 11)
 
-The [frozen contract](docs/measurements/linear-algebra.md) fixes the routines, number
+The [frozen contract](docs/measurements/numerical-methods.md) fixes the functions, number
 types, accuracy, storage, peers and compile-cost limits. Four PRs deliver it:
 
-- **A (delivered in #295):** LU, Cholesky, QR and least squares, written once in fwp; the separate Rust
-  and C copies are deleted, by decision, although small matrices miss the time limit.
-- **B (delivered in #296):** symmetric and general eigenvalues, singular values, rank and condition.
-- **C (delivered in #297):** Fourier transforms of any length.
-- **D:** sparse matrices and solvers, workers, peer measurements and a tutorial.
+- **A:** one shared module for real numbers, interpolation and integrals.
+- **B:** root finding and optimizers.
+- **C:** solvers for ordinary differential equations.
+- **D:** peer measurements and two tutorials.
+
+**Delivered in #295–298: linear algebra and transforms (milestone 10).** Factorizations,
+eigenvalues, singular values, Fourier transforms and sparse matrices, written once in
+fwp, under their own [contract](docs/measurements/linear-algebra.md). The separate Rust
+and C copies are deleted, by decision, although small matrices miss the time limit.
+Sparse products take 2.3–4.4 times as long as C; the cause is open.
 
 **Delivered in #291–294: science foundations (milestone 9).** PRNGs, special
 functions, distributions and statistics, under their own
