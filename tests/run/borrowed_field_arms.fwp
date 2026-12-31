@@ -1,0 +1,43 @@
+# A callback of `array.generate` borrows the record it captures. Only one arm of `found`
+# keeps a field of it, in the state of a loop.
+Names = { words: Array[I64], extra: Array[I64] }
+
+# The position of the first word above `limit`.
+found : I64 -> Array[I64] -> Option[I64]
+found = fn limit -> fn words ->
+    limit < 0 | match
+        True -> None
+        False ->
+            0
+            | loop (fn i ->
+                i >= array.length words | match
+                    True -> Stop i
+                    False ->
+                        words
+                        | array.get i
+                        | option.unwrap-or 0
+                        | gt limit
+                        | match
+                            True -> Stop i
+                            False -> Again (i + 1))
+            | Some
+
+pick : I64 -> Names -> Option[I64]
+pick = fn i -> fn names ->
+    names | .words | found i | match
+        None -> None
+        Some at -> names | .extra | array.get at
+
+main =
+    let names = {
+        words = array.generate 5 (fn i -> i * 10),
+        extra = array.generate 9 (fn i -> i + 100),
+    }
+    in
+        array.generate
+            6
+            (fn i -> names | pick (i * 9 - 9) | option.unwrap-or -1)
+        | array.to-list
+        | map show
+        | join " "
+        | print
