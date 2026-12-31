@@ -369,6 +369,25 @@ fn numeric_literal_list(mut expression: &Expr) -> Option<Vec<Value>> {
     }
 }
 
+/// Longest written list that becomes an array through one call.
+pub const MAX_WRITTEN: usize = 16;
+
+/// The elements of a written list, first to last.
+fn written_list(mut expression: &Expr) -> Option<Vec<Expr>> {
+    let mut elements = Vec::new();
+    loop {
+        match expression {
+            Expr::Construct(0, fields) if fields.is_empty() => return Some(elements),
+            Expr::Const(Value::Data(0, fields)) if fields.is_empty() => return Some(elements),
+            Expr::Construct(1, fields) if fields.len() == 2 && elements.len() < MAX_WRITTEN => {
+                elements.push(fields[0].clone());
+                expression = &fields[1];
+            }
+            _ => return None,
+        }
+    }
+}
+
 /// Most numbers of a nested state: the widest record passed as a C struct.
 const MAX_LEAVES: usize = 8;
 
@@ -1799,6 +1818,15 @@ impl Fuser<'_> {
                 if let Some(values) = numeric_literal_list(&args[0]) {
                     return Some(Expr::Const(Value::Array(Rc::new(values))));
                 }
+            }
+            // The numbers are calculated in the same order as before, and then
+            // stored into the array without a list between.
+            if let Some(values) = written_list(&args[0]).filter(|values| !values.is_empty()) {
+                let ty = (0..values.len()).fold(result.clone(), |ty, _| {
+                    MT::Fun(Box::new(elements[0].clone()), Box::new(ty))
+                });
+                let direct = self.prim("array._of", ty, values.len() as u32);
+                return Some(Expr::Call(direct, values));
             }
             if let Expr::Call(range, bounds) = &args[0] {
                 if prim_sym(self.funcs, *range) == Some("range") && bounds.len() == 2 {
