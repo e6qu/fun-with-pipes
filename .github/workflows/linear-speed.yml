@@ -175,11 +175,11 @@ jobs:
           from statistics import median
           modules = ('none', 'special', 'linear', 'fourier', 'sparse', 'interpolate', 'integrate')
           for name in modules:
-              with open(f'imports/{name}.fwp', 'w') as out:
+              with open(f'imports/use-{name}.fwp', 'w') as out:
                   out.write(('' if name == 'none' else f'import {name}\n') + 'main = 1 | echo\n')
           def run(compiler, name):
               start = time.perf_counter_ns()
-              done = subprocess.run([f'imports/{compiler}', 'build', '-O2', '--emit-c', f'imports/{name}.fwp', '-o', 'imports/out.c'], capture_output=True)
+              done = subprocess.run([f'imports/{compiler}', 'build', '-O2', '--emit-c', f'imports/use-{name}.fwp', '-o', 'imports/out.c'], capture_output=True)
               return (time.perf_counter_ns() - start) / 1e6 if done.returncode == 0 else None
           known = {c: [m for m in modules if run(c, m) is not None] for c in ('main', 'branch')}
           print('known', known)

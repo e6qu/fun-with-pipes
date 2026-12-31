@@ -398,11 +398,19 @@ IMPOSSIBLE = [(method, name, 0.0, 0.0, 1.0) for method in ("adaptive", "endpoint
 TOLERANCES = (1e-3, 1e-6, 1e-9, 1e-12)
 
 
+def attainable(group, tolerance, row):
+    """Below 50 u times the integral of |f|, rounding alone may exceed the tolerance."""
+    if group != "solvable":
+        return group
+    size = row[6] if row[6] is not None else abs(row[5])
+    return "solvable" if Decimal(tolerance) >= 50 * UNITS["F64"] * size else "hard"
+
+
 def integral_cases():
     for tolerance in TOLERANCES:
         for group, rows in (("solvable", integrals()), ("hard", HARD), ("impossible", IMPOSSIBLE)):
             for row in rows:
-                yield group, tolerance, 20000, row
+                yield attainable(group, tolerance, row), tolerance, 20000, row
     for row in ("adaptive", "endpoints"):
         yield "short", 1e-12, 100, (row, "step", 0.3, 0.0, 1.0)
     for bad in ((-1.0, 0.0, 1.0), (float("nan"), 0.0, 1.0), (1e-3, float("inf"), 1.0), (1e-3, 0.0, float("nan"))):

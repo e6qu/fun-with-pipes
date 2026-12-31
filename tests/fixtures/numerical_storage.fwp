@@ -2,6 +2,7 @@
 # SELECTED. The work grows with COUNT, while the results stay as small.
 import interpolate
 import integrate
+import real
 
 # COUNT values of one curve through 100 points.
 values : (Array[F64] -> Array[F64] -> Option[interpolate.Curve[F64]]) -> I64 -> F64
@@ -41,22 +42,24 @@ monotone : I64 -> F64
 monotone = built interpolate.monotone
 
 value : Option[integrate.Integral] -> F64
-value = fn found -> found | match
-    None -> prim.trap "no integral"
-    Some { value } -> value
+value = fn found ->
+    found | match
+        None -> prim.trap "no integral"
+        Some { value } -> value
 
-# About COUNT evaluations: the tolerance is never met.
+# About COUNT evaluations: the tolerance is never met. The function owns an array.
 adaptive : I64 -> F64
 adaptive = fn count ->
-    (0.0, 1.0) | integrate.adaptive count 1e-9 (fn x -> 1.0 / x) | value
+    let ones = array.make 1 1.0
+    in (0.0, 1.0) | integrate.adaptive count 1e-9 (fn x -> real._at 0 ones / x) | value
 
 endpoints : I64 -> F64
 endpoints = fn count ->
     (0.0, 1.0)
-    | integrate.endpoints
-        count
-        1e-12
-        (fn x -> x > 0.3 | match { True -> 1.0, False -> 0.0 })
+    | integrate.endpoints count 1e-12 (fn x ->
+        x > 0.3 | match
+            True -> 1.0
+            False -> 0.0)
     | value
 
 main = COUNT | SELECTED | f64.to-bits | echo

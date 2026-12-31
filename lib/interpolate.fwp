@@ -61,13 +61,18 @@ _ascending = fn xs ->
 _curve : (I64 -> Array[t] -> Array[t] -> Array[t]) -> Array[t] -> Array[t] -> Option[Curve[t]] where real.Ordered[t]
 _curve = fn slopes -> fn xs -> fn ys ->
     let n = array.length xs
-    in n >= 2
-    | and (array.length ys == n)
-    | and (real.finite xs)
-    | and (_ascending xs)
-    | match
-        False -> None
-        True -> Some Curve { positions = xs, values = ys, slopes = slopes n xs ys }
+    in
+        n >= 2
+        | and (array.length ys == n)
+        | and (real.finite xs)
+        | and (_ascending xs)
+        | match
+            False -> None
+            True -> Some Curve {
+                positions = xs,
+                values = ys,
+                slopes = slopes n xs ys,
+            }
 
 # The length of interval `i`, from point `i` to the next one.
 _width : I64 -> Array[t] -> t where real.Ordered[t]
@@ -84,19 +89,23 @@ _rise = fn i -> fn xs -> fn ys -> _width i ys / _width i xs
 _interval : t -> Array[t] -> Option[I64] where real.Ordered[t]
 _interval = fn x -> fn xs ->
     let last = array.length xs - 1
-    in real._at 0 xs | real.at-most x | and (x | real.at-most (real._at last xs)) | match
-        False -> None
-        True ->
-            (0, last)
-            | loop (fn (low, high) ->
-                high - low <= 1 | match
-                    True -> Stop low
-                    False ->
-                        let middle = low + (high - low) / 2
-                        in real._at middle xs | real.at-most x | match
-                            True -> Again (middle, high)
-                            False -> Again (low, middle))
-            | Some
+    in
+        real._at 0 xs
+        | real.at-most x
+        | and (x | real.at-most (real._at last xs))
+        | match
+            False -> None
+            True ->
+                (0, last)
+                | loop (fn (low, high) ->
+                    high - low <= 1 | match
+                        True -> Stop low
+                        False ->
+                            let middle = low + (high - low) / 2
+                            in real._at middle xs | real.at-most x | match
+                                True -> Again (middle, high)
+                                False -> Again (low, middle))
+                | Some
 
 # A cubic over an interval of length `h` is calculated from its nearer end, so
 # that both ends are exact. `t` is the way from there to `x`, negative from the
@@ -112,8 +121,22 @@ _cubic = fn result -> fn x -> fn i -> fn { positions, values, slopes } ->
     in let from-left = x - real._at i positions
     in let from-right = x - real._at (i + 1) positions
     in from-left + from-right | real.positive | match
-        False -> result (real._at i values) from-left (from-left / h) left (line - left - twist) twist
-        True -> result (real._at (i + 1) values) from-right (from-right / h) right (right - line + twist) twist
+        False ->
+            result
+                (real._at i values)
+                from-left
+                (from-left / h)
+                left
+                (line - left - twist)
+                twist
+        True ->
+            result
+                (real._at (i + 1) values)
+                from-right
+                (from-right / h)
+                right
+                (right - line + twist)
+                twist
 
 _line : (t -> t -> t -> t) -> t -> I64 -> Curve[t] -> t where real.Ordered[t]
 _line = fn result -> fn x -> fn i -> fn { positions, values } ->
@@ -126,34 +149,39 @@ _line = fn result -> fn x -> fn i -> fn { positions, values } ->
 
 # The value of the curve at `x`.
 at : t -> Curve[t] -> Option[t] where real.Ordered[t]
-at = fn x -> fn curve -> curve | .positions | _interval x | match
-    None -> None
-    Some i -> curve | .slopes | array.length | eq 0 | match
-        True -> curve | _line (fn y -> fn t -> fn rise -> y + t * rise) x i | Some
-        False ->
-            curve
-            | _cubic
-                (fn y -> fn t -> fn s -> fn m -> fn bend -> fn twist ->
-                    y + t * (m + s * (bend + s * twist)))
-                x
-                i
-            | Some
+at = fn x -> fn curve ->
+    curve | .positions | _interval x | match
+        None -> None
+        Some i -> curve | .slopes | array.length | eq 0 | match
+            True ->
+                curve
+                | _line (fn y -> fn t -> fn rise -> y + t * rise) x i
+                | Some
+            False ->
+                curve
+                | _cubic
+                    (fn y -> fn t -> fn s -> fn m -> fn bend -> fn twist ->
+                        y + t * (m + s * (bend + s * twist)))
+                    x
+                    i
+                | Some
 
 # The derivative of the curve at `x`. Where two straight lines meet, it is that of
 # the line to the right.
 slope : t -> Curve[t] -> Option[t] where real.Ordered[t]
-slope = fn x -> fn curve -> curve | .positions | _interval x | match
-    None -> None
-    Some i -> curve | .slopes | array.length | eq 0 | match
-        True -> curve | _line (fn _ -> fn _ -> fn rise -> rise) x i | Some
-        False ->
-            curve
-            | _cubic
-                (fn _ -> fn _ -> fn s -> fn m -> fn bend -> fn twist ->
-                    m + s * (real.two * bend + (real.two + one) * s * twist))
-                x
-                i
-            | Some
+slope = fn x -> fn curve ->
+    curve | .positions | _interval x | match
+        None -> None
+        Some i -> curve | .slopes | array.length | eq 0 | match
+            True -> curve | _line (fn _ -> fn _ -> fn rise -> rise) x i | Some
+            False ->
+                curve
+                | _cubic
+                    (fn _ -> fn _ -> fn s -> fn m -> fn bend -> fn twist ->
+                        m + s * (real.two * bend + (real.two + one) * s * twist))
+                    x
+                    i
+                | Some
 
 # ------------------------------------------------------------- Curves
 
@@ -189,7 +217,7 @@ _equation = fn end -> fn n -> fn xs -> fn ys -> fn i ->
                     zero,
                     k,
                     sum,
-                    ((h + real.two * sum) * k * _rise 0 xs ys + h * h * _rise 1 xs ys) / sum,
+                    (((h + real.two * sum) * k * _rise 0 xs ys + h * h * _rise 1 xs ys) / sum),
                 )
         False -> i == n - 1 | match
             True -> end | match
@@ -202,7 +230,7 @@ _equation = fn end -> fn n -> fn xs -> fn ys -> fn i ->
                         sum,
                         k,
                         zero,
-                        ((h + real.two * sum) * k * _rise (n - 2) xs ys + h * h * _rise (n - 3) xs ys) / sum,
+                        (((h + real.two * sum) * k * _rise (n - 2) xs ys + h * h * _rise (n - 3) xs ys) / sum),
                     )
             False ->
                 let (h, k) = (_width (i - 1) xs, _width i xs)
@@ -242,29 +270,34 @@ _solve = fn end -> fn n -> fn xs -> fn ys ->
                 True -> Again (
                     i - 1,
                     slopes
-                    | real._put i (real._at i slopes - real._at i shares * real._at (i + 1) slopes),
+                    | real._put
+                        i
+                        (real._at i slopes - real._at i shares * real._at (i + 1) slopes),
                 ))
 
 # The spline with condition `end` at both ends. With `NotAKnot`, two points give a
 # straight line and three a parabola.
 spline : End[t] -> Array[t] -> Array[t] -> Option[Curve[t]] where real.Ordered[t]
-spline = fn end -> _curve (fn n -> fn xs -> fn ys ->
-    let few = end | match
-        NotAKnot -> n
-        Natural -> 4
-        Slopes a b -> 4
-    in few == 2 | match
-        True -> array.make 2 (_rise 0 xs ys)
-        False -> few == 3 | match
-            True -> _parabola xs ys
-            False -> _solve end n xs ys)
+spline = fn end ->
+    _curve (fn n -> fn xs -> fn ys ->
+        let few = end | match
+            NotAKnot -> n
+            Natural -> 4
+            Slopes a b -> 4
+        in few == 2 | match
+            True -> array.make 2 (_rise 0 xs ys)
+            False -> few == 3 | match
+                True -> _parabola xs ys
+                False -> _solve end n xs ys)
 
 # `slope`, changed as little as needed to have the sign of `rise` and at most three
 # times its size. A cubic whose end slopes both have this property has no extremes
 # between its ends.
 _limited : t -> t -> t where real.Ordered[t]
 _limited = fn rise -> fn slope ->
-    real.positive slope == real.positive rise | and (not (real.vanishes rise)) | match
+    real.positive slope == real.positive rise
+    | and (not (real.vanishes rise))
+    | match
         False -> zero
         True ->
             let most = (real.two + one) * rise
@@ -274,40 +307,50 @@ _limited = fn rise -> fn slope ->
 
 # The slope at an end of the parabola through the three nearest points.
 _end-slope : t -> t -> t -> t -> t where real.Ordered[t]
-_end-slope = fn h -> fn k -> fn near -> fn far -> near + h * (near - far) / (h + k)
+_end-slope =
+    fn h -> fn k -> fn near -> fn far -> near + h * (near - far) / (h + k)
 
 # Fritsch and Carlson's curve. At a point where the data turns, its slope is zero.
 monotone : Array[t] -> Array[t] -> Option[Curve[t]] where real.Ordered[t]
-monotone = _curve (fn n -> fn xs -> fn ys -> n == 2 | match
-    True -> array.make 2 (_rise 0 xs ys)
-    False ->
-        (0, array.make n zero)
-        | loop (fn (i, slopes) ->
-            i < n | match
-                False -> Stop slopes
-                True ->
-                    let slope = i == 0 | match
-                        True ->
-                            let near = _rise 0 xs ys
-                            in
-                                _rise 1 xs ys
-                                | _end-slope (_width 0 xs) (_width 1 xs) near
-                                | _limited near
-                        False -> i == n - 1 | match
+monotone = _curve (fn n -> fn xs -> fn ys ->
+    n == 2 | match
+        True -> array.make 2 (_rise 0 xs ys)
+        False ->
+            (0, array.make n zero)
+            | loop (fn (i, slopes) ->
+                i < n | match
+                    False -> Stop slopes
+                    True ->
+                        let slope = i == 0 | match
                             True ->
-                                let near = _rise (n - 2) xs ys
+                                let near = _rise 0 xs ys
                                 in
-                                    _rise (n - 3) xs ys
-                                    | _end-slope (_width (n - 2) xs) (_width (n - 3) xs) near
+                                    _rise 1 xs ys
+                                    | _end-slope
+                                        (_width 0 xs)
+                                        (_width 1 xs)
+                                        near
                                     | _limited near
-                            False ->
-                                let (h, k) = (_width (i - 1) xs, _width i xs)
-                                in let (before, after) = (_rise (i - 1) xs ys, _rise i xs ys)
-                                in
-                                    (k * before + h * after) / (h + k)
-                                    | _limited before
-                                    | _limited after
-                    in Again (i + 1, slopes | real._put i slope)))
+                            False -> i == n - 1 | match
+                                True ->
+                                    let near = _rise (n - 2) xs ys
+                                    in
+                                        _rise (n - 3) xs ys
+                                        | _end-slope
+                                            (_width (n - 2) xs)
+                                            (_width (n - 3) xs)
+                                            near
+                                        | _limited near
+                                False ->
+                                    let (h, k) =
+                                        (_width (i - 1) xs, _width i xs)
+                                    in let (before, after) =
+                                        (_rise (i - 1) xs ys, _rise i xs ys)
+                                    in
+                                        (k * before + h * after) / (h + k)
+                                        | _limited before
+                                        | _limited after
+                        in Again (i + 1, slopes | real._put i slope)))
 
 _squares : (Array[F64] -> Array[F64] -> Option[Curve[F64]]) -> F64 -> Option[F64]
 _squares = fn method -> fn x ->
@@ -358,7 +401,17 @@ test "interpolate.at derivative" =
         | option.unwrap-or zero)
     | eq 3.0
 test "interpolate rejects unusable points" =
-    [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0 / 0.0], [0.0, 0.0 / 0.0], [0.0], [0.0, 1.0, 2.0]]
+    [
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0 / 0.0],
+        [0.0, 0.0 / 0.0],
+        [0.0],
+        [0.0, 1.0, 2.0],
+    ]
     | map (fn xs ->
-        [1.0, 2.0] | array.from-list | linear (array.from-list xs) | option.is-some)
+        [1.0, 2.0]
+        | array.from-list
+        | linear (array.from-list xs)
+        | option.is-some)
     | eq [False, False, False, False, False, False]

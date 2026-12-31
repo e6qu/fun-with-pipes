@@ -69,6 +69,13 @@ bodies, 100 orbits of 1,000 steps.
 It needs `linear`, and importing that takes about 60 ms, which users of `root` and `dist`
 should not pay.
 
+**Clarified on 2026-12-31, after the first run of the checker:** an integral counts as
+solvable only for tolerances of at least 50 *u* · ∫|f|, the smallest error that the table
+below asks for. The checker had also counted high powers of x from 2 to −1 at smaller
+tolerances. For x³¹ and 1e−12, rounding alone is far larger than the tolerance. The
+function said `Stalled` in 27 such cases, as it should. These cases are still run
+and listed, and a wrong `Met` still fails.
+
 ## Explicit limits and honest results
 
 - Every tolerance and every largest number of steps or evaluations is an argument.

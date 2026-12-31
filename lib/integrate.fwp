@@ -55,58 +55,53 @@ _checked = fn tolerance -> fn a -> fn b -> fn result ->
 # Distances from the middle of the interval from -1 to 1, with the weights of
 # Kronrod's 21 points. Every second one belongs to Gauss's 10 points as well.
 _nodes : Array[F64]
-_nodes =
-    [
-        0.0,
-        0.14887433898163122,
-        0.2943928627014602,
-        0.4333953941292472,
-        0.5627571346686047,
-        0.6794095682990244,
-        0.7808177265864169,
-        0.8650633666889845,
-        0.9301574913557082,
-        0.9739065285171717,
-        0.9956571630258081,
-    ]
-    | array.from-list
+_nodes = [
+    0.0,
+    0.14887433898163122,
+    0.2943928627014602,
+    0.4333953941292472,
+    0.5627571346686047,
+    0.6794095682990244,
+    0.7808177265864169,
+    0.8650633666889845,
+    0.9301574913557082,
+    0.9739065285171717,
+    0.9956571630258081,
+] | array.from-list
 
 _weights : Array[F64]
-_weights =
-    [
-        0.1494455540029169,
-        0.14773910490133849,
-        0.14277593857706009,
-        0.13470921731147334,
-        0.12349197626206584,
-        0.10938715880229764,
-        0.0931254545836976,
-        0.07503967481091996,
-        0.054755896574351995,
-        0.032558162307964725,
-        0.011694638867371874,
-    ]
-    | array.from-list
+_weights = [
+    0.1494455540029169,
+    0.14773910490133849,
+    0.14277593857706009,
+    0.13470921731147334,
+    0.12349197626206584,
+    0.10938715880229764,
+    0.0931254545836976,
+    0.07503967481091996,
+    0.054755896574351995,
+    0.032558162307964725,
+    0.011694638867371874,
+] | array.from-list
 
 _gauss-weights : Array[F64]
-_gauss-weights =
-    [
-        0.0,
-        0.29552422471475287,
-        0.0,
-        0.26926671930999635,
-        0.0,
-        0.21908636251598204,
-        0.0,
-        0.1494513491505806,
-        0.0,
-        0.06667134430868814,
-        0.0,
-    ]
-    | array.from-list
+_gauss-weights = [
+    0.0,
+    0.29552422471475287,
+    0.0,
+    0.26926671930999635,
+    0.0,
+    0.21908636251598204,
+    0.0,
+    0.1494513491505806,
+    0.0,
+    0.06667134430868814,
+    0.0,
+] | array.from-list
 
 # The integral over one interval, the estimated error, and the smallest error that
-# rounding allows. `values` has room for the 21 values of `f`.
+# rounding allows. `values` has room for the 21 values of `f` and three sums: a loop
+# that returns one array allocates nothing.
 #
 # The two rules differ far more than the better one errs. The estimate therefore
 # shrinks that difference, compared with how much `f` varies, by the power 1.5 that
@@ -117,11 +112,11 @@ _rule = fn f -> fn low -> fn high -> fn values ->
     in let middle = low * 0.5 + high * 0.5
     in let center = f middle
     in let first = center * real._at 0 _weights
-    in let (kronrod, gauss, whole, values) =
+    in let values =
         (1, first, 0.0, abs first, values | real._put 0 center)
         | loop (fn (i, kronrod, gauss, whole, values) ->
             i <= 10 | match
-                False -> Stop (kronrod, gauss, whole, values)
+                False -> Stop (values | real._put 21 kronrod | real._put 22 gauss | real._put 23 whole)
                 True ->
                     let away = half * real._at i _nodes
                     in let left = f (middle - away)
@@ -132,8 +127,11 @@ _rule = fn f -> fn low -> fn high -> fn values ->
                         kronrod + weight * (left + right),
                         gauss + real._at i _gauss-weights * (left + right),
                         whole + weight * (abs left + abs right),
-                        values | real._put (2 * i - 1) left | real._put (2 * i) right,
+                        values
+                        | real._put (2 * i - 1) left
+                        | real._put (2 * i) right,
                     ))
+    in let (kronrod, gauss, whole) = (real._at 21 values, real._at 22 values, real._at 23 values)
     in let mean = kronrod * 0.5
     in let spread =
         (1, real._at 0 _weights * abs (center - mean))
@@ -142,7 +140,7 @@ _rule = fn f -> fn low -> fn high -> fn values ->
                 False -> Stop spread
                 True -> Again (
                     i + 1,
-                    spread + real._at i _weights * (abs (real._at (2 * i - 1) values - mean) + abs (real._at (2 * i) values - mean)),
+                    (spread + real._at i _weights * (abs (real._at (2 * i - 1) values - mean) + abs (real._at (2 * i) values - mean))),
                 ))
     in let size = abs half
     in let least = 10.0 * real.unit * whole * size
@@ -179,21 +177,24 @@ _move = fn from -> fn to -> fn heap ->
 
 # Replace the first of `count` intervals.
 _replace-first : I64 -> F64 -> F64 -> F64 -> F64 -> Array[F64] -> Array[F64]
-_replace-first = fn count -> fn low -> fn high -> fn value -> fn error -> fn heap ->
-    (0, heap)
-    | loop (fn (i, heap) ->
-        let left = 2 * i + 1
-        in left < count | match
-            False -> Stop (heap | _write i low high value error)
-            True ->
-                let next = left + 1 < count | match
-                    False -> left
-                    True -> _error-at (left + 1) heap > _error-at left heap | match
-                        True -> left + 1
+_replace-first = fn count -> fn low -> fn high -> fn value -> fn error ->
+    fn heap ->
+        (0, heap)
+        | loop (fn (i, heap) ->
+            let left = 2 * i + 1
+            in left < count | match
+                False -> Stop (heap | _write i low high value error)
+                True ->
+                    let next = left + 1 < count | match
                         False -> left
-                in _error-at next heap > error | match
-                    False -> Stop (heap | _write i low high value error)
-                    True -> Again (next, heap | _move next i))
+                        True ->
+                            _error-at (left + 1) heap > _error-at left heap
+                            | match
+                                True -> left + 1
+                                False -> left
+                    in _error-at next heap > error | match
+                        False -> Stop (heap | _write i low high value error)
+                        True -> Again (next, heap | _move next i))
 
 # Add an interval after `count` others, with more room if needed.
 _add : I64 -> F64 -> F64 -> F64 -> F64 -> Array[F64] -> Array[F64]
@@ -233,7 +234,7 @@ adaptive = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
                 outcome = real.Limit,
             }
             False ->
-                let (value, error, least, values) = array.make 21 0.0 | _rule f a b
+                let (value, error, least, values) = array.make 24 0.0 | _rule f a b
                 in let result = fn outcome -> fn used -> fn count -> fn error -> fn heap ->
                     Integral {
                         value = heap | _total 2 count,
@@ -302,18 +303,17 @@ _pi = 3.141592653589793
 endpoints : I64 -> F64 -> (F64 -> F64) -> (F64, F64) -> Option[Integral]
 endpoints = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
     _checked tolerance a b (fn _ ->
-        let width = b - a
-        in let low = min a b
-        in let high = max a b
-        in let center = 0.25 * f (a * 0.5 + b * 0.5)
+        let center = 0.25 * f (a * 0.5 + b * 0.5)
         in
-            # `beyond` is the part next to the ends, found by the largest `t`.
-            (0, 0, 1.0, center, abs center, 1, 0.0 / 0.0, 0.0, 0.0, 0.0, 0.0)
-            | loop (fn (level, j, h, sum, sizes, used, before, left-t, left-rest, right-t, right-rest) ->
+            # `left-rest` and `right-rest` estimate the parts next to the ends that
+            # no position reaches, from the largest `t` on each side.
+            (0, 1.0, center, abs center, 1, 0.0 / 0.0, 0.0, 0.0, 0.0, 0.0)
+            | loop (fn (j, h, sum, sizes, used, before, left-t, left-rest, right-t, right-rest) ->
                 let j = j == 0 | match
                     True -> 1
                     False -> j
                 in let t = int.to-float j * h
+                in let width = b - a
                 in t <= 6.0 | match
                     True -> used + 2 > evaluations | match
                         True -> Stop Integral {
@@ -330,6 +330,8 @@ endpoints = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
                             in let weight = 0.5 * (up + down) * q / ((1.0 + q) * (1.0 + q))
                             in let x = a + away
                             in let y = b - away
+                            in let low = min a b
+                            in let high = max a b
                             in let x-inside = low < x | and (x < high)
                             in let y-inside = low < y | and (y < high)
                             in let left = x-inside | match
@@ -341,8 +343,7 @@ endpoints = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
                             in let left-last = x-inside | and (t >= left-t)
                             in let right-last = y-inside | and (t >= right-t)
                             in Again (
-                                level,
-                                (level == 0 | match { True -> j + 1, False -> j + 2 }),
+                                (h == 1.0 | match { True -> j + 1, False -> j + 2 }),
                                 h,
                                 sum + weight * (left + right),
                                 sizes + weight * (abs left + abs right),
@@ -374,12 +375,11 @@ endpoints = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
                                 outcome = real.Undefined,
                             }
                             # Few positions can agree by chance.
-                            True -> level >= 3 | and (error <= tolerance) | match
+                            True -> h <= 0.125 | and (error <= tolerance) | match
                                 True -> Stop (result real.Met)
-                                False -> level >= 3 | and (change <= least) | or (level == 12) | match
+                                False -> h <= 0.125 | and (change <= least) | or (h <= 0.000244140625) | match
                                     True -> Stop (result real.Stalled)
                                     False -> Again (
-                                        level + 1,
                                         1,
                                         h * 0.5,
                                         sum,
@@ -392,16 +392,16 @@ endpoints = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
                                         right-rest,
                                     )))
 
+# The two divisions by `t` stay apart, because `t * t` can be too small for F64.
 # With `x = a + (1 - t) / t`, `t` from 0 to 1 covers every `x` above `a`. `f` must
 # approach 0 faster than `1 / x`.
 upwards : F64 -> (F64 -> F64) -> F64 -> F64
-upwards = fn a -> fn f -> fn t -> f (a + (1.0 - t) / t) / (t * t)
+upwards = fn a -> fn f -> fn t -> f (a + (1.0 - t) / t) / t / t
 
 # The same in both directions from 0.
 everywhere : (F64 -> F64) -> F64 -> F64
-everywhere = fn f -> fn t ->
-    let x = (1.0 - t) / t
-    in (f x + f (0.0 - x)) / (t * t)
+everywhere =
+    fn f -> fn t -> let x = (1.0 - t) / t in (f x + f (0.0 - x)) / t / t
 
 # ------------------------------------------------------------- Samples
 
@@ -429,24 +429,26 @@ samples = fn h -> fn ys ->
                                 let middle = real._at (i + 1) ys
                                 in Again (
                                     i + 2,
-                                    sum + (real._at i ys + real.two * real.two * middle + real._at (i + 2) ys),
+                                    (sum + (real._at i ys + real.two * real.two * middle + real._at (i + 2) ys)),
                                 ))
                 in let rest = end == n - 1 | match
                     True -> zero
                     False ->
                         let outer = real._at (n - 4) ys + real._at (n - 1) ys
                         in let inner = real._at (n - 3) ys + real._at (n - 2) ys
-                        in three * (outer + three * inner) / (real.two * real.two * real.two)
+                        in
+                            (three * (outer + three * inner) / (real.two * real.two * real.two))
                 in Some (h * (simpson / three + rest))
 
 _near : F64 -> Option[Integral] -> Bool
-_near = fn wanted -> fn found -> found | match
-    None -> False
-    Some { value, error, outcome } -> outcome | match
-        real.Met -> abs (value - wanted) <= error
-        real.Limit -> False
-        real.Stalled -> False
-        real.Undefined -> False
+_near = fn wanted -> fn found ->
+    found | match
+        None -> False
+        Some { value, error, outcome } -> outcome | match
+            real.Met -> abs (value - wanted) <= error
+            real.Limit -> False
+            real.Stalled -> False
+            real.Undefined -> False
 
 test "integrate.adaptive" =
     (0.0, 3.0) | adaptive 1000 1e-10 (fn x -> x * x) | _near 9.0
@@ -454,7 +456,10 @@ test "integrate.adaptive backwards" =
     (3.0, 0.0) | adaptive 1000 1e-10 (fn x -> x * x) | _near -9.0
 test "integrate.adaptive step" =
     (0.0, 1.0)
-    | adaptive 10000 1e-9 (fn x -> x > 0.3 | match { True -> 1.0, False -> 0.0 })
+    | adaptive 10000 1e-9 (fn x ->
+        x > 0.3 | match
+            True -> 1.0
+            False -> 0.0)
     | _near 0.7
 test "integrate.upwards" =
     (0.0, 1.0)
@@ -484,6 +489,12 @@ test "integrate rejects" =
         (0.0, b) | adaptive 1000 tolerance (fn x -> x) | option.is-some)
     | eq [False, False, False]
 test "integrate.samples" =
-    [[1.0], [1.0, 3.0], [0.0, 1.0, 8.0], [0.0, 1.0, 8.0, 27.0], [0.0, 1.0, 8.0, 27.0, 64.0, 125.0]]
+    [
+        [1.0],
+        [1.0, 3.0],
+        [0.0, 1.0, 8.0],
+        [0.0, 1.0, 8.0, 27.0],
+        [0.0, 1.0, 8.0, 27.0, 64.0, 125.0],
+    ]
     | map (array.from-list | samples 1.0)
     | eq [None, Some 2.0, Some 4.0, Some 20.25, Some 156.25]

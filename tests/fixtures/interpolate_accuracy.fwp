@@ -32,18 +32,20 @@ parts = fn x ->
     in [first, second, third] | map (f64.to-bits | show) | join " "
 
 optional : (t -> String) -> Option[t] -> String
-optional = fn encode -> fn found -> found | match
-    Some x -> encode x
-    None -> "-"
+optional = fn encode -> fn found ->
+    found | match
+        Some x -> encode x
+        None -> "-"
 
 curve : String -> t -> t -> Array[t] -> Array[t] -> Option[interpolate.Curve[t]] where real.Real[t]
-curve = fn method -> fn first -> fn last -> fn xs -> fn ys -> method | match
-    "linear" -> ys | interpolate.linear xs
-    "monotone" -> ys | interpolate.monotone xs
-    "natural" -> ys | interpolate.spline interpolate.Natural xs
-    "slopes" -> ys | interpolate.spline (interpolate.Slopes first last) xs
-    "not-a-knot" -> ys | interpolate.spline interpolate.NotAKnot xs
-    _ -> prim.trap "unknown method"
+curve = fn method -> fn first -> fn last -> fn xs -> fn ys ->
+    method | match
+        "linear" -> ys | interpolate.linear xs
+        "monotone" -> ys | interpolate.monotone xs
+        "natural" -> ys | interpolate.spline interpolate.Natural xs
+        "slopes" -> ys | interpolate.spline (interpolate.Slopes first last) xs
+        "not-a-knot" -> ys | interpolate.spline interpolate.NotAKnot xs
+        _ -> prim.trap "unknown method"
 
 line : (String -> t) -> (t -> String) -> String -> I64 -> List[String] -> String where real.Real[t]
 line = fn decode -> fn encode -> fn method -> fn n -> fn words ->
@@ -64,19 +66,19 @@ line = fn decode -> fn encode -> fn method -> fn n -> fn words ->
                     [
                         curve | interpolate.at x | optional encode,
                         curve | interpolate.slope x | optional encode,
-                    ]
-                    | join " ")
+                    ] | join " ")
                 | join " "
 
 answer : List[String] -> String
-answer = fn words -> words | match
-    Cons method (Cons kind (Cons count rest)) ->
-        let n = count | parse-int | option.unwrap-or 0
-        in kind | match
-            "F64" -> line wide (f64.to-bits | show) method n rest
-            "F32" -> line narrow (f32.to-bits | show) method n rest
-            "F128" -> line (wide | float.convert) parts method n rest
-            _ -> prim.trap "unknown type"
-    _ -> prim.trap "a short line"
+answer = fn words ->
+    words | match
+        Cons method (Cons kind (Cons count rest)) ->
+            let n = count | parse-int | option.unwrap-or 0
+            in kind | match
+                "F64" -> line wide (f64.to-bits | show) method n rest
+                "F32" -> line narrow (f32.to-bits | show) method n rest
+                "F128" -> line (wide | float.convert) parts method n rest
+                _ -> prim.trap "unknown type"
+        _ -> prim.trap "a short line"
 
 main = () | read-lines | each (split " " | answer | print)

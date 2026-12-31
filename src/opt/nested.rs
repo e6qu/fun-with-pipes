@@ -84,7 +84,7 @@ fn stops<'p>(prog: &'p Program, e: &Expr) -> Option<Vec<&'p Vec<Expr>>> {
 }
 
 /// A call that never returns.
-fn trap(prog: &Program, e: &Expr) -> bool {
+pub(super) fn trap(prog: &Program, e: &Expr) -> bool {
     matches!(e, Expr::Call(id, _)
         if matches!(prog.funcs.get(*id).map(|f| &f.body), Some(Body::Prim(s)) if s == "prim.trap"))
 }

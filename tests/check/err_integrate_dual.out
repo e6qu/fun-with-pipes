@@ -1,0 +1,3 @@
+check/err_integrate_dual.fwp:3:44: error: no implementation of `real.Real[Dual[F64]]`
+3 | total = [dual.var 1.0] | array.from-list | integrate.samples (dual.const 0.1)
+  |                                            ^^^^^^^^^^^^^^^^^
