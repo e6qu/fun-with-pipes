@@ -209,8 +209,8 @@ and AMD64, at O1, O2 and in the interpreter.
 - `tests/run/numerical_bits.fwp` compares the bits of curves and integrals on all native
   platforms and in WebAssembly.
 
-**Part B: roots and optimizers.** Results on one ARM64 Mac at O2; the other platforms
-follow.
+**Part B: roots and optimizers.** The same results at O1, at O2 and in the interpreter,
+on an ARM64 Mac and on Linux ARM64 and AMD64.
 
 | Result | Limit | Measured |
 |---|---|---|
