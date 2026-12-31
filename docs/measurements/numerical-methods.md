@@ -230,6 +230,12 @@ on an ARM64 Mac and on Linux ARM64 and AMD64.
 - `root` adds 12–13 ms to the compilation of a program that imports it, and `optimize`
   107–108 ms, most of it for `linear`. Importing `linear` takes at most 1.003 times as
   long as on main, and `sparse` 1.009 times (limit 1.02).
+- **Emit-C time missed the limit of 2% once, by 0.004 points.** The first run (53036047915)
+  has word frequency at +2.004% in one of four sessions, where two copies of main's
+  compiler had raw medians 2.7% apart. The other sessions gave −0.4% to +1.3%. A second run on the final
+  source (53040326837) gave −0.2% to +0.4%, and at most +1.6% for the other three
+  applications. Both runs count. Generated C has the same size as on main, and the only
+  change of the compiler is the list of library modules.
 - **The methods for several variables** request whole arrays for each evaluation, and
   the function's own tape. Gradients no longer pass through lists: with 32 variables,
   `bfgs` requests 5,216 bytes for each evaluation instead of 8,928.
