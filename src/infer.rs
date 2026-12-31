@@ -1242,6 +1242,38 @@ impl<'a> Infer<'a> {
         }
     }
 
+    /// Resolve the waiting pipes whose effects are those of calling `callee`.
+    /// Opening a call takes the effects of its surroundings out of the callee's
+    /// own row, so an effect that such a pipe adds later would have no place.
+    /// The callee's argument has just been unified, which often gives the pipe
+    /// its input type.
+    fn settle_effects(&mut self, callee: &Type) -> IResult<()> {
+        loop {
+            if self.deferred.is_empty() {
+                return Ok(());
+            }
+            let Type::Fun(_, _, effects) = self.env.table.resolve(callee) else {
+                return Ok(());
+            };
+            let table = &self.env.table;
+            let Some(tail) = table.flatten_row(&effects).tail else {
+                return Ok(());
+            };
+            let ready = self.deferred.iter().position(|d| {
+                table.flatten_row(&d.ctx).tail == Some(tail)
+                    && !matches!(table.resolve(&d.lhs), Type::Var(_))
+            });
+            let Some(ready) = ready else { return Ok(()) };
+            let d = self.deferred.remove(ready);
+            match self.env.table.resolve(&d.lhs) {
+                Type::Fun(..) => {
+                    self.finish_compose(d.node, d.span, &d.lhs, &d.rhs, &d.result)?;
+                }
+                _ => self.finish_apply(d.node, d.span, &d.lhs, &d.rhs, &d.result, &d.ctx)?,
+            }
+        }
+    }
+
     fn finish_apply(
         &mut self,
         node: NodeId,
@@ -1257,6 +1289,7 @@ impl<'a> Infer<'a> {
         if let Type::Fun(param, _, _) = &rr {
             let param = (**param).clone();
             self.unify(span, &param, lhs, "pipe input")?;
+            self.settle_effects(rhs)?;
         }
         let eff = ctx.clone();
         let f = Type::fun(lhs.clone(), result.clone(), eff);
@@ -1315,6 +1348,7 @@ impl<'a> Infer<'a> {
         }
         if let Type::Fun(param, _, _) = self.env.table.resolve(rhs) {
             self.unify(span, &param, &b, "pipe input (composition)")?;
+            self.settle_effects(rhs)?;
         }
         let rhs = self.open_call(rhs, Some(&e));
         self.unify(span, &g, &rhs, "the stage after `|`")?;
@@ -1788,6 +1822,7 @@ impl<'a> Infer<'a> {
                         &format!("argument {}", i + 1),
                     )?;
                     ta = argument;
+                    self.settle_effects(&tf)?;
                 }
                 Type::Var(_) | Type::App(..) => {}
                 other => {
