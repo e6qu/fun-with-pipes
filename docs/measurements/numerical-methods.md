@@ -165,6 +165,39 @@ memory by at most 5% for the four maintained applications, against main before e
 Also report the time to import each module. Importing `linear` or `sparse` may not take
 more than 2% longer after `real` is split off.
 
+## Results so far
+
+**Part A: interpolation and integrals.** All limits that apply are met, on Linux ARM64
+and AMD64, at O1, O2 and in the interpreter.
+
+| Result | Limit | Measured |
+|---|---|---|
+| Interpolated values, 737 cases | share of the limit at most 1 | 0.054 |
+| Integrals reported `Met`, `adaptive` | the same | 0.507 |
+| Integrals reported `Met`, `endpoints` | the same | 0.434 |
+| Solvable integrals not met | at most 5% | none of 307 |
+| Bytes for each additional interpolated value | 0 | 0 |
+| Bytes for each additional evaluation, `endpoints` | 0 | 0 |
+| The same, `adaptive`, for its list of intervals | 3.1 in the test | 2.6 |
+| Time to import `linear`, `sparse` | at most 1.02 times main | 1.003–1.004 |
+| Emit-C time of the four applications | at most 1.02 times main | 0.76–1.01 |
+
+- Slopes and samples have no limit in this contract. They reach 0.011 and 0.090 of the
+  limits chosen for the test.
+- `interpolate` adds 9 ms to the compilation of a program that imports it, and
+  `integrate` 36–37 ms.
+- **The first version requested memory for every evaluation:** 69 bytes in `endpoints`,
+  40 in `adaptive`, and up to 224 for a value of a curve. Loops that capture a function
+  or can end in a trap now keep their state in variables. Curves return tuples instead
+  of calling functions with one argument at a time.
+- **The first version compiled other programs up to 6.4% slower.** The second is faster
+  than main. [Both comparisons](numerical-compile-cost-2026-12-31/README.md).
+- **A curve inside `array.generate` stopped the compiler**, also on main. The check of
+  borrowed captures rejected correct code when only one arm of a match kept a field.
+  `tests/run/borrowed_field_arms.fwp` covers it.
+- `tests/run/numerical_bits.fwp` compares the bits of curves and integrals on all native
+  platforms and in WebAssembly.
+
 ## Delivery
 
 | PR | Contents |
