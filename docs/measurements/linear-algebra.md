@@ -418,6 +418,30 @@ reported rather than forbidden. Also report the time to import each module.
 - **Compile cost of programs that import no module: within the limits** where the
   measurement qualifies. [Report](fourier-compile-cost-2026-12-31/README.md).
 
+### Part D: `sparse`
+
+- **Solvers: within the limit** at `4eb2c20e`
+  ([run 52912188317](https://github.com/e6qu/fun-with-pipes/actions/runs/52912188317),
+  Linux ARM64 and AMD64): 1,152 cases at O1 and O2 with up to 100 unknowns, and 900 with
+  up to 33 in the interpreter, with the same bits. They cover products, conjugate
+  gradients and GMRES, with and without the Jacobi preconditioner, in F32, F64 and F128.
+  The reported residual is off by at most 0.005 of its limit, and every damaged result was
+  noticed.
+- **Products have no limit in this contract.** The check allows (c + 2) *u* times the sum
+  of the sizes of a row's c products. The largest error is 0.32 of that.
+- **One demand of the checker was too strict.** It asked F32 solvers for a residual of
+  1e−5 on the second-difference matrix with 100 rows. They stopped at 1.3e−5 to 1.5e−5 and
+  said so, but computing `a x` may itself add 1.1e−4. The checker now accepts a missed
+  tolerance only below that rounding error.
+- **Storage:** ten more steps of conjugate gradients request at most 4,096 bytes,
+  because the arrays are reused; the test also limits one product, `cg` and `gmres`.
+- **Workers:** 1, 2, 4 and 256 give the bits of the serial product. Every failure joins
+  the workers and releases the result.
+- **`cg` in Rust and C is deleted**, with its test. `sparse.cg` replaces it.
+- **Adding `sparse` and deleting `cg` keeps the compile cost of the four applications
+  within the limits** where the measurement qualifies.
+  [Report](sparse-compile-cost-2026-12-31/README.md).
+
 ## Delivery
 
 | PR | Contents |

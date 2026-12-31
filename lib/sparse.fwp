@@ -836,3 +836,36 @@ test "sparse.jacobi" = _symmetric | jacobi | match
         vector [0.0, 0.0, 4.0]
         | gmres 2 100 1e-13 by-diagonal _symmetric
         | _near [1.0, 2.0, 3.0]
+
+# With `t` = 3, the matrix [[t², 0], [t, 2]] and the vector [t, 1].
+test "sparse products carry derivatives" =
+    let t = dual.var 3.0
+    in let x = vector [t, dual.const 1.0]
+    in let derivatives = vector.to-list | map .eps
+    in
+        [t * t, t, dual.const 2.0]
+        | array.from-list
+        | from-entries 2 2 ([0, 1, 1] | array.from-list) ([0, 0, 1] | array.from-list)
+        | match
+            None -> False
+            Some a ->
+                a
+                | apply x
+                | derivatives
+                | eq [27.0, 6.0]
+                | and (a | transpose | apply x | derivatives | eq [28.0, 0.0])
+
+test "sparse solvers stop for infinite and undefined numbers" =
+    let stops = fn a -> fn b ->
+        [b | cg 50 1e-12 plain a, b | gmres 2 50 1e-12 plain a]
+        | map (fn { steps, met } -> steps <= 50 | and (not met))
+        | all id
+    in
+        [1.0 / 0.0, 0.0 / 0.0]
+        | map (fn bad ->
+            let a = [(0, 0, 2.0), (1, 1, bad), (2, 2, 1.0)] | _example
+            in
+                vector [1.0, 2.0, 3.0]
+                | stops a
+                | and (vector [1.0, bad, 3.0] | stops _symmetric))
+        | all id
