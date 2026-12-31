@@ -110,9 +110,9 @@ _interval = fn x -> fn xs ->
 # A cubic over an interval of length `h` is calculated from its nearer end, so
 # that both ends are exact. `t` is the way from there to `x`, negative from the
 # right. With `s = t / h` the cubic is `y + t (m + s (bend + s twist))`, where `m`
-# is the slope at the near end.
-_cubic : (t -> t -> t -> t -> t -> t -> t) -> t -> I64 -> Curve[t] -> t where real.Ordered[t]
-_cubic = fn result -> fn x -> fn i -> fn { positions, values, slopes } ->
+# is the slope at the near end. The result is `(y, t, s, m, bend, twist)`.
+_cubic : t -> I64 -> Curve[t] -> (t, t, t, t, t, t) where real.Ordered[t]
+_cubic = fn x -> fn i -> fn { positions, values, slopes } ->
     let h = _width i positions
     in let line = _width i values / h
     in let left = real._at i slopes
@@ -121,31 +121,32 @@ _cubic = fn result -> fn x -> fn i -> fn { positions, values, slopes } ->
     in let from-left = x - real._at i positions
     in let from-right = x - real._at (i + 1) positions
     in from-left + from-right | real.positive | match
-        False ->
-            result
-                (real._at i values)
-                from-left
-                (from-left / h)
-                left
-                (line - left - twist)
-                twist
-        True ->
-            result
-                (real._at (i + 1) values)
-                from-right
-                (from-right / h)
-                right
-                (right - line + twist)
-                twist
+        False -> (
+            real._at i values,
+            from-left,
+            from-left / h,
+            left,
+            line - left - twist,
+            twist,
+        )
+        True -> (
+            real._at (i + 1) values,
+            from-right,
+            from-right / h,
+            right,
+            right - line + twist,
+            twist,
+        )
 
-_line : (t -> t -> t -> t) -> t -> I64 -> Curve[t] -> t where real.Ordered[t]
-_line = fn result -> fn x -> fn i -> fn { positions, values } ->
+# The straight line over interval `i`, also from its nearer end.
+_line : t -> I64 -> Curve[t] -> t where real.Ordered[t]
+_line = fn x -> fn i -> fn { positions, values } ->
     let rise = _rise i positions values
     in let from-left = x - real._at i positions
     in let from-right = x - real._at (i + 1) positions
     in from-left + from-right | real.positive | match
-        False -> result (real._at i values) from-left rise
-        True -> result (real._at (i + 1) values) from-right rise
+        False -> real._at i values + from-left * rise
+        True -> real._at (i + 1) values + from-right * rise
 
 # The value of the curve at `x`.
 at : t -> Curve[t] -> Option[t] where real.Ordered[t]
@@ -153,18 +154,10 @@ at = fn x -> fn curve ->
     curve | .positions | _interval x | match
         None -> None
         Some i -> curve | .slopes | array.length | eq 0 | match
-            True ->
-                curve
-                | _line (fn y -> fn t -> fn rise -> y + t * rise) x i
-                | Some
+            True -> curve | _line x i | Some
             False ->
-                curve
-                | _cubic
-                    (fn y -> fn t -> fn s -> fn m -> fn bend -> fn twist ->
-                        y + t * (m + s * (bend + s * twist)))
-                    x
-                    i
-                | Some
+                let (y, t, s, m, bend, twist) = curve | _cubic x i
+                in Some (y + t * (m + s * (bend + s * twist)))
 
 # The derivative of the curve at `x`. Where two straight lines meet, it is that of
 # the line to the right.
@@ -173,15 +166,10 @@ slope = fn x -> fn curve ->
     curve | .positions | _interval x | match
         None -> None
         Some i -> curve | .slopes | array.length | eq 0 | match
-            True -> curve | _line (fn _ -> fn _ -> fn rise -> rise) x i | Some
+            True -> _rise i (curve | .positions) (curve | .values) | Some
             False ->
-                curve
-                | _cubic
-                    (fn _ -> fn _ -> fn s -> fn m -> fn bend -> fn twist ->
-                        m + s * (real.two * bend + (real.two + one) * s * twist))
-                    x
-                    i
-                | Some
+                let (y, t, s, m, bend, twist) = curve | _cubic x i
+                in Some (m + s * (real.two * bend + (real.two + one) * s * twist))
 
 # ------------------------------------------------------------- Curves
 

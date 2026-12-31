@@ -3737,6 +3737,7 @@ integrate.adaptive : I64 -> F64 -> (F64 -> F64) -> (F64, F64) -> Option[Integral
 # is estimated from its value there, and counts as an error.
 integrate.endpoints : I64 -> F64 -> (F64 -> F64) -> (F64, F64) -> Option[Integral]
 
+# The two divisions by `t` stay apart, because `t * t` can be too small for F64.
 # With `x = a + (1 - t) / t`, `t` from 0 to 1 covers every `x` above `a`. `f` must
 # approach 0 faster than `1 / x`.
 integrate.upwards : F64 -> (F64 -> F64) -> F64 -> F64

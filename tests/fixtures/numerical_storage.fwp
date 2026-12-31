@@ -51,7 +51,10 @@ value = fn found ->
 adaptive : I64 -> F64
 adaptive = fn count ->
     let ones = array.make 1 1.0
-    in (0.0, 1.0) | integrate.adaptive count 1e-9 (fn x -> real._at 0 ones / x) | value
+    in
+        (0.0, 1.0)
+        | integrate.adaptive count 1e-9 (fn x -> real._at 0 ones / x)
+        | value
 
 endpoints : I64 -> F64
 endpoints = fn count ->

@@ -116,7 +116,10 @@ _rule = fn f -> fn low -> fn high -> fn values ->
         (1, first, 0.0, abs first, values | real._put 0 center)
         | loop (fn (i, kronrod, gauss, whole, values) ->
             i <= 10 | match
-                False -> Stop (values | real._put 21 kronrod | real._put 22 gauss | real._put 23 whole)
+                False -> Stop (values
+                    | real._put 21 kronrod
+                    | real._put 22 gauss
+                    | real._put 23 whole)
                 True ->
                     let away = half * real._at i _nodes
                     in let left = f (middle - away)
@@ -131,7 +134,8 @@ _rule = fn f -> fn low -> fn high -> fn values ->
                         | real._put (2 * i - 1) left
                         | real._put (2 * i) right,
                     ))
-    in let (kronrod, gauss, whole) = (real._at 21 values, real._at 22 values, real._at 23 values)
+    in let (kronrod, gauss, whole) =
+        (real._at 21 values, real._at 22 values, real._at 23 values)
     in let mean = kronrod * 0.5
     in let spread =
         (1, real._at 0 _weights * abs (center - mean))
