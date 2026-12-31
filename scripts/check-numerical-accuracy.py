@@ -517,9 +517,10 @@ def zero_cases():
         for method in ("bracketed", "newton"):
             for tolerance in tolerances:
                 for name, (a, b, _) in ZEROS.items():
-                    # Around a flat zero the values become too small for the type.
-                    if tolerance or name not in ("ninth", "triple"):
-                        yield "solvable" if tolerance else "exact", method, kind, name, 2000, tolerance, a, b
+                    # Below about 1e-5 the ninth power is 0 in F32, so no value shows where
+                    # its zero is. In every type that happens before a tolerance of 0.
+                    flat = name == "ninth" and (not tolerance or kind == "F32" and tolerance < 1e-5)
+                    yield "hard" if flat else "solvable" if tolerance else "exact", method, kind, name, 2000, tolerance, a, b
                 for name in ("pole", "odd-pole"):
                     yield "impossible", method, kind, name, 2000, tolerance, -1.0, 2.0
             yield "impossible", method, kind, "undefined", 2000, tolerances[0], 0.0, 9.0
@@ -531,6 +532,13 @@ def zero_cases():
 def zero_line(case):
     _, method, kind, name, limit, *numbers = case
     return " ".join(map(str, [method, kind, name, limit, *(encode(kind, x) for x in numbers)]))
+
+
+def zero_allowed(case, error, outcome):
+    """The largest distance to the zero. `stalled` gives its own, if that is larger."""
+    _, _, kind, name, _, tolerance, _, _ = case
+    allowed = max(Decimal(rounded(kind, tolerance)), 4 * UNITS[kind] * abs(ZEROS[name][2]))
+    return max(allowed, error) if outcome == "stalled" else allowed
 
 
 def zero_problem(case, value, error, used, outcome):
@@ -545,9 +553,8 @@ def zero_problem(case, value, error, used, outcome):
     if outcome == "met" and error > tolerance:
         return f"met with an error of {error}", None
     exact = ZEROS[name][2]
-    # `stalled` promises the nearest numbers of the type.
     if outcome in ("met", "stalled"):
-        share = abs(value - exact) / max(tolerance, 4 * UNITS[kind] * abs(exact))
+        share = abs(value - exact) / zero_allowed(case, error, outcome)
         return (f"misses by {float(share):.3g} of its limit" if share > 1 else None), share
     return None, None
 
@@ -575,9 +582,11 @@ def check_zeros(every, found):
             bad.append(f"{label}: {problem}")
         if share is not None:
             worst = max(worst, share)
-            moved = value + Decimal("2.1") * max(Decimal(rounded(kind, tolerance)), 4 * UNITS[kind] * abs(ZEROS[name][2]))
+            moved = value + Decimal("2.1") * zero_allowed(case, error, outcome)
             if not zero_problem(case, moved, error, used, outcome)[0]:
                 bad.append(f"{label}: a damaged result passed")
+        if group == "hard":
+            out.append(f"{label}: {outcome} with an error of {float(error):.3g}, true {float(abs(value - ZEROS[name][2])):.3g}")
         if group == "solvable":
             share_met(counts, method, outcome == "met")
             calls[method] = calls.get(method, 0) + used
