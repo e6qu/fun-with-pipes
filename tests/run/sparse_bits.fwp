@@ -2,6 +2,7 @@
 # the same routines with exact arithmetic; this program checks that every platform
 # gives the same numbers.
 import sparse
+import real
 
 mix : U64 -> F64 -> U64
 mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
@@ -16,7 +17,7 @@ found = match
 
 # Differences on a line of `n` points, with `drift` between the two directions. The
 # diagonal is given in two halves, which are added.
-line : (F64 -> t) -> F64 -> I64 -> sparse.Sparse[t, n, n] where sparse.Real[t]
+line : (F64 -> t) -> F64 -> I64 -> sparse.Sparse[t, n, n] where real.Real[t]
 line = fn narrow -> fn drift -> fn n ->
     let count = 4 * n - 2
     in let row = array.generate count (fn i ->
@@ -47,7 +48,7 @@ answer = fn wide -> fn { x, steps, residual, met } ->
         show met,
     ]
 
-report : String -> (t -> F64) -> (F64 -> t) -> F64 -> I64 -> () ! {IO} where sparse.Real[t]
+report : String -> (t -> F64) -> (F64 -> t) -> F64 -> I64 -> () ! {IO} where real.Real[t]
 report = fn name -> fn wide -> fn narrow -> fn tolerance -> fn n ->
     let a = line narrow 0.0 n
     in let drifting = line narrow 0.5 n

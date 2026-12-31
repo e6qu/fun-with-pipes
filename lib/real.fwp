@@ -1,0 +1,176 @@
+# What numerical modules need to know about real numbers: `import real`.
+#
+#     import real
+#     main = [3.0, 4.0] | array.from-list | real.norm 0 2 | echo
+#
+# | Trait | Numbers | Adds |
+# |---|---|---|
+# | `real.Ordered` | F32, F64, F128 and `Dual` of them | comparisons, which ignore derivatives |
+# | `real.Real` | F32, F64, F128 | square roots, and how precise the type is |
+#
+# The modules `linear` and `sparse` state these traits in their signatures. A
+# function that calls them for any number type repeats the trait.
+
+trait Ordered[T] : Field[T], Neg[T], Dup[T] =
+    # `x | exceeds y` tells whether the size of `x` is above that of `y`.
+    exceeds : T -> T -> Bool
+    # `x | above y` is `x > y`, and `x | at-most y` is `x <= y`; both are false
+    # for a NaN.
+    above : T -> T -> Bool
+    at-most : T -> T -> Bool
+    vanishes : T -> Bool
+    # False for a NaN.
+    positive : T -> Bool
+
+impl Ordered[F32] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    above = fn y -> fn x -> x > y
+    at-most = fn y -> fn x -> x <= y
+    vanishes = fn x -> x == 0.0f32
+    positive = fn x -> x > 0.0f32
+
+impl Ordered[F64] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    above = fn y -> fn x -> x > y
+    at-most = fn y -> fn x -> x <= y
+    vanishes = fn x -> x == 0.0
+    positive = fn x -> x > 0.0
+
+impl Ordered[F128] =
+    exceeds = fn y -> fn x -> abs x > abs y
+    above = fn y -> fn x -> x > y
+    at-most = fn y -> fn x -> x <= y
+    vanishes = fn x -> x == 0.0f128
+    positive = fn x -> x > 0.0f128
+
+# The derivative does not take part in comparisons.
+impl Ordered[Dual[t]] where Ordered[t] =
+    exceeds = fn y -> fn x -> x | .re | exceeds (y | .re)
+    above = fn y -> fn x -> x | .re | above (y | .re)
+    at-most = fn y -> fn x -> x | .re | at-most (y | .re)
+    vanishes = .re | vanishes
+    positive = .re | positive
+
+# Numbers with the precision that iterative methods need to know when to stop.
+# There is no `Dual` version: these methods do not carry derivatives.
+trait Real[T] : Ordered[T], Floating[T] =
+    # Half the gap between 1 and the next number.
+    unit : T
+    # Smaller numbers have too few correct digits left after multiplying.
+    floor : T
+    # A power of two. Matrices are scaled up to it, so that more numbers lie
+    # above `floor`; its square times the size of a matrix does not overflow.
+    headroom : T
+
+impl Real[F32] =
+    unit = 0.000000059604644775390625f32
+    floor = 2e-31f32
+    headroom = 1073741824.0f32
+
+impl Real[F64] =
+    unit = 0.00000000000000011102230246251565
+    floor = 1e-291
+    headroom = 1267650600228229401496703205376.0
+
+impl Real[F128] =
+    unit =
+        0.0000000000000000000000000000000000962964972193617926527988971292463659f128
+    floor = 1e-291f128 * 1e-291f128
+    headroom = 1267650600228229401496703205376.0f128
+
+two : t where Ordered[t]
+two = one + one
+
+# The number without its sign.
+size : t -> t where Ordered[t]
+size = fn x ->
+    positive x | match
+        True -> x
+        False -> neg x
+
+# False when an element is an infinity or a NaN.
+finite : Array[t] -> Bool where Ordered[t]
+finite = array.fold (fn finite -> fn x -> vanishes (x - x) | and finite) True
+
+# The largest power of two that is not above the size of `x`. Dividing by it is
+# exact, except for numbers that become too small. It is 1 for zero, an infinity
+# and a NaN.
+power : t -> t where Ordered[t]
+power = fn x ->
+    vanishes x | or (not (vanishes (x - x))) | match
+        True -> one
+        False ->
+            one
+            | loop (fn power ->
+                power | exceeds x | match
+                    True -> Again (power / two)
+                    False -> power * two | exceeds x | match
+                        True -> Stop power
+                        False -> Again (power * two))
+
+_at : I64 -> Array[a] -> a
+_at = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "library: an index is out of range"
+
+_put : I64 -> a -> Array[a] -> Array[a]
+_put = fn i -> fn x ->
+    array.set i x | match
+        Some items -> items
+        None -> prim.trap "library: an index is out of range"
+
+# `x | _dot i y j count` adds the products of `count` elements of `x` from `i` on
+# with those of `y` from `j` on, from the left.
+_dot : I64 -> Array[t] -> I64 -> I64 -> Array[t] -> t where Ordered[t]
+_dot = array.fold-pairs (fn sum -> fn y -> fn x -> sum + x * y) zero
+
+# The largest size among the elements from `first` up to `end`, passing over NaNs.
+largest : I64 -> I64 -> Array[t] -> t where Ordered[t]
+largest = fn first -> fn end -> fn xs ->
+    (first, zero)
+    | loop (fn (i, best) ->
+        i < end | match
+            False -> Stop (size best)
+            True ->
+                let x = _at i xs
+                in x | exceeds best | match
+                    True -> Again (i + 1, x)
+                    False -> Again (i + 1, best))
+
+# The square root of the sum of squares of the elements from `first` up to `end`,
+# also when a square would be too large or too small.
+norm : I64 -> I64 -> Array[t] -> t where Real[t]
+norm = fn first -> fn end -> fn xs ->
+    let largest = xs | largest first end
+    in largest | positive | match
+        # The sum keeps a NaN.
+        False -> xs | array.slice first (end - first) | array.fold (fn s -> fn x -> s + x) zero
+        True ->
+            let sum =
+                (first, zero)
+                | loop (fn (i, sum) ->
+                    i < end | match
+                        False -> Stop sum
+                        True ->
+                            let x = _at i xs / largest
+                            in Again (i + 1, sum + x * x))
+            in largest * sqrt sum
+
+test "real.size" = [-2.0, 0.0, 3.0] | map size | eq [2.0, 0.0, 3.0]
+test "real.power" =
+    [1.0, 5.0, -0.3, 0.0, 1.0 / 0.0, 0.0 / 0.0, 1.7976931348623157e308, 5e-324]
+    | map power
+    | eq [1.0, 4.0, 0.25, 1.0, 1.0, 1.0, 8.98846567431158e307, 5e-324]
+test "real.largest" =
+    [9.0, 0.0 / 0.0, -4.0, 3.0, 8.0] | array.from-list | largest 1 4 | eq 4.0
+test "real.finite" =
+    [[1.0, 2.0], [1.0, 1.0 / 0.0], [0.0 / 0.0]]
+    | map (array.from-list | finite)
+    | eq [True, False, False]
+test "real.norm" =
+    [[3.0, 4.0], [3e200, 4e200], [0.0, 0.0]]
+    | map (array.from-list | norm 0 2)
+    | eq [5.0, 5e200, 0.0]
+test "real.norm keeps a NaN" =
+    [0.0 / 0.0, 0.0] | array.from-list | norm 0 2 | fork eq id id | not

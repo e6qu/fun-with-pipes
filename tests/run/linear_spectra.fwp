@@ -2,6 +2,7 @@
 # scripts/check-linear-accuracy.py checks the same routines against exact
 # arithmetic; this program checks that every platform gives the same numbers.
 import linear
+import real
 
 mix : U64 -> F64 -> U64
 mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
@@ -19,7 +20,7 @@ found = match
     Some x -> x
     None -> prim.trap "no answer"
 
-squares : (t -> F64) -> (F64 -> t) -> I64 -> List[String] where linear.Real[t]
+squares : (t -> F64) -> (F64 -> t) -> I64 -> List[String] where real.Real[t]
 squares = fn wide -> fn narrow -> fn n ->
     let a = numbers 13 (n * n) | array.map narrow | matrix.square n
     in let symmetric = a | matmul (transpose a) | linear.eigen-symmetric | found
@@ -36,7 +37,7 @@ squares = fn wide -> fn narrow -> fn n ->
         a | linear.condition-estimate factors | array.make 1 | digest wide,
     ]
 
-shapes : (t -> F64) -> (F64 -> t) -> I64 -> I64 -> List[String] where linear.Real[t]
+shapes : (t -> F64) -> (F64 -> t) -> I64 -> I64 -> List[String] where real.Real[t]
 shapes = fn wide -> fn narrow -> fn rows -> fn cols ->
     let data = numbers 13 (rows * cols) | array.map narrow
     in let a = Matrix { rows, cols, data }
@@ -67,7 +68,7 @@ single = float.convert
 quadruple : F64 -> F128
 quadruple = float.convert
 
-report : String -> (t -> F64) -> (F64 -> t) -> I64 -> () ! {IO} where linear.Real[t]
+report : String -> (t -> F64) -> (F64 -> t) -> I64 -> () ! {IO} where real.Real[t]
 report = fn name -> fn wide -> fn narrow -> fn n ->
     [
         [name, show n],

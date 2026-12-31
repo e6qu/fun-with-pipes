@@ -50,6 +50,7 @@ pub const STD_SOURCES: &[(&str, &str)] = &[
 /// Library modules that are parsed and checked only when a program imports
 /// them: the module's name, its file and its source.
 pub const LIBRARY_MODULES: &[(&str, &str, &str)] = &[
+    ("real", "<std>/real.fwp", include_str!("../lib/real.fwp")),
     ("prng", "<std>/prng.fwp", include_str!("../lib/prng.fwp")),
     (
         "special",

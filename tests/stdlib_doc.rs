@@ -41,6 +41,7 @@ const MODULES: &[(&str, &str)] = &[
 
 /// Modules a program must import; their names carry the module's prefix.
 const IMPORTED: &[(&str, &str)] = &[
+    ("real", "Real numbers for numerical modules"),
     ("prng", "Pseudorandom numbers"),
     ("special", "Special functions"),
     ("dist", "Probability distributions"),
