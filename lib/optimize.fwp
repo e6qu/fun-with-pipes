@@ -3,19 +3,19 @@
 #
 #     import optimize
 #     main =
-#         (fn v -> let p = v | .data | array.to-list in p | map (fn x -> x * x) | sum)
-#         | optimize.simplex 1000 1.0 1e-9 (vector [3.0, -4.0])
+#         vector [3.0, -4.0]
+#         | optimize.simplex 1000 1.0 1e-9 (vector.to-list | map (fn x -> x * x) | sum)
 #         | option.map .value
 #         | echo
 #
 # | Function | Result |
 # |---|---|
-# | `f \| optimize.minimum evaluations tolerance a b` | where `f` is smallest between `a` and `b`, without derivatives |
-# | `f \| optimize.bfgs evaluations tolerance start` | the same for several variables, from the gradient; keeps an `n` by `n` matrix |
-# | `f \| optimize.l-bfgs memory evaluations tolerance start` | the same for many variables; keeps `2 memory` vectors |
-# | `f \| optimize.simplex evaluations size tolerance start` | the same without derivatives, for few variables; first steps have length `size` |
-# | `f \| optimize.least-squares evaluations tolerance start` | where the squares of the values of `f` have the smallest sum |
-# | `f \| optimize.system evaluations tolerance start` | where every value of `f` is 0 |
+# | `(a, b) \| optimize.minimum evaluations tolerance f` | where `f` is smallest between `a` and `b`, without derivatives |
+# | `start \| optimize.bfgs evaluations tolerance f` | the same for several variables, from the gradient; keeps an `n` by `n` matrix |
+# | `start \| optimize.l-bfgs memory evaluations tolerance f` | the same for many variables; keeps `2 memory` vectors |
+# | `start \| optimize.simplex evaluations size tolerance f` | the same without derivatives, for few variables; first steps have length `size` |
+# | `start \| optimize.least-squares evaluations tolerance f` | where the squares of the values of `f` have the smallest sum |
+# | `start \| optimize.system evaluations tolerance f` | where every value of `f` is 0 |
 #
 # `bfgs` and `l-bfgs` call `f` with `Rev` numbers and stop once no element of the
 # gradient is larger than `tolerance`. `least-squares` and `system` call it with
@@ -60,8 +60,8 @@ Minimum = { at: F64, value: F64, evaluations: I64, outcome: real.Outcome }
 # positions, or a fixed share of the longer side when such steps do not shrink fast
 # enough. At the end one call on each side shows whether the values there are higher
 # by more than their rounding errors. If not, the outcome is `real.Stalled`.
-minimum : I64 -> F64 -> F64 -> F64 -> (F64 -> F64) -> Option[Minimum]
-minimum = fn evaluations -> fn tolerance -> fn a -> fn b -> fn f ->
+minimum : I64 -> F64 -> (F64 -> F64) -> (F64, F64) -> Option[Minimum]
+minimum = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
     tolerance >= 0.0 | and (_finite a) | and (_finite b) | match
         False -> None
         True ->
@@ -228,8 +228,8 @@ _search = fn f -> fn start -> fn d -> fn slope -> fn first -> fn evaluations -> 
 # Quasi-Newton steps. A `state` remembers how the gradient changed so far: `direction`
 # gives the next step for a gradient, and `learn` adds a step `s`, the change `y` of
 # the gradient over it, and their product. `None` is a state without steps.
-_descend : (s -> Array[F64] -> Array[F64]) -> (Option[s] -> Array[F64] -> Array[F64] -> F64 -> s) -> I64 -> F64 -> Vector[F64, n] -> (Vector[Rev[F64], n] -> Rev[F64]) -> Option[Optimum[n]] where Dup[s]
-_descend = fn direction -> fn learn -> fn evaluations -> fn tolerance -> fn start -> fn f ->
+_descend : (s -> Array[F64] -> Array[F64]) -> (Option[s] -> Array[F64] -> Array[F64] -> F64 -> s) -> I64 -> F64 -> (Vector[Rev[F64], n] -> Rev[F64]) -> Vector[F64, n] -> Option[Optimum[n]] where Dup[s]
+_descend = fn direction -> fn learn -> fn evaluations -> fn tolerance -> fn f -> fn start ->
     let start = start | .data
     in tolerance >= 0.0 | and (real.finite start) | match
         False -> None
@@ -282,7 +282,7 @@ _applied = fn h -> fn x ->
 
 # The method of Broyden, Fletcher, Goldfarb and Shanno. The state is an estimate of
 # the inverse of the matrix of second derivatives.
-bfgs : I64 -> F64 -> Vector[F64, n] -> (Vector[Rev[F64], n] -> Rev[F64]) -> Option[Optimum[n]]
+bfgs : I64 -> F64 -> (Vector[Rev[F64], n] -> Rev[F64]) -> Vector[F64, n] -> Option[Optimum[n]]
 bfgs =
     _descend
         (fn h -> fn gradient -> gradient | _applied h | array.map (fn x -> 0.0 - x))
@@ -314,7 +314,7 @@ bfgs =
 Pair = { s: Array[F64], y: Array[F64], product: F64 }
 
 # BFGS from the last `memory` steps instead of a matrix. `memory` below 1 counts as 1.
-l-bfgs : I64 -> I64 -> F64 -> Vector[F64, n] -> (Vector[Rev[F64], n] -> Rev[F64]) -> Option[Optimum[n]]
+l-bfgs : I64 -> I64 -> F64 -> (Vector[Rev[F64], n] -> Rev[F64]) -> Vector[F64, n] -> Option[Optimum[n]]
 l-bfgs = fn memory ->
     _descend
         (fn pairs -> fn gradient ->
@@ -325,7 +325,7 @@ l-bfgs = fn memory ->
                     in (q | _step (0.0 - share) y, Cons share shares))
                     (gradient, [])
             in let scale = pairs | match
-                Cons { y, product } _ -> product / (y | _dot y)
+                Cons { y, product } others -> product / (y | _dot y)
                 [] -> 1.0
             in
                 pairs
@@ -346,8 +346,8 @@ l-bfgs = fn memory ->
 # Nelder and Mead's method: a figure with one corner more than there are variables
 # moves its highest corner over, or towards, the middle of the others. The shares are
 # those of Gao and Han, which depend on the number of variables.
-simplex : I64 -> F64 -> F64 -> Vector[F64, n] -> (Vector[F64, n] -> F64) -> Option[Optimum[n]]
-simplex = fn evaluations -> fn size -> fn tolerance -> fn start -> fn f ->
+simplex : I64 -> F64 -> F64 -> (Vector[F64, n] -> F64) -> Vector[F64, n] -> Option[Optimum[n]]
+simplex = fn evaluations -> fn size -> fn tolerance -> fn f -> fn start ->
     let start = start | .data
     in let n = array.length start
     in let measured = fn x -> (x | vector.wrap | f, x)
@@ -496,8 +496,8 @@ _damped = fn damping -> fn sizes -> fn { rows, cols, data } -> fn r ->
 # kept short by a damping that grows until a step lowers the sum of squares.
 #
 # The first steps are almost not damped, so that they can leave a flat region.
-least-squares : I64 -> F64 -> Vector[F64, n] -> (Vector[Dual[F64], n] -> Vector[Dual[F64], m]) -> Option[Optimum[n]]
-least-squares = fn evaluations -> fn tolerance -> fn start -> fn f ->
+least-squares : I64 -> F64 -> (Vector[Dual[F64], n] -> Vector[Dual[F64], m]) -> Vector[F64, n] -> Option[Optimum[n]]
+least-squares = fn evaluations -> fn tolerance -> fn f -> fn start ->
     let evaluated = fn x -> x | vector.wrap | jacobian f
     in tolerance >= 0.0 | and (start | .data | real.finite) | match
         False -> None
@@ -562,8 +562,8 @@ least-squares = fn evaluations -> fn tolerance -> fn start -> fn f ->
 
 # Newton's method for as many equations as variables. A step that does not lower the
 # size of the values enough is shortened.
-system : I64 -> F64 -> Vector[F64, n] -> (Vector[Dual[F64], n] -> Vector[Dual[F64], n]) -> Option[Optimum[n]]
-system = fn evaluations -> fn tolerance -> fn start -> fn f ->
+system : I64 -> F64 -> (Vector[Dual[F64], n] -> Vector[Dual[F64], n]) -> Vector[F64, n] -> Option[Optimum[n]]
+system = fn evaluations -> fn tolerance -> fn f -> fn start ->
     let whole = fn values -> values | .data | (fn xs -> xs | real.norm 0 (array.length xs))
     in tolerance >= 0.0 | and (start | .data | real.finite) | match
         False -> None
@@ -602,7 +602,7 @@ system = fn evaluations -> fn tolerance -> fn start -> fn f ->
                                                             False -> Again (share * 0.5, used + 1))
                                     in found | match
                                         (None, used, outcome) -> Stop (result used outcome)
-                                        (Some (x, values, slopes), used, _) -> Again (x, values, slopes, used))
+                                        (Some (x, values, slopes), used, outcome) -> Again (x, values, slopes, used))
                 | Some
 
 _met : real.Outcome -> Bool
@@ -632,43 +632,43 @@ _valley = fn hundred -> fn v ->
     in hundred * a * a + b * b
 
 test "optimize.minimum" =
-    (fn x -> let y = x - 2.0 in y * y)
-    | minimum 100 1e-6 0.0 5.0
+    (0.0, 5.0)
+    | minimum 100 1e-6 (fn x -> let y = x - 2.0 in y * y)
     | option.map (fn { at, outcome } -> abs (at - 2.0) <= 1e-6 | and (_met outcome))
     | eq (Some True)
 test "optimize.minimum hidden by rounding" =
-    (fn x -> let y = x - 2.0 in y * y + 1000.0)
-    | minimum 100 1e-8 0.0 5.0
+    (0.0, 5.0)
+    | minimum 100 1e-8 (fn x -> let y = x - 2.0 in y * y + 1000.0)
     | option.map (fn { outcome } -> _met outcome)
     | eq (Some False)
 test "optimize.bfgs" =
-    _valley (rev.const 100.0)
-    | bfgs 200 1e-8 (vector [-1.2, 1.0])
+    vector [-1.2, 1.0]
+    | bfgs 200 1e-8 (_valley (rev.const 100.0))
     | _ends-at 1e-6 [1.0, 1.0]
 test "optimize.l-bfgs" =
-    _valley (rev.const 100.0)
-    | l-bfgs 5 200 1e-8 (vector [-1.2, 1.0])
+    vector [-1.2, 1.0]
+    | l-bfgs 5 200 1e-8 (_valley (rev.const 100.0))
     | _ends-at 1e-6 [1.0, 1.0]
 test "optimize.simplex" =
-    _valley 100.0
-    | simplex 1000 1.0 1e-8 (vector [-1.2, 1.0])
+    vector [-1.2, 1.0]
+    | simplex 1000 1.0 1e-8 (_valley 100.0)
     | _ends-at 1e-6 [1.0, 1.0]
 test "optimize.least-squares" =
-    (fn v ->
+    vector [-1.2, 1.0]
+    | least-squares 200 1e-12 (fn v ->
         let x = v | .data | real._at 0
         in let y = v | .data | real._at 1
         in vector [dual.const 10.0 * (y - x * x), one - x])
-    | least-squares 200 1e-12 (vector [-1.2, 1.0])
     | _ends-at 1e-9 [1.0, 1.0]
 test "optimize.system" =
-    (fn v ->
+    vector [5.0, 1.0]
+    | system 100 1e-12 (fn v ->
         let x = v | .data | real._at 0
         in let y = v | .data | real._at 1
         in vector [x * x + y * y - dual.const 25.0, x - y - one])
-    | system 100 1e-12 (vector [5.0, 1.0])
     | _ends-at 1e-12 [4.0, 3.0]
 test "optimize.bfgs stops" =
-    _valley (rev.const 100.0)
-    | bfgs 10 1e-8 (vector [-1.2, 1.0])
+    vector [-1.2, 1.0]
+    | bfgs 10 1e-8 (_valley (rev.const 100.0))
     | option.map .evaluations
     | eq (Some 10)

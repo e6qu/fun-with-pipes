@@ -2,15 +2,15 @@
 #
 #     import root
 #     main =
-#         (fn x -> x * x - 2.0)
-#         | root.bracketed 100 1e-12 0.0 2.0
+#         (0.0, 2.0)
+#         | root.bracketed 100 1e-12 (fn x -> x * x - 2.0)
 #         | option.map .value
 #         | echo
 #
 # | Function | Result |
 # |---|---|
-# | `f \| root.bracketed evaluations tolerance a b` | a zero of `f` between `a` and `b` |
-# | `f \| root.newton evaluations tolerance a b` | the same, with derivatives; `f` takes and gives a `Dual` |
+# | `(a, b) \| root.bracketed evaluations tolerance f` | a zero of `f` between `a` and `b` |
+# | `(a, b) \| root.newton evaluations tolerance f` | the same, with derivatives; `f` takes and gives a `Dual` |
 #
 # Both need `f a` and `f b` to have different signs, and keep an interval in which
 # the sign changes. They stop once it is no longer than `tolerance`, or when `f`
@@ -95,8 +95,8 @@ _found = fn tolerance -> fn least -> fn largest -> fn x -> fn (value, width) -> 
 # to the middle when such steps do not shrink fast enough. `b` is the best position
 # so far, and the zero lies between `b` and `c`. `a` is the previous `b`; `d` is the
 # last step and `e` the one before.
-bracketed : I64 -> t -> t -> t -> (t -> t) -> Option[Root[t]] where real.Real[t]
-bracketed = fn evaluations -> fn tolerance -> fn a -> fn b -> fn f ->
+bracketed : I64 -> t -> (t -> t) -> (t, t) -> Option[Root[t]] where real.Real[t]
+bracketed = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
     let (at-a, at-b) = (f a, f b)
     in _between tolerance a b at-a at-b (fn _ ->
         let half = one / real.two
@@ -164,8 +164,8 @@ bracketed = fn evaluations -> fn tolerance -> fn a -> fn b -> fn f ->
 # Newton's method, or the middle of the interval when its step leaves the interval or
 # is more than half as long as the one before. The last steps go a little too far, so
 # that the interval closes from both sides.
-newton : I64 -> t -> t -> t -> (Dual[t] -> Dual[t]) -> Option[Root[t]] where real.Real[t]
-newton = fn evaluations -> fn tolerance -> fn a -> fn b -> fn f ->
+newton : I64 -> t -> (Dual[t] -> Dual[t]) -> (t, t) -> Option[Root[t]] where real.Real[t]
+newton = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
     let (at-a, at-b) = (a | dual.var | f | .re, b | dual.var | f | .re)
     in _between tolerance a b at-a at-b (fn _ ->
         let half = one / real.two
@@ -221,21 +221,26 @@ _near = fn wanted -> fn found -> found | match
         real.Undefined -> False
 
 test "root.bracketed" =
-    (fn x -> x * x - 2.0) | bracketed 100 1e-12 0.0 2.0 | _near (sqrt 2.0)
+    (0.0, 2.0) | bracketed 100 1e-12 (fn x -> x * x - 2.0) | _near (sqrt 2.0)
 test "root.bracketed downwards" =
-    (fn x -> 2.0 - x * x) | bracketed 100 1e-12 2.0 0.0 | _near (sqrt 2.0)
+    (2.0, 0.0) | bracketed 100 1e-12 (fn x -> 2.0 - x * x) | _near (sqrt 2.0)
 test "root.newton" =
-    (fn x -> x * x - dual.const 2.0) | newton 100 1e-12 0.0 2.0 | _near (sqrt 2.0)
+    (0.0, 2.0)
+    | newton 100 1e-12 (fn x -> x * x - dual.const 2.0)
+    | _near (sqrt 2.0)
 test "root of a triple zero" =
-    (fn x -> let y = x - 1.0 in y * y * y)
-    | bracketed 200 1e-12 -1.0 2.5
+    (-1.0, 2.5)
+    | bracketed 200 1e-12 (fn x -> let y = x - 1.0 in y * y * y)
     | _near 1.0
-test "root at an end" = (fn x -> x) | bracketed 2 0.0 0.0 1.0 | _near 0.0
+test "root at an end" = (0.0, 1.0) | bracketed 2 0.0 (fn x -> x) | _near 0.0
 test "root without a change of sign" =
-    (fn x -> x * x + 1.0) | bracketed 100 1e-12 -1.0 1.0 | option.is-some | not
+    (-1.0, 1.0)
+    | bracketed 100 1e-12 (fn x -> x * x + 1.0)
+    | option.is-some
+    | not
 test "root of a pole" =
-    (fn x -> 1.0 / x)
-    | bracketed 1000 1e-9 -1.0 2.0
+    (-1.0, 2.0)
+    | bracketed 1000 1e-9 (fn x -> 1.0 / x)
     | option.map (fn { outcome } -> outcome | match
         real.Undefined -> True
         real.Met -> False
@@ -243,7 +248,7 @@ test "root of a pole" =
         real.Stalled -> False)
     | eq (Some True)
 test "root.bracketed stops" =
-    (fn x -> x * x - 2.0)
-    | bracketed 4 1e-12 0.0 2.0
+    (0.0, 2.0)
+    | bracketed 4 1e-12 (fn x -> x * x - 2.0)
     | option.map .evaluations
     | eq (Some 4)
