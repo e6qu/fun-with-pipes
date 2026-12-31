@@ -25,13 +25,16 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linear_spectra.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp tests/fixtures/fourier_accuracy.fwp tests/fixtures/fourier_storage.fwp tests/fixtures/fourier_lengths.fwp tests/run/fourier_bits.fwp tests/fixtures/fourier_speed.fwp
-          FWP_BLESS=1 cargo test --test stdlib_doc
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linear_spectra.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp tests/fixtures/fourier_accuracy.fwp tests/fixtures/fourier_storage.fwp tests/fixtures/fourier_lengths.fwp tests/run/fourier_bits.fwp tests/fixtures/fourier_speed.fwp tests/fixtures/sparse_accuracy.fwp tests/fixtures/sparse_storage.fwp tests/run/sparse_bits.fwp tests/fixtures/sparse_workers.fwp tests/fixtures/linear_peer.fwp
+          FWP_BLESS=1 cargo test --test stdlib_doc --test golden_check
+          for name in sparse_accuracy sparse_workers linear_peer; do target/debug/fwp check tests/fixtures/$name.fwp; done
           # Later jobs need a library that compiles and passes its own tests.
           target/debug/fwp test --std --interp
           target/debug/fwp run docs/tutorials/25-monte-carlo/main.fwp > science-generated/monte-carlo.out
+          target/debug/fwp run docs/tutorials/26-linear-algebra/main.fwp > science-generated/linear-algebra.out
           target/debug/fwp run tests/run/linear_spectra.fwp > science-generated/linear_spectra.out
           target/debug/fwp run tests/run/fourier_bits.fwp > science-generated/fourier_bits.out
+          target/debug/fwp run tests/run/sparse_bits.fwp > science-generated/sparse_bits.out
           git diff --binary > science-generated/generated.patch
           git diff --stat
       - uses: actions/upload-artifact@v7
@@ -116,7 +119,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        part: [lint-and-unit, prng, special, dist, stats, linear, fourier, golden, library, tools, ownership, loops]
+        part: [lint-and-unit, prng, special, dist, stats, linear, fourier, sparse, golden, library, tools, ownership, loops]
         include:
           - part: lint-and-unit
             tests: --lib
@@ -129,9 +132,11 @@ jobs:
           - part: stats
             tests: --test stats
           - part: linear
-            tests: --test linear --test linalg_ownership
+            tests: --test linear
           - part: fourier
             tests: --test fourier
+          - part: sparse
+            tests: --test sparse --test cpu_kernel_ownership --test device_bounds
           - part: golden
             tests: --test golden_check --test golden_run
           - part: library
@@ -214,6 +219,21 @@ jobs:
           # The interpreter copies an array for each write, which is slow for long ones.
           check interpreter --largest 1024 --same-as science-evidence/fourier-O2 -- target/debug/fwp run --interp $source & jobs+=($!)
           check levels --same-as science-evidence/fourier-O2 -- science-evidence/fourier-O1 & jobs+=($!)
+          status=0
+          for job in "${jobs[@]}"; do wait "$job" || status=1; done
+          exit $status
+      - name: Accuracy of sparse matrices
+        if: ${{ !cancelled() && matrix.part == 'sparse' }}
+        run: |
+          set -euo pipefail
+          mkdir -p science-evidence
+          source=tests/fixtures/sparse_accuracy.fwp
+          for level in O1 O2; do target/debug/fwp build -$level $source -o science-evidence/sparse-$level; done
+          check() { python3 -I scripts/check-sparse-accuracy.py --report science-evidence/sparse-$1.txt "${@:2}"; }
+          python3 -I scripts/check-sparse-accuracy.py --self-test
+          jobs=()
+          check interpreter --largest 33 --same-as science-evidence/sparse-O2 -- target/debug/fwp run --interp $source & jobs+=($!)
+          check levels --same-as science-evidence/sparse-O2 -- science-evidence/sparse-O1 & jobs+=($!)
           status=0
           for job in "${jobs[@]}"; do wait "$job" || status=1; done
           exit $status

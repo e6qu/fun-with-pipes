@@ -47,6 +47,7 @@ const IMPORTED: &[(&str, &str)] = &[
     ("stats", "Descriptive statistics"),
     ("linear", "Factorizations and equations"),
     ("fourier", "Fourier transforms"),
+    ("sparse", "Sparse matrices"),
 ];
 
 fn is_comment(l: &str) -> bool {

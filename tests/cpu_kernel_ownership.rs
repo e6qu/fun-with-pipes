@@ -70,6 +70,10 @@ fn cpu_kernel_results_preserve_values_aliases_and_release_storage() {
 }
 
 fn probe_code(code: String) -> String {
+    probe_with(code, include_str!("fixtures/cpu_kernel_cleanup.c"))
+}
+
+fn probe_with(code: String, main: &str) -> String {
     let mut code = code
         .replace("#define FWP_UNWIND 0", "#define FWP_UNWIND 1")
         .replace(
@@ -107,8 +111,53 @@ fn probe_code(code: String) -> String {
         start..end,
         &format!("{}\n{kernel}", include_str!("fixtures/cpu_kernel_ledger.c")),
     );
-    code[..code.find("int main(").unwrap()].to_string()
-        + include_str!("fixtures/cpu_kernel_cleanup.c")
+    code[..code.find("int main(").unwrap()].to_string() + main
+}
+
+#[test]
+fn sparse_products_release_their_result_after_workers_join() {
+    let dir = fwp::cgen::TempDir::new("sparse-workers").unwrap();
+    let program = include_str!("fixtures/sparse_workers.fwp");
+    let input = dir.join("workers.fwp");
+    std::fs::write(&input, program).unwrap();
+    let reference = checked(
+        Command::new(env!("CARGO_BIN_EXE_fwp"))
+            .args(["run", "--interp"])
+            .arg(&input),
+    );
+    let rows = String::from_utf8(reference.stdout.clone()).unwrap();
+    assert_eq!(rows.lines().count(), 6);
+    assert!(rows
+        .lines()
+        .all(|row| row.starts_with("True True True True True ")));
+    let code = emitted(program, &dir);
+    let probe = probe_with(
+        code.clone(),
+        include_str!("fixtures/sparse_workers_cleanup.c"),
+    );
+    let binary = dir.join("sparse.exe");
+    let omitted = |before: &str, after: &str| {
+        assert_eq!(probe.matches(before).count(), 1, "{before}");
+        probe.replace(before, after)
+    };
+    let leaked = omitted(
+        "if (owner->output) fwp_rc_free_arr(owner->output);",
+        "/* omitted failed output disposal */",
+    );
+    let unnoticed = omitted(
+        "if (sparse.bad) fwp_trap(\"device: malformed sparse matrix\");",
+        "/* omitted check of the workers' findings */",
+    );
+    for opt in ["-O1", "-O2"] {
+        fwp::cgen::compile_c(&code, &binary, opt).unwrap();
+        let native = checked(&mut Command::new(&binary));
+        assert_eq!(native.stdout, reference.stdout, "{opt}");
+        for (candidate, expected) in [(&probe, 0), (&leaked, 248), (&unnoticed, 247)] {
+            fwp::cgen::compile_c(candidate, &binary, opt).unwrap();
+            let output = Command::new(&binary).output().unwrap();
+            assert_eq!(output.status.code(), Some(expected), "{opt}: {output:?}");
+        }
+    }
 }
 
 #[test]

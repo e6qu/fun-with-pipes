@@ -284,7 +284,7 @@ def main():
                 for case, result in results.items() for metric, ratio in result['identicalRatios'].items() if ratio > 1.02]
     source_paths = ['scripts/measure-kernel-baselines.py', 'scripts/numerical-baselines.py',
                     'tests/fixtures/numerical_bench.c', 'tests/fixtures/numerical_bench.rs',
-                    'tests/fixtures/numerical_bench_native.c', 'src/cgen.rs', 'src/linalg.rs', 'runtime/fwp_rt_kernel.c']
+                    'tests/fixtures/numerical_bench_native.c', 'src/cgen.rs', 'runtime/fwp_rt_kernel.c']
     report = dict(source=os.environ['GITHUB_SHA'], qualification=qualification,
                   configuration={key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},
                   compilerSha256=hashlib.sha256(compiler.read_bytes()).hexdigest(),

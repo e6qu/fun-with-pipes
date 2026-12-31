@@ -183,11 +183,36 @@ are a `Complex` of two vectors, so that numbers of one kind lie next to each oth
 A real signal takes half the work of a complex one when its length is even. The
 angles come from `special.sin-pi` and `cos-pi`, not from the platform.
 
-## Conjugate gradients
+## Sparse matrices
 
-Conjugate gradients (`cg`) solve symmetric positive definite F64 systems with an
-explicit number of steps and tolerance. They still have a native implementation,
-which copies the matrix and four vectors and releases them on return and unwinding.
+A sparse matrix has few elements other than zero. `import sparse` stores only those,
+row by row, in three arrays: where each row starts, the column of each element, and
+its value. For the matrix with rows `[4, 0, 1]`, `[0, 0, 0]` and `[0, 2, 0]`:
+
+| Array | Contents | Meaning |
+|---|---|---|
+| `starts` | `0, 2, 2, 3` | Row 0 has elements 0 and 1, row 1 none, row 2 element 2 |
+| `columns` | `0, 2, 1` | Ascending within each row |
+| `values` | `4, 1, 2` | |
+
+`sparse.from-entries` makes it from entries in any order. `sparse.apply` multiplies it
+with a vector; `sparse.apply-on (CpuParallel 4)` does so on up to four threads, for F64
+only. Each thread takes whole rows, so their number changes no bit. Threads help with
+large matrices; with 1,000 rows, starting them takes longer than the product. For F64,
+`sparse.apply-on Cpu` is about twice as fast as `sparse.apply`, on the calling thread.
+
+Two solvers approach the solution `x` of `a x = b` step by step:
+
+| Solver | Matrix | Storage |
+|---|---|---|
+| `sparse.cg` (conjugate gradients) | Symmetric positive definite | Four vectors |
+| `sparse.gmres` (generalized minimal residuals) | Any square one | One vector more than the steps between restarts |
+
+Both take the largest number of steps and a tolerance. The result says how many steps
+it took, the size of `b - a x` relative to that of `b`, and whether that met the
+tolerance. That residual is calculated again from `x` at the end. A preconditioner is
+an explicit argument: `sparse.plain` does nothing, and `sparse.jacobi` divides by the
+diagonal, which helps when rows have very different sizes.
 
 ## Forward mode
 

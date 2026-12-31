@@ -20,7 +20,7 @@ source, output = args.source.resolve(), args.output.resolve()
 output.mkdir(parents=True, exist_ok=True)
 head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
 assert head == os.environ["SOURCE_REVISION"]
-targets = ["linalg_ownership", "arc_tasks"]
+targets = ["transpose_ownership", "arc_tasks"]
 report = {"sourceHead": head, "platform": platform.platform(),
           "machine": platform.machine(), "logicalCpus": os.cpu_count(),
           "rustc": subprocess.check_output(["rustc", "-Vv"], text=True),

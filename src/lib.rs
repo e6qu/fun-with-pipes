@@ -38,7 +38,6 @@ pub mod ir;
 pub mod json;
 pub mod jsontype;
 pub mod lexer;
-pub mod linalg;
 pub mod lint;
 pub mod lsp;
 pub mod macros;

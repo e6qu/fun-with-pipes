@@ -236,6 +236,9 @@ foreign "fwp" device.run : I64 -> I64 -> Array[I64] -> Array[F64] -> List[Array[
 # internal
 foreign "fwp" device.sum : I64 -> I64 -> Array[I64] -> Array[F64] -> List[Array[F64]] -> F64
 
+# internal
+foreign "fwp" device.sparse : I64 -> Array[I64] -> Array[I64] -> Array[F64] -> Array[F64] -> Array[F64]
+
 # Whether the CPU worker setting is valid for execution.
 device.available : Device -> Bool
 device.available = match

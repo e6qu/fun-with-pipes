@@ -1,0 +1,48 @@
+# Storage of sparse solvers; tests/sparse.rs replaces SIZE and SELECTED. The matrix
+# has second differences on a line.
+import sparse
+
+line : I64 -> sparse.Sparse[F64, n, n]
+line = fn n ->
+    let row = array.generate (3 * n - 2) (fn i -> (i + 1) / 3)
+    in let column = array.generate (3 * n - 2) (fn i -> i - (i + 1) / 3 * 2)
+    in
+        array.generate
+            (3 * n - 2)
+            (fn i ->
+                i % 3 == 0 | match
+                    True -> 2.5
+                    False -> -1.0)
+        | sparse.from-entries n n row column
+        | match
+            Some a -> a
+            None -> prim.trap "a bad entry"
+
+right : I64 -> Vector[F64, n]
+right =
+    fn n -> array.generate n (fn i -> int.to-float (i % 7) + 1.0) | vector.wrap
+
+total : Vector[F64, n] -> F64
+total = .data | array.fold add 0.0
+
+only-inputs : I64 -> F64
+only-inputs = fn n -> total (right n) + (line n | sparse.diagonal | total)
+
+only-product : I64 -> F64
+only-product = fn n ->
+    let a = line n
+    in (a | sparse.apply (right n) | total) + (a | sparse.diagonal | total)
+
+only-cg : I64 -> F64
+only-cg = fn n ->
+    let a = line n
+    in
+        ((right n | sparse.cg STEPS 0.0 sparse.plain a | .x | total) + (a | sparse.diagonal | total))
+
+only-gmres : I64 -> F64
+only-gmres = fn n ->
+    let a = line n
+    in
+        ((right n | sparse.gmres 10 STEPS 0.0 sparse.plain a | .x | total) + (a | sparse.diagonal | total))
+
+main = SIZE | SELECTED | f64.to-bits | echo

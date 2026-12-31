@@ -1,0 +1,31 @@
+# Sparse products on several workers equal the serial one, for sizes around the 256
+# rows that a worker takes at a time. The last column has the bits of the result.
+import sparse
+
+line : I64 -> sparse.Sparse[F64, n, n]
+line = fn n ->
+    array.generate (2 * n) (fn i -> 1.0 / int.to-float (i + 3))
+    | sparse.from-entries
+        n
+        n
+        (array.generate (2 * n) (fn i -> i / 2))
+        (array.generate (2 * n) (fn i -> i * 7 % n))
+    | match
+        Some a -> a
+        None -> prim.trap "a bad entry"
+
+compared : I64 -> List[String]
+compared = fn n ->
+    let a = line n
+    in let x =
+        array.generate n (fn i -> int.to-float (i % 11) - 4.5) | vector.wrap
+    in let serial = a | sparse.apply x | .data
+    in let same =
+        fn device -> a | sparse.apply-on device x | .data | eq serial | show
+    in
+        append
+            [serial | hash | show]
+            ([Cpu, CpuParallel 1, CpuParallel 2, CpuParallel 4, CpuParallel 256]
+                | map same)
+
+main = [0, 1, 255, 256, 257, 1000] | each (compared | join " " | print)

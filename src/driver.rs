@@ -68,6 +68,11 @@ pub const LIBRARY_MODULES: &[(&str, &str, &str)] = &[
         "<std>/fourier.fwp",
         include_str!("../lib/fourier.fwp"),
     ),
+    (
+        "sparse",
+        "<std>/sparse.fwp",
+        include_str!("../lib/sparse.fwp"),
+    ),
 ];
 
 /// Whether a module belongs to the library rather than to the user.

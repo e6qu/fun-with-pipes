@@ -1,0 +1,4 @@
+# solvers do not carry derivatives
+import sparse
+solved = fn a -> vector [dual.var 1.0] | sparse.cg 1 (dual.const 0.1) sparse.plain a
+main = 1 | echo

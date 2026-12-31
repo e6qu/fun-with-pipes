@@ -1,13 +1,34 @@
 # Current work
 
 Updated 2026-12-31. **Active project: linear algebra and transforms (milestone
-10)**, part C, on branch `fourier` from main `56526c03`.
+10)**, part D, on branch `sparse` from main `04cd6d4a`.
 
-**Next: pass the nine production jobs and the documentation audit on the PR of part C,
-search the complete logs and merge.** Then part D: sparse matrices, workers, peers and
-the tutorial. Part C adds `sin-pi` and `cos-pi` to `lib/special.fwp` and the module
-`lib/fourier.fwp`, under the
-[frozen contract](measurements/linear-algebra.md#part-c-sin-pi-cos-pi-and-fourier).
+**Next: pass the production jobs of the PR for part D**, merge it, then start milestone
+11 in [PLAN.md](../PLAN.md).
+
+`lib/sparse.fwp` has products, conjugate gradients and GMRES, and the old `cg` is
+deleted. The [frozen contract](measurements/linear-algebra.md#part-d-sparse) has all
+results.
+
+| Check | Run | Result |
+|---|---|---|
+| Accuracy, storage, workers, library, ownership and golden files at `4eb2c20e` | 52912188317 | all 36 jobs pass, Linux ARM64 and AMD64 |
+| Derivatives and undefined numbers, library tests at `b3b7038b` | 52915806210 | 413 library tests pass; its other jobs had not finished when this was written |
+| WebAssembly at `42260488` | 52914996439 | not finished when this was written |
+| C, Rust, Swift, Go, LAPACK and FFTW at `42260488` | 52914983259 | [same results; times and storage](measurements/linear-peers-2026-12-31/README.md) |
+| Compile cost at `4eb2c20e` | 52912237777 | [within limits](measurements/sparse-compile-cost-2026-12-31/README.md) for the applications where it qualifies |
+
+Open: `sparse.apply` takes 2.3–4.4 times as long as C, and transforms 1.6–2.9 times. In
+the generated C, the loop of `sparse.apply` copies its 11 state values for every element,
+also those that never change. Whether that causes the gap is not measured.
+
+## Delivered: Fourier transforms (#297)
+
+[PR #297](https://github.com/e6qu/fun-with-pipes/pull/297) squash-merged on
+2026-12-31 as `04cd6d4a`; tested head `de0016c0` has the same tree. All nine
+production jobs (run 52888403029, second attempt: GitHub had no ARM64 Mac for one job
+before) and the documentation audit (52888403057) passed, and the complete logs were
+searched. The checks of main had not finished when this was written.
 
 | Check | Run | Result |
 |---|---|---|

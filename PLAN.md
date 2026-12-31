@@ -103,7 +103,7 @@ types, accuracy, storage, peers and compile-cost limits. Four PRs deliver it:
 - **A (delivered in #295):** LU, Cholesky, QR and least squares, written once in fwp; the separate Rust
   and C copies are deleted, by decision, although small matrices miss the time limit.
 - **B (delivered in #296):** symmetric and general eigenvalues, singular values, rank and condition.
-- **C:** Fourier transforms of any length.
+- **C (delivered in #297):** Fourier transforms of any length.
 - **D:** sparse matrices and solvers, workers, peer measurements and a tutorial.
 
 **Delivered in #291–294: science foundations (milestone 9).** PRNGs, special

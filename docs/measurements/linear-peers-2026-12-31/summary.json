@@ -1,0 +1,9033 @@
+{
+ "run": 52914983259,
+ "sessions": [
+  {
+   "source": "4226048802844bbd4332a0af4c7de1aeb7775b57",
+   "session": 1,
+   "architecture": "x86_64",
+   "cpu": "Intel(R) Xeon(R) 6975P-C",
+   "versions": {
+    "c": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "swift": "Swift version 6.4.2 (swift-6.4.2-RELEASE)",
+    "go": "go version go1.27.4 linux/amd64"
+   },
+   "commands": {
+    "fwp": "fwp build -O2 linear_peer.fwp -o fwp",
+    "c": "gcc -O2 -march=x86-64-v3 -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror linear_peer.c -lm -o c",
+    "rust": "rustc --edition=2021 -O -C target-cpu=x86-64-v3 -D warnings linear_peer.rs -o rust",
+    "swift": "swiftc -O -Xcc -march=x86-64-v3 -warnings-as-errors linear_peer.swift -lm -o swift",
+    "go": "go build -o go linear_peer.go",
+    "reference": "gcc -O2 -march=x86-64-v3 -std=gnu11 -Wall -Wextra -Werror linear_reference.c -llapack -lopenblas -lfftw3 -lm -o reference"
+   },
+   "importNs": {
+    "none": 216135762,
+    "none-copy": 216385357,
+    "linear": 279996023,
+    "fourier": 269292675,
+    "sparse": 233805449
+   },
+   "libraries": [
+    {
+     "workload": "lu",
+     "size": 8,
+     "repeats": 150000,
+     "ns": {
+      "fwp": 75316212,
+      "reference": 59873879
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 64,
+     "repeats": 5000,
+     "ns": {
+      "fwp": 150524979,
+      "reference": 87765932
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 512,
+     "repeats": 15,
+     "ns": {
+      "fwp": 160506782,
+      "reference": 38105190
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 8,
+     "repeats": 40000,
+     "ns": {
+      "fwp": 236320599,
+      "reference": 168866959
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 64,
+     "repeats": 500,
+     "ns": {
+      "fwp": 309639038,
+      "reference": 108919100
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 256,
+     "repeats": 8,
+     "ns": {
+      "fwp": 192422402,
+      "reference": 33610241
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 8,
+     "repeats": 20000,
+     "ns": {
+      "fwp": 229934783,
+      "reference": 155350821
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 64,
+     "repeats": 80,
+     "ns": {
+      "fwp": 237933480,
+      "reference": 28349494
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 256,
+     "repeats": 1,
+     "ns": {
+      "fwp": 175534139,
+      "reference": 8983370
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1024,
+     "repeats": 5000,
+     "ns": {
+      "fwp": 449622769,
+      "reference": 813613514
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1009,
+     "repeats": 1200,
+     "ns": {
+      "fwp": 539047446,
+      "reference": 341432671
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1048576,
+     "repeats": 2,
+     "ns": {
+      "fwp": 323896464,
+      "reference": 42116503
+     }
+    }
+   ],
+   "growth": [
+    {
+     "size": 16,
+     "repeats": 50000,
+     "ns": {
+      "fwp": 71086044,
+      "c": 50281751
+     }
+    },
+    {
+     "size": 32,
+     "repeats": 10000,
+     "ns": {
+      "fwp": 59853948,
+      "c": 54986879
+     }
+    },
+    {
+     "size": 64,
+     "repeats": 2000,
+     "ns": {
+      "fwp": 60799907,
+      "c": 88094418
+     }
+    },
+    {
+     "size": 128,
+     "repeats": 300,
+     "ns": {
+      "fwp": 65800181,
+      "c": 92934621
+     }
+    },
+    {
+     "size": 256,
+     "repeats": 50,
+     "ns": {
+      "fwp": 70700082,
+      "c": 111640991
+     }
+    },
+    {
+     "size": 512,
+     "repeats": 8,
+     "ns": {
+      "fwp": 85422136,
+      "c": 138245003
+     }
+    },
+    {
+     "size": 1024,
+     "repeats": 1,
+     "ns": {
+      "fwp": 116029728,
+      "c": 154425390
+     }
+    },
+    {
+     "size": 2048,
+     "repeats": 1,
+     "ns": {
+      "fwp": 846739537,
+      "c": 1185184286
+     }
+    }
+   ],
+   "workers": [
+    {
+     "size": 1000,
+     "repeats": 60000,
+     "ns": {
+      "serial": 721359556,
+      "1": 237115482,
+      "2": 2369725880,
+      "4": 3647299796
+     }
+    },
+    {
+     "size": 1000000,
+     "repeats": 30,
+     "ns": {
+      "serial": 400733059,
+      "1": 203705609,
+      "2": 90959823,
+      "4": 81018336
+     }
+    }
+   ],
+   "vectors": {
+    "fwp_owned_entry907": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry922": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry923": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry925": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry937": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry944": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry948": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry957": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_kernel_eval": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_range1": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range3": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range4": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range9": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range10": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range11": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range2.constprop.0": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_loop_fields997.constprop.0": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry953": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry932": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry933": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry930": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry918": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry941": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_kjob_do": {
+     "packed": 0,
+     "single": 1
+    },
+    "w714": {
+     "packed": 0,
+     "single": 18
+    },
+    "w702": {
+     "packed": 0,
+     "single": 22
+    },
+    "w693": {
+     "packed": 0,
+     "single": 2
+    },
+    "w715": {
+     "packed": 0,
+     "single": 2
+    },
+    "e957": {
+     "packed": 0,
+     "single": 2
+    },
+    "e948": {
+     "packed": 0,
+     "single": 1
+    },
+    "e944": {
+     "packed": 0,
+     "single": 1
+    },
+    "e937": {
+     "packed": 0,
+     "single": 1
+    },
+    "e925": {
+     "packed": 0,
+     "single": 1
+    },
+    "e923": {
+     "packed": 0,
+     "single": 2
+    },
+    "e922": {
+     "packed": 0,
+     "single": 2
+    },
+    "e907": {
+     "packed": 0,
+     "single": 1
+    },
+    "e953": {
+     "packed": 0,
+     "single": 1
+    },
+    "e930": {
+     "packed": 0,
+     "single": 1
+    },
+    "e932": {
+     "packed": 0,
+     "single": 1
+    },
+    "e933": {
+     "packed": 0,
+     "single": 1
+    },
+    "e941": {
+     "packed": 0,
+     "single": 1
+    },
+    "e918": {
+     "packed": 0,
+     "single": 1
+    },
+    "w585": {
+     "packed": 0,
+     "single": 4
+    },
+    "w586": {
+     "packed": 0,
+     "single": 4
+    },
+    "w729": {
+     "packed": 0,
+     "single": 5
+    },
+    "w728": {
+     "packed": 0,
+     "single": 5
+    },
+    "fwp_loop_fields1053.constprop.0": {
+     "packed": 0,
+     "single": 32
+    },
+    "fwp_loop_fields1055.constprop.0": {
+     "packed": 0,
+     "single": 60
+    },
+    "w890": {
+     "packed": 0,
+     "single": 1
+    },
+    "w279": {
+     "packed": 0,
+     "single": 4
+    },
+    "w265": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_loop_fields1043.constprop.0": {
+     "packed": 0,
+     "single": 1
+    },
+    "f173": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_loop_fields1041": {
+     "packed": 0,
+     "single": 2
+    },
+    "w395": {
+     "packed": 0,
+     "single": 4
+    },
+    "fwp_loop_fields1045.constprop.0": {
+     "packed": 0,
+     "single": 28
+    },
+    "w548": {
+     "packed": 0,
+     "single": 12
+    },
+    "fwp_loop_fields1003": {
+     "packed": 0,
+     "single": 2
+    },
+    "w203": {
+     "packed": 0,
+     "single": 13
+    },
+    "w387": {
+     "packed": 0,
+     "single": 24
+    }
+   },
+   "results": [
+    {
+     "workload": "eigen",
+     "size": 8,
+     "repeats": 40000,
+     "checksum": "14742164686202576256",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2288,
+        "peak": 1552,
+        "rssKiB": 2404
+       },
+       "two": {
+        "bytes": 3488,
+        "peak": 1552,
+        "rssKiB": 2536
+       },
+       "repeat": {
+        "bytes": 1200
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 5440,
+        "peak": 4696,
+        "rssKiB": 2036
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 6208,
+        "peak": 4696,
+        "rssKiB": 2076
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 768
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 5176,
+        "peak": 2360,
+        "rssKiB": 2236
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 5944,
+        "peak": 2360,
+        "rssKiB": 2180
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 768
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 84749,
+        "peak": 80424,
+        "rssKiB": 10004
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 85677,
+        "peak": 80424,
+        "rssKiB": 10144
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 928
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 182,
+        "bytes": 117088,
+        "peak": 3833856,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 181,
+        "bytes": 112520,
+        "peak": 8093696,
+        "rssKiB": 2164
+       },
+       "repeat": {
+        "requests": -1,
+        "bytes": -4568
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 236720236.5,
+       "c": 113079186.0,
+       "rust": 111179958.0,
+       "swift": 118383243.5,
+       "go": 127528957.0,
+       "fwp-copy": 236819694.0,
+       "c-copy": 113000937.5,
+       "rust-copy": 111106610.0,
+       "swift-copy": 118320780.0,
+       "go-copy": 127336755.0
+      },
+      "copies": {
+       "fwp": 1.0004201478566874,
+       "c": 1.0006924588568127,
+       "rust": 1.0006601587430306,
+       "swift": 1.000527916567149,
+       "go": 1.0015093992304107
+      },
+      "fwpOver": {
+       "c": 2.09456684280341,
+       "rust": 2.1303128423846105,
+       "swift": 2.0005571662790094,
+       "go": 1.8579977933634322
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 64,
+     "repeats": 500,
+     "checksum": "8974434480776222528",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 69312,
+        "peak": 68016,
+        "rssKiB": 2572
+       },
+       "two": {
+        "bytes": 105400,
+        "peak": 68016,
+        "rssKiB": 2628
+       },
+       "repeat": {
+        "bytes": 36088
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 72192,
+        "peak": 68152,
+        "rssKiB": 2088
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 107008,
+        "peak": 68152,
+        "rssKiB": 2212
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 71481,
+        "peak": 68440,
+        "rssKiB": 2308
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 106297,
+        "peak": 68440,
+        "rssKiB": 2296
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 151501,
+        "peak": 143128,
+        "rssKiB": 10300
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 186477,
+        "peak": 143128,
+        "rssKiB": 9996
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34976
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 178056,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 181,
+        "bytes": 212888,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34832
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 309217560.0,
+       "c": 241243574.0,
+       "rust": 130562410.5,
+       "swift": 131508208.0,
+       "go": 262960294.0,
+       "fwp-copy": 309671855.0,
+       "c-copy": 241146645.5,
+       "rust-copy": 130983758.5,
+       "swift-copy": 131184887.0,
+       "go-copy": 262770208.5
+      },
+      "copies": {
+       "fwp": 1.0014691759420131,
+       "c": 1.0004019483654811,
+       "rust": 1.0032271769369638,
+       "swift": 1.0024646207912653,
+       "go": 1.000723390604609
+      },
+      "fwpOver": {
+       "c": 1.282964268308512,
+       "rust": 2.3662721475381274,
+       "swift": 2.3559409317553626,
+       "go": 1.1771989870418447
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 256,
+     "repeats": 8,
+     "checksum": "12626610646172069328",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 1061584,
+        "peak": 1058352,
+        "rssKiB": 3976
+       },
+       "two": {
+        "bytes": 1598408,
+        "peak": 1058352,
+        "rssKiB": 4004
+       },
+       "repeat": {
+        "bytes": 536824
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 1062912,
+        "peak": 1067016,
+        "rssKiB": 2844
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 1595392,
+        "peak": 1067016,
+        "rssKiB": 3236
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 1060666,
+        "peak": 1065768,
+        "rssKiB": 3320
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 1593146,
+        "peak": 1065768,
+        "rssKiB": 3296
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 1142221,
+        "peak": 1140392,
+        "rssKiB": 10180
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 1674861,
+        "peak": 1140392,
+        "rssKiB": 10700
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532640
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 1167240,
+        "peak": 3899392,
+        "rssKiB": 3328
+       },
+       "two": {
+        "requests": 181,
+        "bytes": 1699720,
+        "peak": 8093696,
+        "rssKiB": 3840
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 184785149.0,
+       "c": 181846803.0,
+       "rust": 93654151.0,
+       "swift": 94209896.5,
+       "go": 187067312.5,
+       "fwp-copy": 184887245.0,
+       "c-copy": 181840837.5,
+       "rust-copy": 97617617.5,
+       "swift-copy": 93766462.5,
+       "go-copy": 187109620.0
+      },
+      "copies": {
+       "fwp": 1.0005525119337377,
+       "c": 1.000032806162147,
+       "rust": 1.0423202437658103,
+       "swift": 1.004729132231047,
+       "go": 1.0002261619062924
+      },
+      "fwpOver": {
+       "c": 1.0164557516768293,
+       "rust": 1.9327075652568142,
+       "swift": 1.966589819946454,
+       "go": 0.9879614746160227
+      },
+      "qualified": {
+       "c": true,
+       "rust": false,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1009,
+     "repeats": 1200,
+     "checksum": "13662632684741313791",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 230576,
+        "peak": 163872,
+        "rssKiB": 2664
+       },
+       "two": {
+        "bytes": 460784,
+        "peak": 163872,
+        "rssKiB": 2548
+       },
+       "repeat": {
+        "bytes": 230208
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 17,
+        "bytes": 230784,
+        "peak": 161888,
+        "rssKiB": 2216
+       },
+       "two": {
+        "requests": 33,
+        "bytes": 457472,
+        "peak": 161888,
+        "rssKiB": 2268
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 226688
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 32,
+        "bytes": 230589,
+        "peak": 162696,
+        "rssKiB": 2428
+       },
+       "two": {
+        "requests": 48,
+        "bytes": 457277,
+        "peak": 162696,
+        "rssKiB": 2556
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 226688
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 85,
+        "bytes": 318485,
+        "peak": 237576,
+        "rssKiB": 10080
+       },
+       "two": {
+        "requests": 101,
+        "bytes": 545685,
+        "peak": 237576,
+        "rssKiB": 10132
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 227200
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 186,
+        "bytes": 339848,
+        "peak": 8093696,
+        "rssKiB": 2420
+       },
+       "two": {
+        "requests": 202,
+        "bytes": 569224,
+        "peak": 8093696,
+        "rssKiB": 2548
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 229376
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 538027919.0,
+       "c": 188189544.0,
+       "rust": 167626994.5,
+       "swift": 206120369.5,
+       "go": 263320188.5,
+       "fwp-copy": 538617943.0,
+       "c-copy": 188256592.5,
+       "rust-copy": 167316867.5,
+       "swift-copy": 205748506.5,
+       "go-copy": 262636611.0
+      },
+      "copies": {
+       "fwp": 1.0010966419755627,
+       "c": 1.0003562817496385,
+       "rust": 1.0018535309956123,
+       "swift": 1.0018073667037772,
+       "go": 1.002602750231193
+      },
+      "fwpOver": {
+       "c": 2.8600263294241564,
+       "rust": 3.2144069026110413,
+       "swift": 2.614050064807519,
+       "go": 2.047023373447233
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1024,
+     "repeats": 5000,
+     "checksum": "17267013872520064502",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 62064,
+        "peak": 61472,
+        "rssKiB": 2444
+       },
+       "two": {
+        "bytes": 123760,
+        "peak": 61472,
+        "rssKiB": 2624
+       },
+       "repeat": {
+        "bytes": 61696
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 7,
+        "bytes": 53248,
+        "peak": 49200,
+        "rssKiB": 2144
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 102400,
+        "peak": 49200,
+        "rssKiB": 2140
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 53053,
+        "peak": 50008,
+        "rssKiB": 2328
+       },
+       "two": {
+        "requests": 28,
+        "bytes": 102205,
+        "peak": 50008,
+        "rssKiB": 2344
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 140749,
+        "peak": 124696,
+        "rssKiB": 9816
+       },
+       "two": {
+        "requests": 81,
+        "bytes": 190093,
+        "peak": 124696,
+        "rssKiB": 10208
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49344
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 159624,
+        "peak": 3899392,
+        "rssKiB": 2304
+       },
+       "two": {
+        "requests": 182,
+        "bytes": 208776,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 453032166.0,
+       "c": 192837541.5,
+       "rust": 150526821.0,
+       "swift": 197280012.5,
+       "go": 259192384.0,
+       "fwp-copy": 450738582.5,
+       "c-copy": 192822135.0,
+       "rust-copy": 150425018.0,
+       "swift-copy": 197384933.5,
+       "go-copy": 259261448.5
+      },
+      "copies": {
+       "fwp": 1.00508850049463,
+       "c": 1.0000799000591918,
+       "rust": 1.0006767690730807,
+       "swift": 1.0005318379630577,
+       "go": 1.000266460375626
+      },
+      "fwpOver": {
+       "c": 2.343441131056386,
+       "rust": 3.0030411228023763,
+       "swift": 2.289969650610926,
+       "go": 1.7432039110251925
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1048576,
+     "repeats": 2,
+     "checksum": "15702251877866316064",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 50332496,
+        "peak": 50331728,
+        "rssKiB": 52196
+       },
+       "two": {
+        "bytes": 100664608,
+        "peak": 50331728,
+        "rssKiB": 52028
+       },
+       "repeat": {
+        "bytes": 50332112
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 7,
+        "bytes": 50335744,
+        "peak": 50356128,
+        "rssKiB": 50972
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 100667392,
+        "peak": 50356128,
+        "rssKiB": 51004
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 50335552,
+        "peak": 50356936,
+        "rssKiB": 51328
+       },
+       "two": {
+        "requests": 28,
+        "bytes": 100667200,
+        "peak": 50356936,
+        "rssKiB": 51320
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 58803661,
+        "peak": 50407192,
+        "rssKiB": 58388
+       },
+       "two": {
+        "requests": 81,
+        "bytes": 109135501,
+        "peak": 50407192,
+        "rssKiB": 57948
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331840
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 190,
+        "bytes": 50446392,
+        "peak": 54231040,
+        "rssKiB": 51712
+       },
+       "two": {
+        "requests": 196,
+        "bytes": 100778040,
+        "peak": 71008256,
+        "rssKiB": 68480
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 322201782.0,
+       "c": 129539271.0,
+       "rust": 108160021.5,
+       "swift": 133478362.0,
+       "go": 153312085.0,
+       "fwp-copy": 322119722.5,
+       "c-copy": 129407190.5,
+       "rust-copy": 107314359.0,
+       "swift-copy": 133397316.0,
+       "go-copy": 152598040.0
+      },
+      "copies": {
+       "fwp": 1.0002547484499338,
+       "c": 1.0010206581217758,
+       "rust": 1.0078802362319472,
+       "swift": 1.0006075534533243,
+       "go": 1.0046792540716774
+      },
+      "fwpOver": {
+       "c": 2.488242167000996,
+       "rust": 2.9902464645907174,
+       "swift": 2.4143133212011922,
+       "go": 2.106244454968596
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 8,
+     "repeats": 150000,
+     "checksum": "14712432563428986016",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2096,
+        "peak": 1584,
+        "rssKiB": 2536
+       },
+       "two": {
+        "bytes": 3008,
+        "peak": 1584,
+        "rssKiB": 2532
+       },
+       "repeat": {
+        "bytes": 912
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 5312,
+        "peak": 4696,
+        "rssKiB": 2060
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 5952,
+        "peak": 4696,
+        "rssKiB": 2064
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 5109,
+        "peak": 2432,
+        "rssKiB": 2180
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 5749,
+        "peak": 2432,
+        "rssKiB": 2300
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 84557,
+        "peak": 80528,
+        "rssKiB": 10024
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 85293,
+        "peak": 80528,
+        "rssKiB": 10012
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 736
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 111688,
+        "peak": 8093696,
+        "rssKiB": 2164
+       },
+       "two": {
+        "requests": 178,
+        "bytes": 112344,
+        "peak": 3899392,
+        "rssKiB": 2292
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 656
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 74717515.5,
+       "c": 42136726.0,
+       "rust": 37412857.0,
+       "swift": 52109581.5,
+       "go": 57816166.5,
+       "fwp-copy": 74874811.0,
+       "c-copy": 42099904.0,
+       "rust-copy": 37436909.0,
+       "swift-copy": 52096017.0,
+       "go-copy": 57783807.0
+      },
+      "copies": {
+       "fwp": 1.00210520249432,
+       "c": 1.0008746338233931,
+       "rust": 1.0006428806011793,
+       "swift": 1.0002603749918155,
+       "go": 1.000560009831128
+      },
+      "fwpOver": {
+       "c": 1.7758583943825863,
+       "rust": 1.9985677243132598,
+       "swift": 1.4355498039771826,
+       "go": 1.2940515639478065
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 64,
+     "repeats": 5000,
+     "checksum": "7278420325855258072",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 68048,
+        "peak": 67536,
+        "rssKiB": 2444
+       },
+       "two": {
+        "bytes": 102216,
+        "peak": 67536,
+        "rssKiB": 2444
+       },
+       "repeat": {
+        "bytes": 34168
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 71168,
+        "peak": 67112,
+        "rssKiB": 2188
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 104960,
+        "peak": 67112,
+        "rssKiB": 2188
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 70966,
+        "peak": 67920,
+        "rssKiB": 2256
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 104758,
+        "peak": 67920,
+        "rssKiB": 2300
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 150413,
+        "peak": 142576,
+        "rssKiB": 9948
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 184301,
+        "peak": 142576,
+        "rssKiB": 10012
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33888
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 177560,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 178,
+        "bytes": 211352,
+        "peak": 3899392,
+        "rssKiB": 2560
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 150974032.5,
+       "c": 219753080.0,
+       "rust": 90847246.0,
+       "swift": 95363028.5,
+       "go": 295277223.5,
+       "fwp-copy": 149748284.0,
+       "c-copy": 219895261.5,
+       "rust-copy": 91469194.5,
+       "swift-copy": 94981550.0,
+       "go-copy": 295208521.0
+      },
+      "copies": {
+       "fwp": 1.008185392628606,
+       "c": 1.0006470057211485,
+       "rust": 1.0068460908545318,
+       "swift": 1.0040163431740163,
+       "go": 1.000232725328413
+      },
+      "fwpOver": {
+       "c": 0.6840064845325932,
+       "rust": 1.6494525434748162,
+       "swift": 1.5798838026794653,
+       "go": 0.5092795538267224
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 512,
+     "repeats": 15,
+     "checksum": "2513325349509867825",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 4210272,
+        "peak": 4209744,
+        "rssKiB": 6760
+       },
+       "two": {
+        "bytes": 6317784,
+        "peak": 4209744,
+        "rssKiB": 7040
+       },
+       "repeat": {
+        "bytes": 2107512
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 4210688,
+        "peak": 4214776,
+        "rssKiB": 5896
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 6316032,
+        "peak": 4214776,
+        "rssKiB": 6160
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 4210487,
+        "peak": 4215584,
+        "rssKiB": 6344
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 6315831,
+        "peak": 4215584,
+        "rssKiB": 6380
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 4289933,
+        "peak": 4290176,
+        "rssKiB": 12784
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 6395373,
+        "peak": 4290176,
+        "rssKiB": 13524
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105440
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 189,
+        "bytes": 4321336,
+        "peak": 12288000,
+        "rssKiB": 6528
+       },
+       "two": {
+        "requests": 192,
+        "bytes": 6426696,
+        "peak": 12288000,
+        "rssKiB": 8576
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105360
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 161712274.0,
+       "c": 260109011.0,
+       "rust": 116042499.5,
+       "swift": 115339737.0,
+       "go": 259859106.5,
+       "fwp-copy": 160913346.0,
+       "c-copy": 260607594.0,
+       "rust-copy": 116821365.0,
+       "swift-copy": 115768447.0,
+       "go-copy": 259692762.0
+      },
+      "copies": {
+       "fwp": 1.0049649579718516,
+       "c": 1.0019168232506948,
+       "rust": 1.0067118986867394,
+       "swift": 1.0037169323526376,
+       "go": 1.0006405434588124
+      },
+      "fwpOver": {
+       "c": 0.6195800496894083,
+       "rust": 1.3854688046714951,
+       "swift": 1.395993921184548,
+       "go": 0.6209690303519715
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "sparse",
+     "size": 1000,
+     "repeats": 60000,
+     "checksum": "3087480533999943680",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 378304,
+        "peak": 216424,
+        "rssKiB": 2664
+       },
+       "two": {
+        "bytes": 386672,
+        "peak": 216424,
+        "rssKiB": 2776
+       },
+       "repeat": {
+        "bytes": 8368
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 108104,
+        "peak": 104040,
+        "rssKiB": 2196
+       },
+       "two": {
+        "requests": 7,
+        "bytes": 116104,
+        "peak": 104040,
+        "rssKiB": 2204
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 107908,
+        "peak": 104848,
+        "rssKiB": 2316
+       },
+       "two": {
+        "requests": 22,
+        "bytes": 115908,
+        "peak": 104848,
+        "rssKiB": 2292
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 74,
+        "bytes": 187389,
+        "peak": 179504,
+        "rssKiB": 10196
+       },
+       "two": {
+        "requests": 75,
+        "bytes": 195421,
+        "peak": 179504,
+        "rssKiB": 9932
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 216968,
+        "peak": 3899392,
+        "rssKiB": 2292
+       },
+       "two": {
+        "requests": 176,
+        "bytes": 225176,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8208
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 721339234.0,
+       "c": 163951628.5,
+       "rust": 198909627.0,
+       "swift": 179167890.0,
+       "go": 272785090.0,
+       "fwp-copy": 715517923.5,
+       "c-copy": 163917810.0,
+       "rust-copy": 199037018.5,
+       "swift-copy": 179154175.5,
+       "go-copy": 273464088.5
+      },
+      "copies": {
+       "fwp": 1.0081357996897193,
+       "c": 1.0002063137617565,
+       "rust": 1.000640449142263,
+       "swift": 1.0000765513835317,
+       "go": 1.0024891334786663
+      },
+      "fwpOver": {
+       "c": 4.382406497152067,
+       "rust": 3.6106778980249,
+       "swift": 4.00996002156613,
+       "go": 2.6304060748349483
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "sparse",
+     "size": 1000000,
+     "repeats": 30,
+     "checksum": "13381109286592053248",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 376001072,
+        "peak": 216000072,
+        "rssKiB": 213960
+       },
+       "two": {
+        "bytes": 384001256,
+        "peak": 216000072,
+        "rssKiB": 214036
+       },
+       "repeat": {
+        "bytes": 8000184
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 104004104,
+        "peak": 104013744,
+        "rssKiB": 103192
+       },
+       "two": {
+        "requests": 7,
+        "bytes": 112004104,
+        "peak": 104013744,
+        "rssKiB": 103696
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 104003911,
+        "peak": 104014552,
+        "rssKiB": 103788
+       },
+       "two": {
+        "requests": 22,
+        "bytes": 112003911,
+        "peak": 104014552,
+        "rssKiB": 103736
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 74,
+        "bytes": 104083389,
+        "peak": 104089048,
+        "rssKiB": 110348
+       },
+       "two": {
+        "requests": 75,
+        "bytes": 112083421,
+        "peak": 104089048,
+        "rssKiB": 111464
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 189,
+        "bytes": 104128568,
+        "peak": 108756992,
+        "rssKiB": 104320
+       },
+       "two": {
+        "requests": 190,
+        "bytes": 112132152,
+        "peak": 125534208,
+        "rssKiB": 112000
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8003584
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 358922160.0,
+       "c": 132646194.5,
+       "rust": 141353636.0,
+       "swift": 132453847.0,
+       "go": 180095485.0,
+       "fwp-copy": 363254397.0,
+       "c-copy": 134021534.0,
+       "rust-copy": 141955670.5,
+       "swift-copy": 132131986.5,
+       "go-copy": 182317062.0
+      },
+      "copies": {
+       "fwp": 1.0120701296347931,
+       "c": 1.010368480642692,
+       "rust": 1.0042590662471533,
+       "swift": 1.0024359014688695,
+       "go": 1.0123355507774112
+      },
+      "fwpOver": {
+       "c": 2.7081513052300217,
+       "rust": 2.5490745994960813,
+       "swift": 2.7294604077886127,
+       "go": 1.9926919279646242
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 8,
+     "repeats": 20000,
+     "checksum": "4928619675844342400",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 4096,
+        "peak": 3408,
+        "rssKiB": 2644
+       },
+       "two": {
+        "bytes": 7104,
+        "peak": 3408,
+        "rssKiB": 2452
+       },
+       "repeat": {
+        "bytes": 3008
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 6912,
+        "peak": 4696,
+        "rssKiB": 2060
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 9152,
+        "peak": 4696,
+        "rssKiB": 2084
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 6646,
+        "peak": 3616,
+        "rssKiB": 2428
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 8886,
+        "peak": 3616,
+        "rssKiB": 2416
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 86253,
+        "peak": 80424,
+        "rssKiB": 9984
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 88685,
+        "peak": 80424,
+        "rssKiB": 10292
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2432
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 177,
+        "bytes": 113240,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 189,
+        "bytes": 120800,
+        "peak": 3833856,
+        "rssKiB": 2292
+       },
+       "repeat": {
+        "requests": 12,
+        "bytes": 7560
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 230489969.0,
+       "c": 139998522.5,
+       "rust": 124790931.5,
+       "swift": 123116127.5,
+       "go": 156891641.0,
+       "fwp-copy": 230063126.5,
+       "c-copy": 139864912.0,
+       "rust-copy": 126679518.0,
+       "swift-copy": 123087781.0,
+       "go-copy": 157305551.0
+      },
+      "copies": {
+       "fwp": 1.0018553277376243,
+       "c": 1.0009552824799977,
+       "rust": 1.0151340043487054,
+       "swift": 1.0002302949957316,
+       "go": 1.0026381902653436
+      },
+      "fwpOver": {
+       "c": 1.6456351160086975,
+       "rust": 1.8314402205735112,
+       "swift": 1.8706165076985364,
+       "go": 1.465809075403831
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 64,
+     "repeats": 80,
+     "checksum": "4904188462131189296",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 167472,
+        "peak": 166224,
+        "rssKiB": 2604
+       },
+       "two": {
+        "bytes": 301720,
+        "peak": 166224,
+        "rssKiB": 2756
+       },
+       "repeat": {
+        "bytes": 134248
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 169984,
+        "peak": 165952,
+        "rssKiB": 2204
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 302592,
+        "peak": 165952,
+        "rssKiB": 2208
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 169271,
+        "peak": 166240,
+        "rssKiB": 2508
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 301879,
+        "peak": 166240,
+        "rssKiB": 2356
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 249325,
+        "peak": 240960,
+        "rssKiB": 10240
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 382125,
+        "peak": 240960,
+        "rssKiB": 10176
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132800
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 177,
+        "bytes": 275848,
+        "peak": 8093696,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 183,
+        "bytes": 408456,
+        "peak": 3899392,
+        "rssKiB": 2560
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 239470591.0,
+       "c": 206775674.0,
+       "rust": 144798367.5,
+       "swift": 145719234.0,
+       "go": 239740079.0,
+       "fwp-copy": 239089613.5,
+       "c-copy": 206654394.5,
+       "rust-copy": 145030772.5,
+       "swift-copy": 145857699.5,
+       "go-copy": 240001195.5
+      },
+      "copies": {
+       "fwp": 1.0015934506498334,
+       "c": 1.0005868711395827,
+       "rust": 1.0016050250014041,
+       "swift": 1.0009502211629797,
+       "go": 1.0010891649868856
+      },
+      "fwpOver": {
+       "c": 1.1575360404633945,
+       "rust": 1.6511804316846814,
+       "swift": 1.641282795437589,
+       "go": 0.9975381105133575
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 256,
+     "repeats": 1,
+     "checksum": "2825961894516861065",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2633920,
+        "peak": 2630736,
+        "rssKiB": 5372
+       },
+       "two": {
+        "bytes": 4743080,
+        "peak": 2630736,
+        "rssKiB": 5488
+       },
+       "repeat": {
+        "bytes": 2109160
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 2633728,
+        "peak": 2645984,
+        "rssKiB": 4408
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 4737024,
+        "peak": 2645984,
+        "rssKiB": 4352
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103296
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 2631480,
+        "peak": 2644736,
+        "rssKiB": 4808
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 4734776,
+        "peak": 2644736,
+        "rssKiB": 4844
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103296
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 2713069,
+        "peak": 2719328,
+        "rssKiB": 11620
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 4816557,
+        "peak": 2719328,
+        "rssKiB": 11792
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103488
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 177,
+        "bytes": 2738056,
+        "peak": 8093696,
+        "rssKiB": 4864
+       },
+       "two": {
+        "requests": 198,
+        "bytes": 4845736,
+        "peak": 8093696,
+        "rssKiB": 6388
+       },
+       "repeat": {
+        "requests": 21,
+        "bytes": 2107680
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 176141188.0,
+       "c": 170957271.0,
+       "rust": 123936260.5,
+       "swift": 126466800.5,
+       "go": 178126929.5,
+       "fwp-copy": 175928016.0,
+       "c-copy": 171162090.0,
+       "rust-copy": 125988735.5,
+       "swift-copy": 127612436.0,
+       "go-copy": 178089062.5
+      },
+      "copies": {
+       "fwp": 1.001211700130808,
+       "c": 1.0011980713005182,
+       "rust": 1.0165607304248139,
+       "swift": 1.009058784562198,
+       "go": 1.0002126295656142
+      },
+      "fwpOver": {
+       "c": 1.0290829579796859,
+       "rust": 1.4086994483737032,
+       "swift": 1.3856669629908935,
+       "go": 0.9883587820504139
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "source": "4226048802844bbd4332a0af4c7de1aeb7775b57",
+   "session": 2,
+   "architecture": "x86_64",
+   "cpu": "Intel(R) Xeon(R) 6975P-C",
+   "versions": {
+    "c": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "swift": "Swift version 6.4.2 (swift-6.4.2-RELEASE)",
+    "go": "go version go1.27.4 linux/amd64"
+   },
+   "commands": {
+    "fwp": "fwp build -O2 linear_peer.fwp -o fwp",
+    "c": "gcc -O2 -march=x86-64-v3 -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror linear_peer.c -lm -o c",
+    "rust": "rustc --edition=2021 -O -C target-cpu=x86-64-v3 -D warnings linear_peer.rs -o rust",
+    "swift": "swiftc -O -Xcc -march=x86-64-v3 -warnings-as-errors linear_peer.swift -lm -o swift",
+    "go": "go build -o go linear_peer.go",
+    "reference": "gcc -O2 -march=x86-64-v3 -std=gnu11 -Wall -Wextra -Werror linear_reference.c -llapack -lopenblas -lfftw3 -lm -o reference"
+   },
+   "importNs": {
+    "none": 214380489,
+    "none-copy": 211495713,
+    "linear": 278814343,
+    "fourier": 266061818,
+    "sparse": 229183379
+   },
+   "libraries": [
+    {
+     "workload": "lu",
+     "size": 8,
+     "repeats": 150000,
+     "ns": {
+      "fwp": 76607670,
+      "reference": 59609287
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 64,
+     "repeats": 5000,
+     "ns": {
+      "fwp": 150184760,
+      "reference": 87661676
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 512,
+     "repeats": 15,
+     "ns": {
+      "fwp": 161271484,
+      "reference": 37949279
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 8,
+     "repeats": 40000,
+     "ns": {
+      "fwp": 235305071,
+      "reference": 168100278
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 64,
+     "repeats": 500,
+     "ns": {
+      "fwp": 307510155,
+      "reference": 108440783
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 256,
+     "repeats": 8,
+     "ns": {
+      "fwp": 184070610,
+      "reference": 33448821
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 8,
+     "repeats": 20000,
+     "ns": {
+      "fwp": 229029772,
+      "reference": 154283894
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 64,
+     "repeats": 80,
+     "ns": {
+      "fwp": 243645236,
+      "reference": 28242903
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 256,
+     "repeats": 1,
+     "ns": {
+      "fwp": 174635294,
+      "reference": 9019236
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1024,
+     "repeats": 5000,
+     "ns": {
+      "fwp": 453963710,
+      "reference": 811818970
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1009,
+     "repeats": 1200,
+     "ns": {
+      "fwp": 536067776,
+      "reference": 340765742
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1048576,
+     "repeats": 2,
+     "ns": {
+      "fwp": 328083105,
+      "reference": 41003462
+     }
+    }
+   ],
+   "growth": [
+    {
+     "size": 16,
+     "repeats": 50000,
+     "ns": {
+      "fwp": 78797080,
+      "c": 50258605
+     }
+    },
+    {
+     "size": 32,
+     "repeats": 10000,
+     "ns": {
+      "fwp": 67122482,
+      "c": 54969252
+     }
+    },
+    {
+     "size": 64,
+     "repeats": 2000,
+     "ns": {
+      "fwp": 68301497,
+      "c": 87829875
+     }
+    },
+    {
+     "size": 128,
+     "repeats": 300,
+     "ns": {
+      "fwp": 65961428,
+      "c": 92701707
+     }
+    },
+    {
+     "size": 256,
+     "repeats": 50,
+     "ns": {
+      "fwp": 70748218,
+      "c": 111395059
+     }
+    },
+    {
+     "size": 512,
+     "repeats": 8,
+     "ns": {
+      "fwp": 83827676,
+      "c": 138317154
+     }
+    },
+    {
+     "size": 1024,
+     "repeats": 1,
+     "ns": {
+      "fwp": 111517786,
+      "c": 153089733
+     }
+    },
+    {
+     "size": 2048,
+     "repeats": 1,
+     "ns": {
+      "fwp": 849604994,
+      "c": 1184669633
+     }
+    }
+   ],
+   "workers": [
+    {
+     "size": 1000,
+     "repeats": 60000,
+     "ns": {
+      "serial": 718653821,
+      "1": 242820477,
+      "2": 2369151062,
+      "4": 3493369697
+     }
+    },
+    {
+     "size": 1000000,
+     "repeats": 30,
+     "ns": {
+      "serial": 360757241,
+      "1": 154078348,
+      "2": 82032813,
+      "4": 77432719
+     }
+    }
+   ],
+   "vectors": {
+    "fwp_owned_entry907": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry922": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry923": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry925": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry937": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry944": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry948": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry957": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_kernel_eval": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_range1": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range3": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range4": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range9": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range10": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range11": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range2.constprop.0": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_loop_fields997.constprop.0": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry953": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry932": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry933": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry930": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry918": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry941": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_kjob_do": {
+     "packed": 0,
+     "single": 1
+    },
+    "w714": {
+     "packed": 0,
+     "single": 18
+    },
+    "w702": {
+     "packed": 0,
+     "single": 22
+    },
+    "w693": {
+     "packed": 0,
+     "single": 2
+    },
+    "w715": {
+     "packed": 0,
+     "single": 2
+    },
+    "e957": {
+     "packed": 0,
+     "single": 2
+    },
+    "e948": {
+     "packed": 0,
+     "single": 1
+    },
+    "e944": {
+     "packed": 0,
+     "single": 1
+    },
+    "e937": {
+     "packed": 0,
+     "single": 1
+    },
+    "e925": {
+     "packed": 0,
+     "single": 1
+    },
+    "e923": {
+     "packed": 0,
+     "single": 2
+    },
+    "e922": {
+     "packed": 0,
+     "single": 2
+    },
+    "e907": {
+     "packed": 0,
+     "single": 1
+    },
+    "e953": {
+     "packed": 0,
+     "single": 1
+    },
+    "e930": {
+     "packed": 0,
+     "single": 1
+    },
+    "e932": {
+     "packed": 0,
+     "single": 1
+    },
+    "e933": {
+     "packed": 0,
+     "single": 1
+    },
+    "e941": {
+     "packed": 0,
+     "single": 1
+    },
+    "e918": {
+     "packed": 0,
+     "single": 1
+    },
+    "w585": {
+     "packed": 0,
+     "single": 4
+    },
+    "w586": {
+     "packed": 0,
+     "single": 4
+    },
+    "w729": {
+     "packed": 0,
+     "single": 5
+    },
+    "w728": {
+     "packed": 0,
+     "single": 5
+    },
+    "fwp_loop_fields1053.constprop.0": {
+     "packed": 0,
+     "single": 32
+    },
+    "fwp_loop_fields1055.constprop.0": {
+     "packed": 0,
+     "single": 60
+    },
+    "w890": {
+     "packed": 0,
+     "single": 1
+    },
+    "w279": {
+     "packed": 0,
+     "single": 4
+    },
+    "w265": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_loop_fields1043.constprop.0": {
+     "packed": 0,
+     "single": 1
+    },
+    "f173": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_loop_fields1041": {
+     "packed": 0,
+     "single": 2
+    },
+    "w395": {
+     "packed": 0,
+     "single": 4
+    },
+    "fwp_loop_fields1045.constprop.0": {
+     "packed": 0,
+     "single": 28
+    },
+    "w548": {
+     "packed": 0,
+     "single": 12
+    },
+    "fwp_loop_fields1003": {
+     "packed": 0,
+     "single": 2
+    },
+    "w203": {
+     "packed": 0,
+     "single": 13
+    },
+    "w387": {
+     "packed": 0,
+     "single": 24
+    }
+   },
+   "results": [
+    {
+     "workload": "eigen",
+     "size": 8,
+     "repeats": 40000,
+     "checksum": "14742164686202576256",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2288,
+        "peak": 1552,
+        "rssKiB": 2256
+       },
+       "two": {
+        "bytes": 3488,
+        "peak": 1552,
+        "rssKiB": 2508
+       },
+       "repeat": {
+        "bytes": 1200
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 5440,
+        "peak": 4696,
+        "rssKiB": 2164
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 6208,
+        "peak": 4696,
+        "rssKiB": 2084
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 768
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 5176,
+        "peak": 2360,
+        "rssKiB": 2316
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 5944,
+        "peak": 2360,
+        "rssKiB": 2292
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 768
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 84749,
+        "peak": 80424,
+        "rssKiB": 10080
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 85677,
+        "peak": 80424,
+        "rssKiB": 10312
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 928
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 111768,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 181,
+        "bytes": 112520,
+        "peak": 8093696,
+        "rssKiB": 2164
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 752
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 236010658.0,
+       "c": 112841784.0,
+       "rust": 110825765.5,
+       "swift": 117975202.0,
+       "go": 127111671.0,
+       "fwp-copy": 236223497.0,
+       "c-copy": 112854017.0,
+       "rust-copy": 110780500.0,
+       "swift-copy": 117931461.0,
+       "go-copy": 127198768.0
+      },
+      "copies": {
+       "fwp": 1.0009018194424084,
+       "c": 1.0001084084243121,
+       "rust": 1.0004086053050854,
+       "swift": 1.0003709018749458,
+       "go": 1.0006852006532114
+      },
+      "fwpOver": {
+       "c": 2.0923479874576842,
+       "rust": 2.130960304459442,
+       "swift": 2.0017838792454965,
+       "go": 1.8569200574578064
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 64,
+     "repeats": 500,
+     "checksum": "8974434480776222528",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 69312,
+        "peak": 68016,
+        "rssKiB": 2456
+       },
+       "two": {
+        "bytes": 105400,
+        "peak": 68016,
+        "rssKiB": 2760
+       },
+       "repeat": {
+        "bytes": 36088
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 72192,
+        "peak": 68152,
+        "rssKiB": 2060
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 107008,
+        "peak": 68152,
+        "rssKiB": 2164
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 71481,
+        "peak": 68440,
+        "rssKiB": 2312
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 106297,
+        "peak": 68440,
+        "rssKiB": 2412
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 151501,
+        "peak": 143128,
+        "rssKiB": 9916
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 186477,
+        "peak": 143128,
+        "rssKiB": 10044
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34976
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 178056,
+        "peak": 3899392,
+        "rssKiB": 2304
+       },
+       "two": {
+        "requests": 181,
+        "bytes": 212872,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 309547228.0,
+       "c": 240708223.5,
+       "rust": 130543330.5,
+       "swift": 131106695.0,
+       "go": 262392786.5,
+       "fwp-copy": 308361543.0,
+       "c-copy": 240614054.0,
+       "rust-copy": 130573598.0,
+       "swift-copy": 130938021.5,
+       "go-copy": 262173611.5
+      },
+      "copies": {
+       "fwp": 1.0038451130723522,
+       "c": 1.0003913715696757,
+       "rust": 1.0002318578810887,
+       "swift": 1.0012881934373814,
+       "go": 1.000835991840468
+      },
+      "fwpOver": {
+       "c": 1.283773471299591,
+       "rust": 2.3664064009545824,
+       "swift": 2.3580279703903133,
+       "go": 1.1779419599804408
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 256,
+     "repeats": 8,
+     "checksum": "12626610646172069328",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 1061584,
+        "peak": 1058352,
+        "rssKiB": 3860
+       },
+       "two": {
+        "bytes": 1598408,
+        "peak": 1058352,
+        "rssKiB": 3860
+       },
+       "repeat": {
+        "bytes": 536824
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 1062912,
+        "peak": 1067016,
+        "rssKiB": 2816
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 1595392,
+        "peak": 1067016,
+        "rssKiB": 3096
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 1060666,
+        "peak": 1065768,
+        "rssKiB": 3228
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 1593146,
+        "peak": 1065768,
+        "rssKiB": 3300
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 1142221,
+        "peak": 1140392,
+        "rssKiB": 10352
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 1674861,
+        "peak": 1140392,
+        "rssKiB": 10720
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532640
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 1167240,
+        "peak": 8093696,
+        "rssKiB": 3328
+       },
+       "two": {
+        "requests": 181,
+        "bytes": 1699736,
+        "peak": 3899392,
+        "rssKiB": 3968
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532496
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 184318102.0,
+       "c": 181218461.0,
+       "rust": 93148375.0,
+       "swift": 93517251.5,
+       "go": 186664773.5,
+       "fwp-copy": 184376042.0,
+       "c-copy": 181411451.5,
+       "rust-copy": 97393266.5,
+       "swift-copy": 93990357.0,
+       "go-copy": 186738317.5
+      },
+      "copies": {
+       "fwp": 1.0003143478549925,
+       "c": 1.0010649604843516,
+       "rust": 1.0455712888174378,
+       "swift": 1.0050590184421748,
+       "go": 1.0003939897101153
+      },
+      "fwpOver": {
+       "c": 1.016722921333744,
+       "rust": 1.9349793625032878,
+       "swift": 1.9662889786149664,
+       "go": 0.9873891054640467
+      },
+      "qualified": {
+       "c": true,
+       "rust": false,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1009,
+     "repeats": 1200,
+     "checksum": "13662632684741313791",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 230576,
+        "peak": 163872,
+        "rssKiB": 2664
+       },
+       "two": {
+        "bytes": 460784,
+        "peak": 163872,
+        "rssKiB": 2572
+       },
+       "repeat": {
+        "bytes": 230208
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 17,
+        "bytes": 230784,
+        "peak": 161888,
+        "rssKiB": 2180
+       },
+       "two": {
+        "requests": 33,
+        "bytes": 457472,
+        "peak": 161888,
+        "rssKiB": 2208
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 226688
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 32,
+        "bytes": 230589,
+        "peak": 162696,
+        "rssKiB": 2420
+       },
+       "two": {
+        "requests": 48,
+        "bytes": 457277,
+        "peak": 162696,
+        "rssKiB": 2372
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 226688
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 85,
+        "bytes": 318485,
+        "peak": 237576,
+        "rssKiB": 10056
+       },
+       "two": {
+        "requests": 101,
+        "bytes": 545685,
+        "peak": 237576,
+        "rssKiB": 10008
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 227200
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 186,
+        "bytes": 339848,
+        "peak": 3899392,
+        "rssKiB": 2560
+       },
+       "two": {
+        "requests": 202,
+        "bytes": 569224,
+        "peak": 3899392,
+        "rssKiB": 2548
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 229376
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 536974874.0,
+       "c": 187812227.5,
+       "rust": 166674768.5,
+       "swift": 205280493.5,
+       "go": 262636122.5,
+       "fwp-copy": 537349685.5,
+       "c-copy": 187867797.5,
+       "rust-copy": 166729825.5,
+       "swift-copy": 205423476.5,
+       "go-copy": 262728654.5
+      },
+      "copies": {
+       "fwp": 1.0006980056575236,
+       "c": 1.0002958806289648,
+       "rust": 1.0003303259425256,
+       "swift": 1.000696525020776,
+       "go": 1.000352320157331
+      },
+      "fwpOver": {
+       "c": 2.8596797487436283,
+       "rust": 3.2222848120083194,
+       "swift": 2.615812453675576,
+       "go": 2.0449116623971917
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1024,
+     "repeats": 5000,
+     "checksum": "17267013872520064502",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 62064,
+        "peak": 61472,
+        "rssKiB": 2560
+       },
+       "two": {
+        "bytes": 123760,
+        "peak": 61472,
+        "rssKiB": 2556
+       },
+       "repeat": {
+        "bytes": 61696
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 7,
+        "bytes": 53248,
+        "peak": 49200,
+        "rssKiB": 2212
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 102400,
+        "peak": 49200,
+        "rssKiB": 2200
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 53053,
+        "peak": 50008,
+        "rssKiB": 2348
+       },
+       "two": {
+        "requests": 28,
+        "bytes": 102205,
+        "peak": 50008,
+        "rssKiB": 2164
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 140749,
+        "peak": 124696,
+        "rssKiB": 9948
+       },
+       "two": {
+        "requests": 81,
+        "bytes": 190093,
+        "peak": 124696,
+        "rssKiB": 9972
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49344
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 159640,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 182,
+        "bytes": 208792,
+        "peak": 8093696,
+        "rssKiB": 2432
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 449560671.0,
+       "c": 192532055.5,
+       "rust": 149974938.0,
+       "swift": 196048670.0,
+       "go": 258606970.5,
+       "fwp-copy": 449357481.0,
+       "c-copy": 192511652.0,
+       "rust-copy": 149985362.5,
+       "swift-copy": 197017278.5,
+       "go-copy": 257961541.5
+      },
+      "copies": {
+       "fwp": 1.000452178963501,
+       "c": 1.0001059857924859,
+       "rust": 1.00006950828011,
+       "swift": 1.0049406532571734,
+       "go": 1.0025020357540388
+      },
+      "fwpOver": {
+       "c": 2.334587306559217,
+       "rust": 2.9967904102696417,
+       "swift": 2.286939775450938,
+       "go": 1.7401721768128213
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1048576,
+     "repeats": 2,
+     "checksum": "15702251877866316064",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 50332496,
+        "peak": 50331728,
+        "rssKiB": 51988
+       },
+       "two": {
+        "bytes": 100664608,
+        "peak": 50331728,
+        "rssKiB": 51888
+       },
+       "repeat": {
+        "bytes": 50332112
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 7,
+        "bytes": 50335744,
+        "peak": 50356128,
+        "rssKiB": 51032
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 100667392,
+        "peak": 50356128,
+        "rssKiB": 50944
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 50335552,
+        "peak": 50356936,
+        "rssKiB": 51420
+       },
+       "two": {
+        "requests": 28,
+        "bytes": 100667200,
+        "peak": 50356936,
+        "rssKiB": 51356
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 58803661,
+        "peak": 50407192,
+        "rssKiB": 58228
+       },
+       "two": {
+        "requests": 81,
+        "bytes": 109135501,
+        "peak": 50407192,
+        "rssKiB": 57796
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331840
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 190,
+        "bytes": 50446392,
+        "peak": 58425344,
+        "rssKiB": 51584
+       },
+       "two": {
+        "requests": 202,
+        "bytes": 100783360,
+        "peak": 70942720,
+        "rssKiB": 68084
+       },
+       "repeat": {
+        "requests": 12,
+        "bytes": 50336968
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 321873500.0,
+       "c": 128092224.0,
+       "rust": 107531751.0,
+       "swift": 133009601.5,
+       "go": 152320797.5,
+       "fwp-copy": 321543741.5,
+       "c-copy": 127599479.5,
+       "rust-copy": 106542631.0,
+       "swift-copy": 131827885.0,
+       "go-copy": 152805675.0
+      },
+      "copies": {
+       "fwp": 1.0010255478724657,
+       "c": 1.0038616497648016,
+       "rust": 1.0092837955165572,
+       "swift": 1.0089640860126066,
+       "go": 1.0031832652399288
+      },
+      "fwpOver": {
+       "c": 2.5163790326110442,
+       "rust": 3.0055779467344204,
+       "swift": 2.4294794894906238,
+       "go": 2.1086903284014467
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 8,
+     "repeats": 150000,
+     "checksum": "14712432563428986016",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2096,
+        "peak": 1584,
+        "rssKiB": 2424
+       },
+       "two": {
+        "bytes": 3008,
+        "peak": 1584,
+        "rssKiB": 2468
+       },
+       "repeat": {
+        "bytes": 912
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 5312,
+        "peak": 4696,
+        "rssKiB": 1932
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 5952,
+        "peak": 4696,
+        "rssKiB": 2060
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 5109,
+        "peak": 2432,
+        "rssKiB": 2360
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 5749,
+        "peak": 2432,
+        "rssKiB": 2324
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 84557,
+        "peak": 80528,
+        "rssKiB": 9844
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 85293,
+        "peak": 80528,
+        "rssKiB": 9876
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 736
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 111704,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 178,
+        "bytes": 112328,
+        "peak": 3899392,
+        "rssKiB": 2304
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 624
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 74987966.0,
+       "c": 42046699.5,
+       "rust": 37311103.0,
+       "swift": 52007667.0,
+       "go": 57725445.5,
+       "fwp-copy": 74822250.0,
+       "c-copy": 41985216.5,
+       "rust-copy": 37330776.0,
+       "swift-copy": 51961699.0,
+       "go-copy": 58087692.5
+      },
+      "copies": {
+       "fwp": 1.002214795732553,
+       "c": 1.0014643964024814,
+       "rust": 1.0005272693224856,
+       "swift": 1.0008846515969387,
+       "go": 1.0062753435138063
+      },
+      "fwpOver": {
+       "c": 1.7827775817940412,
+       "rust": 2.007053118263542,
+       "swift": 1.4409072764760342,
+       "go": 1.2935511340690897
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 64,
+     "repeats": 5000,
+     "checksum": "7278420325855258072",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 68048,
+        "peak": 67536,
+        "rssKiB": 2532
+       },
+       "two": {
+        "bytes": 102216,
+        "peak": 67536,
+        "rssKiB": 2548
+       },
+       "repeat": {
+        "bytes": 34168
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 71168,
+        "peak": 67112,
+        "rssKiB": 2184
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 104960,
+        "peak": 67112,
+        "rssKiB": 2060
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 70966,
+        "peak": 67920,
+        "rssKiB": 2236
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 104758,
+        "peak": 67920,
+        "rssKiB": 2284
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 150413,
+        "peak": 142576,
+        "rssKiB": 9964
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 184301,
+        "peak": 142576,
+        "rssKiB": 9728
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33888
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 177560,
+        "peak": 3899392,
+        "rssKiB": 2292
+       },
+       "two": {
+        "requests": 178,
+        "bytes": 211352,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 149253521.5,
+       "c": 219245312.5,
+       "rust": 90387169.5,
+       "swift": 94734546.0,
+       "go": 294434225.5,
+       "fwp-copy": 150311929.0,
+       "c-copy": 219078505.5,
+       "rust-copy": 90837050.0,
+       "swift-copy": 95603300.5,
+       "go-copy": 294022203.0
+      },
+      "copies": {
+       "fwp": 1.0070913402200699,
+       "c": 1.0007614028570229,
+       "rust": 1.0049772606276823,
+       "swift": 1.0091704086490265,
+       "go": 1.0014013312457224
+      },
+      "fwpOver": {
+       "c": 0.6834341146845915,
+       "rust": 1.6530100188954049,
+       "swift": 1.5738617201387743,
+       "go": 0.5090698919945608
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 512,
+     "repeats": 15,
+     "checksum": "2513325349509867825",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 4210272,
+        "peak": 4209744,
+        "rssKiB": 6492
+       },
+       "two": {
+        "bytes": 6317784,
+        "peak": 4209744,
+        "rssKiB": 7076
+       },
+       "repeat": {
+        "bytes": 2107512
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 4210688,
+        "peak": 4214776,
+        "rssKiB": 5868
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 6316032,
+        "peak": 4214776,
+        "rssKiB": 6180
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 4210487,
+        "peak": 4215584,
+        "rssKiB": 6388
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 6315831,
+        "peak": 4215584,
+        "rssKiB": 6388
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 4289933,
+        "peak": 4290176,
+        "rssKiB": 13012
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 6395373,
+        "peak": 4290176,
+        "rssKiB": 13632
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105440
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 189,
+        "bytes": 4321352,
+        "peak": 8093696,
+        "rssKiB": 6400
+       },
+       "two": {
+        "requests": 192,
+        "bytes": 6426680,
+        "peak": 8093696,
+        "rssKiB": 8448
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105328
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 162652205.0,
+       "c": 260622508.0,
+       "rust": 116089597.5,
+       "swift": 116059055.5,
+       "go": 260686784.5,
+       "fwp-copy": 162500518.5,
+       "c-copy": 260879649.5,
+       "rust-copy": 116497725.5,
+       "swift-copy": 116696304.0,
+       "go-copy": 260795827.5
+      },
+      "copies": {
+       "fwp": 1.0009334524061841,
+       "c": 1.0009866434866785,
+       "rust": 1.0035156293827274,
+       "swift": 1.005490726227735,
+       "go": 1.0004182912463673
+      },
+      "fwpOver": {
+       "c": 0.6234925758672436,
+       "rust": 1.3979812799169626,
+       "swift": 1.3969720147303417,
+       "go": 0.6235159447655754
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "sparse",
+     "size": 1000,
+     "repeats": 60000,
+     "checksum": "3087480533999943680",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 378304,
+        "peak": 216424,
+        "rssKiB": 2680
+       },
+       "two": {
+        "bytes": 386672,
+        "peak": 216424,
+        "rssKiB": 2592
+       },
+       "repeat": {
+        "bytes": 8368
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 108104,
+        "peak": 104040,
+        "rssKiB": 2156
+       },
+       "two": {
+        "requests": 7,
+        "bytes": 116104,
+        "peak": 104040,
+        "rssKiB": 2204
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 107908,
+        "peak": 104848,
+        "rssKiB": 2328
+       },
+       "two": {
+        "requests": 22,
+        "bytes": 115908,
+        "peak": 104848,
+        "rssKiB": 2292
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 74,
+        "bytes": 187389,
+        "peak": 179504,
+        "rssKiB": 10140
+       },
+       "two": {
+        "requests": 75,
+        "bytes": 195421,
+        "peak": 179504,
+        "rssKiB": 10220
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 216968,
+        "peak": 3899392,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 176,
+        "bytes": 225176,
+        "peak": 8093696,
+        "rssKiB": 2560
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8208
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 716811614.0,
+       "c": 163964522.5,
+       "rust": 198769738.0,
+       "swift": 179065948.0,
+       "go": 274117120.0,
+       "fwp-copy": 719037414.0,
+       "c-copy": 163886563.5,
+       "rust-copy": 198826057.5,
+       "swift-copy": 179269772.0,
+       "go-copy": 275204092.5
+      },
+      "copies": {
+       "fwp": 1.0031051394209134,
+       "c": 1.0004756887833577,
+       "rust": 1.0002833404147264,
+       "swift": 1.0011382622004714,
+       "go": 1.0039653579462677
+      },
+      "fwpOver": {
+       "c": 4.379576854596724,
+       "rust": 3.611328500580183,
+       "swift": 4.006993854813023,
+       "go": 2.6138605160819273
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "sparse",
+     "size": 1000000,
+     "repeats": 30,
+     "checksum": "13381109286592053248",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 376001072,
+        "peak": 216000072,
+        "rssKiB": 214072
+       },
+       "two": {
+        "bytes": 384001256,
+        "peak": 216000072,
+        "rssKiB": 214152
+       },
+       "repeat": {
+        "bytes": 8000184
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 104004104,
+        "peak": 104013744,
+        "rssKiB": 103264
+       },
+       "two": {
+        "requests": 7,
+        "bytes": 112004104,
+        "peak": 104013744,
+        "rssKiB": 103784
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 104003911,
+        "peak": 104014552,
+        "rssKiB": 103692
+       },
+       "two": {
+        "requests": 22,
+        "bytes": 112003911,
+        "peak": 104014552,
+        "rssKiB": 103732
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 74,
+        "bytes": 104083389,
+        "peak": 104089048,
+        "rssKiB": 110220
+       },
+       "two": {
+        "requests": 75,
+        "bytes": 112083421,
+        "peak": 104089048,
+        "rssKiB": 110992
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 189,
+        "bytes": 104128584,
+        "peak": 112951296,
+        "rssKiB": 104052
+       },
+       "two": {
+        "requests": 190,
+        "bytes": 112132152,
+        "peak": 121339904,
+        "rssKiB": 111732
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8003568
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 375050322.5,
+       "c": 153739871.0,
+       "rust": 170732192.5,
+       "swift": 151011237.5,
+       "go": 208482317.5,
+       "fwp-copy": 376750989.0,
+       "c-copy": 151111177.0,
+       "rust-copy": 170972127.0,
+       "swift-copy": 151278190.0,
+       "go-copy": 212816254.5
+      },
+      "copies": {
+       "fwp": 1.0045345021667058,
+       "c": 1.0173957615325835,
+       "rust": 1.00140532664922,
+       "swift": 1.0017677657929265,
+       "go": 1.0207880315797047
+      },
+      "fwpOver": {
+       "c": 2.466126708214564,
+       "rust": 2.200151618217984,
+       "swift": 2.487024828216991,
+       "go": 1.784485781499397
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": false
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 8,
+     "repeats": 20000,
+     "checksum": "4928619675844342400",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 4096,
+        "peak": 3408,
+        "rssKiB": 2404
+       },
+       "two": {
+        "bytes": 7104,
+        "peak": 3408,
+        "rssKiB": 2404
+       },
+       "repeat": {
+        "bytes": 3008
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 6912,
+        "peak": 4696,
+        "rssKiB": 2036
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 9152,
+        "peak": 4696,
+        "rssKiB": 1948
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 6646,
+        "peak": 3616,
+        "rssKiB": 2416
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 8886,
+        "peak": 3616,
+        "rssKiB": 2288
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 86253,
+        "peak": 80424,
+        "rssKiB": 10040
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 88685,
+        "peak": 80424,
+        "rssKiB": 9984
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2432
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 177,
+        "bytes": 113240,
+        "peak": 8093696,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 183,
+        "bytes": 115464,
+        "peak": 8093696,
+        "rssKiB": 2304
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2224
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 230021237.5,
+       "c": 139846111.0,
+       "rust": 124581266.5,
+       "swift": 122837579.5,
+       "go": 156199053.0,
+       "fwp-copy": 229771565.5,
+       "c-copy": 139883411.5,
+       "rust-copy": 126341185.0,
+       "swift-copy": 122790991.5,
+       "go-copy": 155990147.5
+      },
+      "copies": {
+       "fwp": 1.0010866096483988,
+       "c": 1.0002667253292443,
+       "rust": 1.0141266704813923,
+       "swift": 1.000379408940598,
+       "go": 1.0013392224018507
+      },
+      "fwpOver": {
+       "c": 1.6437049578848082,
+       "rust": 1.8324099746809623,
+       "swift": 1.8719027722552684,
+       "go": 1.4728017569589182
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 64,
+     "repeats": 80,
+     "checksum": "4904188462131189296",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 167472,
+        "peak": 166224,
+        "rssKiB": 2492
+       },
+       "two": {
+        "bytes": 301720,
+        "peak": 166224,
+        "rssKiB": 2552
+       },
+       "repeat": {
+        "bytes": 134248
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 169984,
+        "peak": 165952,
+        "rssKiB": 2324
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 302592,
+        "peak": 165952,
+        "rssKiB": 2216
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 169271,
+        "peak": 166240,
+        "rssKiB": 2520
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 301879,
+        "peak": 166240,
+        "rssKiB": 2492
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 249325,
+        "peak": 240960,
+        "rssKiB": 10224
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 382125,
+        "peak": 240960,
+        "rssKiB": 10440
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132800
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 177,
+        "bytes": 275848,
+        "peak": 8093696,
+        "rssKiB": 2432
+       },
+       "two": {
+        "requests": 183,
+        "bytes": 408456,
+        "peak": 3899392,
+        "rssKiB": 2420
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 238030121.0,
+       "c": 205577009.5,
+       "rust": 144658660.0,
+       "swift": 144558762.0,
+       "go": 238571448.5,
+       "fwp-copy": 238041792.0,
+       "c-copy": 205595386.0,
+       "rust-copy": 142782865.5,
+       "swift-copy": 144018426.0,
+       "go-copy": 238712659.5
+      },
+      "copies": {
+       "fwp": 1.0000490316097432,
+       "c": 1.0000893898595213,
+       "rust": 1.0131373921753937,
+       "swift": 1.0037518532524443,
+       "go": 1.0005919023457663
+      },
+      "fwpOver": {
+       "c": 1.1578401619619427,
+       "rust": 1.6562391678512018,
+       "swift": 1.6497212281381022,
+       "go": 0.997460223418962
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 256,
+     "repeats": 1,
+     "checksum": "2825961894516861065",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2633920,
+        "peak": 2630736,
+        "rssKiB": 5500
+       },
+       "two": {
+        "bytes": 4743080,
+        "peak": 2630736,
+        "rssKiB": 5448
+       },
+       "repeat": {
+        "bytes": 2109160
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 2633728,
+        "peak": 2645984,
+        "rssKiB": 4356
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 4737024,
+        "peak": 2645984,
+        "rssKiB": 4332
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103296
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 2631480,
+        "peak": 2644736,
+        "rssKiB": 4776
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 4734776,
+        "peak": 2644736,
+        "rssKiB": 4808
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103296
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 2713069,
+        "peak": 2719328,
+        "rssKiB": 11720
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 4816557,
+        "peak": 2719328,
+        "rssKiB": 11680
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103488
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 177,
+        "bytes": 2738056,
+        "peak": 8093696,
+        "rssKiB": 4864
+       },
+       "two": {
+        "requests": 197,
+        "bytes": 4845640,
+        "peak": 12288000,
+        "rssKiB": 6016
+       },
+       "repeat": {
+        "requests": 20,
+        "bytes": 2107584
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 175649821.0,
+       "c": 170281957.5,
+       "rust": 125227845.5,
+       "swift": 126696969.0,
+       "go": 177439903.5,
+       "fwp-copy": 175440360.5,
+       "c-copy": 169244586.0,
+       "rust-copy": 124145180.5,
+       "swift-copy": 125544794.0,
+       "go-copy": 177555311.0
+      },
+      "copies": {
+       "fwp": 1.0011939128453855,
+       "c": 1.0061294220661214,
+       "rust": 1.0087209587648873,
+       "swift": 1.0091774016531503,
+       "go": 1.00065040330683
+      },
+      "fwpOver": {
+       "c": 1.0340581265923912,
+       "rust": 1.4078915716409521,
+       "swift": 1.3918796686336197,
+       "go": 0.9889997587559028
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "source": "4226048802844bbd4332a0af4c7de1aeb7775b57",
+   "session": 1,
+   "architecture": "aarch64",
+   "cpu": "Neoverse-V3",
+   "versions": {
+    "c": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "swift": "Swift version 6.4.2 (swift-6.4.2-RELEASE)",
+    "go": "go version go1.27.5 linux/arm64"
+   },
+   "commands": {
+    "fwp": "fwp build -O2 linear_peer.fwp -o fwp",
+    "c": "gcc -O2 -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror linear_peer.c -lm -o c",
+    "rust": "rustc --edition=2021 -O -D warnings linear_peer.rs -o rust",
+    "swift": "swiftc -O -warnings-as-errors linear_peer.swift -lm -o swift",
+    "go": "go build -o go linear_peer.go",
+    "reference": "gcc -O2 -std=gnu11 -Wall -Wextra -Werror linear_reference.c -llapack -lopenblas -lfftw3 -lm -o reference"
+   },
+   "importNs": {
+    "none": 178252380,
+    "none-copy": 178137847,
+    "linear": 234221220,
+    "fourier": 226112534,
+    "sparse": 193696333
+   },
+   "libraries": [
+    {
+     "workload": "lu",
+     "size": 8,
+     "repeats": 150000,
+     "ns": {
+      "fwp": 72962548,
+      "reference": 73479988
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 64,
+     "repeats": 5000,
+     "ns": {
+      "fwp": 183461143,
+      "reference": 129210308
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 512,
+     "repeats": 15,
+     "ns": {
+      "fwp": 188248983,
+      "reference": 75837585
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 8,
+     "repeats": 40000,
+     "ns": {
+      "fwp": 220224802,
+      "reference": 191581381
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 64,
+     "repeats": 500,
+     "ns": {
+      "fwp": 329234457,
+      "reference": 153692540
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 256,
+     "repeats": 8,
+     "ns": {
+      "fwp": 240164315,
+      "reference": 56415746
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 8,
+     "repeats": 20000,
+     "ns": {
+      "fwp": 233486480,
+      "reference": 160620408
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 64,
+     "repeats": 80,
+     "ns": {
+      "fwp": 307271876,
+      "reference": 44645908
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 256,
+     "repeats": 1,
+     "ns": {
+      "fwp": 242657767,
+      "reference": 15846482
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1024,
+     "repeats": 5000,
+     "ns": {
+      "fwp": 369474653,
+      "reference": 328623093
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1009,
+     "repeats": 1200,
+     "ns": {
+      "fwp": 404090960,
+      "reference": 202240876
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1048576,
+     "repeats": 2,
+     "ns": {
+      "fwp": 239125533,
+      "reference": 51927806
+     }
+    }
+   ],
+   "growth": [
+    {
+     "size": 16,
+     "repeats": 50000,
+     "ns": {
+      "fwp": 67246538,
+      "c": 64343093
+     }
+    },
+    {
+     "size": 32,
+     "repeats": 10000,
+     "ns": {
+      "fwp": 57523252,
+      "c": 80218159
+     }
+    },
+    {
+     "size": 64,
+     "repeats": 2000,
+     "ns": {
+      "fwp": 73380186,
+      "c": 107210753
+     }
+    },
+    {
+     "size": 128,
+     "repeats": 300,
+     "ns": {
+      "fwp": 72041724,
+      "c": 116679167
+     }
+    },
+    {
+     "size": 256,
+     "repeats": 50,
+     "ns": {
+      "fwp": 83582043,
+      "c": 148768268
+     }
+    },
+    {
+     "size": 512,
+     "repeats": 8,
+     "ns": {
+      "fwp": 100956406,
+      "c": 187513087
+     }
+    },
+    {
+     "size": 1024,
+     "repeats": 1,
+     "ns": {
+      "fwp": 99918266,
+      "c": 188705262
+     }
+    },
+    {
+     "size": 2048,
+     "repeats": 1,
+     "ns": {
+      "fwp": 806261694,
+      "c": 1512859870
+     }
+    }
+   ],
+   "workers": [
+    {
+     "size": 1000,
+     "repeats": 60000,
+     "ns": {
+      "serial": 530661883,
+      "1": 241556008,
+      "2": 1575427230,
+      "4": 3505624342
+     }
+    },
+    {
+     "size": 1000000,
+     "repeats": 30,
+     "ns": {
+      "serial": 316015802,
+      "1": 171363859,
+      "2": 86672459,
+      "4": 47322417
+     }
+    }
+   ],
+   "vectors": {
+    "fwp_owned_entry907": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry922": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry923": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry925": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry937": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry948": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry957": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_kernel_eval": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_range1": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range3": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range4": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range9": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range10": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range11": {
+     "packed": 1,
+     "single": 0
+    },
+    "fwp_range2.constprop.0": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_loop_fields997.constprop.0": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry953": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry932": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry933": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry930": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry918": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry941": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_kjob_do": {
+     "packed": 0,
+     "single": 1
+    },
+    "w714": {
+     "packed": 0,
+     "single": 18
+    },
+    "w702": {
+     "packed": 0,
+     "single": 22
+    },
+    "w693": {
+     "packed": 0,
+     "single": 2
+    },
+    "w715": {
+     "packed": 0,
+     "single": 2
+    },
+    "e957": {
+     "packed": 0,
+     "single": 2
+    },
+    "e948": {
+     "packed": 0,
+     "single": 1
+    },
+    "e937": {
+     "packed": 0,
+     "single": 1
+    },
+    "e925": {
+     "packed": 0,
+     "single": 1
+    },
+    "e923": {
+     "packed": 0,
+     "single": 2
+    },
+    "e922": {
+     "packed": 0,
+     "single": 2
+    },
+    "e907": {
+     "packed": 0,
+     "single": 1
+    },
+    "e953": {
+     "packed": 0,
+     "single": 1
+    },
+    "e930": {
+     "packed": 0,
+     "single": 1
+    },
+    "e932": {
+     "packed": 0,
+     "single": 1
+    },
+    "e933": {
+     "packed": 0,
+     "single": 1
+    },
+    "e941": {
+     "packed": 0,
+     "single": 1
+    },
+    "e918": {
+     "packed": 0,
+     "single": 1
+    },
+    "w585": {
+     "packed": 0,
+     "single": 4
+    },
+    "w586": {
+     "packed": 0,
+     "single": 4
+    },
+    "w729": {
+     "packed": 0,
+     "single": 5
+    },
+    "w728": {
+     "packed": 0,
+     "single": 5
+    },
+    "fwp_loop_fields1053.constprop.0": {
+     "packed": 0,
+     "single": 32
+    },
+    "fwp_loop_fields1055.constprop.0": {
+     "packed": 0,
+     "single": 60
+    },
+    "w890": {
+     "packed": 0,
+     "single": 1
+    },
+    "w279": {
+     "packed": 0,
+     "single": 4
+    },
+    "w265": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_loop_fields1043.constprop.0": {
+     "packed": 0,
+     "single": 1
+    },
+    "f173": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_loop_fields1041": {
+     "packed": 0,
+     "single": 2
+    },
+    "w395": {
+     "packed": 0,
+     "single": 4
+    },
+    "fwp_loop_fields1045.constprop.0": {
+     "packed": 0,
+     "single": 28
+    },
+    "w548": {
+     "packed": 0,
+     "single": 12
+    },
+    "fwp_loop_fields1003": {
+     "packed": 0,
+     "single": 2
+    },
+    "w203": {
+     "packed": 0,
+     "single": 13
+    },
+    "w387": {
+     "packed": 0,
+     "single": 24
+    }
+   },
+   "results": [
+    {
+     "workload": "eigen",
+     "size": 8,
+     "repeats": 40000,
+     "checksum": "14742164686202576256",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2288,
+        "peak": 1552,
+        "rssKiB": 1736
+       },
+       "two": {
+        "bytes": 3488,
+        "peak": 1552,
+        "rssKiB": 1748
+       },
+       "repeat": {
+        "bytes": 1200
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 5440,
+        "peak": 4696,
+        "rssKiB": 1532
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 6208,
+        "peak": 4696,
+        "rssKiB": 1456
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 768
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 5176,
+        "peak": 2360,
+        "rssKiB": 1700
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 5944,
+        "peak": 2360,
+        "rssKiB": 1696
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 768
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 84757,
+        "peak": 80440,
+        "rssKiB": 9180
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 85685,
+        "peak": 80440,
+        "rssKiB": 9180
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 928
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 103120,
+        "peak": 8093696,
+        "rssKiB": 2160
+       },
+       "two": {
+        "requests": 180,
+        "bytes": 103904,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 784
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 220672039.5,
+       "c": 139286330.5,
+       "rust": 129896611.5,
+       "swift": 139635378.0,
+       "go": 152369834.5,
+       "fwp-copy": 220344534.0,
+       "c-copy": 139302797.0,
+       "rust-copy": 129873820.0,
+       "swift-copy": 139594534.5,
+       "go-copy": 152260691.0
+      },
+      "copies": {
+       "fwp": 1.0014863336705235,
+       "c": 1.0001182205026213,
+       "rust": 1.0001754895636394,
+       "swift": 1.0002925866700032,
+       "go": 1.0007168199440262
+      },
+      "fwpOver": {
+       "c": 1.5830358401190656,
+       "rust": 1.6977165990502656,
+       "swift": 1.579403043003138,
+       "go": 1.4477097223797424
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 64,
+     "repeats": 500,
+     "checksum": "8974434480776222528",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 69312,
+        "peak": 68016,
+        "rssKiB": 1876
+       },
+       "two": {
+        "bytes": 105400,
+        "peak": 68016,
+        "rssKiB": 1876
+       },
+       "repeat": {
+        "bytes": 36088
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 72192,
+        "peak": 68152,
+        "rssKiB": 1652
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 107008,
+        "peak": 68152,
+        "rssKiB": 1660
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 71481,
+        "peak": 68440,
+        "rssKiB": 1832
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 106297,
+        "peak": 68440,
+        "rssKiB": 1832
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 151509,
+        "peak": 143144,
+        "rssKiB": 9172
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 186485,
+        "peak": 143144,
+        "rssKiB": 9172
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34976
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 181,
+        "bytes": 174760,
+        "peak": 3833856,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 180,
+        "bytes": 204256,
+        "peak": 3899392,
+        "rssKiB": 2416
+       },
+       "repeat": {
+        "requests": -1,
+        "bytes": 29496
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 329206376.5,
+       "c": 380841516.5,
+       "rust": 240080795.5,
+       "swift": 241758335.5,
+       "go": 382295063.0,
+       "fwp-copy": 329310216.0,
+       "c-copy": 380822687.0,
+       "rust-copy": 240074234.0,
+       "swift-copy": 241788051.5,
+       "go-copy": 382312614.5
+      },
+      "copies": {
+       "fwp": 1.0003154237202327,
+       "c": 1.0000494442706351,
+       "rust": 1.000027331129587,
+       "swift": 1.0001229161341574,
+       "go": 1.0000459108727753
+      },
+      "fwpOver": {
+       "c": 0.8645760027502724,
+       "rust": 1.3714666139928458,
+       "swift": 1.361847818955992,
+       "go": 0.8612476854183824
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 256,
+     "repeats": 8,
+     "checksum": "12626610646172069328",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 1061584,
+        "peak": 1058352,
+        "rssKiB": 3568
+       },
+       "two": {
+        "bytes": 1598408,
+        "peak": 1058352,
+        "rssKiB": 3580
+       },
+       "repeat": {
+        "bytes": 536824
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 1062912,
+        "peak": 1067016,
+        "rssKiB": 2236
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 1595392,
+        "peak": 1067016,
+        "rssKiB": 2680
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 1060666,
+        "peak": 1065768,
+        "rssKiB": 2856
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 1593146,
+        "peak": 1065768,
+        "rssKiB": 2852
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 1142229,
+        "peak": 1140408,
+        "rssKiB": 9328
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 1674869,
+        "peak": 1140408,
+        "rssKiB": 9900
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532640
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 1158608,
+        "peak": 8093696,
+        "rssKiB": 3184
+       },
+       "two": {
+        "requests": 186,
+        "bytes": 1696424,
+        "peak": 3833856,
+        "rssKiB": 3824
+       },
+       "repeat": {
+        "requests": 11,
+        "bytes": 537816
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 240250542.0,
+       "c": 323260762.5,
+       "rust": 188407101.0,
+       "swift": 188926017.5,
+       "go": 322039693.0,
+       "fwp-copy": 240193298.5,
+       "c-copy": 323226286.0,
+       "rust-copy": 188407441.5,
+       "swift-copy": 188877930.0,
+       "go-copy": 322179454.5
+      },
+      "copies": {
+       "fwp": 1.0002383226358,
+       "c": 1.0001066636641056,
+       "rust": 1.0000018072567234,
+       "swift": 1.0002545956533937,
+       "go": 1.0004339884276314
+      },
+      "fwpOver": {
+       "c": 0.7431608129114747,
+       "rust": 1.2750140621231465,
+       "swift": 1.2716750147244027,
+       "go": 0.7457770269083782
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1009,
+     "repeats": 1200,
+     "checksum": "13662632684741313791",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 230576,
+        "peak": 163872,
+        "rssKiB": 1876
+       },
+       "two": {
+        "bytes": 460784,
+        "peak": 163872,
+        "rssKiB": 1864
+       },
+       "repeat": {
+        "bytes": 230208
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 17,
+        "bytes": 230784,
+        "peak": 161888,
+        "rssKiB": 1724
+       },
+       "two": {
+        "requests": 33,
+        "bytes": 457472,
+        "peak": 161888,
+        "rssKiB": 1784
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 226688
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 32,
+        "bytes": 230589,
+        "peak": 162696,
+        "rssKiB": 1960
+       },
+       "two": {
+        "requests": 48,
+        "bytes": 457277,
+        "peak": 162696,
+        "rssKiB": 1948
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 226688
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 85,
+        "bytes": 318493,
+        "peak": 237592,
+        "rssKiB": 9296
+       },
+       "two": {
+        "requests": 101,
+        "bytes": 545693,
+        "peak": 237592,
+        "rssKiB": 9304
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 227200
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 185,
+        "bytes": 331232,
+        "peak": 3899392,
+        "rssKiB": 2416
+       },
+       "two": {
+        "requests": 201,
+        "bytes": 560608,
+        "peak": 3899392,
+        "rssKiB": 2508
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 229376
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 403954155.0,
+       "c": 242016469.5,
+       "rust": 217169740.0,
+       "swift": 261400338.0,
+       "go": 264491581.0,
+       "fwp-copy": 404101222.0,
+       "c-copy": 242150610.0,
+       "rust-copy": 217210802.0,
+       "swift-copy": 261628709.5,
+       "go-copy": 264362037.5
+      },
+      "copies": {
+       "fwp": 1.0003640685413917,
+       "c": 1.0005542618660503,
+       "rust": 1.000189077907447,
+       "swift": 1.0008736465367538,
+       "go": 1.0004900230805642
+      },
+      "fwpOver": {
+       "c": 1.6689597686701043,
+       "rust": 1.8602476374275532,
+       "swift": 1.5449531548245417,
+       "go": 1.5279376915145377
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1024,
+     "repeats": 5000,
+     "checksum": "17267013872520064502",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 62064,
+        "peak": 61472,
+        "rssKiB": 1748
+       },
+       "two": {
+        "bytes": 123760,
+        "peak": 61472,
+        "rssKiB": 1748
+       },
+       "repeat": {
+        "bytes": 61696
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 7,
+        "bytes": 53248,
+        "peak": 49200,
+        "rssKiB": 1596
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 102400,
+        "peak": 49200,
+        "rssKiB": 1660
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 53053,
+        "peak": 50008,
+        "rssKiB": 1828
+       },
+       "two": {
+        "requests": 28,
+        "bytes": 102205,
+        "peak": 50008,
+        "rssKiB": 1820
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 140757,
+        "peak": 124712,
+        "rssKiB": 9180
+       },
+       "two": {
+        "requests": 81,
+        "bytes": 190101,
+        "peak": 124712,
+        "rssKiB": 9044
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49344
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 150992,
+        "peak": 3899392,
+        "rssKiB": 2160
+       },
+       "two": {
+        "requests": 181,
+        "bytes": 200160,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49168
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 369388791.0,
+       "c": 229597063.0,
+       "rust": 186736393.0,
+       "swift": 236868844.0,
+       "go": 265589682.0,
+       "fwp-copy": 369375613.0,
+       "c-copy": 229619082.5,
+       "rust-copy": 186748056.0,
+       "swift-copy": 236844250.5,
+       "go-copy": 265199015.0
+      },
+      "copies": {
+       "fwp": 1.0000356764213343,
+       "c": 1.000095904972443,
+       "rust": 1.000062457027324,
+       "swift": 1.0001038382816896,
+       "go": 1.0014731087896387
+      },
+      "fwpOver": {
+       "c": 1.608750936218988,
+       "rust": 1.978032568633132,
+       "swift": 1.559518646576066,
+       "go": 1.3918239182097731
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1048576,
+     "repeats": 2,
+     "checksum": "15702251877866316064",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 50332496,
+        "peak": 50331728,
+        "rssKiB": 51708
+       },
+       "two": {
+        "bytes": 100664608,
+        "peak": 50331728,
+        "rssKiB": 51708
+       },
+       "repeat": {
+        "bytes": 50332112
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 7,
+        "bytes": 50335744,
+        "peak": 50356128,
+        "rssKiB": 50224
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 100667392,
+        "peak": 50356128,
+        "rssKiB": 50236
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 50335552,
+        "peak": 50356936,
+        "rssKiB": 50984
+       },
+       "two": {
+        "requests": 28,
+        "bytes": 100667200,
+        "peak": 50356936,
+        "rssKiB": 50984
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 58803669,
+        "peak": 50407208,
+        "rssKiB": 57192
+       },
+       "two": {
+        "requests": 81,
+        "bytes": 109135509,
+        "peak": 50407208,
+        "rssKiB": 57192
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331840
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 189,
+        "bytes": 50437776,
+        "peak": 54231040,
+        "rssKiB": 51568
+       },
+       "two": {
+        "requests": 195,
+        "bytes": 100769408,
+        "peak": 71008256,
+        "rssKiB": 68080
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331632
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 238683045.5,
+       "c": 138655169.0,
+       "rust": 120919084.5,
+       "swift": 140959038.0,
+       "go": 148936533.5,
+       "fwp-copy": 238724910.5,
+       "c-copy": 138757396.5,
+       "rust-copy": 121033240.5,
+       "swift-copy": 140801134.5,
+       "go-copy": 148933782.5
+      },
+      "copies": {
+       "fwp": 1.000175399974105,
+       "c": 1.0007372786801767,
+       "rust": 1.000944069337541,
+       "swift": 1.0011214646853575,
+       "go": 1.0000184712961278
+      },
+      "fwpOver": {
+       "c": 1.7209312604118503,
+       "rust": 1.9731488672406847,
+       "swift": 1.694377000709708,
+       "go": 1.6027376020912403
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 8,
+     "repeats": 150000,
+     "checksum": "14712432563428986016",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2096,
+        "peak": 1584,
+        "rssKiB": 1736
+       },
+       "two": {
+        "bytes": 3008,
+        "peak": 1584,
+        "rssKiB": 1748
+       },
+       "repeat": {
+        "bytes": 912
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 5312,
+        "peak": 4696,
+        "rssKiB": 1532
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 5952,
+        "peak": 4696,
+        "rssKiB": 1524
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 5109,
+        "peak": 2432,
+        "rssKiB": 1704
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 5749,
+        "peak": 2432,
+        "rssKiB": 1692
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 84565,
+        "peak": 80544,
+        "rssKiB": 9116
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 85301,
+        "peak": 80544,
+        "rssKiB": 8992
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 736
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 174,
+        "bytes": 103072,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 177,
+        "bytes": 103696,
+        "peak": 3899392,
+        "rssKiB": 2160
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 624
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 73314007.5,
+       "c": 48117693.0,
+       "rust": 38060466.0,
+       "swift": 57536671.0,
+       "go": 61685777.5,
+       "fwp-copy": 73168344.0,
+       "c-copy": 48153468.5,
+       "rust-copy": 37985182.0,
+       "swift-copy": 57621853.5,
+       "go-copy": 61847075.5
+      },
+      "copies": {
+       "fwp": 1.001990799463768,
+       "c": 1.0007434999013773,
+       "rust": 1.0019819307434146,
+       "swift": 1.0014804905900796,
+       "go": 1.0026148328923956
+      },
+      "fwpOver": {
+       "c": 1.5215600312457018,
+       "rust": 1.9262423998280611,
+       "swift": 1.2720061509645342,
+       "go": 1.185776479233423
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 64,
+     "repeats": 5000,
+     "checksum": "7278420325855258072",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 68048,
+        "peak": 67536,
+        "rssKiB": 1876
+       },
+       "two": {
+        "bytes": 102216,
+        "peak": 67536,
+        "rssKiB": 1868
+       },
+       "repeat": {
+        "bytes": 34168
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 71168,
+        "peak": 67112,
+        "rssKiB": 1596
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 104960,
+        "peak": 67112,
+        "rssKiB": 1660
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 70966,
+        "peak": 67920,
+        "rssKiB": 1820
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 104758,
+        "peak": 67920,
+        "rssKiB": 1832
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 150421,
+        "peak": 142592,
+        "rssKiB": 8992
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 184309,
+        "peak": 142592,
+        "rssKiB": 8992
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33888
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 174,
+        "bytes": 168928,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 177,
+        "bytes": 202704,
+        "peak": 8093696,
+        "rssKiB": 2124
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33776
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 183373454.0,
+       "c": 268022424.5,
+       "rust": 147542774.0,
+       "swift": 149506226.5,
+       "go": 282982691.0,
+       "fwp-copy": 183367602.5,
+       "c-copy": 268035653.0,
+       "rust-copy": 147575855.5,
+       "swift-copy": 149447465.5,
+       "go-copy": 282913591.5
+      },
+      "copies": {
+       "fwp": 1.0000319113077787,
+       "c": 1.0000493559448418,
+       "rust": 1.0002242163347153,
+       "swift": 1.0003931883341306,
+       "go": 1.0002442424191558
+      },
+      "fwpOver": {
+       "c": 0.6841442595368783,
+       "rust": 1.2426902941415292,
+       "swift": 1.2267487116365836,
+       "go": 0.6480711533919645
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 512,
+     "repeats": 15,
+     "checksum": "2513325349509867825",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 4210272,
+        "peak": 4209744,
+        "rssKiB": 6636
+       },
+       "two": {
+        "bytes": 6317784,
+        "peak": 4209744,
+        "rssKiB": 6640
+       },
+       "repeat": {
+        "bytes": 2107512
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 4210688,
+        "peak": 4214776,
+        "rssKiB": 5308
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 6316032,
+        "peak": 4214776,
+        "rssKiB": 5692
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 4210487,
+        "peak": 4215584,
+        "rssKiB": 5928
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 6315831,
+        "peak": 4215584,
+        "rssKiB": 5936
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 4289941,
+        "peak": 4290192,
+        "rssKiB": 12120
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 6395381,
+        "peak": 4290192,
+        "rssKiB": 12860
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105440
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 188,
+        "bytes": 4312704,
+        "peak": 8093696,
+        "rssKiB": 6092
+       },
+       "two": {
+        "requests": 197,
+        "bytes": 6423384,
+        "peak": 12222464,
+        "rssKiB": 8432
+       },
+       "repeat": {
+        "requests": 9,
+        "bytes": 2110680
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 187970065.5,
+       "c": 350981755.0,
+       "rust": 157902333.0,
+       "swift": 156900569.0,
+       "go": 357523709.5,
+       "fwp-copy": 188039697.5,
+       "c-copy": 351006460.5,
+       "rust-copy": 157725258.5,
+       "swift-copy": 156626810.5,
+       "go-copy": 357161990.5
+      },
+      "copies": {
+       "fwp": 1.000370441962739,
+       "c": 1.0000703896987466,
+       "rust": 1.0011226768729626,
+       "swift": 1.0017478393330368,
+       "go": 1.00101275894306
+      },
+      "fwpOver": {
+       "c": 0.5356354347518245,
+       "rust": 1.1913082795234649,
+       "swift": 1.1992884436429259,
+       "go": 0.5261190520532313
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "sparse",
+     "size": 1000,
+     "repeats": 60000,
+     "checksum": "3087480533999943680",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 378304,
+        "peak": 216424,
+        "rssKiB": 1992
+       },
+       "two": {
+        "bytes": 386672,
+        "peak": 216424,
+        "rssKiB": 2004
+       },
+       "repeat": {
+        "bytes": 8368
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 108104,
+        "peak": 104040,
+        "rssKiB": 1596
+       },
+       "two": {
+        "requests": 7,
+        "bytes": 116104,
+        "peak": 104040,
+        "rssKiB": 1596
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 107908,
+        "peak": 104848,
+        "rssKiB": 1820
+       },
+       "two": {
+        "requests": 22,
+        "bytes": 115908,
+        "peak": 104848,
+        "rssKiB": 1824
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 74,
+        "bytes": 187397,
+        "peak": 179520,
+        "rssKiB": 9180
+       },
+       "two": {
+        "requests": 75,
+        "bytes": 195429,
+        "peak": 179520,
+        "rssKiB": 9180
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 174,
+        "bytes": 208336,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 175,
+        "bytes": 216528,
+        "peak": 3899392,
+        "rssKiB": 2124
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8192
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 537168601.5,
+       "c": 183186945.0,
+       "rust": 228318774.0,
+       "swift": 181668259.0,
+       "go": 264409644.5,
+       "fwp-copy": 537374093.0,
+       "c-copy": 182679806.5,
+       "rust-copy": 227875242.5,
+       "swift-copy": 181681187.5,
+       "go-copy": 263998292.5
+      },
+      "copies": {
+       "fwp": 1.000382545627995,
+       "c": 1.0027761059622098,
+       "rust": 1.0019463786198715,
+       "swift": 1.000071165431271,
+       "go": 1.0015581615930338
+      },
+      "fwpOver": {
+       "c": 2.9369782580530552,
+       "rust": 2.3554510923752985,
+       "swift": 2.9573258053662674,
+       "go": 2.033547604528128
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "sparse",
+     "size": 1000000,
+     "repeats": 30,
+     "checksum": "13381109286592053248",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 376001072,
+        "peak": 216000072,
+        "rssKiB": 213744
+       },
+       "two": {
+        "bytes": 384001256,
+        "peak": 216000072,
+        "rssKiB": 213744
+       },
+       "repeat": {
+        "bytes": 8000184
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 104004104,
+        "peak": 104013744,
+        "rssKiB": 102524
+       },
+       "two": {
+        "requests": 7,
+        "bytes": 112004104,
+        "peak": 104013744,
+        "rssKiB": 103072
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 104003911,
+        "peak": 104014552,
+        "rssKiB": 103336
+       },
+       "two": {
+        "requests": 22,
+        "bytes": 112003911,
+        "peak": 104014552,
+        "rssKiB": 103336
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 74,
+        "bytes": 104083397,
+        "peak": 104089064,
+        "rssKiB": 109528
+       },
+       "two": {
+        "requests": 75,
+        "bytes": 112083429,
+        "peak": 104089064,
+        "rssKiB": 110372
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 188,
+        "bytes": 104119952,
+        "peak": 112951296,
+        "rssKiB": 104048
+       },
+       "two": {
+        "requests": 189,
+        "bytes": 112123520,
+        "peak": 117145600,
+        "rssKiB": 111856
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8003568
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 316339255.0,
+       "c": 140708266.5,
+       "rust": 176060158.5,
+       "swift": 134179264.5,
+       "go": 188084765.0,
+       "fwp-copy": 315576392.0,
+       "c-copy": 138658510.5,
+       "rust-copy": 176391288.0,
+       "swift-copy": 133848419.0,
+       "go-copy": 185812373.0
+      },
+      "copies": {
+       "fwp": 1.002417363970623,
+       "c": 1.0147827637309,
+       "rust": 1.0018807747466614,
+       "swift": 1.002471792363868,
+       "go": 1.0122294977633164
+      },
+      "fwpOver": {
+       "c": 2.261957036501874,
+       "rust": 1.792915459065934,
+       "swift": 2.3576506678273774,
+       "go": 1.690078855324108
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 8,
+     "repeats": 20000,
+     "checksum": "4928619675844342400",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 4096,
+        "peak": 3408,
+        "rssKiB": 1748
+       },
+       "two": {
+        "bytes": 7104,
+        "peak": 3408,
+        "rssKiB": 1748
+       },
+       "repeat": {
+        "bytes": 3008
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 6912,
+        "peak": 4696,
+        "rssKiB": 1584
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 9152,
+        "peak": 4696,
+        "rssKiB": 1532
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 6646,
+        "peak": 3616,
+        "rssKiB": 1704
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 8886,
+        "peak": 3616,
+        "rssKiB": 1832
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 86261,
+        "peak": 80440,
+        "rssKiB": 9168
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 88693,
+        "peak": 80440,
+        "rssKiB": 9180
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2432
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 104608,
+        "peak": 3899392,
+        "rssKiB": 2124
+       },
+       "two": {
+        "requests": 182,
+        "bytes": 106848,
+        "peak": 8093696,
+        "rssKiB": 2288
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 233230934.5,
+       "c": 168748570.5,
+       "rust": 153943749.5,
+       "swift": 152748080.5,
+       "go": 188799474.0,
+       "fwp-copy": 233371503.5,
+       "c-copy": 168818607.5,
+       "rust-copy": 153865697.0,
+       "swift-copy": 152756934.5,
+       "go-copy": 189003168.0
+      },
+      "copies": {
+       "fwp": 1.000602703068962,
+       "c": 1.0004150375899037,
+       "rust": 1.000507276810373,
+       "swift": 1.0000579647218546,
+       "go": 1.0010788907176722
+      },
+      "fwpOver": {
+       "c": 1.38225061086952,
+       "rust": 1.5158808259641896,
+       "swift": 1.5273151506203588,
+       "go": 1.2350428137027163
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 64,
+     "repeats": 80,
+     "checksum": "4904188462131189296",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 167472,
+        "peak": 166224,
+        "rssKiB": 1872
+       },
+       "two": {
+        "bytes": 301720,
+        "peak": 166224,
+        "rssKiB": 1876
+       },
+       "repeat": {
+        "bytes": 134248
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 169984,
+        "peak": 165952,
+        "rssKiB": 1788
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 302592,
+        "peak": 165952,
+        "rssKiB": 1840
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 169271,
+        "peak": 166240,
+        "rssKiB": 2024
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 301879,
+        "peak": 166240,
+        "rssKiB": 1960
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 249333,
+        "peak": 240976,
+        "rssKiB": 9296
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 382133,
+        "peak": 240976,
+        "rssKiB": 9308
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132800
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 267216,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 182,
+        "bytes": 399840,
+        "peak": 3899392,
+        "rssKiB": 2544
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132624
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 307162775.5,
+       "c": 335638179.0,
+       "rust": 228351350.5,
+       "swift": 225521765.0,
+       "go": 334927166.5,
+       "fwp-copy": 307042604.0,
+       "c-copy": 335592300.5,
+       "rust-copy": 228352387.0,
+       "swift-copy": 225563602.5,
+       "go-copy": 334854198.5
+      },
+      "copies": {
+       "fwp": 1.0003913837963672,
+       "c": 1.0001367090363267,
+       "rust": 1.0000045390578935,
+       "swift": 1.000185514245155,
+       "go": 1.0002179097658828
+      },
+      "fwpOver": {
+       "c": 0.915043935367062,
+       "rust": 1.3448661113705032,
+       "swift": 1.3616167221385207,
+       "go": 0.91702369100699
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 256,
+     "repeats": 1,
+     "checksum": "2825961894516861065",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2633920,
+        "peak": 2630736,
+        "rssKiB": 5116
+       },
+       "two": {
+        "bytes": 4743080,
+        "peak": 2630736,
+        "rssKiB": 5116
+       },
+       "repeat": {
+        "bytes": 2109160
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 2633728,
+        "peak": 2645984,
+        "rssKiB": 3832
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 4737024,
+        "peak": 2645984,
+        "rssKiB": 3836
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103296
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 2631480,
+        "peak": 2644736,
+        "rssKiB": 4388
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 4734776,
+        "peak": 2644736,
+        "rssKiB": 4396
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103296
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 2713077,
+        "peak": 2719344,
+        "rssKiB": 10584
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 4816565,
+        "peak": 2719344,
+        "rssKiB": 10612
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103488
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 2729440,
+        "peak": 8093696,
+        "rssKiB": 4848
+       },
+       "two": {
+        "requests": 196,
+        "bytes": 4836992,
+        "peak": 8093696,
+        "rssKiB": 6256
+       },
+       "repeat": {
+        "requests": 20,
+        "bytes": 2107552
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 242669329.5,
+       "c": 280492195.0,
+       "rust": 200467423.5,
+       "swift": 199657262.5,
+       "go": 285747482.5,
+       "fwp-copy": 242665792.5,
+       "c-copy": 280541397.5,
+       "rust-copy": 200437548.0,
+       "swift-copy": 199637357.5,
+       "go-copy": 285826879.5
+      },
+      "copies": {
+       "fwp": 1.0000145756019567,
+       "c": 1.0001754148631479,
+       "rust": 1.000149051414259,
+       "swift": 1.0000997057877807,
+       "go": 1.0002778572161173
+      },
+      "fwpOver": {
+       "c": 0.8650731943470925,
+       "rust": 1.2105989112185405,
+       "swift": 1.2154812454022046,
+       "go": 0.8491198245872337
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "source": "4226048802844bbd4332a0af4c7de1aeb7775b57",
+   "session": 2,
+   "architecture": "aarch64",
+   "cpu": "Neoverse-N2",
+   "versions": {
+    "c": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "swift": "Swift version 6.4.2 (swift-6.4.2-RELEASE)",
+    "go": "go version go1.27.5 linux/arm64"
+   },
+   "commands": {
+    "fwp": "fwp build -O2 linear_peer.fwp -o fwp",
+    "c": "gcc -O2 -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror linear_peer.c -lm -o c",
+    "rust": "rustc --edition=2021 -O -D warnings linear_peer.rs -o rust",
+    "swift": "swiftc -O -warnings-as-errors linear_peer.swift -lm -o swift",
+    "go": "go build -o go linear_peer.go",
+    "reference": "gcc -O2 -std=gnu11 -Wall -Wextra -Werror linear_reference.c -llapack -lopenblas -lfftw3 -lm -o reference"
+   },
+   "importNs": {
+    "none": 226143881,
+    "none-copy": 226413688,
+    "linear": 297897773,
+    "fourier": 288602185,
+    "sparse": 244658167
+   },
+   "libraries": [
+    {
+     "workload": "lu",
+     "size": 8,
+     "repeats": 150000,
+     "ns": {
+      "fwp": 101985727,
+      "reference": 97858163
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 64,
+     "repeats": 5000,
+     "ns": {
+      "fwp": 186706034,
+      "reference": 161441013
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 512,
+     "repeats": 15,
+     "ns": {
+      "fwp": 237148548,
+      "reference": 69285377
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 8,
+     "repeats": 40000,
+     "ns": {
+      "fwp": 293876831,
+      "reference": 238769908
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 64,
+     "repeats": 500,
+     "ns": {
+      "fwp": 355162546,
+      "reference": 182876274
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 256,
+     "repeats": 8,
+     "ns": {
+      "fwp": 255632967,
+      "reference": 65855472
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 8,
+     "repeats": 20000,
+     "ns": {
+      "fwp": 285939276,
+      "reference": 197587458
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 64,
+     "repeats": 80,
+     "ns": {
+      "fwp": 315526283,
+      "reference": 51282824
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 256,
+     "repeats": 1,
+     "ns": {
+      "fwp": 240988461,
+      "reference": 18153018
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1024,
+     "repeats": 5000,
+     "ns": {
+      "fwp": 483721821,
+      "reference": 396964355
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1009,
+     "repeats": 1200,
+     "ns": {
+      "fwp": 569450112,
+      "reference": 230056152
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1048576,
+     "repeats": 2,
+     "ns": {
+      "fwp": 309741136,
+      "reference": 59988089
+     }
+    }
+   ],
+   "growth": [
+    {
+     "size": 16,
+     "repeats": 50000,
+     "ns": {
+      "fwp": 87718550,
+      "c": 68982971
+     }
+    },
+    {
+     "size": 32,
+     "repeats": 10000,
+     "ns": {
+      "fwp": 70293292,
+      "c": 80154529
+     }
+    },
+    {
+     "size": 64,
+     "repeats": 2000,
+     "ns": {
+      "fwp": 74745795,
+      "c": 104332707
+     }
+    },
+    {
+     "size": 128,
+     "repeats": 300,
+     "ns": {
+      "fwp": 76602377,
+      "c": 112901928
+     }
+    },
+    {
+     "size": 256,
+     "repeats": 50,
+     "ns": {
+      "fwp": 94912746,
+      "c": 144045800
+     }
+    },
+    {
+     "size": 512,
+     "repeats": 8,
+     "ns": {
+      "fwp": 126804031,
+      "c": 183793314
+     }
+    },
+    {
+     "size": 1024,
+     "repeats": 1,
+     "ns": {
+      "fwp": 125898903,
+      "c": 185776111
+     }
+    },
+    {
+     "size": 2048,
+     "repeats": 1,
+     "ns": {
+      "fwp": 933500458,
+      "c": 1424559766
+     }
+    }
+   ],
+   "workers": [
+    {
+     "size": 1000,
+     "repeats": 60000,
+     "ns": {
+      "serial": 642868724,
+      "1": 305402652,
+      "2": 1904312205,
+      "4": 4370614612
+     }
+    },
+    {
+     "size": 1000000,
+     "repeats": 30,
+     "ns": {
+      "serial": 324820440,
+      "1": 160863743,
+      "2": 85630257,
+      "4": 47591804
+     }
+    }
+   ],
+   "vectors": {
+    "fwp_owned_entry907": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry922": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry923": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry925": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry937": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry948": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry957": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_kernel_eval": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_range1": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range3": {
+     "packed": 1,
+     "single": 1
+    },
+    "fwp_range4": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range9": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range10": {
+     "packed": 2,
+     "single": 2
+    },
+    "fwp_range11": {
+     "packed": 1,
+     "single": 0
+    },
+    "fwp_range2.constprop.0": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_loop_fields997.constprop.0": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_owned_entry953": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry932": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry933": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry930": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry918": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_owned_entry941": {
+     "packed": 0,
+     "single": 1
+    },
+    "fwp_kjob_do": {
+     "packed": 0,
+     "single": 1
+    },
+    "w714": {
+     "packed": 0,
+     "single": 18
+    },
+    "w702": {
+     "packed": 0,
+     "single": 22
+    },
+    "w693": {
+     "packed": 0,
+     "single": 2
+    },
+    "w715": {
+     "packed": 0,
+     "single": 2
+    },
+    "e957": {
+     "packed": 0,
+     "single": 2
+    },
+    "e948": {
+     "packed": 0,
+     "single": 1
+    },
+    "e937": {
+     "packed": 0,
+     "single": 1
+    },
+    "e925": {
+     "packed": 0,
+     "single": 1
+    },
+    "e923": {
+     "packed": 0,
+     "single": 2
+    },
+    "e922": {
+     "packed": 0,
+     "single": 2
+    },
+    "e907": {
+     "packed": 0,
+     "single": 1
+    },
+    "e953": {
+     "packed": 0,
+     "single": 1
+    },
+    "e930": {
+     "packed": 0,
+     "single": 1
+    },
+    "e932": {
+     "packed": 0,
+     "single": 1
+    },
+    "e933": {
+     "packed": 0,
+     "single": 1
+    },
+    "e941": {
+     "packed": 0,
+     "single": 1
+    },
+    "e918": {
+     "packed": 0,
+     "single": 1
+    },
+    "w585": {
+     "packed": 0,
+     "single": 4
+    },
+    "w586": {
+     "packed": 0,
+     "single": 4
+    },
+    "w729": {
+     "packed": 0,
+     "single": 5
+    },
+    "w728": {
+     "packed": 0,
+     "single": 5
+    },
+    "fwp_loop_fields1053.constprop.0": {
+     "packed": 0,
+     "single": 32
+    },
+    "fwp_loop_fields1055.constprop.0": {
+     "packed": 0,
+     "single": 60
+    },
+    "w890": {
+     "packed": 0,
+     "single": 1
+    },
+    "w279": {
+     "packed": 0,
+     "single": 4
+    },
+    "w265": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_loop_fields1043.constprop.0": {
+     "packed": 0,
+     "single": 1
+    },
+    "f173": {
+     "packed": 0,
+     "single": 2
+    },
+    "fwp_loop_fields1041": {
+     "packed": 0,
+     "single": 2
+    },
+    "w395": {
+     "packed": 0,
+     "single": 4
+    },
+    "fwp_loop_fields1045.constprop.0": {
+     "packed": 0,
+     "single": 28
+    },
+    "w548": {
+     "packed": 0,
+     "single": 12
+    },
+    "fwp_loop_fields1003": {
+     "packed": 0,
+     "single": 2
+    },
+    "w203": {
+     "packed": 0,
+     "single": 13
+    },
+    "w387": {
+     "packed": 0,
+     "single": 24
+    }
+   },
+   "results": [
+    {
+     "workload": "eigen",
+     "size": 8,
+     "repeats": 40000,
+     "checksum": "14742164686202576256",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2288,
+        "peak": 1552,
+        "rssKiB": 1876
+       },
+       "two": {
+        "bytes": 3488,
+        "peak": 1552,
+        "rssKiB": 1748
+       },
+       "repeat": {
+        "bytes": 1200
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 5440,
+        "peak": 4696,
+        "rssKiB": 1468
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 6208,
+        "peak": 4696,
+        "rssKiB": 1468
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 768
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 5176,
+        "peak": 2360,
+        "rssKiB": 1696
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 5944,
+        "peak": 2360,
+        "rssKiB": 1704
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 768
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 84757,
+        "peak": 80440,
+        "rssKiB": 9180
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 85685,
+        "peak": 80440,
+        "rssKiB": 9180
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 928
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 103136,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 180,
+        "bytes": 103888,
+        "peak": 3899392,
+        "rssKiB": 2160
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 752
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 293878812.0,
+       "c": 138634264.5,
+       "rust": 135854690.5,
+       "swift": 145981865.5,
+       "go": 156992135.5,
+       "fwp-copy": 293858890.5,
+       "c-copy": 138644362.0,
+       "rust-copy": 135785437.0,
+       "swift-copy": 145981847.0,
+       "go-copy": 157253812.0
+      },
+      "copies": {
+       "fwp": 1.0000677927421766,
+       "c": 1.000072835529055,
+       "rust": 1.0005100215570246,
+       "swift": 1.0000001267280856,
+       "go": 1.001666812793944
+      },
+      "fwpOver": {
+       "c": 2.119664648944732,
+       "rust": 2.163663034284211,
+       "swift": 2.0130505173652358,
+       "go": 1.8703111597007946
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 64,
+     "repeats": 500,
+     "checksum": "8974434480776222528",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 69312,
+        "peak": 68016,
+        "rssKiB": 2004
+       },
+       "two": {
+        "bytes": 105400,
+        "peak": 68016,
+        "rssKiB": 1864
+       },
+       "repeat": {
+        "bytes": 36088
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 72192,
+        "peak": 68152,
+        "rssKiB": 1660
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 107008,
+        "peak": 68152,
+        "rssKiB": 1660
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 71481,
+        "peak": 68440,
+        "rssKiB": 1896
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 106297,
+        "peak": 68440,
+        "rssKiB": 1832
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 151509,
+        "peak": 143144,
+        "rssKiB": 9168
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 186485,
+        "peak": 143144,
+        "rssKiB": 9180
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34976
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 169424,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 180,
+        "bytes": 204240,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 34816
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 355122878.5,
+       "c": 363793501.0,
+       "rust": 235841709.0,
+       "swift": 239343752.0,
+       "go": 375427085.0,
+       "fwp-copy": 355113638.5,
+       "c-copy": 363817199.0,
+       "rust-copy": 235871705.0,
+       "swift-copy": 239358921.5,
+       "go-copy": 375290569.5
+      },
+      "copies": {
+       "fwp": 1.0000260198398434,
+       "c": 1.0000651413506148,
+       "rust": 1.0001271870023636,
+       "swift": 1.000063379552937,
+       "go": 1.0003637594735777
+      },
+      "fwpOver": {
+       "c": 0.9761215949682983,
+       "rust": 1.5056525761635433,
+       "swift": 1.4836694180275976,
+       "go": 0.9460767476862368
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "eigen",
+     "size": 256,
+     "repeats": 8,
+     "checksum": "12626610646172069328",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 1061584,
+        "peak": 1058352,
+        "rssKiB": 3580
+       },
+       "two": {
+        "bytes": 1598408,
+        "peak": 1058352,
+        "rssKiB": 3580
+       },
+       "repeat": {
+        "bytes": 536824
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 8,
+        "bytes": 1062912,
+        "peak": 1067016,
+        "rssKiB": 2236
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 1595392,
+        "peak": 1067016,
+        "rssKiB": 2672
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 1060666,
+        "peak": 1065768,
+        "rssKiB": 2856
+       },
+       "two": {
+        "requests": 27,
+        "bytes": 1593146,
+        "peak": 1065768,
+        "rssKiB": 2860
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 1142229,
+        "peak": 1140408,
+        "rssKiB": 9340
+       },
+       "two": {
+        "requests": 80,
+        "bytes": 1674869,
+        "peak": 1140408,
+        "rssKiB": 9852
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532640
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 1158608,
+        "peak": 8093696,
+        "rssKiB": 3184
+       },
+       "two": {
+        "requests": 180,
+        "bytes": 1691088,
+        "peak": 8093696,
+        "rssKiB": 3696
+       },
+       "repeat": {
+        "requests": 5,
+        "bytes": 532480
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 255430155.0,
+       "c": 309577264.5,
+       "rust": 185627891.0,
+       "swift": 186855275.5,
+       "go": 314283734.0,
+       "fwp-copy": 254998154.5,
+       "c-copy": 309588193.0,
+       "rust-copy": 185829201.5,
+       "swift-copy": 186852700.0,
+       "go-copy": 314282539.5
+      },
+      "copies": {
+       "fwp": 1.0016941318687074,
+       "c": 1.0000353013649683,
+       "rust": 1.0010844841198998,
+       "swift": 1.0000137835846097,
+       "go": 1.0000038007202114
+      },
+      "fwpOver": {
+       "c": 0.8243811138317579,
+       "rust": 1.3741245484496976,
+       "swift": 1.3658480497160275,
+       "go": 0.8120516976798947
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1009,
+     "repeats": 1200,
+     "checksum": "13662632684741313791",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 230576,
+        "peak": 163872,
+        "rssKiB": 2004
+       },
+       "two": {
+        "bytes": 460784,
+        "peak": 163872,
+        "rssKiB": 1992
+       },
+       "repeat": {
+        "bytes": 230208
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 17,
+        "bytes": 230784,
+        "peak": 161888,
+        "rssKiB": 1780
+       },
+       "two": {
+        "requests": 33,
+        "bytes": 457472,
+        "peak": 161888,
+        "rssKiB": 1788
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 226688
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 32,
+        "bytes": 230589,
+        "peak": 162696,
+        "rssKiB": 1960
+       },
+       "two": {
+        "requests": 48,
+        "bytes": 457277,
+        "peak": 162696,
+        "rssKiB": 1948
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 226688
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 85,
+        "bytes": 318493,
+        "peak": 237592,
+        "rssKiB": 9296
+       },
+       "two": {
+        "requests": 101,
+        "bytes": 545693,
+        "peak": 237592,
+        "rssKiB": 9308
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 227200
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 185,
+        "bytes": 331216,
+        "peak": 8093696,
+        "rssKiB": 2416
+       },
+       "two": {
+        "requests": 201,
+        "bytes": 560592,
+        "peak": 3899392,
+        "rssKiB": 2672
+       },
+       "repeat": {
+        "requests": 16,
+        "bytes": 229376
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 569209020.5,
+       "c": 240259534.5,
+       "rust": 230102271.5,
+       "swift": 287697115.0,
+       "go": 324244428.5,
+       "fwp-copy": 569262097.0,
+       "c-copy": 240288979.0,
+       "rust-copy": 230032561.0,
+       "swift-copy": 286699285.0,
+       "go-copy": 324070193.5
+      },
+      "copies": {
+       "fwp": 1.0000932460626737,
+       "c": 1.0001225528887387,
+       "rust": 1.000303046228312,
+       "swift": 1.0034804063079543,
+       "go": 1.0005376458665274
+      },
+      "fwpOver": {
+       "c": 2.3691075625395728,
+       "rust": 2.4742119854618916,
+       "swift": 1.9820303844174512,
+       "go": 1.7560472629599275
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1024,
+     "repeats": 5000,
+     "checksum": "17267013872520064502",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 62064,
+        "peak": 61472,
+        "rssKiB": 2004
+       },
+       "two": {
+        "bytes": 123760,
+        "peak": 61472,
+        "rssKiB": 1748
+       },
+       "repeat": {
+        "bytes": 61696
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 7,
+        "bytes": 53248,
+        "peak": 49200,
+        "rssKiB": 1584
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 102400,
+        "peak": 49200,
+        "rssKiB": 1656
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 53053,
+        "peak": 50008,
+        "rssKiB": 1832
+       },
+       "two": {
+        "requests": 28,
+        "bytes": 102205,
+        "peak": 50008,
+        "rssKiB": 1832
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49152
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 140757,
+        "peak": 124712,
+        "rssKiB": 9168
+       },
+       "two": {
+        "requests": 81,
+        "bytes": 190101,
+        "peak": 124712,
+        "rssKiB": 9180
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49344
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 175,
+        "bytes": 151008,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 181,
+        "bytes": 200144,
+        "peak": 3899392,
+        "rssKiB": 2124
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 49136
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 483827203.0,
+       "c": 223743265.0,
+       "rust": 190094926.0,
+       "swift": 259730684.0,
+       "go": 312760968.5,
+       "fwp-copy": 483871575.5,
+       "c-copy": 223869679.5,
+       "rust-copy": 190038641.5,
+       "swift-copy": 259713880.0,
+       "go-copy": 313455682.0
+      },
+      "copies": {
+       "fwp": 1.0000917114617054,
+       "c": 1.0005649980123423,
+       "rust": 1.0002961739757543,
+       "swift": 1.0000647019712616,
+       "go": 1.0022212282540621
+      },
+      "fwpOver": {
+       "c": 2.1619097266745824,
+       "rust": 2.545680942791247,
+       "swift": 1.862949091329792,
+       "go": 1.5453098823344047
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "fourier",
+     "size": 1048576,
+     "repeats": 2,
+     "checksum": "15702251877866316064",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 50332496,
+        "peak": 50331728,
+        "rssKiB": 51708
+       },
+       "two": {
+        "bytes": 100664608,
+        "peak": 50331728,
+        "rssKiB": 51708
+       },
+       "repeat": {
+        "bytes": 50332112
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 7,
+        "bytes": 50335744,
+        "peak": 50356128,
+        "rssKiB": 50224
+       },
+       "two": {
+        "requests": 13,
+        "bytes": 100667392,
+        "peak": 50356128,
+        "rssKiB": 50300
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 22,
+        "bytes": 50335552,
+        "peak": 50356936,
+        "rssKiB": 50972
+       },
+       "two": {
+        "requests": 28,
+        "bytes": 100667200,
+        "peak": 50356936,
+        "rssKiB": 50984
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331648
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 75,
+        "bytes": 58803669,
+        "peak": 50407208,
+        "rssKiB": 57192
+       },
+       "two": {
+        "requests": 81,
+        "bytes": 109135509,
+        "peak": 50407208,
+        "rssKiB": 57188
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 50331840
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 191,
+        "bytes": 50438000,
+        "peak": 58392576,
+        "rssKiB": 51696
+       },
+       "two": {
+        "requests": 195,
+        "bytes": 100769408,
+        "peak": 75202560,
+        "rssKiB": 68080
+       },
+       "repeat": {
+        "requests": 4,
+        "bytes": 50331408
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 310986164.5,
+       "c": 155284897.5,
+       "rust": 144451414.5,
+       "swift": 163811213.0,
+       "go": 196785101.5,
+       "fwp-copy": 310611337.0,
+       "c-copy": 155603081.5,
+       "rust-copy": 145230861.0,
+       "swift-copy": 164711938.0,
+       "go-copy": 196678565.5
+      },
+      "copies": {
+       "fwp": 1.0012067412079038,
+       "c": 1.0020490337767716,
+       "rust": 1.0053959077015477,
+       "swift": 1.0054985552179507,
+       "go": 1.000541675701819
+      },
+      "fwpOver": {
+       "c": 1.999425978126996,
+       "rust": 2.1457905922173,
+       "swift": 1.8920964918542378,
+       "go": 1.579809150459628
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 8,
+     "repeats": 150000,
+     "checksum": "14712432563428986016",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2096,
+        "peak": 1584,
+        "rssKiB": 1864
+       },
+       "two": {
+        "bytes": 3008,
+        "peak": 1584,
+        "rssKiB": 1748
+       },
+       "repeat": {
+        "bytes": 912
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 5312,
+        "peak": 4696,
+        "rssKiB": 1456
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 5952,
+        "peak": 4696,
+        "rssKiB": 1468
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 5109,
+        "peak": 2432,
+        "rssKiB": 1704
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 5749,
+        "peak": 2432,
+        "rssKiB": 1692
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 84565,
+        "peak": 80544,
+        "rssKiB": 8980
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 85301,
+        "peak": 80544,
+        "rssKiB": 9104
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 736
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 174,
+        "bytes": 103056,
+        "peak": 8093696,
+        "rssKiB": 2160
+       },
+       "two": {
+        "requests": 177,
+        "bytes": 103696,
+        "peak": 3899392,
+        "rssKiB": 2160
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 640
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 101998865.5,
+       "c": 48034600.5,
+       "rust": 43918632.5,
+       "swift": 70475661.5,
+       "go": 68774014.5,
+       "fwp-copy": 102018934.5,
+       "c-copy": 48031369.0,
+       "rust-copy": 43949537.0,
+       "swift-copy": 70508812.0,
+       "go-copy": 68953248.0
+      },
+      "copies": {
+       "fwp": 1.0001967570904011,
+       "c": 1.0000672789484721,
+       "rust": 1.0007036762813597,
+       "swift": 1.0004703822467846,
+       "go": 1.0026061224039786
+      },
+      "fwpOver": {
+       "c": 2.123726029746673,
+       "rust": 2.321862412303923,
+       "swift": 1.4470941014650098,
+       "go": 1.4813174697347955
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 64,
+     "repeats": 5000,
+     "checksum": "7278420325855258072",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 68048,
+        "peak": 67536,
+        "rssKiB": 1872
+       },
+       "two": {
+        "bytes": 102216,
+        "peak": 67536,
+        "rssKiB": 1876
+       },
+       "repeat": {
+        "bytes": 34168
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 71168,
+        "peak": 67112,
+        "rssKiB": 1596
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 104960,
+        "peak": 67112,
+        "rssKiB": 1596
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 70966,
+        "peak": 67920,
+        "rssKiB": 1820
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 104758,
+        "peak": 67920,
+        "rssKiB": 1832
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33792
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 150421,
+        "peak": 142592,
+        "rssKiB": 9116
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 184309,
+        "peak": 142592,
+        "rssKiB": 8988
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33888
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 174,
+        "bytes": 168912,
+        "peak": 8093696,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 177,
+        "bytes": 202720,
+        "peak": 3899392,
+        "rssKiB": 2124
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 33808
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 186560013.0,
+       "c": 260609108.0,
+       "rust": 154214868.0,
+       "swift": 161374686.0,
+       "go": 283326352.0,
+       "fwp-copy": 186669938.0,
+       "c-copy": 260624765.0,
+       "rust-copy": 154293123.0,
+       "swift-copy": 161305936.0,
+       "go-copy": 282979427.0
+      },
+      "copies": {
+       "fwp": 1.0005892205850135,
+       "c": 1.0000600784835194,
+       "rust": 1.0005074413447606,
+       "swift": 1.00042620874163,
+       "go": 1.0012259725156627
+      },
+      "fwpOver": {
+       "c": 0.7160508369339995,
+       "rust": 1.2097902222571604,
+       "swift": 1.1566543682936126,
+       "go": 0.6590608198614197
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "lu",
+     "size": 512,
+     "repeats": 15,
+     "checksum": "2513325349509867825",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 4210272,
+        "peak": 4209744,
+        "rssKiB": 6652
+       },
+       "two": {
+        "bytes": 6317784,
+        "peak": 4209744,
+        "rssKiB": 6640
+       },
+       "repeat": {
+        "bytes": 2107512
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 4210688,
+        "peak": 4214776,
+        "rssKiB": 5296
+       },
+       "two": {
+        "requests": 9,
+        "bytes": 6316032,
+        "peak": 4214776,
+        "rssKiB": 5752
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 4210487,
+        "peak": 4215584,
+        "rssKiB": 5864
+       },
+       "two": {
+        "requests": 24,
+        "bytes": 6315831,
+        "peak": 4215584,
+        "rssKiB": 5872
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 73,
+        "bytes": 4289941,
+        "peak": 4290192,
+        "rssKiB": 12132
+       },
+       "two": {
+        "requests": 76,
+        "bytes": 6395381,
+        "peak": 4290192,
+        "rssKiB": 12852
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105440
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 188,
+        "bytes": 4312720,
+        "peak": 12288000,
+        "rssKiB": 6384
+       },
+       "two": {
+        "requests": 191,
+        "bytes": 6418064,
+        "peak": 12288000,
+        "rssKiB": 8304
+       },
+       "repeat": {
+        "requests": 3,
+        "bytes": 2105344
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 238805911.0,
+       "c": 343431669.0,
+       "rust": 240576459.5,
+       "swift": 237953891.5,
+       "go": 346015823.0,
+       "fwp-copy": 241579403.0,
+       "c-copy": 343179371.5,
+       "rust-copy": 243269362.5,
+       "swift-copy": 241201919.5,
+       "go-copy": 346026762.0
+      },
+      "copies": {
+       "fwp": 1.0116140006266428,
+       "c": 1.000735176764551,
+       "rust": 1.0111935432319388,
+       "swift": 1.0136498208939777,
+       "go": 1.0000316141611825
+      },
+      "fwpOver": {
+       "c": 0.6996469407922373,
+       "rust": 0.9928479117879001,
+       "swift": 1.0025659774373477,
+       "go": 0.6941557129753799
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "sparse",
+     "size": 1000,
+     "repeats": 60000,
+     "checksum": "3087480533999943680",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 378304,
+        "peak": 216424,
+        "rssKiB": 2132
+       },
+       "two": {
+        "bytes": 386672,
+        "peak": 216424,
+        "rssKiB": 2004
+       },
+       "repeat": {
+        "bytes": 8368
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 108104,
+        "peak": 104040,
+        "rssKiB": 1660
+       },
+       "two": {
+        "requests": 7,
+        "bytes": 116104,
+        "peak": 104040,
+        "rssKiB": 1660
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 107908,
+        "peak": 104848,
+        "rssKiB": 1896
+       },
+       "two": {
+        "requests": 22,
+        "bytes": 115908,
+        "peak": 104848,
+        "rssKiB": 1832
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 74,
+        "bytes": 187397,
+        "peak": 179520,
+        "rssKiB": 9168
+       },
+       "two": {
+        "requests": 75,
+        "bytes": 195429,
+        "peak": 179520,
+        "rssKiB": 9180
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 174,
+        "bytes": 208336,
+        "peak": 8093696,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 175,
+        "bytes": 216544,
+        "peak": 8093696,
+        "rssKiB": 2288
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8208
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 642264783.5,
+       "c": 217236000.0,
+       "rust": 280327073.0,
+       "swift": 229198365.5,
+       "go": 329429516.5,
+       "fwp-copy": 642714877.0,
+       "c-copy": 217242968.5,
+       "rust-copy": 280529095.5,
+       "swift-copy": 229304837.5,
+       "go-copy": 329046056.5
+      },
+      "copies": {
+       "fwp": 1.0007007911870043,
+       "c": 1.000032078016535,
+       "rust": 1.0007206671044577,
+       "swift": 1.0004645408346073,
+       "go": 1.0011653687756625
+      },
+      "fwpOver": {
+       "c": 2.9575186687085866,
+       "rust": 2.29110373152649,
+       "swift": 2.8025532909963116,
+       "go": 1.9514462087722728
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "sparse",
+     "size": 1000000,
+     "repeats": 30,
+     "checksum": "13381109286592053248",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 376001072,
+        "peak": 216000072,
+        "rssKiB": 213744
+       },
+       "two": {
+        "bytes": 384001256,
+        "peak": 216000072,
+        "rssKiB": 213748
+       },
+       "repeat": {
+        "bytes": 8000184
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 6,
+        "bytes": 104004104,
+        "peak": 104013744,
+        "rssKiB": 102576
+       },
+       "two": {
+        "requests": 7,
+        "bytes": 112004104,
+        "peak": 104013744,
+        "rssKiB": 103140
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000000
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 21,
+        "bytes": 104003911,
+        "peak": 104014552,
+        "rssKiB": 103328
+       },
+       "two": {
+        "requests": 22,
+        "bytes": 112003911,
+        "peak": 104014552,
+        "rssKiB": 103324
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000000
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 74,
+        "bytes": 104083397,
+        "peak": 104089064,
+        "rssKiB": 109540
+       },
+       "two": {
+        "requests": 75,
+        "bytes": 112083429,
+        "peak": 104089064,
+        "rssKiB": 110308
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8000032
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 188,
+        "bytes": 104119952,
+        "peak": 108756992,
+        "rssKiB": 104048
+       },
+       "two": {
+        "requests": 189,
+        "bytes": 112123520,
+        "peak": 121339904,
+        "rssKiB": 111856
+       },
+       "repeat": {
+        "requests": 1,
+        "bytes": 8003568
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 324296936.0,
+       "c": 127467253.0,
+       "rust": 160053462.0,
+       "swift": 127104515.5,
+       "go": 197251639.5,
+       "fwp-copy": 324235041.5,
+       "c-copy": 127078537.5,
+       "rust-copy": 160245027.0,
+       "swift-copy": 127030467.5,
+       "go-copy": 196197211.0
+      },
+      "copies": {
+       "fwp": 1.0001908939259423,
+       "c": 1.0030588603524022,
+       "rust": 1.0011968813270655,
+       "swift": 1.0005829152758177,
+       "go": 1.0053743297095084
+      },
+      "fwpOver": {
+       "c": 2.547800834679291,
+       "rust": 2.0247737650114233,
+       "swift": 2.551919337685202,
+       "go": 1.6483260191911528
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 8,
+     "repeats": 20000,
+     "checksum": "4928619675844342400",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 4096,
+        "peak": 3408,
+        "rssKiB": 1864
+       },
+       "two": {
+        "bytes": 7104,
+        "peak": 3408,
+        "rssKiB": 1748
+       },
+       "repeat": {
+        "bytes": 3008
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 6912,
+        "peak": 4696,
+        "rssKiB": 1528
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 9152,
+        "peak": 4696,
+        "rssKiB": 1596
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 6646,
+        "peak": 3616,
+        "rssKiB": 1704
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 8886,
+        "peak": 3616,
+        "rssKiB": 1692
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 86261,
+        "peak": 80440,
+        "rssKiB": 9168
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 88693,
+        "peak": 80440,
+        "rssKiB": 9048
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2432
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 104592,
+        "peak": 8093696,
+        "rssKiB": 2160
+       },
+       "two": {
+        "requests": 182,
+        "bytes": 106832,
+        "peak": 3899392,
+        "rssKiB": 2160
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2240
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 285662717.5,
+       "c": 169913883.5,
+       "rust": 157693418.5,
+       "swift": 157136427.5,
+       "go": 200607193.0,
+       "fwp-copy": 285738440.5,
+       "c-copy": 169948744.5,
+       "rust-copy": 157787509.5,
+       "swift-copy": 157173303.5,
+       "go-copy": 200743494.5
+      },
+      "copies": {
+       "fwp": 1.0002650783436589,
+       "c": 1.0002051686376765,
+       "rust": 1.0005966704311124,
+       "swift": 1.0002346750564888,
+       "go": 1.0006794447295815
+      },
+      "fwpOver": {
+       "c": 1.6812709339727698,
+       "rust": 1.8112066603278154,
+       "swift": 1.8179556712483713,
+       "go": 1.423695475792601
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 64,
+     "repeats": 80,
+     "checksum": "4904188462131189296",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 167472,
+        "peak": 166224,
+        "rssKiB": 1876
+       },
+       "two": {
+        "bytes": 301720,
+        "peak": 166224,
+        "rssKiB": 1864
+       },
+       "repeat": {
+        "bytes": 134248
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 169984,
+        "peak": 165952,
+        "rssKiB": 1852
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 302592,
+        "peak": 165952,
+        "rssKiB": 1780
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 169271,
+        "peak": 166240,
+        "rssKiB": 1960
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 301879,
+        "peak": 166240,
+        "rssKiB": 1960
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132608
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 249333,
+        "peak": 240976,
+        "rssKiB": 9308
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 382133,
+        "peak": 240976,
+        "rssKiB": 9304
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132800
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 267216,
+        "peak": 3899392,
+        "rssKiB": 2288
+       },
+       "two": {
+        "requests": 182,
+        "bytes": 399840,
+        "peak": 3899392,
+        "rssKiB": 2544
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 132624
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 315520304.5,
+       "c": 323476451.0,
+       "rust": 229862323.5,
+       "swift": 232264207.0,
+       "go": 335752326.5,
+       "fwp-copy": 315539984.5,
+       "c-copy": 323504789.0,
+       "rust-copy": 229881804.0,
+       "swift-copy": 232269087.5,
+       "go-copy": 335746617.0
+      },
+      "copies": {
+       "fwp": 1.0000623731649574,
+       "c": 1.0000876045224076,
+       "rust": 1.0000847485560198,
+       "swift": 1.00002101270817,
+       "go": 1.0000170053835569
+      },
+      "fwpOver": {
+       "c": 0.9753919433583577,
+       "rust": 1.3726337135214413,
+       "swift": 1.3584823660040153,
+       "go": 0.9397785284825247
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    },
+    {
+     "workload": "svd",
+     "size": 256,
+     "repeats": 1,
+     "checksum": "2825961894516861065",
+     "storage": {
+      "fwp": {
+       "one": {
+        "bytes": 2633920,
+        "peak": 2630736,
+        "rssKiB": 5116
+       },
+       "two": {
+        "bytes": 4743080,
+        "peak": 2630736,
+        "rssKiB": 5104
+       },
+       "repeat": {
+        "bytes": 2109160
+       }
+      },
+      "c": {
+       "one": {
+        "requests": 9,
+        "bytes": 2633728,
+        "peak": 2645984,
+        "rssKiB": 3760
+       },
+       "two": {
+        "requests": 15,
+        "bytes": 4737024,
+        "peak": 2645984,
+        "rssKiB": 3828
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103296
+       }
+      },
+      "rust": {
+       "one": {
+        "requests": 23,
+        "bytes": 2631480,
+        "peak": 2644736,
+        "rssKiB": 4328
+       },
+       "two": {
+        "requests": 29,
+        "bytes": 4734776,
+        "peak": 2644736,
+        "rssKiB": 4396
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103296
+       }
+      },
+      "swift": {
+       "one": {
+        "requests": 76,
+        "bytes": 2713077,
+        "peak": 2719344,
+        "rssKiB": 10596
+       },
+       "two": {
+        "requests": 82,
+        "bytes": 4816565,
+        "peak": 2719344,
+        "rssKiB": 10612
+       },
+       "repeat": {
+        "requests": 6,
+        "bytes": 2103488
+       }
+      },
+      "go": {
+       "one": {
+        "requests": 176,
+        "bytes": 2729424,
+        "peak": 8093696,
+        "rssKiB": 4720
+       },
+       "two": {
+        "requests": 197,
+        "bytes": 4837104,
+        "peak": 12288000,
+        "rssKiB": 6256
+       },
+       "repeat": {
+        "requests": 21,
+        "bytes": 2107680
+       }
+      }
+     },
+     "time": {
+      "medians": {
+       "fwp": 240886785.0,
+       "c": 277761634.0,
+       "rust": 197711965.0,
+       "swift": 197714371.0,
+       "go": 279680177.5,
+       "fwp-copy": 240702376.0,
+       "c-copy": 277786503.0,
+       "rust-copy": 197832687.0,
+       "swift-copy": 197806659.5,
+       "go-copy": 279642431.0
+      },
+      "copies": {
+       "fwp": 1.0007661287065983,
+       "c": 1.000089533603478,
+       "rust": 1.000610595317284,
+       "swift": 1.0004667768940276,
+       "go": 1.0001349813040354
+      },
+      "fwpOver": {
+       "c": 0.8668720654894393,
+       "rust": 1.217534249458137,
+       "swift": 1.2176069636327467,
+       "go": 0.8610221608805216
+      },
+      "qualified": {
+       "c": true,
+       "rust": true,
+       "swift": true,
+       "go": true
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -60,6 +60,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Descriptive statistics](#descriptive-statistics)
 - [Factorizations and equations](#factorizations-and-equations)
 - [Fourier transforms](#fourier-transforms)
+- [Sparse matrices](#sparse-matrices)
 
 ## Prelude
 
@@ -2515,12 +2516,7 @@ matmul : Matrix[t, k, n] -> Matrix[t, m, k] -> Matrix[t, m, n] where Ring[t]
 matrix.apply : Vector[t, n] -> Matrix[t, m, n] -> Vector[t, m] where Ring[t]
 bool.to-num : Bool -> t where Zero[t], One[t]
 identity : I64 -> Matrix[t, _n, _n] where Zero[t], One[t]
-linalg.cg : I64 -> F64 -> I64 -> Array[F64] -> Array[F64] -> Array[F64]
 list.transpose : List[List[a]] -> List[List[a]]
-
-# `b | cg iterations tolerance a`: conjugate gradient for symmetric
-# positive-definite a
-cg : I64 -> F64 -> Matrix[F64, n, n] -> Vector[F64, n] -> Vector[F64, n]
 Complex[T] = { re: T, im: T }
 complex : t -> t -> Complex[t]
 complex.conj : Complex[t] -> Complex[t] where Neg[t]
@@ -3465,4 +3461,108 @@ fourier.inverse-real : I64 -> Complex[Vector[t, m]] -> Vector[t, _k] where Real[
 # and `j` with `i + j = k`, as when multiplying polynomials. Without elements in
 # `x` or `y` there are none in the result.
 fourier.convolve : Vector[t, m] -> Vector[t, n] -> Vector[t, _k] where Real[t]
+```
+
+## Sparse matrices
+
+`lib/sparse.fwp`
+
+Matrices with few elements other than zero: `import sparse`.
+
+    import sparse
+    main =
+        let rows = [0, 0, 1, 1] | array.from-list
+        in let columns = [0, 1, 0, 1] | array.from-list
+        in [4.0, 1.0, 1.0, 3.0]
+            | array.from-list
+            | sparse.from-entries 2 2 rows columns
+            | match
+                None -> "bad entries" | print
+                Some a ->
+                    vector [1.0, 2.0]
+                    | sparse.cg 10 1e-12 sparse.plain a
+                    | .x
+                    | echo
+
+| Function | Result |
+|---|---|
+| `values \| sparse.from-entries m n rows columns` | the `m` by `n` matrix with `values[i]` in row `rows[i]` and column `columns[i]`; entries for one place are added |
+| `a \| sparse.apply x` | the vector `a x` |
+| `a \| sparse.apply-on device x` | the same on several workers, for F64 |
+| `a \| sparse.transpose` | the matrix with rows and columns exchanged |
+| `a \| sparse.diagonal` | the elements of a square matrix with equal row and column |
+| `a \| sparse.to-dense` | the same matrix with every element stored |
+| `b \| sparse.cg steps tolerance preconditioner a` | an `x` with `a x` near `b`, for a symmetric positive definite `a` |
+| `b \| sparse.gmres restart steps tolerance preconditioner a` | the same for any square `a`; it keeps up to `restart + 1` vectors |
+| `a \| sparse.jacobi` | the preconditioner that divides by the diagonal; `None` when that has a zero |
+
+A solver takes at most `steps` products with `a`, and stops once the size of
+`b - a x` is at most `tolerance` times that of `b`. The result has the solution
+`x`, the number of `steps`, that relative `residual`, and whether it `met` the
+tolerance. The residual is computed from `x` itself at the end.
+
+The solvers accept F32, F64 and F128 elements, products also `Dual` ones.
+[Accuracy limits](measurements/linear-algebra.md) are tested.
+
+```fwp
+import sparse
+
+# Compressed rows: the elements of row `i` are those from `starts[i]` up to
+# `starts[i + 1]` in `values`, and `columns` has their columns in ascending order.
+Sparse[T, M, N] = {
+    rows: I64,
+    cols: I64,
+    starts: Array[I64],
+    columns: Array[I64],
+    values: Array[T],
+}
+
+# The `m` by `n` matrix with `values[i]` in row `rows[i]` and column `columns[i]`.
+# Entries for one place are added from the left. `None` when the three arrays
+# have different lengths, or an entry lies outside the matrix.
+sparse.from-entries : I64 -> I64 -> Array[I64] -> Array[I64] -> Array[t] -> Option[Sparse[t, m, n]] where Ring[t], Dup[t]
+
+# The matrix with rows and columns exchanged.
+sparse.transpose : Sparse[t, m, n] -> Sparse[t, n, m] where Ring[t], Dup[t]
+
+# The same matrix with every element stored.
+sparse.to-dense : Sparse[t, m, n] -> Matrix[t, m, n] where Ring[t], Dup[t]
+
+# The elements of a square matrix with equal row and column.
+sparse.diagonal : Sparse[t, n, n] -> Vector[t, n] where Ring[t], Dup[t]
+
+# `a | sparse.apply x` is the vector `a x`. Each row is added from the left.
+sparse.apply : Vector[t, n] -> Sparse[t, m, n] -> Vector[t, m] where Ring[t], Dup[t]
+
+# `a | sparse.apply-on device x` is `a | sparse.apply x` with the workers that
+# `device` allows, for F64 only. Each takes whole rows, so their number changes no
+# bit. A worker count outside 1 to 256 traps.
+sparse.apply-on : Device -> Vector[F64, n] -> Sparse[F64, m, n] -> Vector[F64, m]
+
+# Numbers that the solvers can compare.
+trait Real[T] : Field[T], Floating[T], Dup[T] =
+    # `x | above y` is `x > y`, and `x | at-most y` is `x <= y`; both are false
+    # for a NaN.
+    above : T -> T -> Bool
+    at-most : T -> T -> Bool
+    size : T -> T
+
+# What a solver found. `residual` is the size of `b - a x` divided by that of `b`.
+Solution[T, N] = { x: Vector[T, N], steps: I64, residual: T, met: Bool }
+
+# What the solvers divide each element of a residual by, to need fewer steps.
+# Without `divisors` they leave it as it is.
+Preconditioner[T, N] = { divisors: Array[T] }
+sparse.plain : Preconditioner[t, n]
+
+# Divide by the diagonal of `a`. `None` when that has a zero or a NaN.
+sparse.jacobi : Sparse[t, n, n] -> Option[Preconditioner[t, n]] where Real[t]
+
+# Conjugate gradients, for a symmetric positive definite `a`. They stop early
+# when they notice that `a` is not positive definite.
+sparse.cg : I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where Real[t]
+
+# Generalized minimal residuals, for any square `a`. After `restart` steps it
+# starts again from the solution so far, which limits the storage.
+sparse.gmres : I64 -> I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where Real[t]
 ```

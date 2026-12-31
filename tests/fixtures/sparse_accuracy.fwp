@@ -1,0 +1,113 @@
+# Multiply or solve with the sparse matrix that each line of standard input gives:
+#
+#     ROUTINE TYPE M N RESTART STEPS COUNT ROWS... COLUMNS... VALUES... TOLERANCE VECTOR...
+#
+# The matrix has COUNT entries. Numbers are F32 or F64 encodings; an F128 is given
+# as an F64, and printed as three F64 numbers that add up to it. The result is one
+# line: the vector, and for the solvers the steps, whether the tolerance was met,
+# and the residual. scripts/check-sparse-accuracy.py makes the input and checks the
+# output.
+import sparse
+
+size : String -> I64
+size = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+wide : String -> F64
+wide = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
+
+narrow : String -> F32
+narrow = fn word ->
+    word | parse-int | match
+        Some n -> f32.from-bits n
+        None -> prim.trap "not a number"
+
+parts : F128 -> String
+parts = fn x ->
+    let first = float.convert x
+    in let rest = x - float.convert first
+    in let second = float.convert rest
+    in let third = float.convert (rest - float.convert second)
+    in [first, second, third] | map (f64.to-bits | show) | join " "
+
+numbers : (t -> String) -> Vector[t, n] -> String
+numbers = fn encode -> vector.to-list | map encode | join " "
+
+solved : (t -> String) -> sparse.Solution[t, n] -> String
+solved = fn encode -> fn { x, steps, residual, met } ->
+    let word = met | match
+        True -> "1"
+        False -> "0"
+    in [numbers encode x, show steps, word, encode residual] | join " "
+
+preconditioned : Bool -> sparse.Sparse[t, n, n] -> sparse.Preconditioner[t, n] where sparse.Real[t]
+preconditioned = fn by-diagonal -> fn a ->
+    by-diagonal | match
+        False -> sparse.plain
+        True -> a | sparse.jacobi | match
+            Some divisors -> divisors
+            None -> prim.trap "a zero on the diagonal"
+
+result : (t -> String) -> String -> I64 -> I64 -> t -> sparse.Sparse[t, n, n] -> Vector[t, n] -> String where sparse.Real[t]
+result = fn encode -> fn routine -> fn restart -> fn steps -> fn tolerance ->
+    fn a -> fn b ->
+        routine | match
+            "product" -> a | sparse.apply b | numbers encode
+            "transposed" ->
+                a | sparse.transpose | sparse.apply b | numbers encode
+            "cg" -> b | sparse.cg steps tolerance sparse.plain a | solved encode
+            "cg-jacobi" ->
+                b
+                | sparse.cg steps tolerance (preconditioned True a) a
+                | solved encode
+            "gmres" ->
+                b
+                | sparse.gmres restart steps tolerance sparse.plain a
+                | solved encode
+            "gmres-jacobi" ->
+                b
+                | sparse.gmres restart steps tolerance (preconditioned True a) a
+                | solved encode
+            _ -> prim.trap "unknown routine"
+
+line : (String -> t) -> (t -> String) -> String -> Array[I64] -> Array[String] -> String where sparse.Real[t]
+line = fn decode -> fn encode -> fn routine -> fn sizes -> fn words ->
+    let at = fn i -> sizes | array.get i | option.unwrap-or 0
+    in let count = at 4
+    in let indices = fn from -> words | array.slice from count | array.map size
+    in let rest =
+        words
+        | array.slice (2 * count) (array.length words - 2 * count)
+        | array.map decode
+    in let tolerance = rest | array.get count | match
+        Some x -> x
+        None -> prim.trap "no tolerance"
+    in
+        rest
+        | array.slice 0 count
+        | sparse.from-entries (at 0) (at 1) (indices 0) (indices count)
+        | match
+            None -> prim.trap "a bad entry"
+            Some a ->
+                rest
+                | array.slice (count + 1) (array.length rest - count - 1)
+                | vector.wrap
+                | result encode routine (at 2) (at 3) tolerance a
+
+answer : List[String] -> String
+answer = match
+    Cons routine (Cons kind words) ->
+        let sizes = words | take 5 | map size | array.from-list
+        in let words = words | drop 5 | array.from-list
+        in kind | match
+            "F64" -> line wide (f64.to-bits | show) routine sizes words
+            "F32" -> line narrow (f32.to-bits | show) routine sizes words
+            "F128" -> line (wide | float.convert) parts routine sizes words
+            _ -> prim.trap "unknown type"
+    _ -> prim.trap "unknown line"
+
+main = () | read-lines | each (split " " | answer | print)

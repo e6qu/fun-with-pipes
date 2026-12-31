@@ -719,15 +719,6 @@ impl<'p> Interp<'p> {
                     }
                     acc
                 }
-                // ----- linear algebra
-                "linalg.cg" => {
-                    let n = int(&a[2]);
-                    let tol = a[1].as_f64().unwrap_or(0.0);
-                    let (am, bv) = (f64s(&a[3]), f64s(&a[4]));
-                    la_check(sym, am.len(), n, n)?;
-                    la_check(sym, bv.len(), n, 1)?;
-                    f64_array(&crate::linalg::cg(int(&a[0]), tol, n as usize, &am, &bv))
-                }
                 "list.transpose" => {
                     let rows: Vec<Vec<Value>> =
                         a[0].list_items().iter().map(|r| r.list_items()).collect();
@@ -1119,30 +1110,6 @@ fn simd_lane(sym: &str, x: &Value, y: &Value, vt: &MT) -> R<Value> {
             }
         }
     })
-}
-
-/// Traps unless an array of `len` elements holds a `rows`×`cols` matrix
-/// (as `la_check` in runtime/fwp_rt_prims.c).
-fn la_check(name: &str, len: usize, rows: i64, cols: i64) -> R<()> {
-    if rows < 0 || cols < 0 {
-        return trap(format!("{}: negative dimension", name));
-    }
-    let want = rows as i128 * cols as i128;
-    if len as i128 != want {
-        return trap(format!(
-            "{}: {} elements given for a {}x{} matrix",
-            name, len, rows, cols
-        ));
-    }
-    Ok(())
-}
-
-fn f64s(v: &Value) -> Vec<f64> {
-    arr(v).iter().map(|x| x.as_f64().unwrap_or(0.0)).collect()
-}
-
-fn f64_array(xs: &[f64]) -> Value {
-    Value::Array(Rc::new(xs.iter().map(|x| Value::F64(*x)).collect()))
 }
 
 fn arr(v: &Value) -> Rc<Vec<Value>> {

@@ -57,7 +57,7 @@ jobs:
           python3 - <<'PY'
           import subprocess, time
           from statistics import median
-          programs = {'none': 'main = 1 | echo\n', 'linear': 'import linear\nmain = 1 | echo\n', 'fourier': 'import fourier\nmain = 1 | echo\n'}
+          programs = {'none': 'main = 1 | echo\n', 'linear': 'import linear\nmain = 1 | echo\n', 'fourier': 'import fourier\nmain = 1 | echo\n', 'sparse': 'import sparse\nmain = 1 | echo\n'}
           for name, text in programs.items():
               with open(f'linear-speed/import-{name}.fwp', 'w') as out:
                   out.write(text)
