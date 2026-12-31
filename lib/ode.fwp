@@ -21,15 +21,18 @@
 # `f (time, x)` gives the speed at which every element of `x` changes. For
 # `leapfrog`, `f x` gives the acceleration at the positions `x`.
 #
-# `adaptive` and `stiff` start at the first of `times` and give the values at each of them, one
-# row for each. The times must rise or fall throughout. They take at most `steps`
-# steps, whose lengths do not depend on `times`. The estimated error of a step is at
-# most `tolerance`, relative to elements larger than 1; errors of many steps can add
-# up. An element that stays far smaller than 1 but still matters needs a smaller
-# tolerance, or another unit. The result has the number of `steps` and `evaluations` and the `outcome`:
-# `real.Met` at the last time, or why it stopped earlier. Then the rows end at the last
-# time reached. The result is `None` when the times are not in order or not finite, or
-# when the tolerance is negative or a NaN.
+# `adaptive` and `stiff` start at the first of `times` and give the values at each of
+# them, one row for each. The times must rise or fall throughout. They take at most
+# `steps` steps, whose lengths do not depend on `times`, except for the last. The
+# estimated error of a step is at most `tolerance`, relative to elements larger than 1;
+# errors of many steps can add up. Between the ends of its steps, `stiff` is less
+# accurate. An element that stays far smaller than 1 but still matters needs a smaller
+# tolerance, or another unit.
+#
+# The result has the number of `steps` and `evaluations` and the `outcome`: `real.Met`
+# at the last time, or why it stopped earlier. Then the rows end at the last time
+# reached. The result is `None` when the times are not in order or not finite, or when
+# the tolerance is negative or a NaN.
 #
 # `rk4` and `leapfrog` also stop when a value is an infinity or a NaN, with the outcome
 # `real.Undefined`. `rk4` accepts F32, F64, F128 and `Dual`, `leapfrog` the first three.
@@ -131,15 +134,13 @@ leapfrog = fn steps -> fn h -> fn f -> fn (x, v) ->
     in
         (0, x | .data, v | .data, x | f | .data)
         | loop (fn (i, x, v, a) ->
-            let done = fn outcome -> fn i ->
-                Orbit {
+            i < steps | match
+                False -> Stop Orbit {
                     x = vector.wrap x,
                     v = vector.wrap v,
                     steps = i,
-                    outcome,
+                    outcome = real.Met,
                 }
-            in i < steps | match
-                False -> Stop (done real.Met i)
                 True ->
                     let v = v | _plus half a
                     in let x = x | _plus h v

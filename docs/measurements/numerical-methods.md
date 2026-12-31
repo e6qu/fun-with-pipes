@@ -238,6 +238,45 @@ on an ARM64 Mac and on Linux ARM64 and AMD64.
   answer. That is far more than 1.10 times the work. `_solve` also needs no interval,
   only a start.
 
+**Part C: differential equations.** Results on one ARM64 Mac, with the same bits at O1,
+at O2 and in the interpreter; the other platforms follow. The interpreter skips two
+cases that take 300,000 and a million steps.
+
+| Result | Limit | Measured |
+|---|---|---|
+| Error at the end / tolerance, steady problems, `adaptive` | 100 | 2.03 |
+| The same, `stiff` | 100 | 1.67 |
+| Order of `adaptive` | at least 4.5 | 5.2–7.1 |
+| Order of `stiff` | at least 4.5 | 5.2–6.7 |
+| Solvable cases not met, `adaptive` | at most 5% | none of 29 |
+| The same, `stiff` | at most 5% | 1 of 40 |
+| Steps of `stiff` on rates 1 and 1e6, against `adaptive` | at most 1/100 | 35 against 302,453 |
+| Energy error of `leapfrog`, last against first 100 orbits | at most 1.1 | 1.0 |
+| Order of `rk4` | 3.8 to 4.2 | 4.04–4.07 |
+| One step of `rk4` | 10 *u* | 2.8 *u* |
+| Derivatives through `rk4` | 1e−12 | 1.2e−14 |
+| Evaluations in a step of `rk4` | 4 | 4 |
+| Arrays requested per step, `rk4`, 100 variables | 6 | 2.2 |
+| The same, `adaptive` | 16 | 14 |
+| Bytes per step of `stiff`, 60 variables | 245,760 | 233,889 |
+| The same, 10 variables | 8,960 | **19,674, missed** |
+
+- **`stiff` misses the storage limit for few variables.** It calls the function with
+  `Dual` numbers, and each one is boxed in 32 bytes, as in `root.newton`.
+- **`adaptive` requests 20 arrays per step for 10 variables**, 1,600 bytes: the headers
+  of the arrays and a few small records are as large as the numbers there. The contract
+  named no size; the test uses 100 variables.
+- **The case of `stiff` that is not met** is Robertson's problem at tolerance 1e−4. Its
+  second variable stays below 4e−5, so the tolerance permits any value of it, also a
+  negative one, from which the solution diverges. The solver says `Stalled`. The module's
+  documentation tells users to choose a smaller tolerance or another unit.
+- **Problems that amplify errors** have no limit. After three orbits the error is 17 to
+  1,530 times the tolerance, for Lorenz's equations at time 5 it is 14 to 163 times.
+- **Between the ends of its steps, `stiff` is less accurate:** up to 34 times the tolerance
+  on steady problems and 53 times on the others.
+- `scripts/generate-ode-references.py` solves the problems without a formula in 40-digit
+  arithmetic, twice with different steps; both agree to 18 digits.
+
 ## Delivery
 
 | PR | Contents |
