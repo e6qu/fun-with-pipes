@@ -77,8 +77,8 @@ int main(int argc, char **argv) {
         double *a = space(square);
         for (int64_t i = 0; i < n; i++)
             for (int64_t j = 0; j < n; j++) {
-                int64_t k = symmetric && j < i ? j * n + i : i * n + j;
-                a[j * n + i] = (double)((31 * k * k * k + 17 * k + 13) % 1009);
+                int64_t k = symmetric && j < i ? j * n + i : i * n + j, r = k % 1009;
+                a[j * n + i] = (double)((31 * r * r * r + 17 * r + k / 1009) % 1009);
             }
         start = now();
         for (int i = 0; i < repeats; i++) {

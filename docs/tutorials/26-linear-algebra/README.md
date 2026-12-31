@@ -31,12 +31,9 @@ have no factors, so the result is an `Option`.
 # 2 apples and 1 pear cost 5; 1 apple and 3 pears cost 10.
 prices : () -> String
 prices = fn _ ->
-    matrix [[2.0, 1.0], [1.0, 3.0]]
-    | linear.lu
-    | match
+    matrix [[2.0, 1.0], [1.0, 3.0]] | linear.lu | match
         None -> "no single answer"
-        Some factors ->
-            vector [5.0, 10.0] | linear.solve factors | numbers
+        Some factors -> vector [5.0, 10.0] | linear.solve factors | numbers
 ```
 
 An apple costs 1 and a pear costs 3.
@@ -100,9 +97,7 @@ waves : I64 -> Vector[F64, n]
 waves = fn size ->
     let turns = fn count -> fn i ->
         special.cos-pi (2.0 * int.to-float (count * i) / int.to-float size)
-    in
-        array.generate size (fn i -> 2.0 * turns 3 i + turns 10 i)
-        | vector.wrap
+    in array.generate size (fn i -> 2.0 * turns 3 i + turns 10 i) | vector.wrap
 ```
 
 Number `k` of the transform belongs to the wave with `k` turns. Its size, times 2 and
@@ -254,12 +249,9 @@ line = fn (name, value) -> [name, value] | join ": " | print
 # 2 apples and 1 pear cost 5; 1 apple and 3 pears cost 10.
 prices : () -> String
 prices = fn _ ->
-    matrix [[2.0, 1.0], [1.0, 3.0]]
-    | linear.lu
-    | match
+    matrix [[2.0, 1.0], [1.0, 3.0]] | linear.lu | match
         None -> "no single answer"
-        Some factors ->
-            vector [5.0, 10.0] | linear.solve factors | numbers
+        Some factors -> vector [5.0, 10.0] | linear.solve factors | numbers
 
 # The start and the slope of the straight line nearest to five measurements.
 fitted : () -> String
@@ -286,9 +278,7 @@ waves : I64 -> Vector[F64, n]
 waves = fn size ->
     let turns = fn count -> fn i ->
         special.cos-pi (2.0 * int.to-float (count * i) / int.to-float size)
-    in
-        array.generate size (fn i -> 2.0 * turns 3 i + turns 10 i)
-        | vector.wrap
+    in array.generate size (fn i -> 2.0 * turns 3 i + turns 10 i) | vector.wrap
 
 # The number of turns and the height of every wave that is high enough to matter.
 heights : I64 -> String
@@ -350,13 +340,10 @@ heated = fn points ->
                 ),
             ]
 
-main =
-    [
-        ("apple and pear", prices ()),
-        ("start and slope", fitted ()),
-        ("squared speeds of swinging", swings ()),
-        ("waves", heights 64),
-    ]
-    | append (heated 999)
-    | each line
+main = [
+    ("apple and pear", prices ()),
+    ("start and slope", fitted ()),
+    ("squared speeds of swinging", swings ()),
+    ("waves", heights 64),
+] | append (heated 999) | each line
 ```

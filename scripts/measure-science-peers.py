@@ -339,17 +339,21 @@ def main():
     results.sort(key=lambda entry: (entry['workload'], entry['size']))
     imported = imports(output, fwp, environment, MODULES[options.set])
     text = report(results, imported)
-    more = {}
+    evidence = dict(source=head, session=options.session, machine=platform.machine(),
+                    versions=versions(environment), commands=commands, results=results, imports=imported)
+
+    def save():
+        print(text, flush=True)
+        (output / 'report.md').write_text(text)
+        (output / 'evidence.json').write_text(json.dumps(evidence, indent=1) + '\n')
+
+    evidence['binaries'] = {name: hashlib.sha256((output / name).read_bytes()).hexdigest() for name in LANGUAGES}
+    save()
     if options.set == 'linear':
         more = extras(output, environment, CASES[options.set]) | dict(vectors=vectors(output))
         text += extra_report(more)
-    print(text)
-    (output / 'report.md').write_text(text)
-    binaries = {name: hashlib.sha256((output / name).read_bytes()).hexdigest() for name in LANGUAGES}
-    evidence = dict(source=head, session=options.session, machine=platform.machine(),
-                    versions=versions(environment), commands=commands, binaries=binaries,
-                    results=results, imports=imported, **more)
-    (output / 'evidence.json').write_text(json.dumps(evidence, indent=1) + '\n')
+        evidence |= more
+        save()
 
 
 if __name__ == '__main__':

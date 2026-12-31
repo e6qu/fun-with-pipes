@@ -702,8 +702,8 @@ func matrix(_ n: Int, symmetric: Bool) -> [Double] {
     var a = zeros(n * n)
     for i in 0..<n {
         for j in 0..<n {
-            let k = symmetric && j < i ? j * n + i : i * n + j
-            a[i * n + j] = Double((31 * k * k * k + 17 * k + 13) % 1009)
+            let k = symmetric && j < i ? j * n + i : i * n + j, r = k % 1009
+            a[i * n + j] = Double((31 * r * r * r + 17 * r + k / 1009) % 1009)
         }
     }
     return a

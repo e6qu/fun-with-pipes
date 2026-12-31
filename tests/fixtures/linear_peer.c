@@ -615,7 +615,10 @@ static double *apply(sparse a, const double *x) {
 
 /* ---- workloads */
 
-static double entry(int64_t k) { return (double)((31 * k * k * k + 17 * k + 13) % 1009); }
+static double entry(int64_t k) {
+    int64_t r = k % 1009;
+    return (double)((31 * r * r * r + 17 * r + k / 1009) % 1009);
+}
 
 static int64_t now(void) {
     struct timespec t;

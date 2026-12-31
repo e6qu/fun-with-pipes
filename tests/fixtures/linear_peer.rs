@@ -755,7 +755,8 @@ fn matrix(n: usize, symmetric: bool) -> Vec<f64> {
     for i in 0..n {
         for j in 0..n {
             let k = if symmetric && j < i { j * n + i } else { i * n + j };
-            a.push(((31 * k * k * k + 17 * k + 13) % 1009) as f64);
+            let r = k % 1009;
+            a.push(((31 * r * r * r + 17 * r + k / 1009) % 1009) as f64);
         }
     }
     a

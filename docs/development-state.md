@@ -3,14 +3,12 @@
 Updated 2026-12-31. **Active project: linear algebra and transforms (milestone
 10)**, part D, on branch `sparse` from main `04cd6d4a`.
 
-**Next: finish the checks of accuracy, storage and workers**, then record the comparison
-with C, Rust, Swift and Go (suite `linear-peers`) and the compile cost, under the
-[frozen contract](measurements/linear-algebra.md).
+**Next: record the comparison with C, Rust, Swift and Go** (suite `linear-peers`), then
+open the PR for part D, under the [frozen contract](measurements/linear-algebra.md).
 
-`lib/sparse.fwp` compiles and passes its own tests, and the old `cg` is deleted. The
-peer programs `tests/fixtures/linear_peer.*` in C, Rust, Swift and Go give equal
-results for all 14 cases on an ARM64 Mac; the fwp one has not run yet. Tutorial 26 is
-written, and its output has not been compared with the program yet.
+`lib/sparse.fwp` has products, conjugate gradients and GMRES, and the old `cg` is
+deleted. At `4eb2c20e` the five peer programs give equal results for all 14 cases on
+Linux ARM64 and AMD64, and tutorial 26 prints its expected output.
 
 ## Delivered: Fourier transforms (#297)
 

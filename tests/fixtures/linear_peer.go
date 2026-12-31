@@ -818,7 +818,8 @@ func matrix(n int, symmetric bool) []float64 {
 			if symmetric && j < i {
 				k = j*n + i
 			}
-			a[i*n+j] = float64((31*k*k*k + 17*k + 13) % 1009)
+			r := k % 1009
+			a[i*n+j] = float64((31*r*r*r + 17*r + k/1009) % 1009)
 		}
 	}
 	return a

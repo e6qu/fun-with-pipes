@@ -33,8 +33,11 @@ repeat = fn repeats -> fn step -> fn state ->
             False -> Stop state
             True -> Again (i + 1, step i state))
 
+# Different for each row and column, also in matrices with more than 1009 rows.
 entry : I64 -> F64
-entry = fn k -> int.to-float ((31 * k * k * k + 17 * k + 13) % 1009)
+entry = fn k ->
+    let r = k % 1009
+    in int.to-float ((31 * r * r * r + 17 * r + k / 1009) % 1009)
 
 general : I64 -> Matrix[F64, n, n]
 general = fn n -> array.generate (n * n) entry | matrix.square n
@@ -44,9 +47,7 @@ symmetric = fn n ->
     array.generate
         (n * n)
         (fn k ->
-            let i = k / n
-            in let j = k % n
-            in entry (min i j * n + max i j))
+            let i = k / n in let j = k % n in entry (min i j * n + max i j))
     | matrix.square n
 
 small-numbers : I64 -> Array[F64]
@@ -58,8 +59,7 @@ solved = fn a -> fn b -> fn repeats ->
     | repeat repeats (fn _ -> fn check ->
         linear.lu a | match
             None -> prim.trap "a singular matrix"
-            Some factors ->
-                check | mix-total (b | linear.solve factors | .data))
+            Some factors -> check | mix-total (b | linear.solve factors | .data))
 
 eigen : Matrix[F64, n, n] -> I64 -> U64
 eigen = fn a -> fn repeats ->
