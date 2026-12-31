@@ -169,7 +169,8 @@ reported rather than forbidden. Also report the time to import each module.
   every size on both architectures: the misses are size 8, and QR at size 64 on
   AMD64. On 2026-12-30 the maintainer decided to delete `solve`, `determinant`,
   `inverse`, `cholesky` and `qr` anyway, with the times at `1e7bc73d` below. The
-  condition itself is unchanged. `cg` stays until `sparse` replaces it.
+  condition itself is unchanged. `cg` was deleted in part D, when
+  `sparse.cg` replaced it.
   `tests/run/linear_bits.fwp` now compares bits with a separate C program.
 
 - **Compile cost of programs that do not import `linear`: within the limits** at
