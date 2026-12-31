@@ -65,6 +65,10 @@ other solvers it accepts `Dual`, for the start, the parameters and the length of
 An undefined value ends the steps early and is reported. Its peers are timed on two
 bodies, 100 orbits of 1,000 steps.
 
+**Changed on 2026-12-31, before implementation:** `root.system` becomes `optimize.system`.
+It needs `linear`, and importing that takes about 60 ms, which users of `root` and `dist`
+should not pay.
+
 ## Explicit limits and honest results
 
 - Every tolerance and every largest number of steps or evaluations is an argument.
