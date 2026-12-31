@@ -11,16 +11,18 @@
 # | `x \| special.ln-gamma` | logarithm of the gamma function; `gamma n` is `(n - 1)!` |
 # | `x \| special.gamma-p a` | share of the gamma function's integral below `x` |
 # | `x \| special.beta-inc a b` | share of the beta function's integral below `x` |
+# | `x \| special.sin-pi` | sine of `x` half turns, exact at whole and half numbers; also `cos-pi` |
 #
 # Inputs outside a function's domain give NaN.
 # [Accuracy limits](measurements/science-foundations.md) are tested.
 
 # internal
 #
-# `ln`, `exp`, `erf`, `erfc` and `ln-gamma` use methods and constants from
-# FreeBSD's msun (https://github.com/freebsd/freebsd-src, lib/msun/src:
-# e_log.c, e_exp.c, s_erf.c, e_lgamma_r.c), rewritten in fwp and changed: one
-# formula for all of `ln`, a new last step in `erfc`, positive `ln-gamma` only.
+# `ln`, `exp`, `erf`, `erfc`, `ln-gamma`, `sin-pi` and `cos-pi` use methods and
+# constants from FreeBSD's msun (https://github.com/freebsd/freebsd-src,
+# lib/msun/src: e_log.c, e_exp.c, s_erf.c, e_lgamma_r.c, k_sin.c, k_cos.c),
+# rewritten in fwp and changed: one formula for all of `ln`, a new last step in
+# `erfc`, positive `ln-gamma` only, and the error of a square in `cos-pi`.
 # See vendor/msun for the commit and the complete notices. In short:
 #
 # Copyright (C) 1993, 2004 by Sun Microsystems, Inc. All rights reserved.
@@ -591,6 +593,79 @@ _power = fn k -> fn scale -> fn x ->
                 | (fn { value, error, exponent } ->
                     _scale exponent (value + error))
 
+# `pi * r` for `r` from -1/4 to 1/4, as the rounded product and its error.
+_half-turns : F64 -> (F64, F64)
+_half-turns = fn r ->
+    let (x, rest) = _product r 3.141592653589793
+    in (x, rest + r * 1.2246467991473532e-16)
+
+# The sine of `pi * r` for `r` from -1/4 to 1/4.
+_sin-part : F64 -> F64
+_sin-part = fn r ->
+    abs r < 1.0e-9 | match
+        # The sine of such an angle rounds like the angle.
+        True -> r * 3.141592653589793
+        False ->
+            let (x, y) = _half-turns r
+            in let z = x * x
+            in let w = z * z
+            in let s =
+                (0.00833333333332249 + z * (-0.0001984126982985795 + z * 2.7557313707070068e-06) + z * w * (-2.5050760253406863e-08 + z * 1.58969099521155e-10))
+            in let v = z * x
+            in x - (z * (0.5 * y - v * s) - y - v * -0.16666666666666632)
+
+# The cosine of `pi * r` for `r` from -1/4 to 1/4.
+_cos-part : F64 -> F64
+_cos-part = fn r ->
+    let (x, y) = _half-turns r
+    in let (z, z-rest) = _product x x
+    in let w = z * z
+    in let s =
+        (z * (0.0416666666666666 + z * (-0.001388888888887411 + z * 2.480158728947673e-05)) + w * w * (-2.7557314351390663e-07 + z * (2.087572321298175e-09 + z * -1.1359647557788195e-11)))
+    in let half = 0.5 * z
+    in let first = 1.0 - half
+    in first + (1.0 - first - half + (z * s - (x * y + 0.5 * z-rest)))
+
+# The nearest number of quarter turns, 0 to 4, to `abs x` half turns without whole
+# turns, and the half turns that remain, from -1/4 to 1/4. Both are exact: the
+# constant is the number below 0.5, because 0.5 would round some sums up.
+_quarters : F64 -> (F64, F64)
+_quarters = fn x ->
+    let size = abs x
+    in let y = size - 2.0 * floor (size * 0.5)
+    in let n = floor (2.0 * y + 0.49999999999999994)
+    in (n, y - 0.5 * n)
+
+# The sine of `pi * x`. Whole numbers give a zero with the sign of `x`.
+sin-pi : F64 -> F64
+sin-pi = fn x ->
+    let (n, r) = _quarters x
+    in let value = n == 1.0 | match
+        True -> _cos-part r
+        False -> n == 2.0 | match
+            True -> 0.0 - _sin-part r
+            False -> n == 3.0 | match
+                True -> 0.0 - _cos-part r
+                False -> _sin-part r
+    in
+        x
+        | f64.to-bits
+        | bit.and 0x8000000000000000
+        | bit.xor (f64.to-bits value)
+        | f64.from-bits
+
+# The cosine of `pi * x`. Halves of odd numbers give zero.
+cos-pi : F64 -> F64
+cos-pi = fn x ->
+    let (n, r) = _quarters x
+    in n == 1.0 | match
+        True -> 0.0 - _sin-part r
+        False -> n == 2.0 | match
+            True -> 0.0 - _cos-part r
+            False -> n == 3.0 | match
+                True -> _sin-part r
+                False -> _cos-part r
+
 _near : F64 -> F64 -> Bool
 _near = fn expected -> fn x -> abs (x - expected) <= 1.0e-14 * abs expected
 
@@ -608,10 +683,18 @@ test "special digamma" = 1.0 | digamma | _near -0.5772156649015329
 test "special ln-beta" = 3.0 | ln-beta 2.0 | _near -2.4849066497880004
 test "special gamma-p" = 2.0 | gamma-p 1.0 | _near 0.8646647167633873
 test "special beta-inc" = 0.25 | beta-inc 2.0 1.0 | _near 0.0625
+test "special sin-pi" = 0.25 | sin-pi | _near 0.7071067811865476
+test "special cos-pi" = 1.75 | cos-pi | _near 0.7071067811865476
+test "special sin-pi and cos-pi are exact" =
+    [-0.5, 1.0, 1.5, 9007199254740993.0]
+    | map (both sin-pi cos-pi)
+    | eq [(-1.0, 0.0), (0.0, -1.0), (-1.0, 0.0), (0.0, 1.0)]
 test "special outside the domain" = [
     ln -1.0,
     ln-gamma 0.0,
     digamma -1.0,
     gamma-p 0.0 1.0,
     beta-inc 1.0 1.0 2.0,
-] | map (fork ne id id) | eq [True, True, True, True, True]
+    sin-pi _infinity,
+    cos-pi _nan,
+] | map (fork ne id id) | eq [True, True, True, True, True, True, True]

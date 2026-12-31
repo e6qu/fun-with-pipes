@@ -1,8 +1,8 @@
-The functions ln, exp, erf, erfc and ln-gamma in lib/special.fwp are derived from
-FreeBSD's math library. fwp changed them; the changes are listed in
+The functions ln, exp, erf, erfc, ln-gamma, sin-pi and cos-pi in lib/special.fwp
+are derived from FreeBSD's math library. fwp changed them; the changes are listed in
 vendor/msun/README.md. The original notices follow.
 
-e_log.c and e_lgamma_r.c:
+e_log.c, e_lgamma_r.c, k_sin.c and k_cos.c:
 
   ====================================================
   Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.

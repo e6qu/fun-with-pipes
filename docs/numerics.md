@@ -169,6 +169,22 @@ limits, tests and times. Against C programs for F64, on two Linux processors, th
 first four took 0.24 to 1.48 times as long at sizes 64 and 256, and 0.94 to 2.60 times at
 size 8.
 
+## Fourier transforms
+
+`import fourier` gives the transform of a signal and its inverse, for complex and
+real numbers of any length, and convolution. Elements are F32 or F64. Complex numbers
+are a `Complex` of two vectors, so that numbers of one kind lie next to each other.
+
+| Length | Method | Storage requested beyond the input |
+|---|---|---|
+| Only factors 2, 3, 5 and 7 | Stockham's method in steps of 4, 2, 3, 5 and 7 | At most three arrays of the input's size, with the table of angles |
+| Any other | Bluestein's method: a convolution of at least twice the length | More, and several times the work |
+
+A real signal takes half the work of a complex one when its length is even. The
+angles come from `special.sin-pi` and `cos-pi`, not from the platform.
+
+## Conjugate gradients
+
 Conjugate gradients (`cg`) solve symmetric positive definite F64 systems with an
 explicit number of steps and tolerance. They still have a native implementation,
 which copies the matrix and four vectors and releases them on return and unwinding.

@@ -1,0 +1,3 @@
+# transforms do not carry derivatives
+import fourier
+values = vector [dual.var 2.0] | fourier.forward-real

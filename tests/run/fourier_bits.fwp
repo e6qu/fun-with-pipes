@@ -1,0 +1,52 @@
+# The bits of Fourier transforms. scripts/check-fourier-accuracy.py checks the
+# same routines against exact arithmetic; this program checks that every platform
+# gives the same numbers. The lengths use each factor, both methods and halves.
+import fourier
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+digest : (t -> F64) -> Array[t] -> String
+digest = fn wide -> array.fold (fn check -> wide | mix check) 0 | show
+
+both-parts : (t -> F64) -> Complex[Vector[t, n]] -> List[String]
+both-parts = fn wide -> fn { re, im } -> [re, im] | map (.data | digest wide)
+
+numbers : I64 -> I64 -> Array[F64]
+numbers = fn seed -> fn count ->
+    array.generate count (fn i ->
+        int.to-float ((31 * i * i * i + 17 * i + seed) % 1009))
+
+# Named conversions fix the number type.
+same : F64 -> F64
+same = fn x -> x
+
+single : F64 -> F32
+single = float.convert
+
+report : String -> (t -> F64) -> (F64 -> t) -> I64 -> () ! {IO} where fourier.Real[t]
+report = fn name -> fn wide -> fn narrow -> fn n ->
+    let x = numbers 13 n | array.map narrow | vector.wrap
+    in let y = numbers 5 n | array.map narrow | vector.wrap
+    in [
+        [name, show n],
+        Complex { re = x, im = y } | fourier.forward | both-parts wide,
+        Complex { re = x, im = y } | fourier.inverse | both-parts wide,
+        x | fourier.forward-real | both-parts wide,
+        [
+            x
+            | fourier.forward-real
+            | fourier.inverse-real n
+            | .data
+            | digest wide,
+            x | fourier.convolve y | .data | digest wide,
+        ],
+    ] | flatten | join " " | print
+
+lengths : List[I64]
+lengths = [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 26, 105, 128, 210]
+
+main = [
+    lengths | each (report "F64" same same),
+    lengths | each (report "F32" float.convert single),
+] | ignore

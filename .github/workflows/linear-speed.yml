@@ -57,7 +57,7 @@ jobs:
           python3 - <<'PY'
           import subprocess, time
           from statistics import median
-          programs = {'none': 'main = 1 | echo\n', 'linear': 'import linear\nmain = 1 | echo\n'}
+          programs = {'none': 'main = 1 | echo\n', 'linear': 'import linear\nmain = 1 | echo\n', 'fourier': 'import fourier\nmain = 1 | echo\n'}
           for name, text in programs.items():
               with open(f'linear-speed/import-{name}.fwp', 'w') as out:
                   out.write(text)
@@ -68,8 +68,10 @@ jobs:
                   subprocess.run(['target/release/fwp', 'build', '-O2', '--emit-c', f'linear-speed/import-{name}.fwp', '-o', 'linear-speed/import.c'], check=True)
                   if turn:
                       times[name].append((time.perf_counter_ns() - start) / 1e6)
-          without, imported = median(times['none']), median(times['linear'])
-          report = f'without {without:.1f} ms, with linear {imported:.1f} ms, difference {imported - without:.1f} ms'
+          without = median(times.pop('none'))
+          report = '\n'.join(
+              f'without {without:.1f} ms, with {name} {median(rows):.1f} ms, difference {median(rows) - without:.1f} ms'
+              for name, rows in times.items())
           print(report)
           with open('linear-speed/import.txt', 'w') as out:
               out.write(report + '\n')
@@ -107,3 +109,60 @@ jobs:
         with:
           name: linear-speed-${{ matrix.runner }}
           path: linear-speed/
+
+  # Transforms against C with the same formulas: a power of 2 and of 4, a prime
+  # number, and a signal larger than the caches.
+  fourier:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked --bin fwp
+      - name: Time transforms
+        run: |
+          set -euo pipefail
+          mkdir -p fourier-speed
+          lscpu > fourier-speed/host.txt
+          source=tests/fixtures/fourier_speed
+          target/release/fwp build -O2 $source.fwp -o fourier-speed/fourier
+          target/release/fwp build -O2 --emit-c $source.fwp -o fourier-speed/fourier.c
+          arch=; if [ "$(uname -m)" = x86_64 ]; then arch=-march=x86-64-v3; fi
+          gcc -O2 $arch -std=gnu11 -ffp-contract=off -Wall -Wextra -Werror $source.c -o fourier-speed/fourier-c -lm
+          python3 - <<'PY'
+          import subprocess
+          from statistics import median
+          def run(program, *args):
+              check, time = subprocess.run([f'fourier-speed/{program}', *map(str, args)], check=True, text=True, capture_output=True).stdout.split()
+              return check, int(time)
+          with open('fourier-speed/times.txt', 'w') as out:
+              for n, repeats in ((1024, 4000), (1009, 1000), (1048576, 2)):
+                  rows = []
+                  for _ in range(15):
+                      results = [run(program, n, repeats) for program in ('fourier-c', 'fourier', 'fourier-c')]
+                      assert len({check for check, _ in results}) == 1, results
+                      rows.append([time for _, time in results])
+                      print(n, repeats, *rows[-1], file=out)
+                  print('fourier', n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
+                        'C again/C %.3f' % median(c / a for a, b, c in rows),
+                        'one transform %.0f ns' % (median(b for _, b, _ in rows) / repeats))
+          PY
+      # Where the instructions go; this has no limit.
+      - name: Profile
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq valgrind
+          valgrind --tool=callgrind --dump-instr=yes --callgrind-out-file=fourier-speed/profile.callgrind fourier-speed/fourier 1024 100
+          callgrind_annotate fourier-speed/profile.callgrind > fourier-speed/profile.txt
+          head -60 fourier-speed/profile.txt
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fourier-speed-${{ matrix.runner }}
+          path: fourier-speed/

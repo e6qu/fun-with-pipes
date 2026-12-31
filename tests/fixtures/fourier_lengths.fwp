@@ -1,0 +1,27 @@
+# The error of transforming long signals and back, over the size of the signal,
+# in units of 2^-53 times the logarithm of the length. tests/fourier.rs has the
+# limits.
+import fourier
+import prng
+
+squares : Array[F64] -> F64
+squares = array.fold (fn sum -> fn x -> sum + x * x) 0.0
+
+far : Array[F64] -> Array[F64] -> F64
+far = fn old -> fn new -> new | array.zip-with sub old | squares
+
+error : I64 -> F64 -> F64
+error = fn n -> fn logarithm ->
+    let xs = 20261229 | prng.seed | prng.f64s (2 * n) | .0
+    in let re = xs | array.slice 0 n
+    in let im = xs | array.slice n n
+    in let back =
+        Complex { re = vector.wrap re, im = vector.wrap im }
+        | fourier.forward
+        | fourier.inverse
+    in let distance = far re (back | .re | .data) + far im (back | .im | .data)
+    in sqrt (distance / squares xs) / logarithm * 9007199254740992.0
+
+main =
+    [(65536, 16.0), (65537, 16.0), (1000000, 19.931568569324174)]
+    | each (fn (n, logarithm) -> error n logarithm | echo)

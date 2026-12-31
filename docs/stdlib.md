@@ -59,6 +59,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Probability distributions](#probability-distributions)
 - [Descriptive statistics](#descriptive-statistics)
 - [Factorizations and equations](#factorizations-and-equations)
+- [Fourier transforms](#fourier-transforms)
 
 ## Prelude
 
@@ -2956,6 +2957,7 @@ platform's math library, so both engines and all targets agree bit for bit:
 | `x \| special.ln-gamma` | logarithm of the gamma function; `gamma n` is `(n - 1)!` |
 | `x \| special.gamma-p a` | share of the gamma function's integral below `x` |
 | `x \| special.beta-inc a b` | share of the beta function's integral below `x` |
+| `x \| special.sin-pi` | sine of `x` half turns, exact at whole and half numbers; also `cos-pi` |
 
 Inputs outside a function's domain give NaN.
 [Accuracy limits](measurements/science-foundations.md) are tested.
@@ -2996,6 +2998,12 @@ special.gamma-q : F64 -> F64 -> F64
 # The regularized incomplete beta function: the chance that a beta number with
 # parameters `a` and `b` is at most `x`.
 special.beta-inc : F64 -> F64 -> F64 -> F64
+
+# The sine of `pi * x`. Whole numbers give a zero with the sign of `x`.
+special.sin-pi : F64 -> F64
+
+# The cosine of `pi * x`. Halves of odd numbers give zero.
+special.cos-pi : F64 -> F64
 ```
 
 ## Probability distributions
@@ -3400,4 +3408,61 @@ linear.condition-estimate : Lu[t, n] -> Matrix[t, n, n] -> t where Pivot[t]
 # up to `tolerance` times the largest count as zero. `None` when `linear.svd`
 # gives `None`.
 linear.least-squares-svd : t -> Matrix[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Real[t]
+```
+
+## Fourier transforms
+
+`lib/fourier.fwp`
+
+Discrete Fourier transforms of any length: `import fourier`.
+
+    import fourier
+    main =
+        vector [1.0, 0.0, -1.0, 0.0]
+        | fourier.forward-real
+        | .re
+        | echo
+
+A transform gives the frequencies in a signal. For `n` numbers `x`, number `k`
+of the result is the sum of `x[j]` times `exp (-2πi j k / n)`.
+
+| Function | Result |
+|---|---|
+| `x \| fourier.forward` | the transform of complex numbers |
+| `y \| fourier.inverse` | the numbers whose transform is `y` |
+| `x \| fourier.forward-real` | the first `n / 2 + 1` numbers of the transform of real numbers; the others mirror them |
+| `y \| fourier.inverse-real n` | the `n` real numbers with that transform |
+| `x \| fourier.convolve y` | the products of all pairs, added up by the sum of their positions |
+
+Complex numbers are a `Complex` of two vectors, the real parts `re` and the
+imaginary parts `im`. Elements are F32 or F64. Lengths whose only prime factors
+are 2, 3, 5 and 7 are fastest; others take several times as long. The results
+have the same bits on every platform.
+[Accuracy limits](measurements/linear-algebra.md) are tested.
+
+```fwp
+import fourier
+
+# Numbers with a transform. The angles are accurate to F64 only, and derivatives
+# do not pass through, so there is no F128 or `Dual` version.
+trait Real[T] : Field[T], FromFloat[T], Dup[T] = {}
+
+# The transform of complex numbers.
+fourier.forward : Complex[Vector[t, n]] -> Complex[Vector[t, n]] where Real[t]
+
+# The numbers whose transform is `y`.
+fourier.inverse : Complex[Vector[t, n]] -> Complex[Vector[t, n]] where Real[t]
+
+# The first `n / 2 + 1` numbers of the transform of `n` real numbers. Number
+# `n - k` is number `k` with the opposite imaginary part.
+fourier.forward-real : Vector[t, n] -> Complex[Vector[t, _k]] where Real[t]
+
+# `y | fourier.inverse-real n` is the signal of `n` real numbers whose transform
+# starts with the `n / 2 + 1` numbers `y`.
+fourier.inverse-real : I64 -> Complex[Vector[t, m]] -> Vector[t, _k] where Real[t]
+
+# `x | fourier.convolve y`: number `k` is the sum of `x[i] * y[j]` over all `i`
+# and `j` with `i + j = k`, as when multiplying polynomials. Without elements in
+# `x` or `y` there are none in the result.
+fourier.convolve : Vector[t, m] -> Vector[t, n] -> Vector[t, _k] where Real[t]
 ```

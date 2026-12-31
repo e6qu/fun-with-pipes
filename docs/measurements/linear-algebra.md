@@ -380,6 +380,43 @@ reported rather than forbidden. Also report the time to import each module.
   each result for sizes up to 20. Its expected output comes from this library, not
   from a separate program; the accuracy check above is what shows the numbers right.
 
+### Part C: `sin-pi`, `cos-pi` and `fourier`
+
+- **`sin-pi` and `cos-pi`: within the limit** at `19d59dc0`
+  ([run 52869404146](https://github.com/e6qu/fun-with-pipes/actions/runs/52869404146),
+  Linux ARM64 and AMD64, equal bits): at most 0.80 and 0.62 units in the last place for
+  580 inputs each, including the smallest and largest numbers.
+- **Accuracy of transforms: within every limit** at `7e84364e`
+  ([run 52881984085](https://github.com/e6qu/fun-with-pipes/actions/runs/52881984085),
+  Linux ARM64 and AMD64): 3,940 cases at O1 and O2, up to length 4,096, and 3,796 up to
+  1,024 in the interpreter, with the same bits. The largest error is 0.15 of its limit,
+  and every damaged result was noticed. Transforming 65,536, 65,537 and 1,000,000
+  numbers and back stays within twice the limit.
+- **Storage: within the limit** in the same run, for 5,040 numbers. Two earlier
+  versions were over it. At `19d59dc0` the step of 7 needed 18 loop values, above the 16
+  that stay in variables, and `forward` requested 29,197,952 bytes against 246,016. With
+  its constants inside the loop it requested 161,600 at `579f987c`, but `inverse` still
+  requested 322,912, because its last division copied arrays that it owned.
+- **Convolution has no limit in this contract.** Its check uses that of other lengths,
+  relative to the product of both inputs' sizes: at most 0.013 of it.
+- **`fourier.inverse-real` takes the length**, because `n / 2 + 1` numbers fit an even
+  and an odd length.
+- **Time:** medians of 15 rounds at `7e84364e`
+  ([run 52885951599](https://github.com/e6qu/fun-with-pipes/actions/runs/52885951599)),
+  F64, GCC `-O2`, Neoverse-N2 and EPYC 7763, against C with the same formulas and equal
+  results. This contract sets no target.
+
+  | Length | ARM64, times C | AMD64, times C | One transform, ARM64 | One transform, AMD64 |
+  |---|---|---|---|---|
+  | 1,024 | 2.17 | 2.40 | 0.095 ms | 0.089 ms |
+  | 1,009 (Bluestein) | 2.35 | 2.64 | 0.47 ms | 0.46 ms |
+  | 1,048,576 | 2.01 | 1.93 | 158 ms | 178 ms |
+
+  Each includes making the input and the table of angles.
+- **Importing `fourier` takes 64 to 71 ms** in the same run, including `special`.
+- **Compile cost of programs that import no module: within the limits** where the
+  measurement qualifies. [Report](fourier-compile-cost-2026-12-31/README.md).
+
 ## Delivery
 
 | PR | Contents |
