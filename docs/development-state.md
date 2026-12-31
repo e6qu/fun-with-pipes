@@ -3,25 +3,26 @@
 Updated 2026-12-31. **Active project: linear algebra and transforms (milestone
 10)**, part C, on branch `fourier` from main `56526c03`.
 
-**Next: pass the science and `wasm` suites, then open the PR of part C.** It adds
-`sin-pi` and `cos-pi` to `lib/special.fwp` and the module `lib/fourier.fwp`, under the
+**Next: pass the nine production jobs and the documentation audit on the PR of part C,
+search the complete logs and merge.** Then part D: sparse matrices, workers, peers and
+the tutorial. Part C adds `sin-pi` and `cos-pi` to `lib/special.fwp` and the module
+`lib/fourier.fwp`, under the
 [frozen contract](measurements/linear-algebra.md#part-c-sin-pi-cos-pi-and-fourier).
 
 | Check | Run | Result |
 |---|---|---|
-| `sin-pi` and `cos-pi` at `19d59dc0` | 52869404146 | within the limit, equal bits on Linux ARM64 and AMD64 |
-| Accuracy of transforms at `19d59dc0`, ARM64 | the same, cancelled later | within the limits; interpreter, O1 and O2 give the same bits |
-| Storage of transforms at `19d59dc0` | the same | **over the limit**: the step of 7 needed 18 loop values, above the 16 that stay in variables, and allocated for every element. Its constants are now inside the loop; not tested yet |
-| Time against C at `f2a540a7` | 52871810130 | 1.92–2.69 times C; no target |
-| Compile cost at `f2a540a7` | 52871813164 | [within limits](measurements/fourier-compile-cost-2026-12-31/README.md) where it qualifies |
+| Accuracy, storage, library, ownership and golden files at `7e84364e` | 52881984085 | all pass, Linux ARM64 and AMD64 |
+| WebAssembly at `7e84364e` | 52885947783 | pass |
+| Time against C at `7e84364e` | 52885951599 | 1.93–2.64 times C; no target |
+| Compile cost at `f2a540a7` | 52871813164 | [within limits](measurements/fourier-compile-cost-2026-12-31/README.md) where it qualifies; the compiler has not changed since |
 
 ## Delivered: eigenvalues and singular values (#296)
 
 [PR #296](https://github.com/e6qu/fun-with-pipes/pull/296) squash-merged on
 2026-12-31 as `56526c03`; tested head `2c5e6647` has the same tree. All nine
 production jobs (run 52840987812) and the documentation audit (52840987861) passed,
-and the complete logs were searched. The checks of main (runs 52867557546 and
-52867557356) had not finished when this was written.
+and the complete logs were searched. On main all nine jobs (52867557546) and
+the audit (52867557356) passed.
 
 | Check | Run | Result |
 |---|---|---|
