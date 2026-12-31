@@ -61,7 +61,7 @@ shorter steps where the planet turns quickly and longer ones where it is slow.
 | steps | `1000` | give up after this many steps |
 | tolerance | `1e-9` | the estimated error allowed in one step |
 | function | `moving` | how fast everything changes |
-| times | five quarters of a year | the first one belongs to the start |
+| times | 0, ¼, ½, ¾ and 1 year | the first one belongs to the start |
 
 ```fwp
 # Where the planet is after each quarter of a year.
