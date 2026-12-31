@@ -169,8 +169,8 @@ test "real.finite" =
     | map (array.from-list | finite)
     | eq [True, False, False]
 test "real.norm" =
-    [[3.0, 4.0], [3e200, 4e200], [0.0, 0.0]]
+    [[3.0, 4.0], [0.0, -7e200], [3e-200, 0.0], [0.0, 0.0]]
     | map (array.from-list | norm 0 2)
-    | eq [5.0, 5e200, 0.0]
+    | eq [5.0, 7e200, 3e-200, 0.0]
 test "real.norm keeps a NaN" =
     [0.0 / 0.0, 0.0] | array.from-list | norm 0 2 | fork eq id id | not
