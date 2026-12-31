@@ -373,6 +373,19 @@ value-and-grad = fn objective -> fn inputs ->
 rev._value-and-grad : (List[Rev[t]] -> Rev[t]) -> List[t] -> (t, Array[t]) where ReverseScalar[t], One[t], Dup[t]
 rev._value-and-grad = second | compose rev._seed | flip compose rev._finish
 
+# internal: the same for an array, without lists. Call it within `ad.scope2`.
+rev._array-value-and-grad : (Array[Rev[t]] -> Rev[t]) -> Array[t] -> (t, Array[t]) where Float[t], ReverseScalar[t], One[t], Dup[t]
+rev._array-value-and-grad = fn objective -> fn inputs ->
+    let base = inputs | array.length | ad.tape
+    in let leaves =
+        array.generate
+            (array.length inputs)
+            (fn i ->
+                inputs | array.get i | match
+                    Some value -> Rev { value, vertex = base + i }
+                    None -> prim.trap "internal: no such input")
+    in (base, objective leaves) | rev._finish
+
 # All partial derivatives of a scalar function at a point, using reverse mode.
 # Evaluates the function once while recording operations, then traverses that
 # record backwards. Recording and traversal add time and storage; this is not

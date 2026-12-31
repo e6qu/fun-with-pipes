@@ -1,5 +1,5 @@
-//! Storage of the `interpolate` and `integrate` library modules: evaluations
-//! request nothing. scripts/check-numerical-accuracy.py checks the results.
+//! Storage of the library modules `interpolate`, `integrate`, `root` and `optimize`:
+//! methods for one variable request nothing for an evaluation. scripts/check-numerical-accuracy.py checks the results.
 use std::process::Command;
 
 #[path = "support/allocation_report.rs"]
@@ -64,6 +64,13 @@ fn evaluations_request_no_storage() {
         ("monotone", 1_000, 100_000, 24_000),
         ("adaptive", 1_000, 40_000, 3_100),
         ("endpoints", 1_000, 40_000, 0),
+        ("bracketed", 60, 1_000, 0),
+        // Calling a function with `Dual` numbers boxes its argument and its result.
+        ("newton", 60, 1_000, 64_000),
+        ("minimum", 60, 1_000, 0),
+        // Whole arrays of ten numbers and the tape of the function.
+        ("bfgs", 20, 60, 2_000_000),
+        ("system", 20, 60, 10_500_000),
     ] {
         let more = requested(name, many).saturating_sub(requested(name, few));
         println!("{name}: {more} bytes for {} more", many - few);

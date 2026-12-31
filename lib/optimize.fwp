@@ -54,7 +54,18 @@ _step = fn scale -> fn y -> fn x ->
 
 # ----------------------------------------------------------- One variable
 
+# (3 - sqrt 5) / 2, and the square root of `real.unit`.
+_golden : F64
+_golden = 0.3819660112501051
+
+_precision : F64
+_precision = 1.0536712127723509e-08
+
 Minimum = { at: F64, value: F64, evaluations: I64, outcome: real.Outcome }
+
+_lowest : F64 -> F64 -> real.Outcome -> I64 -> Option[Minimum]
+_lowest = fn x -> fn value -> fn outcome -> fn used ->
+    Some Minimum { at = x, value, evaluations = used, outcome }
 
 # Brent's method: a step to the lowest point of a parabola through the three best
 # positions, or a fixed share of the longer side when such steps do not shrink fast
@@ -65,31 +76,22 @@ minimum = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
     tolerance >= 0.0 | and (_finite a) | and (_finite b) | match
         False -> None
         True ->
-            let golden = 0.3819660112501051
-            in let precision = sqrt real.unit
-            in let (first, last) = (min a b, max a b)
-            in let x = first + golden * (last - first)
+            let (first, last) = (min a b, max a b)
+            in let x = first + _golden * (last - first)
             in let at-x = f x
             in
                 (first, last, x, x, x, at-x, at-x, at-x, 0.0, 0.0, 1)
                 | loop (fn (a, b, x, w, v, at-x, at-w, at-v, d, e, used) ->
                     let middle = a * 0.5 + b * 0.5
-                    in let near = max (tolerance / 3.0) (precision * abs x)
-                    in let result = fn outcome -> fn used ->
-                        Some Minimum {
-                            at = x,
-                            value = at-x,
-                            evaluations = used,
-                            outcome = outcome,
-                        }
+                    in let near = max (tolerance / 3.0) (_precision * abs x)
                     in _finite at-x | match
-                        False -> Stop (result real.Undefined used)
+                        False -> Stop (_lowest x at-x real.Undefined used)
                         True ->
                             abs (x - middle) <= 2.0 * near - (b - a) * 0.5
                             | match
                                 True ->
                                     let away =
-                                        max tolerance (4.0 * precision * abs x)
+                                        max tolerance (4.0 * _precision * abs x)
                                     in let least =
                                         at-x + 4.0 * real.unit * abs at-x
                                     in let low = x - away
@@ -99,13 +101,19 @@ minimum = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
                                     in let right =
                                         high >= last | or (f high > least)
                                     in left | and right | match
-                                        True ->
-                                            Stop (result real.Met (used + 2))
-                                        False -> Stop (result
+                                        True -> Stop (_lowest
+                                            x
+                                            at-x
+                                            real.Met
+                                            (used + 2))
+                                        False -> Stop (_lowest
+                                            x
+                                            at-x
                                             real.Stalled
                                             (used + 2))
                                 False -> used + 3 > evaluations | match
-                                    True -> Stop (result real.Limit used)
+                                    True ->
+                                        Stop (_lowest x at-x real.Limit used)
                                     False ->
                                         let r = (x - w) * (at-x - at-v)
                                         in let q = (x - v) * (at-x - at-w)
@@ -138,9 +146,9 @@ minimum = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
                                                         False -> (p / q, d)
                                             False -> x >= middle | match
                                                 True ->
-                                                    (golden * (a - x), a - x)
+                                                    (_golden * (a - x), a - x)
                                                 False ->
-                                                    (golden * (b - x), b - x)
+                                                    (_golden * (b - x), b - x)
                                         in let u = abs d >= near | match
                                             True -> x + d
                                             False -> d > 0.0 | match
@@ -243,10 +251,8 @@ Point = { x: Array[F64], value: F64, gradient: Array[F64] }
 _evaluated : (Vector[Rev[F64], n] -> Rev[F64]) -> Array[F64] -> Point
 _evaluated = fn f -> fn x ->
     let (value, gradient) =
-        x
-        | array.to-list
-        | value-and-grad (fn xs -> xs | array.from-list | vector.wrap | f)
-    in Point { x = x, value = value, gradient = array.from-list gradient }
+        ad.scope2 rev._array-value-and-grad (vector.wrap | f) x
+    in Point { x, value, gradient }
 
 # A lower point from `start` in the direction `d`, where the function falls by
 # `slope` per unit. It meets the strong Wolfe conditions: the value is clearly lower,
@@ -538,11 +544,12 @@ jacobian : (Vector[Dual[t], n] -> Vector[Dual[t], m]) -> Vector[t, n] -> (Vector
 jacobian = fn f -> fn x ->
     let x = x | .data
     in let n = array.length x
+    in let inputs = x | array.map (fn value -> dual value zero)
+    # Without variables there is still one call of `f`, which gives the values.
     in let column = fn j ->
-        array.generate n (fn i ->
-            i == j | match
-                True -> dual (real._at i x) one
-                False -> dual (real._at i x) zero)
+        j < n | match
+            True -> inputs | real._put j (dual (real._at j x) one)
+            False -> inputs
         | vector.wrap
         | f
         | .data
@@ -957,3 +964,14 @@ test "optimize.bfgs stops" =
     | bfgs 10 1e-8 (_valley (rev.const 100.0))
     | option.map .evaluations
     | eq (Some 10)
+test "optimize.jacobian without variables" =
+    vector []
+    | jacobian (fn _ -> vector [dual.const 2.0, dual.const 3.0])
+    | (fn (values, { rows, cols, data }) ->
+        (values | vector.to-list, rows, cols, array.length data)
+        | eq ([2.0, 3.0], 2, 0, 0))
+test "optimize.bfgs without variables" =
+    vector []
+    | bfgs 10 1e-9 (fn _ -> rev.const 2.0)
+    | option.map .value
+    | eq (Some 2.0)
