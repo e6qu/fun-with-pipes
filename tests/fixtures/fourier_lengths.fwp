@@ -22,5 +22,6 @@ error = fn n -> fn logarithm ->
     in let distance = far re (back | .re | .data) + far im (back | .im | .data)
     in sqrt (distance / squares xs) / logarithm * 9007199254740992.0
 
-main = [(65536, 16.0), (65537, 16.0), (1000000, 19.931568569324174)]
-| each (fn (n, logarithm) -> error n logarithm | echo)
+main =
+    [(65536, 16.0), (65537, 16.0), (1000000, 19.931568569324174)]
+    | each (fn (n, logarithm) -> error n logarithm | echo)
