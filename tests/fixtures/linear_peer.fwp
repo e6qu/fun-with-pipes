@@ -1,0 +1,196 @@
+# Linear algebra, transforms and sparse products, compared with C, Rust, Swift and
+# Go by scripts/measure-science-peers.py. The programs linear_peer.{c,rs,swift,go}
+# use the same algorithms as the library and print the same bits:
+#
+#     linear_peer WORKLOAD SIZE REPEATS
+#
+# prints a checksum of all results and the nanoseconds the repeats took.
+import fourier
+import linear
+import sparse
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+mix-total : Array[F64] -> U64 -> U64
+mix-total = fn xs -> fn check -> mix check (xs | array.fold add 0.0)
+
+at : I64 -> Array[F64] -> F64
+at = fn i -> array.get i | option.unwrap-or 0.0
+
+put : I64 -> F64 -> Array[F64] -> Array[F64]
+put = fn i -> fn x ->
+    array.set i x | match
+        Some xs -> xs
+        None -> prim.trap "index out of range"
+
+# Run a step that updates a state, `repeats` times.
+repeat : I64 -> (I64 -> s -> s) -> s -> s
+repeat = fn repeats -> fn step -> fn state ->
+    (0, state)
+    | loop (fn (i, state) ->
+        i < repeats | match
+            False -> Stop state
+            True -> Again (i + 1, step i state))
+
+entry : I64 -> F64
+entry = fn k -> int.to-float ((31 * k * k * k + 17 * k + 13) % 1009)
+
+general : I64 -> Matrix[F64, n, n]
+general = fn n -> array.generate (n * n) entry | matrix.square n
+
+symmetric : I64 -> Matrix[F64, n, n]
+symmetric = fn n ->
+    array.generate
+        (n * n)
+        (fn k ->
+            let i = k / n
+            in let j = k % n
+            in entry (min i j * n + max i j))
+    | matrix.square n
+
+small-numbers : I64 -> Array[F64]
+small-numbers = fn n -> array.generate n (fn i -> int.to-float (i % 11 + 1))
+
+solved : Matrix[F64, n, n] -> Vector[F64, n] -> I64 -> U64
+solved = fn a -> fn b -> fn repeats ->
+    0
+    | repeat repeats (fn _ -> fn check ->
+        linear.lu a | match
+            None -> prim.trap "a singular matrix"
+            Some factors ->
+                check | mix-total (b | linear.solve factors | .data))
+
+eigen : Matrix[F64, n, n] -> I64 -> U64
+eigen = fn a -> fn repeats ->
+    0
+    | repeat repeats (fn _ -> fn check ->
+        linear.eigen-symmetric a | match
+            None -> prim.trap "no eigenvalues"
+            Some { values, vectors } ->
+                check | mix-total (values | .data) | mix-total (vectors | .data))
+
+svd : Matrix[F64, n, n] -> I64 -> U64
+svd = fn a -> fn repeats ->
+    0
+    | repeat repeats (fn _ -> fn check ->
+        linear.svd a | match
+            None -> prim.trap "no singular values"
+            Some { left, values, right } ->
+                check
+                | mix-total (left | .data)
+                | mix-total (values | .data)
+                | mix-total (right | .data))
+
+signal : I64 -> I64 -> Vector[F64, n]
+signal = fn seed -> fn n ->
+    array.generate
+        n
+        (fn i -> int.to-float ((31 * i + 17 * (i % 101) + seed) % 1009))
+    | vector.wrap
+
+transform : I64 -> I64 -> U64
+transform = fn n -> fn repeats ->
+    0
+    | repeat repeats (fn i -> fn check ->
+        let { re, im } =
+            Complex { re = signal (i % 7) n, im = signal 5 n } | fourier.forward
+        in check | mix-total (re | .data) | mix-total (im | .data))
+
+# Second differences on a grid with `width` points in a row. Entry `k` belongs to
+# point `k / 5`. An entry for a neighbor outside the grid adds zero to the point's
+# own entry instead, so that it does not become an element.
+grid : I64 -> I64 -> sparse.Sparse[F64, n, n]
+grid = fn width -> fn n ->
+    let column = fn k ->
+        let i = k / 5
+        in k % 5 | match
+            0 -> i >= width | match
+                True -> i - width
+                False -> i
+            1 -> i % width > 0 | match
+                True -> i - 1
+                False -> i
+            3 -> i % width < width - 1 | match
+                True -> i + 1
+                False -> i
+            4 -> i + width < n | match
+                True -> i + width
+                False -> i
+            _ -> i
+    in let value = fn k ->
+        k % 5 == 2 | match
+            True -> 4.0
+            False -> column k == k / 5 | match
+                True -> 0.0
+                False -> -1.0
+    in let rows = array.generate (5 * n) (fn k -> k / 5)
+    in let columns = array.generate (5 * n) column
+    in
+        array.generate (5 * n) value
+        | sparse.from-entries n n rows columns
+        | match
+            Some a -> a
+            None -> prim.trap "a bad entry"
+
+products : (Vector[F64, n] -> Vector[F64, n]) -> Array[F64] -> I64 -> U64
+products = fn apply -> fn x -> fn repeats ->
+    let n = array.length x
+    in
+        (x, 0)
+        | repeat repeats (fn i -> fn (x, check) ->
+            let x = x | put (i % n) (int.to-float i)
+            in let y = x | vector.wrap | apply | .data
+            in (x, mix check (at (i % n) y)))
+        | .1
+
+sparse-width : I64 -> I64
+sparse-width = fn n ->
+    n < 1000000 | match
+        True -> 40
+        False -> 1000
+
+parallel : I64 -> I64 -> I64 -> () ! {IO}
+parallel = fn workers -> fn n ->
+    let a = grid (sparse-width n) n
+    in let apply = fn x -> a | sparse.apply-on (CpuParallel workers) x
+    in report (products apply (small-numbers n))
+
+report : (I64 -> U64) -> I64 -> () ! {IO}
+report = fn work -> fn repeats ->
+    let start = time.monotonic () | duration.nanos
+    in let check = work repeats
+    in let stop = time.monotonic () | duration.nanos
+    in [show check, show (stop - start)] | join " " | print
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+main = () | args | match
+    Cons workload (Cons size (Cons repeats Nil)) ->
+        let n = number size
+        in let repeats = number repeats
+        in workload | match
+            "lu" ->
+                let a = general n
+                in let b = small-numbers n | vector.wrap
+                in report (solved a b) repeats
+            "eigen" ->
+                let a = symmetric n
+                in report (eigen a) repeats
+            "svd" ->
+                let a = general n
+                in report (svd a) repeats
+            "fourier" -> report (transform n) repeats
+            "sparse" ->
+                let a = grid (sparse-width n) n
+                in let x = small-numbers n
+                in report (products (fn x -> a | sparse.apply x) x) repeats
+            # The same products on workers, which the other programs do not have.
+            "sparse-1" -> parallel 1 n repeats
+            "sparse-2" -> parallel 2 n repeats
+            "sparse-4" -> parallel 4 n repeats
+            _ -> prim.trap "unknown workload"
+    _ -> prim.trap "expected a workload, a size and a number of repeats"

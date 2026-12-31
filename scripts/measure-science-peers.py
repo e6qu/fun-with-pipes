@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Compare the science_peer programs of tests/fixtures in fwp, C, Rust, Swift and Go.
+"""Compare programs of tests/fixtures in fwp, C, Rust, Swift and Go.
+
+The set `science` has the science_peer programs and `linear` the linear_peer ones.
 
 Every program prints the same checksum, or nothing is reported. Each language
 has two identical copies; a comparison qualifies only if the medians of both
 copies differ by at most 2% for fwp and for the peer. Programs time their own
 work with a monotonic clock, without process start and input preparation.
 
-Contract: docs/measurements/science-foundations.md.
+Contracts: docs/measurements/science-foundations.md and linear-algebra.md there.
 """
 import argparse
 import hashlib
@@ -14,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import resource
 import shutil
 import statistics
@@ -27,13 +30,26 @@ ROLES = (*LANGUAGES, *(name + '-copy' for name in LANGUAGES))
 WARMUPS = 2
 ROUNDS = 20
 # Workload, size, repeats: at least about a tenth of a second for each run.
-CASES = (
-    ('fill', 1000, 50000), ('fill', 10_000_000, 3),
-    ('normal', 1000, 10000), ('normal', 10_000_000, 1),
-    ('shuffle', 1000, 20000), ('shuffle', 1_000_000, 10),
-    ('summary', 1000, 20000), ('summary', 10_000_000, 3),
+CASES = dict(
+    science=(
+        ('fill', 1000, 50000), ('fill', 10_000_000, 3),
+        ('normal', 1000, 10000), ('normal', 10_000_000, 1),
+        ('shuffle', 1000, 20000), ('shuffle', 1_000_000, 10),
+        ('summary', 1000, 20000), ('summary', 10_000_000, 3),
+    ),
+    linear=(
+        ('lu', 8, 150_000), ('lu', 64, 5000), ('lu', 512, 15),
+        ('eigen', 8, 40000), ('eigen', 64, 500), ('eigen', 256, 8),
+        ('svd', 8, 20000), ('svd', 64, 80), ('svd', 256, 1),
+        ('fourier', 1024, 5000), ('fourier', 1009, 1200), ('fourier', 1_048_576, 2),
+        ('sparse', 1000, 60000), ('sparse', 1_000_000, 30),
+    ),
 )
-MODULES = ('prng', 'special', 'dist', 'stats')
+MODULES = dict(science=('prng', 'special', 'dist', 'stats'), linear=('linear', 'fourier', 'sparse'))
+# Time per operation as matrices grow past each cache: size and repeats.
+GROWTH = ((16, 50000), (32, 10000), (64, 2000), (128, 300), (256, 50), (512, 8), (1024, 1), (2048, 1))
+WORKERS = (1, 2, 4)
+EXTRA_ROUNDS = 9
 IMPORT_ROUNDS = 41
 
 
@@ -72,16 +88,30 @@ def allocations(name, errors):
     return dict(requests=int(requests), bytes=int(size), peak=int(peak))
 
 
-def build(output, fwp, environment):
+def processor():
+    """Flags for the instructions that fwp's programs choose on AMD64 when they start."""
+    if platform.machine() != 'x86_64':
+        return dict(c=[], rust=[], swift=[], go={})
+    level = 'x86-64-v3'
+    return dict(c=[f'-march={level}'], rust=['-C', f'target-cpu={level}'],
+                swift=['-Xcc', f'-march={level}'], go=dict(GOAMD64='v3'))
+
+
+def build(output, fwp, environment, chosen):
+    flags = processor() if chosen == 'linear' else dict(c=[], rust=[], swift=[], go={})
+    environment = environment | flags['go']
     source = ROOT / 'tests/fixtures'
     first = {name: output / name for name in LANGUAGES}
+    program = f'{chosen}_peer'
     commands = {
-        'fwp': [fwp, 'build', '-O2', source / 'science_peer.fwp', '-o', first['fwp']],
-        'c': ['gcc', '-O2', '-std=gnu11', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror',
-              source / 'science_peer.c', '-lm', '-o', first['c']],
-        'rust': ['rustc', '--edition=2021', '-O', '-D', 'warnings', source / 'science_peer.rs', '-o', first['rust']],
-        'swift': ['swiftc', '-O', '-warnings-as-errors', source / 'science_peer.swift', '-lm', '-o', first['swift']],
-        'go': ['go', 'build', '-o', first['go'], source / 'science_peer.go'],
+        'fwp': [fwp, 'build', '-O2', source / f'{program}.fwp', '-o', first['fwp']],
+        'c': ['gcc', '-O2', *flags['c'], '-std=gnu11', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror',
+              source / f'{program}.c', '-lm', '-o', first['c']],
+        'rust': ['rustc', '--edition=2021', '-O', *flags['rust'], '-D', 'warnings',
+                 source / f'{program}.rs', '-o', first['rust']],
+        'swift': ['swiftc', '-O', *flags['swift'], '-warnings-as-errors',
+                  source / f'{program}.swift', '-lm', '-o', first['swift']],
+        'go': ['go', 'build', '-o', first['go'], source / f'{program}.go'],
     }
     for name, command in commands.items():
         result = subprocess.run([str(part) for part in command], env=environment, cwd=ROOT,
@@ -93,6 +123,11 @@ def build(output, fwp, environment):
     counter = output / 'allocation_counter.so'
     subprocess.run(['gcc', '-O2', '-shared', '-fPIC', '-Wall', '-Wextra', '-Werror',
                     ROOT / 'tests/fixtures/allocation_counter.c', '-o', counter], check=True)
+    if chosen == 'linear':
+        commands['reference'] = ['gcc', '-O2', *flags['c'], '-std=gnu11', '-Wall', '-Wextra', '-Werror',
+                                 source / 'linear_reference.c', '-llapack', '-lopenblas', '-lfftw3', '-lm',
+                                 '-o', output / 'reference']
+        subprocess.run(commands['reference'], check=True)
     return {name: [str(part) for part in command] for name, command in commands.items()}, counter
 
 
@@ -149,9 +184,76 @@ def summarize(rows):
     return result
 
 
-def imports(output, fwp, environment):
+def extras(output, environment, cases):
+    """Reference libraries, growing matrices and workers, without identical copies."""
+    def times(rows):
+        """Median time of each named command, which run in alternating order."""
+        found, checks = {name: [] for name in rows}, set()
+        for number in range(EXTRA_ROUNDS):
+            for name in order(number, tuple(rows)):
+                *check, elapsed = execute([str(part) for part in rows[name]], environment)[0].split()
+                checks.update(check)
+                found[name].append(int(elapsed))
+        if len(checks) != 1:
+            raise SystemExit(f'{rows}: different results: {sorted(checks)}')
+        return {name: statistics.median(values) for name, values in found.items()}
+
+    environment = environment | dict(OPENBLAS_NUM_THREADS='1')
+    libraries, growth, workers = [], [], []
+    for workload, size, repeats in cases:
+        if workload != 'sparse':
+            found = times({name: (output / name, workload, size, repeats) for name in ('fwp', 'reference')})
+            libraries.append(dict(workload=workload, size=size, repeats=repeats, ns=found))
+        else:
+            rows = {'serial': (output / 'fwp', 'sparse', size, repeats)}
+            rows |= {str(n): (output / 'fwp', f'sparse-{n}', size, repeats) for n in WORKERS}
+            workers.append(dict(size=size, repeats=repeats, ns=times(rows)))
+    for size, repeats in GROWTH:
+        found = times({name: (output / name, 'lu', size, repeats) for name in ('fwp', 'c')})
+        growth.append(dict(size=size, repeats=repeats, ns=found))
+    return dict(libraries=libraries, growth=growth, workers=workers)
+
+
+def extra_report(found):
+    lines = ['', '| Workload | Size | fwp, us | LAPACK or FFTW, us | fwp / library |', '|---|---:|---:|---:|---:|']
+    for row in found['libraries']:
+        ours, theirs = (row['ns'][name] / row['repeats'] / 1000 for name in ('fwp', 'reference'))
+        lines.append(f"| {row['workload']} | {row['size']} | {ours:.2f} | {theirs:.2f} | {ours / theirs:.2f} |")
+    lines += ['', '| LU size | matrix KiB | fwp, ns per multiplication | C |', '|---:|---:|---:|---:|']
+    for row in found['growth']:
+        n = row['size']
+        # Elimination and both triangular solutions.
+        count = ((n - 1) * n * (2 * n - 1) // 6 + n * (n - 1)) * row['repeats']
+        lines.append(f"| {n} | {n * n * 8 // 1024} | " + ' | '.join(
+            f"{row['ns'][name] / count:.3f}" for name in ('fwp', 'c')) + ' |')
+    names = ('serial', *map(str, WORKERS))
+    lines += ['', '| Sparse size | ' + ' | '.join(['apply, us', *(f'{n} workers' for n in WORKERS)]) + ' |',
+              '|---:|---:|---:|---:|---:|']
+    for row in found['workers']:
+        lines.append(f"| {row['size']} | " + ' | '.join(
+            f"{row['ns'][name] / row['repeats'] / 1000:.2f}" for name in names) + ' |')
+    return '\n'.join(lines) + '\n'
+
+
+def vectors(output):
+    """The packed and single F64 multiplications in the disassembly of each function."""
+    packed = re.compile(r'\bv?mulpd\b|\bfmul\s+v\d+\.2d')
+    single = re.compile(r'\bv?mulsd\b|\bfmul\s+d\d+')
+    text = subprocess.run(['objdump', '-d', '--no-show-raw-insn', output / 'fwp'], check=True,
+                          text=True, capture_output=True).stdout
+    found, name = {}, ''
+    for line in text.splitlines():
+        if line.endswith('>:'):
+            name = line.split('<')[1][:-2]
+        elif packed.search(line) or single.search(line):
+            counts = found.setdefault(name, dict(packed=0, single=0))
+            counts['packed' if packed.search(line) else 'single'] += 1
+    return found
+
+
+def imports(output, fwp, environment, modules):
     """Complete emit-C time of a trivial program that imports one module or none."""
-    names = ('none', 'none-copy', *MODULES)
+    names = ('none', 'none-copy', *modules)
     times = {name: [] for name in names}
     for name in names:
         module = '' if name.startswith('none') else f'import {name}\n'
@@ -195,6 +297,7 @@ def versions(environment):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--set', choices=tuple(CASES), default='science')
     parser.add_argument('--fwp', type=Path, required=True)
     parser.add_argument('--source', required=True)
     parser.add_argument('--session', type=int, choices=(1, 2), required=True)
@@ -212,9 +315,11 @@ def main():
     output = options.output.resolve()
     output.mkdir(parents=True)
     fwp = str(options.fwp.resolve())
-    commands, counter = build(output, fwp, environment)
+    commands, counter = build(output, fwp, environment, options.set)
     # The second session visits the workloads in the opposite order.
-    cases = CASES if options.session == 1 else CASES[::-1]
+    cases = CASES[options.set]
+    if options.session == 2:
+        cases = cases[::-1]
     results = []
     for case in cases:
         workload, size, repeats = case
@@ -232,14 +337,18 @@ def main():
     if options.check_only:
         return
     results.sort(key=lambda entry: (entry['workload'], entry['size']))
-    imported = imports(output, fwp, environment)
+    imported = imports(output, fwp, environment, MODULES[options.set])
     text = report(results, imported)
+    more = {}
+    if options.set == 'linear':
+        more = extras(output, environment, CASES[options.set]) | dict(vectors=vectors(output))
+        text += extra_report(more)
     print(text)
     (output / 'report.md').write_text(text)
     binaries = {name: hashlib.sha256((output / name).read_bytes()).hexdigest() for name in LANGUAGES}
     evidence = dict(source=head, session=options.session, machine=platform.machine(),
                     versions=versions(environment), commands=commands, binaries=binaries,
-                    results=results, imports=imported)
+                    results=results, imports=imported, **more)
     (output / 'evidence.json').write_text(json.dumps(evidence, indent=1) + '\n')
 
 

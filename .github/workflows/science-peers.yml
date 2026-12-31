@@ -2,6 +2,10 @@ name: Science peers
 
 on:
   workflow_call:
+    inputs:
+      set:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -21,7 +25,7 @@ jobs:
       CARGO_INCREMENTAL: 0
     steps:
       - name: Native toolchains
-        run: apt-get update && apt-get install -y git gcc g++ python3 curl time
+        run: apt-get update && apt-get install -y git gcc g++ python3 curl time libopenblas-dev libfftw3-dev
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         env:
@@ -40,12 +44,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/measure-science-peers.py --fwp target/release/fwp --source "$GITHUB_SHA" \
+          python3 scripts/measure-science-peers.py --set '${{ inputs.set }}' --fwp target/release/fwp --source "$GITHUB_SHA" \
             --session '${{ matrix.session }}' --output science-peers 2>&1 | tee science-peers.log
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: science-peers-${{ matrix.runner }}-${{ matrix.session }}
+          name: ${{ inputs.set }}-peers-${{ matrix.runner }}-${{ matrix.session }}
           path: |
             science-peers.log
             science-peers/evidence.json
