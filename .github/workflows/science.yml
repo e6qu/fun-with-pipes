@@ -31,6 +31,7 @@ jobs:
           # Later jobs need a library that compiles and passes its own tests.
           target/debug/fwp test --std --interp
           target/debug/fwp run docs/tutorials/25-monte-carlo/main.fwp > science-generated/monte-carlo.out
+          target/debug/fwp run docs/tutorials/26-linear-algebra/main.fwp > science-generated/linear-algebra.out
           target/debug/fwp run tests/run/linear_spectra.fwp > science-generated/linear_spectra.out
           target/debug/fwp run tests/run/fourier_bits.fwp > science-generated/fourier_bits.out
           target/debug/fwp run tests/run/sparse_bits.fwp > science-generated/sparse_bits.out

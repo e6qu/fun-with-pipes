@@ -13,7 +13,7 @@ of the basics.
 | C integration | 9 |
 | Browser programs | 10, then 15 |
 | Generated code and editor tooling | 11, 13 |
-| Numerical calculations and derivatives | 12, then 20 |
+| Numerical calculations and derivatives | 12, then 20 and 26 |
 | Split a program into services | 6–8, then 14 and optionally 18 |
 | Recursion and memory use | 22–24 for recursion, ownership, graphs and subscriptions |
 | Expose functions as tools | 21; 8 for its HTTP transport |
@@ -83,6 +83,7 @@ numerical optimization and queued callbacks through the interactive tools.
 | 23 | [Ownership scopes](23-ownership-scopes/README.md) | Scoped callbacks, workers, cancellation and graph IDs/deletion |
 | 24 | [Subscriptions](24-subscriptions/README.md) | Streaming callbacks, explicit finish/stop, active cancellation and reentry |
 | 25 | [Monte Carlo simulation](25-monte-carlo/README.md) | `prng`, `dist` and `stats`: random experiments, error margins, quantiles, histograms |
+| 26 | [Linear algebra](26-linear-algebra/README.md) | `linear`, `fourier` and `sparse`: equations, least squares, eigenvalues, waves, large systems |
 
 Use the [reference](../reference.md) to look up exact syntax and the
 [terminology guide](../terminology.md) for terminology. Lessons introduce concepts before
