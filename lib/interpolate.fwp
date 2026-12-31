@@ -181,7 +181,7 @@ _equation = fn end -> fn n -> fn xs -> fn ys -> fn i ->
     in i == 0 | match
         True -> end | match
             Natural -> (zero, real.two, one, three * _rise 0 xs ys)
-            Slopes a _ -> (zero, one, zero, a)
+            Slopes a other -> (zero, one, zero, a)
             NotAKnot ->
                 let (h, k) = (_width 0 xs, _width 1 xs)
                 in let sum = h + k
@@ -194,7 +194,7 @@ _equation = fn end -> fn n -> fn xs -> fn ys -> fn i ->
         False -> i == n - 1 | match
             True -> end | match
                 Natural -> (one, real.two, zero, three * _rise (n - 2) xs ys)
-                Slopes _ b -> (zero, one, zero, b)
+                Slopes other b -> (zero, one, zero, b)
                 NotAKnot ->
                     let (h, k) = (_width (n - 2) xs, _width (n - 3) xs)
                     in let sum = h + k
@@ -252,7 +252,7 @@ spline = fn end -> _curve (fn n -> fn xs -> fn ys ->
     let few = end | match
         NotAKnot -> n
         Natural -> 4
-        Slopes _ _ -> 4
+        Slopes a b -> 4
     in few == 2 | match
         True -> array.make 2 (_rise 0 xs ys)
         False -> few == 3 | match

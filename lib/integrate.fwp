@@ -2,17 +2,17 @@
 #
 #     import integrate
 #     main =
-#         (fn x -> x * x)
-#         | integrate.adaptive 1000 1e-10 0.0 3.0
+#         (0.0, 3.0)
+#         | integrate.adaptive 1000 1e-10 (fn x -> x * x)
 #         | option.map .value
 #         | echo
 #
 # | Function | Result |
 # |---|---|
-# | `f \| integrate.adaptive evaluations tolerance a b` | the integral of `f` from `a` to `b` |
-# | `f \| integrate.endpoints evaluations tolerance a b` | the same when `f` is infinite, or very steep, at `a` or `b` |
-# | `f \| integrate.upwards a` | a function whose integral from 0 to 1 is that of `f` from `a` to infinity |
-# | `f \| integrate.everywhere` | a function whose integral from 0 to 1 is that of `f` over all numbers |
+# | `(a, b) \| integrate.adaptive evaluations tolerance f` | the integral of `f` from `a` to `b` |
+# | `(a, b) \| integrate.endpoints evaluations tolerance f` | the same when `f` is infinite, or very steep, at `a` or `b` |
+# | `integrate.upwards a f` | a function whose integral from 0 to 1 is that of `f` from `a` to infinity |
+# | `integrate.everywhere f` | a function whose integral from 0 to 1 is that of `f` over all numbers |
 # | `ys \| integrate.samples h` | the integral over values that lie `h` apart |
 #
 # The first two call `f` at most `evaluations` times, never at `a` or `b`. They stop
@@ -222,8 +222,8 @@ _total = fn part -> fn count -> fn heap ->
 
 # The integral of `f` from `a` to `b`. The interval with the largest estimated error
 # is halved until the errors together are small enough.
-adaptive : I64 -> F64 -> F64 -> F64 -> (F64 -> F64) -> Option[Integral]
-adaptive = fn evaluations -> fn tolerance -> fn a -> fn b -> fn f ->
+adaptive : I64 -> F64 -> (F64 -> F64) -> (F64, F64) -> Option[Integral]
+adaptive = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
     _checked tolerance a b (fn _ ->
         evaluations < 21 | match
             True -> Integral {
@@ -299,8 +299,8 @@ _pi = 3.141592653589793
 #
 # `f` is not called at the ends themselves. What lies beyond the outermost position
 # is estimated from its value there, and counts as an error.
-endpoints : I64 -> F64 -> F64 -> F64 -> (F64 -> F64) -> Option[Integral]
-endpoints = fn evaluations -> fn tolerance -> fn a -> fn b -> fn f ->
+endpoints : I64 -> F64 -> (F64 -> F64) -> (F64, F64) -> Option[Integral]
+endpoints = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
     _checked tolerance a b (fn _ ->
         let width = b - a
         in let low = min a b
@@ -449,40 +449,39 @@ _near = fn wanted -> fn found -> found | match
         real.Undefined -> False
 
 test "integrate.adaptive" =
-    (fn x -> x * x) | adaptive 1000 1e-10 0.0 3.0 | _near 9.0
+    (0.0, 3.0) | adaptive 1000 1e-10 (fn x -> x * x) | _near 9.0
 test "integrate.adaptive backwards" =
-    (fn x -> x * x) | adaptive 1000 1e-10 3.0 0.0 | _near -9.0
+    (3.0, 0.0) | adaptive 1000 1e-10 (fn x -> x * x) | _near -9.0
 test "integrate.adaptive step" =
-    (fn x -> x > 0.3 | bool.to-num | int.to-float)
-    | adaptive 10000 1e-9 0.0 1.0
+    (0.0, 1.0)
+    | adaptive 10000 1e-9 (fn x -> x > 0.3 | match { True -> 1.0, False -> 0.0 })
     | _near 0.7
 test "integrate.upwards" =
-    (fn x -> special.exp (0.0 - x))
-    | upwards 0.0
-    | adaptive 10000 1e-10 0.0 1.0
+    (0.0, 1.0)
+    | adaptive 10000 1e-10 (upwards 0.0 (fn x -> special.exp (0.0 - x)))
     | _near 1.0
 test "integrate.everywhere" =
-    (fn x -> 1.0 / (1.0 + x * x))
-    | everywhere
-    | adaptive 10000 1e-10 0.0 1.0
+    (0.0, 1.0)
+    | adaptive 10000 1e-10 (everywhere (fn x -> 1.0 / (1.0 + x * x)))
     | _near 3.141592653589793
 test "integrate.endpoints" =
-    (fn x -> 1.0 / sqrt x) | endpoints 1000 1e-12 0.0 1.0 | _near 2.0
+    (0.0, 1.0) | endpoints 1000 1e-12 (fn x -> 1.0 / sqrt x) | _near 2.0
 test "integrate.endpoints divergent" =
-    (fn x -> 1.0 / x)
-    | endpoints 100000 1e-6 0.0 1.0
+    (0.0, 1.0)
+    | endpoints 100000 1e-6 (fn x -> 1.0 / x)
     | option.map (fn { error } -> error > 1.0)
     | eq (Some True)
 test "integrate limits" =
     [20, 21, 62]
     | map (fn evaluations ->
-        (fn x -> 1.0 / sqrt x)
-        | adaptive evaluations 1e-12 0.0 1.0
+        (0.0, 1.0)
+        | adaptive evaluations 1e-12 (fn x -> 1.0 / sqrt x)
         | option.map .evaluations)
     | eq [Some 0, Some 21, Some 21]
 test "integrate rejects" =
     [(0.0 / 0.0, 1.0), (-1.0, 1.0), (0.1, 1.0 / 0.0)]
-    | map (fn (tolerance, b) -> id | adaptive 1000 tolerance 0.0 b | option.is-some)
+    | map (fn (tolerance, b) ->
+        (0.0, b) | adaptive 1000 tolerance (fn x -> x) | option.is-some)
     | eq [False, False, False]
 test "integrate.samples" =
     [[1.0], [1.0, 3.0], [0.0, 1.0, 8.0], [0.0, 1.0, 8.0, 27.0], [0.0, 1.0, 8.0, 27.0, 64.0, 125.0]]

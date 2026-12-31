@@ -48,12 +48,15 @@ value = fn found -> found | match
 # About COUNT evaluations: the tolerance is never met.
 adaptive : I64 -> F64
 adaptive = fn count ->
-    (fn x -> 1.0 / x) | integrate.adaptive count 1e-9 0.0 1.0 | value
+    (0.0, 1.0) | integrate.adaptive count 1e-9 (fn x -> 1.0 / x) | value
 
 endpoints : I64 -> F64
 endpoints = fn count ->
-    (fn x -> x > 0.3 | match { True -> 1.0, False -> 0.0 })
-    | integrate.endpoints count 1e-12 0.0 1.0
+    (0.0, 1.0)
+    | integrate.endpoints
+        count
+        1e-12
+        (fn x -> x > 0.3 | match { True -> 1.0, False -> 0.0 })
     | value
 
 main = COUNT | SELECTED | f64.to-bits | echo
