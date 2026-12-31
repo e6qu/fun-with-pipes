@@ -12,7 +12,7 @@ comparison with C, Rust, Swift and Go is still to be written there.
 |---|---|---|
 | Accuracy, storage, library, ownership and golden files, together with parts C and D | 53013940065 | all 38 jobs pass, Linux ARM64 and AMD64 |
 | WebAssembly | 53029339918 | pass |
-| Import time of the older modules | 53029343801 | at most 1.015 times main |
+| Import time, together with part C | 53035136212 | `linear` and `sparse` at most 1.009 times main; `root` adds 12–13 ms, `optimize` 107–108 ms |
 
 Open: `root.newton` requests 64 bytes for each evaluation against a limit of 0, because
 calling a function with `Dual` numbers boxes its argument and its result. This is a

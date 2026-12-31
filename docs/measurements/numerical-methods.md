@@ -227,6 +227,9 @@ on an ARM64 Mac and on Linux ARM64 and AMD64.
 - **`root.newton` misses the storage limit.** A function that takes and gives a `Dual`
   is called through its general form, which puts the argument and the result on the
   heap, 32 bytes each. They are freed at once; at most 48 bytes are live.
+- `root` adds 12–13 ms to the compilation of a program that imports it, and `optimize`
+  107–108 ms, most of it for `linear`. Importing `linear` takes at most 1.003 times as
+  long as on main, and `sparse` 1.009 times (limit 1.02).
 - **The methods for several variables** request whole arrays for each evaluation, and
   the function's own tape. Gradients no longer pass through lists: with 32 variables,
   `bfgs` requests 5,216 bytes for each evaluation instead of 8,928.
