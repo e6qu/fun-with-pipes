@@ -1,0 +1,76 @@
+# Transform the numbers that each line of standard input gives:
+#
+#     ROUTINE TYPE LENGTH COUNT X... Y...
+#
+# X has COUNT numbers, given as F32 or F64 encodings: the real parts, the signal,
+# or the first input of `convolve`. Y holds the rest: the imaginary parts or the
+# second input. The result is one line of encodings, real parts first.
+# scripts/check-fourier-accuracy.py makes the input and checks the output.
+import fourier
+
+size : String -> I64
+size = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+wide : String -> F64
+wide = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
+
+narrow : String -> F32
+narrow = fn word ->
+    word | parse-int | match
+        Some n -> f32.from-bits n
+        None -> prim.trap "not a number"
+
+both-parts : Complex[Vector[t, n]] -> Array[t]
+both-parts = fn { re, im } -> array.append (im | .data) (re | .data)
+
+transformed : String -> I64 -> Array[t] -> Array[t] -> Array[t] where fourier.Real[t]
+transformed = fn routine -> fn n -> fn x -> fn y ->
+    routine | match
+        "forward" ->
+            Complex { re = vector.wrap x, im = vector.wrap y }
+            | fourier.forward
+            | both-parts
+        "inverse" ->
+            Complex { re = vector.wrap x, im = vector.wrap y }
+            | fourier.inverse
+            | both-parts
+        "forward-real" -> x | vector.wrap | fourier.forward-real | both-parts
+        "inverse-real" ->
+            Complex { re = vector.wrap x, im = vector.wrap y }
+            | fourier.inverse-real n
+            | .data
+        "convolve" ->
+            x | vector.wrap | fourier.convolve (vector.wrap y) | .data
+        _ -> prim.trap "unknown routine"
+
+line : (t -> String) -> String -> I64 -> I64 -> Array[t] -> String where fourier.Real[t]
+line = fn encode -> fn routine -> fn n -> fn count -> fn xs ->
+    transformed
+        routine
+        n
+        (xs | array.slice 0 count)
+        (xs | array.slice count (array.length xs - count))
+    | array.to-list
+    | map encode
+    | join " "
+
+answer : List[String] -> String
+answer = match
+    Cons routine (Cons "F64" (Cons n (Cons count words))) ->
+        words
+        | map wide
+        | array.from-list
+        | line (f64.to-bits | show) routine (size n) (size count)
+    Cons routine (Cons "F32" (Cons n (Cons count words))) ->
+        words
+        | map narrow
+        | array.from-list
+        | line (f32.to-bits | show) routine (size n) (size count)
+    _ -> prim.trap "unknown line"
+
+main = () | read-lines | each (split " " | answer | print)

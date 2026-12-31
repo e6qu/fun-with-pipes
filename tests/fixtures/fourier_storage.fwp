@@ -1,0 +1,38 @@
+# Storage of transforms; tests/fourier.rs replaces SIZE. Each routine gets numbers
+# that nobody else holds.
+import fourier
+import prng
+
+numbers : I64 -> Vector[F64, n]
+numbers = fn n -> 7 | prng.seed | prng.f64s n | .0 | vector.wrap
+
+total : Vector[F64, n] -> F64
+total = .data | array.fold add 0.0
+
+signal : I64 -> Complex[Vector[F64, n]]
+signal = fn n -> Complex { re = numbers n, im = numbers n }
+
+only-complex : I64 -> F64
+only-complex = signal | (fn { re, im } -> total re + total im)
+
+only-forward : I64 -> F64
+only-forward = signal | fourier.forward | (fn { re, im } -> total re + total im)
+
+only-inverse : I64 -> F64
+only-inverse = signal | fourier.inverse | (fn { re, im } -> total re + total im)
+
+only-real : I64 -> F64
+only-real = numbers | total
+
+only-forward-real : I64 -> F64
+only-forward-real =
+    numbers | fourier.forward-real | (fn { re, im } -> total re + total im)
+
+only-spectrum : I64 -> F64
+only-spectrum = fn n -> n / 2 + 1 | only-complex
+
+only-inverse-real : I64 -> F64
+only-inverse-real = fn n ->
+    n / 2 + 1 | signal | fourier.inverse-real n | total
+
+main = SIZE | SELECTED | f64.to-bits | echo

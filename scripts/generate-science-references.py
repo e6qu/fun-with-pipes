@@ -115,6 +115,8 @@ FUNCTIONS = {
     "gamma-p": lambda a, b, x: gamma_shares(a, x)[0],
     "gamma-q": lambda a, b, x: gamma_shares(a, x)[1],
     "beta-inc": lambda a, b, x: beta_inc(a, b, x),
+    "sin-pi": lambda a, b, x: mpmath.sinpi(x),
+    "cos-pi": lambda a, b, x: mpmath.cospi(x),
 }
 
 
@@ -180,6 +182,15 @@ def scalar_inputs(name, source):
         points += [1e-300, 1e300]
         points += [logarithmic(source, 1e-300, 1e300) for _ in range(200)]
         return points + [logarithmic(source, 1e-3, 1e3) for _ in range(300)]
+    if name in ("sin-pi", "cos-pi"):
+        points = around(*(quarters / 4 for quarters in range(-9, 10)))
+        points += around(1e-9, 1000.5, 2.0**51, 2.0**52, 2.0**53, -(2.0**52))
+        points += [5e-324, 1e-320, SMALLEST_NORMAL, LARGEST, -LARGEST]
+        points += [draw(-1.0, 1.0) for _ in range(200)]
+        points += [draw(-1000.0, 1000.0) for _ in range(100)]
+        points += [logarithmic(source, 1e-300, 1e17) for _ in range(150)]
+        # Results near a power of two have the smallest units for their size.
+        return points + [draw(0.249, 0.251) for _ in range(50)]
     points = around(1.0, 1.4616321449683622, 2.0, 3.0, 5.0, 9.0, 10.0)
     points += [1e-6, 1e15]
     points += [logarithmic(source, 1e-6, 1e15) for _ in range(250)]

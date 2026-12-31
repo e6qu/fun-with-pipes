@@ -1,7 +1,8 @@
 //! Accuracy of the `special` library module on frozen inputs, and identical
 //! results from the interpreter and both native optimization levels. Limits
-//! come from docs/measurements/science-foundations.md; a missed limit is
-//! repaired or recorded, never relaxed. `scripts/generate-science-references.py`
+//! come from docs/measurements/science-foundations.md, and those of `sin-pi` and
+//! `cos-pi` from docs/measurements/linear-algebra.md; a missed limit is repaired
+//! or recorded, never relaxed. `scripts/generate-science-references.py`
 //! writes the references.
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -56,6 +57,8 @@ fn judge(case: &Case, result: f64) -> (String, f64, f64) {
                 (name.into(), relative, 1e-12)
             }
         }
+        // Small results count too: the limit is for every finite input.
+        "sin-pi" | "cos-pi" => (name.into(), units, 1.0),
         // The limits are for normal results; report the others.
         _ if size < f64::MIN_POSITIVE => (format!("{name}, subnormal"), units, f64::INFINITY),
         "ln" | "exp" => (name.into(), units, 1.0),
@@ -93,7 +96,7 @@ fn run(command: &mut Command, input: &str) -> Vec<u64> {
 #[test]
 fn special_functions_meet_their_limits_identically_in_every_engine() {
     let cases = cases();
-    assert_eq!(cases.len(), 5597);
+    assert_eq!(cases.len(), 6757);
     let input = input(&cases);
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/special_values.fwp");
     let fwp = env!("CARGO_BIN_EXE_fwp");

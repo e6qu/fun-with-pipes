@@ -1,23 +1,31 @@
 # Current work
 
-Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
-10)**, part B, on branch `eigenvalues` from main `913126ca`.
+Updated 2026-12-31. **Active project: linear algebra and transforms (milestone
+10)**, part C, on branch `fourier` from main `56526c03`.
 
-**Next: pass the nine production jobs and the documentation audit on the PR of part B,
-search the complete logs and squash-merge it.** Part B adds eigenvalues, singular
-values, pivoted QR, rank, condition and the shortest least-squares solution to
-`lib/linear.fwp`, under the
-[frozen contract](measurements/linear-algebra.md#part-b-eigenvalues-singular-values-and-pivoted-qr).
-Then part C: `sin-pi`, `cos-pi` and `fourier`.
+**Next: pass the first GitHub run of part C.** It adds `sin-pi` and `cos-pi` to
+`lib/special.fwp` and the module `lib/fourier.fwp`, under the
+[frozen contract](measurements/linear-algebra.md). A prototype in plain Python of the
+same formulas stays within 0.26 of the accuracy limits for all lengths up to 1024
+(3,796 cases), and `sin-pi` and `cos-pi` within 0.73 units in the last place. The fwp
+version has not been compiled yet. The references of `sin-pi` and `cos-pi`, the
+fingerprint in `tests/support/special_values.rs` and the expected output of
+`tests/run/fourier_bits.fwp` come from that run.
+
+## Delivered: eigenvalues and singular values (#296)
+
+[PR #296](https://github.com/e6qu/fun-with-pipes/pull/296) squash-merged on
+2026-12-31 as `56526c03`; tested head `2c5e6647` has the same tree. All nine
+production jobs (run 52840987812) and the documentation audit (52840987861) passed,
+and the complete logs were searched. The checks of main (runs 52867557546 and
+52867557356) had not finished when this was written.
 
 | Check | Run | Result |
 |---|---|---|
-| Accuracy, storage, library and ownership at `08d6adcd` | 52833120482 | pass, with every size in the interpreter; the golden jobs failed because `linear_spectra` had no expected output yet |
+| Accuracy, storage, library and ownership at `08d6adcd` | 52833120482 | pass, with every size in the interpreter |
+| WebAssembly at `2c5e6647` | 52840984817 | pass |
 | Compile cost at `08d6adcd` | 52833171493 | [one of 64 comparisons over its limit](measurements/eigenvalues-compile-cost-2026-12-30/README.md): 2.1% against 2% |
 | QR time and time to import `linear` at `08d6adcd` | 52833146039 | QR as in part A; importing takes 73–77 ms |
-
-Not run yet: the `wasm` suite and the golden jobs with the expected output of
-`linear_spectra`.
 
 ## Delivered: matrix factorizations in fwp (#295)
 
@@ -233,7 +241,7 @@ no further work on them is planned.
 | 7 | Implemented | #276 nested lifetime borrowing, gains, diagnosis; all gates | Original noisy/RSS acceptance |
 | 8 | Implemented | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
 | 9 | Implemented | #291 PRNGs; #292 loops without heap storage; #293 special functions and distributions; #294 statistics, peers and tutorial; all gates | Unqualified peer and word-counting comparisons |
-| 10 | In progress | Frozen contract | Factorizations and least squares (PR A); eigenvalues and SVD (B); Fourier (C); sparse matrices and peers (D) |
+| 10 | In progress | Frozen contract | Factorizations and least squares (PR A); eigenvalues and SVD (B, delivered); Fourier (C); sparse matrices and peers (D) |
 | 11 | Pending | Nothing | Interpolation, quadrature, ODE solvers, root finding and optimizers |
 | 12 | Pending | Nothing | Wider benchmark coverage, then one structural ownership-cost change |
 | 13 | Pending | Nothing | Hash collections, text, encodings, dates and exact numbers |

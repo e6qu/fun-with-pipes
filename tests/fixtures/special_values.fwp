@@ -20,6 +20,8 @@ evaluate = fn name -> fn a -> fn b ->
         "gamma-p" -> special.gamma-p a
         "gamma-q" -> special.gamma-q a
         "beta-inc" -> special.beta-inc a b
+        "sin-pi" -> special.sin-pi
+        "cos-pi" -> special.cos-pi
         _ -> prim.trap "unknown function"
 
 answer : String -> F64

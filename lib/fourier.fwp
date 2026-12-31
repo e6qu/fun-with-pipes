@@ -1,0 +1,763 @@
+# Discrete Fourier transforms of any length: `import fourier`.
+#
+#     import fourier
+#     main =
+#         vector [1.0, 0.0, -1.0, 0.0]
+#         | fourier.forward-real
+#         | .re
+#         | echo
+#
+# A transform gives the frequencies in a signal. For `n` numbers `x`, number `k`
+# of the result is the sum of `x[j]` times `exp (-2πi j k / n)`.
+#
+# | Function | Result |
+# |---|---|
+# | `x \| fourier.forward` | the transform of complex numbers |
+# | `y \| fourier.inverse` | the numbers whose transform is `y` |
+# | `x \| fourier.forward-real` | the first `n / 2 + 1` numbers of the transform of real numbers; the others mirror them |
+# | `y \| fourier.inverse-real n` | the `n` real numbers with that transform |
+# | `x \| fourier.convolve y` | the products of all pairs, added up by the sum of their positions |
+#
+# Complex numbers are a `Complex` of two vectors, the real parts `re` and the
+# imaginary parts `im`. Elements are F32 or F64. Lengths whose only prime factors
+# are 2, 3, 5 and 7 are fastest; others take several times as long. The results
+# have the same bits on every platform.
+# [Accuracy limits](measurements/linear-algebra.md) are tested.
+import special
+
+# Numbers with a transform. The angles are accurate to F64 only, and derivatives
+# do not pass through, so there is no F128 or `Dual` version.
+trait Real[T] : Field[T], FromFloat[T], Dup[T] = {}
+
+impl Real[F32] = {}
+
+impl Real[F64] = {}
+
+_at : I64 -> Array[a] -> a
+_at = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "fourier: an index is out of range"
+
+_put : I64 -> a -> Array[a] -> Array[a]
+_put = fn i -> fn x ->
+    array.set i x | match
+        Some items -> items
+        None -> prim.trap "fourier: an index is out of range"
+
+# ------------------------------------------------------------- Angles
+
+# The nearest number of quarters, 0 to 4, to the share `k / n` of a turn, and the
+# half turns that remain, from -1/4 to 1/4. Whole numbers keep this exact up to
+# the division, so that equal angles have equal sines.
+_quarters : I64 -> I64 -> (I64, F64)
+_quarters = fn n -> fn k ->
+    let quarters = (4 * k + n / 2) / n
+    in (quarters, int.to-float (4 * k - quarters * n) / int.to-float (2 * n))
+
+# The real part of `exp (-2πi k / n)`, for `k` from 0 to `n`.
+_turn-re : I64 -> I64 -> t where Real[t]
+_turn-re = fn n -> fn k ->
+    let (quarters, rest) = _quarters n k
+    in quarters == 1 | match
+        True -> from-float (0.0 - special.sin-pi rest)
+        False -> quarters == 2 | match
+            True -> from-float (0.0 - special.cos-pi rest)
+            False -> quarters == 3 | match
+                True -> from-float (special.sin-pi rest)
+                False -> from-float (special.cos-pi rest)
+
+# The imaginary part of `exp (-2πi k / n)`.
+_turn-im : I64 -> I64 -> t where Real[t]
+_turn-im = fn n -> fn k ->
+    let (quarters, rest) = _quarters n k
+    in quarters == 1 | match
+        True -> from-float (0.0 - special.cos-pi rest)
+        False -> quarters == 2 | match
+            True -> from-float (special.sin-pi rest)
+            False -> quarters == 3 | match
+                True -> from-float (special.cos-pi rest)
+                False -> from-float (0.0 - special.sin-pi rest)
+
+# ------------------------------------------------- Lengths of 2, 3, 5 and 7
+
+# Each function below does one step of Stockham's method: it combines `p` numbers
+# at a time, `m = n / p` apart in `xr` and `xi`, and writes the `p` results to `yr`
+# and `yi`, `step` apart. `step` is the product of the factors that are done. The
+# results come out in order, without a separate reordering.
+#
+# `c` counts the groups, `i` counts to `step`, and `at` is `c - i`: result `k` of
+# the group is turned by `k * at` n-ths of a turn, which `wr` and `wi` hold.
+
+# Element `at` of the result, turned.
+_turned-re : I64 -> Array[t] -> Array[t] -> t -> t -> t where Real[t]
+_turned-re = fn at -> fn wr -> fn wi -> fn re -> fn im ->
+    re * _at at wr - im * _at at wi
+
+_turned-im : I64 -> Array[t] -> Array[t] -> t -> t -> t where Real[t]
+_turned-im = fn at -> fn wr -> fn wi -> fn re -> fn im ->
+    re * _at at wi + im * _at at wr
+
+_by-two : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_by-two = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr -> fn yi ->
+    let m = n / 2
+    in
+        (0, 0, 0, yr, yi)
+        | loop (fn (c, i, at, yr, yi) ->
+            i == step | match
+                True -> Again (c, 0, at + step, yr, yi)
+                False -> c < m | match
+                    False -> Stop (yr, yi)
+                    True ->
+                        let (ar, ai) = (_at c xr, _at c xi)
+                        in let (br, bi) = (_at (c + m) xr, _at (c + m) xi)
+                        in let (dr, di) = (ar - br, ai - bi)
+                        in let out = c + at
+                        in Again (
+                            c + 1,
+                            i + 1,
+                            at,
+                            yr
+                            | _put out (ar + br)
+                            | _put (out + step) (_turned-re at wr wi dr di),
+                            yi
+                            | _put out (ai + bi)
+                            | _put (out + step) (_turned-im at wr wi dr di),
+                        ))
+
+_by-four : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_by-four = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr -> fn yi ->
+    let m = n / 4
+    in
+        (0, 0, 0, yr, yi)
+        | loop (fn (c, i, at, yr, yi) ->
+            i == step | match
+                True -> Again (c, 0, at + step, yr, yi)
+                False -> c < m | match
+                    False -> Stop (yr, yi)
+                    True ->
+                        let (ar, ai) = (_at c xr, _at c xi)
+                        in let (br, bi) = (_at (c + m) xr, _at (c + m) xi)
+                        in let (cr, ci) = (_at (c + 2 * m) xr, _at (c + 2 * m) xi)
+                        in let (dr, di) = (_at (c + 3 * m) xr, _at (c + 3 * m) xi)
+                        in let (pr, pi) = (ar + cr, ai + ci)
+                        in let (qr, qi) = (ar - cr, ai - ci)
+                        in let (rr, ri) = (br + dr, bi + di)
+                        in let (sr, si) = (br - dr, bi - di)
+                        in let out = c + 3 * at
+                        in Again (
+                            c + 1,
+                            i + 1,
+                            at,
+                            yr
+                            | _put out (pr + rr)
+                            | _put
+                                (out + step)
+                                (_turned-re at wr wi (qr + si) (qi - sr))
+                            | _put
+                                (out + 2 * step)
+                                (_turned-re (2 * at) wr wi (pr - rr) (pi - ri))
+                            | _put
+                                (out + 3 * step)
+                                (_turned-re (3 * at) wr wi (qr - si) (qi + sr)),
+                            yi
+                            | _put out (pi + ri)
+                            | _put
+                                (out + step)
+                                (_turned-im at wr wi (qr + si) (qi - sr))
+                            | _put
+                                (out + 2 * step)
+                                (_turned-im (2 * at) wr wi (pr - rr) (pi - ri))
+                            | _put
+                                (out + 3 * step)
+                                (_turned-im (3 * at) wr wi (qr - si) (qi + sr)),
+                        ))
+
+# For an odd factor `p`, results `k` and `p - k` use the same products: the sums
+# of opposite numbers times cosines, and their differences times sines, of
+# multiples of a `p`-th of a turn.
+_by-three : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_by-three = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr -> fn yi ->
+    let m = n / 3
+    in let cosine = from-float -0.5
+    in let sine = from-float 0.8660254037844386
+    in
+        (0, 0, 0, yr, yi)
+        | loop (fn (c, i, at, yr, yi) ->
+            i == step | match
+                True -> Again (c, 0, at + step, yr, yi)
+                False -> c < m | match
+                    False -> Stop (yr, yi)
+                    True ->
+                        let (ar, ai) = (_at c xr, _at c xi)
+                        in let (br, bi) = (_at (c + m) xr, _at (c + m) xi)
+                        in let (cr, ci) = (_at (c + 2 * m) xr, _at (c + 2 * m) xi)
+                        in let (sr, si) = (br + cr, bi + ci)
+                        in let (dr, di) = ((br - cr) * sine, (bi - ci) * sine)
+                        in let (mr, mi) = (ar + sr * cosine, ai + si * cosine)
+                        in let out = c + 2 * at
+                        in Again (
+                            c + 1,
+                            i + 1,
+                            at,
+                            yr
+                            | _put out (ar + sr)
+                            | _put
+                                (out + step)
+                                (_turned-re at wr wi (mr + di) (mi - dr))
+                            | _put
+                                (out + 2 * step)
+                                (_turned-re (2 * at) wr wi (mr - di) (mi + dr)),
+                            yi
+                            | _put out (ai + si)
+                            | _put
+                                (out + step)
+                                (_turned-im at wr wi (mr + di) (mi - dr))
+                            | _put
+                                (out + 2 * step)
+                                (_turned-im (2 * at) wr wi (mr - di) (mi + dr)),
+                        ))
+
+_by-five : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_by-five = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr -> fn yi ->
+    let m = n / 5
+    in let c1 = from-float 0.30901699437494745
+    in let c2 = from-float -0.8090169943749475
+    in let s1 = from-float 0.9510565162951535
+    in let s2 = from-float 0.5877852522924731
+    in
+        (0, 0, 0, yr, yi)
+        | loop (fn (c, i, at, yr, yi) ->
+            i == step | match
+                True -> Again (c, 0, at + step, yr, yi)
+                False -> c < m | match
+                    False -> Stop (yr, yi)
+                    True ->
+                        let (ar, ai) = (_at c xr, _at c xi)
+                        in let (br, bi) = (_at (c + m) xr, _at (c + m) xi)
+                        in let (cr, ci) = (_at (c + 2 * m) xr, _at (c + 2 * m) xi)
+                        in let (dr, di) = (_at (c + 3 * m) xr, _at (c + 3 * m) xi)
+                        in let (er, ei) = (_at (c + 4 * m) xr, _at (c + 4 * m) xi)
+                        in let (pr, pi) = (br + er, bi + ei)
+                        in let (qr, qi) = (cr + dr, ci + di)
+                        in let (ur, ui) = (br - er, bi - ei)
+                        in let (vr, vi) = (cr - dr, ci - di)
+                        in let (fr, fi) = (
+                            ar + (pr * c1 + qr * c2),
+                            ai + (pi * c1 + qi * c2),
+                        )
+                        in let (gr, gi) = (
+                            ar + (pr * c2 + qr * c1),
+                            ai + (pi * c2 + qi * c1),
+                        )
+                        in let (hr, hi) = (ur * s1 + vr * s2, ui * s1 + vi * s2)
+                        in let (kr, ki) = (ur * s2 - vr * s1, ui * s2 - vi * s1)
+                        in let out = c + 4 * at
+                        in Again (
+                            c + 1,
+                            i + 1,
+                            at,
+                            yr
+                            | _put out (ar + (pr + qr))
+                            | _put
+                                (out + step)
+                                (_turned-re at wr wi (fr + hi) (fi - hr))
+                            | _put
+                                (out + 2 * step)
+                                (_turned-re (2 * at) wr wi (gr + ki) (gi - kr))
+                            | _put
+                                (out + 3 * step)
+                                (_turned-re (3 * at) wr wi (gr - ki) (gi + kr))
+                            | _put
+                                (out + 4 * step)
+                                (_turned-re (4 * at) wr wi (fr - hi) (fi + hr)),
+                            yi
+                            | _put out (ai + (pi + qi))
+                            | _put
+                                (out + step)
+                                (_turned-im at wr wi (fr + hi) (fi - hr))
+                            | _put
+                                (out + 2 * step)
+                                (_turned-im (2 * at) wr wi (gr + ki) (gi - kr))
+                            | _put
+                                (out + 3 * step)
+                                (_turned-im (3 * at) wr wi (gr - ki) (gi + kr))
+                            | _put
+                                (out + 4 * step)
+                                (_turned-im (4 * at) wr wi (fr - hi) (fi + hr)),
+                        ))
+
+_by-seven : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_by-seven = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr -> fn yi ->
+    let m = n / 7
+    in let c1 = from-float 0.6234898018587335
+    in let c2 = from-float -0.2225209339563144
+    in let c3 = from-float -0.9009688679024191
+    in let s1 = from-float 0.7818314824680298
+    in let s2 = from-float 0.9749279121818236
+    in let s3 = from-float 0.4338837391175581
+    in
+        (0, 0, 0, yr, yi)
+        | loop (fn (c, i, at, yr, yi) ->
+            i == step | match
+                True -> Again (c, 0, at + step, yr, yi)
+                False -> c < m | match
+                    False -> Stop (yr, yi)
+                    True ->
+                        let (ar, ai) = (_at c xr, _at c xi)
+                        in let (br, bi) = (_at (c + m) xr, _at (c + m) xi)
+                        in let (cr, ci) = (_at (c + 2 * m) xr, _at (c + 2 * m) xi)
+                        in let (dr, di) = (_at (c + 3 * m) xr, _at (c + 3 * m) xi)
+                        in let (er, ei) = (_at (c + 4 * m) xr, _at (c + 4 * m) xi)
+                        in let (fr, fi) = (_at (c + 5 * m) xr, _at (c + 5 * m) xi)
+                        in let (gr, gi) = (_at (c + 6 * m) xr, _at (c + 6 * m) xi)
+                        in let (pr, pi) = (br + gr, bi + gi)
+                        in let (qr, qi) = (cr + fr, ci + fi)
+                        in let (rr, ri) = (dr + er, di + ei)
+                        in let (ur, ui) = (br - gr, bi - gi)
+                        in let (vr, vi) = (cr - fr, ci - fi)
+                        in let (zr, zi) = (dr - er, di - ei)
+                        in let (jr, ji) = (
+                            ar + (pr * c1 + qr * c2 + rr * c3),
+                            ai + (pi * c1 + qi * c2 + ri * c3),
+                        )
+                        in let (kr, ki) = (
+                            ar + (pr * c2 + qr * c3 + rr * c1),
+                            ai + (pi * c2 + qi * c3 + ri * c1),
+                        )
+                        in let (lr, li) = (
+                            ar + (pr * c3 + qr * c1 + rr * c2),
+                            ai + (pi * c3 + qi * c1 + ri * c2),
+                        )
+                        in let (nr, ni) = (
+                            ur * s1 + vr * s2 + zr * s3,
+                            ui * s1 + vi * s2 + zi * s3,
+                        )
+                        in let (sr, si) = (
+                            ur * s2 - vr * s3 - zr * s1,
+                            ui * s2 - vi * s3 - zi * s1,
+                        )
+                        in let (tr, ti) = (
+                            ur * s3 - vr * s1 + zr * s2,
+                            ui * s3 - vi * s1 + zi * s2,
+                        )
+                        in let out = c + 6 * at
+                        in Again (
+                            c + 1,
+                            i + 1,
+                            at,
+                            yr
+                            | _put out (ar + (pr + qr + rr))
+                            | _put
+                                (out + step)
+                                (_turned-re at wr wi (jr + ni) (ji - nr))
+                            | _put
+                                (out + 2 * step)
+                                (_turned-re (2 * at) wr wi (kr + si) (ki - sr))
+                            | _put
+                                (out + 3 * step)
+                                (_turned-re (3 * at) wr wi (lr + ti) (li - tr))
+                            | _put
+                                (out + 4 * step)
+                                (_turned-re (4 * at) wr wi (lr - ti) (li + tr))
+                            | _put
+                                (out + 5 * step)
+                                (_turned-re (5 * at) wr wi (kr - si) (ki + sr))
+                            | _put
+                                (out + 6 * step)
+                                (_turned-re (6 * at) wr wi (jr - ni) (ji + nr)),
+                            yi
+                            | _put out (ai + (pi + qi + ri))
+                            | _put
+                                (out + step)
+                                (_turned-im at wr wi (jr + ni) (ji - nr))
+                            | _put
+                                (out + 2 * step)
+                                (_turned-im (2 * at) wr wi (kr + si) (ki - sr))
+                            | _put
+                                (out + 3 * step)
+                                (_turned-im (3 * at) wr wi (lr + ti) (li - tr))
+                            | _put
+                                (out + 4 * step)
+                                (_turned-im (4 * at) wr wi (lr - ti) (li + tr))
+                            | _put
+                                (out + 5 * step)
+                                (_turned-im (5 * at) wr wi (kr - si) (ki + sr))
+                            | _put
+                                (out + 6 * step)
+                                (_turned-im (6 * at) wr wi (jr - ni) (ji + nr)),
+                        ))
+
+# The next factor to take out of `rest`, or 0 when it has none of them.
+_factor : I64 -> I64
+_factor = fn rest ->
+    rest % 4 == 0 | match
+        True -> 4
+        False -> rest % 2 == 0 | match
+            True -> 2
+            False -> rest % 3 == 0 | match
+                True -> 3
+                False -> rest % 5 == 0 | match
+                    True -> 5
+                    False -> rest % 7 == 0 | match
+                        True -> 7
+                        False -> 0
+
+# Whether 2, 3, 5 and 7 are the only prime factors of `n`, which is above 0.
+_smooth : I64 -> Bool
+_smooth =
+    loop (fn rest ->
+        rest == 1 | match
+            True -> Stop True
+            False ->
+                let p = _factor rest
+                in p == 0 | match
+                    True -> Stop False
+                    False -> Again (rest / p))
+
+# The first length from `n` on, in steps of `by`, with only these factors.
+_smooth-from : I64 -> I64 -> I64
+_smooth-from = fn by ->
+    loop (fn n ->
+        _smooth n | match
+            True -> Stop n
+            False -> Again (n + by))
+
+# The transform of the first `n` numbers, for an `n` with only these factors;
+# `wr` and `wi` hold all n-ths of a turn. The input and a second pair of arrays
+# take turns, so this returns one of the two pairs.
+_steps : I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_steps = fn n -> fn wr -> fn wi -> fn re -> fn im ->
+    let count = array.length re
+    in
+        (1, n, re, im, array.make count zero, array.make count zero)
+        | loop (fn (step, rest, xr, xi, yr, yi) ->
+            rest <= 1 | match
+                True -> Stop (xr, xi)
+                False ->
+                    let p = _factor rest
+                    in let (yr, yi) = p == 4 | match
+                        True -> _by-four n step wr wi xr xi yr yi
+                        False -> p == 2 | match
+                            True -> _by-two n step wr wi xr xi yr yi
+                            False -> p == 3 | match
+                                True -> _by-three n step wr wi xr xi yr yi
+                                False -> p == 5 | match
+                                    True -> _by-five n step wr wi xr xi yr yi
+                                    False -> _by-seven n step wr wi xr xi yr yi
+                    in Again (step * p, rest / p, yr, yi, xr, xi))
+
+# ------------------------------------------------------- Other lengths
+
+# Multiply by the numbers of `br` and `bi`, in place.
+_times : Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_times = fn br -> fn bi -> fn ar -> fn ai ->
+    let count = array.length br
+    in
+        (0, ar, ai)
+        | loop (fn (k, ar, ai) ->
+            k < count | match
+                False -> Stop (ar, ai)
+                True ->
+                    let (a, b) = (_at k ar, _at k ai)
+                    in let (c, d) = (_at k br, _at k bi)
+                    in Again (
+                        k + 1,
+                        _put k (a * c - b * d) ar,
+                        _put k (a * d + b * c) ai,
+                    ))
+
+# Bluestein's method. Because `2 j k = j² + k² - (k - j)²`, the transform is a
+# convolution with the numbers `exp (πi j²/n)`, for which a longer transform with
+# small factors serves.
+_bluestein : I64 -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_bluestein = fn n -> fn re -> fn im ->
+    let m = _smooth-from 1 (2 * n - 1)
+    in let cr = array.generate n (fn k -> _turn-re (2 * n) (k * k % (2 * n)))
+    in let ci = array.generate n (fn k -> _turn-im (2 * n) (k * k % (2 * n)))
+    in let wr = array.generate m (_turn-re m)
+    in let wi = array.generate m (_turn-im m)
+    in let (br, bi) =
+        _steps
+            m
+            wr
+            wi
+            (array.generate m (fn k ->
+                min k (m - k) < n | match
+                    True -> _at (min k (m - k)) cr
+                    False -> zero))
+            (array.generate m (fn k ->
+                min k (m - k) < n | match
+                    True -> zero - _at (min k (m - k)) ci
+                    False -> zero))
+    in let (ar, ai) =
+        _steps
+            m
+            wr
+            wi
+            (array.generate m (fn k ->
+                k < n | match
+                    True -> _at k re * _at k cr - _at k im * _at k ci
+                    False -> zero))
+            (array.generate m (fn k ->
+                k < n | match
+                    True -> _at k re * _at k ci + _at k im * _at k cr
+                    False -> zero))
+    in let (ar, ai) = _times br bi ar ai
+    # Exchanging the parts before and after gives the inverse transform.
+    in let (bi, br) = _steps m wr wi ai ar
+    in let size = from-float (int.to-float m)
+    in
+        (0, re, im)
+        | loop (fn (k, re, im) ->
+            k < n | match
+                False -> Stop (re, im)
+                True ->
+                    let (a, b) = (_at k br / size, _at k bi / size)
+                    in let (c, d) = (_at k cr, _at k ci)
+                    in Again (
+                        k + 1,
+                        _put k (a * c - b * d) re,
+                        _put k (a * d + b * c) im,
+                    ))
+
+# The transform of the first `n` numbers of two arrays, as arrays of the same
+# length.
+_transform : I64 -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_transform = fn n -> fn re -> fn im ->
+    n < 2 | match
+        True -> (re, im)
+        False -> _smooth n | match
+            True ->
+                _steps
+                    n
+                    (array.generate n (_turn-re n))
+                    (array.generate n (_turn-im n))
+                    re
+                    im
+            False -> _bluestein n re im
+
+# -------------------------------------------------------- Complex numbers
+
+_pair : Array[t] -> Array[t] -> Complex[Vector[t, n]]
+_pair = fn re -> fn im ->
+    Complex { re = vector.wrap re, im = vector.wrap im }
+
+# Both parts, after checking that they have the same length.
+_parts : Complex[Vector[t, n]] -> (I64, Array[t], Array[t])
+_parts = fn { re, im } ->
+    let count = vector.length re
+    in vector.length im == count | match
+        True -> (count, re | .data, im | .data)
+        False -> prim.trap "fourier: the real and imaginary parts have different lengths"
+
+# Divide the first `count` numbers by `n`.
+_shared : I64 -> I64 -> Array[t] -> Array[t] where Real[t]
+_shared = fn n -> fn count ->
+    let size = from-float (int.to-float n)
+    in array.update-from (fn _ -> fn x -> x / size) 0 0 count
+
+# The transform of complex numbers.
+forward : Complex[Vector[t, n]] -> Complex[Vector[t, n]] where Real[t]
+forward = fn x ->
+    let (n, re, im) = _parts x
+    in let (re, im) = _transform n re im
+    in _pair re im
+
+# The numbers whose transform is `y`.
+inverse : Complex[Vector[t, n]] -> Complex[Vector[t, n]] where Real[t]
+inverse = fn y ->
+    let (n, re, im) = _parts y
+    # Exchanging the parts before and after turns the direction around.
+    in let (im, re) = _transform n im re
+    in _pair (_shared n n re) (_shared n n im)
+
+# ----------------------------------------------------------- Real numbers
+
+_half : t where Real[t]
+_half = from-float 0.5
+
+# The first `n / 2 + 1` numbers of the transform of `n` real numbers. Number
+# `n - k` is number `k` with the opposite imaginary part.
+forward-real : Vector[t, n] -> Complex[Vector[t, _k]] where Real[t]
+forward-real = fn x ->
+    let n = vector.length x
+    in let x = x | .data
+    in let h = n / 2
+    in n % 2 == 1 | match
+        True ->
+            let (re, im) = _transform n x (array.make n zero)
+            in _pair (re | array.slice 0 (h + 1)) (im | array.slice 0 (h + 1))
+        False ->
+            # The numbers at even and odd positions, as one complex signal of half
+            # the length. There is room for one more number at the end.
+            let part = fn odd ->
+                array.generate (h + 1) (fn k ->
+                    k < h | match
+                        True -> _at (2 * k + odd) x
+                        False -> zero)
+            in let (re, im) = _transform h (part 0) (part 1)
+            in let (re, im) = _separate h re im
+            in _pair re im
+
+# From the transform `z` of both halves at once to that of the whole signal: the
+# even positions gave `(z[k] + conj z[h-k]) / 2`, the odd ones the rest.
+_separate : I64 -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_separate = fn h -> fn re -> fn im ->
+    let (a, b) = (_at 0 re, _at 0 im)
+    in
+        (
+            1,
+            re | _put 0 (a + b) | _put h (a - b),
+            im | _put 0 zero | _put h zero,
+        )
+        | loop (fn (k, re, im) ->
+            2 * k <= h | match
+                False -> Stop (re, im)
+                True ->
+                    let j = h - k
+                    in let (ar, ai) = (_at k re, _at k im)
+                    in let (br, bi) = (_at j re, _at j im)
+                    in let (er, ei) = ((ar + br) * _half, (ai - bi) * _half)
+                    in let (nr, ni) = ((ai + bi) * _half, (br - ar) * _half)
+                    in let (c, d) = (_turn-re (2 * h) k, _turn-im (2 * h) k)
+                    in let (tr, ti) = (nr * c - ni * d, nr * d + ni * c)
+                    in Again (
+                        k + 1,
+                        re | _put k (er + tr) | _put j (er - tr),
+                        im | _put k (ei + ti) | _put j (ti - ei),
+                    ))
+
+# The opposite of `_separate`. The imaginary parts of the first and the last
+# number are not used, because real signals have none there.
+_combine : I64 -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
+_combine = fn h -> fn re -> fn im ->
+    let (a, b) = (_at 0 re, _at h re)
+    in
+        (1, re | _put 0 ((a + b) * _half), im | _put 0 ((a - b) * _half))
+        | loop (fn (k, re, im) ->
+            2 * k <= h | match
+                False -> Stop (re, im)
+                True ->
+                    let j = h - k
+                    in let (ar, ai) = (_at k re, _at k im)
+                    in let (br, bi) = (_at j re, _at j im)
+                    in let (er, ei) = ((ar + br) * _half, (ai - bi) * _half)
+                    in let (dr, di) = ((ar - br) * _half, (ai + bi) * _half)
+                    in let (c, d) = (_turn-re (2 * h) k, _turn-im (2 * h) k)
+                    in let (nr, ni) = (dr * c + di * d, di * c - dr * d)
+                    in Again (
+                        k + 1,
+                        re | _put k (er - ni) | _put j (er + ni),
+                        im | _put k (ei + nr) | _put j (nr - ei),
+                    ))
+
+# `y | fourier.inverse-real n` is the signal of `n` real numbers whose transform
+# starts with the `n / 2 + 1` numbers `y`.
+inverse-real : I64 -> Complex[Vector[t, m]] -> Vector[t, _k] where Real[t]
+inverse-real = fn n -> fn y ->
+    let (count, re, im) = _parts y
+    in let h = n / 2
+    in n >= 0 | and (count == h + 1) | match
+        False -> prim.trap "fourier.inverse-real: a signal of n numbers needs n / 2 + 1"
+        True -> n % 2 == 1 | match
+            True ->
+                # The numbers above the middle mirror those below it.
+                let re = array.generate n (fn k -> _at (min k (n - k)) re)
+                in let im =
+                    array.generate n (fn k ->
+                        k == 0 | match
+                            True -> zero
+                            False -> k <= h | match
+                                True -> _at k im
+                                False -> zero - _at (n - k) im)
+                in let (_, re) = _transform n im re
+                in re | _shared n n | vector.wrap
+            False ->
+                let (re, im) = _combine h re im
+                in let (im, re) = _transform h im re
+                in let size = from-float (int.to-float h)
+                in
+                    array.generate n (fn k ->
+                        k % 2 == 0 | match
+                            True -> _at (k / 2) re / size
+                            False -> _at (k / 2) im / size)
+                    | vector.wrap
+
+# `x | fourier.convolve y`: number `k` is the sum of `x[i] * y[j]` over all `i`
+# and `j` with `i + j = k`, as when multiplying polynomials. Without elements in
+# `x` or `y` there are none in the result.
+convolve : Vector[t, m] -> Vector[t, n] -> Vector[t, _k] where Real[t]
+convolve = fn y -> fn x ->
+    let (a, b) = (vector.length x, vector.length y)
+    in a == 0 | or (b == 0) | match
+        True -> vector.wrap (array.make 0 zero)
+        False ->
+            let count = a + b - 1
+            in let n = _smooth-from 2 (count + count % 2)
+            in let spectrum = fn length -> fn xs ->
+                array.generate n (fn k ->
+                    k < length | match
+                        True -> _at k xs
+                        False -> zero)
+                | vector.wrap
+                | forward-real
+                | _parts
+            in let (_, ar, ai) = x | .data | spectrum a
+            in let (_, br, bi) = y | .data | spectrum b
+            in let (re, im) = _times br bi ar ai
+            in
+                _pair re im
+                | inverse-real n
+                | .data
+                | array.slice 0 count
+                | vector.wrap
+
+_near : List[F64] -> Array[F64] -> Bool
+_near = fn expected -> fn xs ->
+    let xs = array.to-list xs
+    in
+        length xs == length expected
+        | and (zip-with
+            (fn a -> fn b -> abs (a - b) < 1e-14)
+            expected
+            xs | all id)
+
+test "fourier.forward" =
+    let { re, im } =
+        Complex { re = vector [1.0, 2.0, 3.0], im = vector [0.0, 0.0, 0.0] }
+        | forward
+    in
+        re
+        | .data
+        | _near [6.0, -1.5, -1.5]
+        | and (im
+        | .data
+        | _near [0.0, 0.8660254037844386, -0.8660254037844386])
+
+test "fourier.inverse" =
+    let x = vector (range 0 11 | map int.to-float)
+    in let { re, im } =
+        Complex { re = x, im = x } | forward | inverse
+    in [re, im] | map (.data | _near (x | vector.to-list)) | all id
+
+test "fourier.forward-real" =
+    let { re, im } = vector [1.0, 0.0, -1.0, 0.0] | forward-real
+    in
+        re
+        | .data
+        | _near [0.0, 2.0, 0.0]
+        | and (im | .data | _near [0.0, 0.0, 0.0])
+
+test "fourier.inverse-real" =
+    [4, 5]
+    | map (fn n ->
+        let x = range 0 n | map int.to-float
+        in vector x | forward-real | inverse-real n | .data | _near x)
+    | all id
+
+test "fourier.convolve" =
+    vector [1.0, 2.0, 3.0]
+    | convolve (vector [1.0, 1.0])
+    | .data
+    | _near [1.0, 3.0, 5.0, 3.0]

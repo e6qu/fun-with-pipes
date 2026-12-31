@@ -24,6 +24,7 @@
     "dist",
     "stats",
     "linear",
+    "fourier",
     "services",
     "hash_ownership",
     "integer_output",

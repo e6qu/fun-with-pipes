@@ -1,0 +1,3 @@
+check/err_fourier_dual.fwp:3:34: error: no implementation of `fourier.Real[Dual[F64]]`
+3 | values = vector [dual.var 2.0] | fourier.forward-real
+  |                                  ^^^^^^^^^^^^^^^^^^^^
