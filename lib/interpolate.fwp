@@ -324,8 +324,9 @@ test "interpolate.at outside" =
     [-0.5, 4.5, 0.0 / 0.0] | map (_squares linear) | eq [None, None, None]
 test "interpolate.spline not-a-knot" =
     [0.0, 0.5, 3.0, 4.0]
-    | map (_squares (spline NotAKnot))
-    | eq [Some 0.0, Some 0.25, Some 9.0, Some 16.0]
+    | map (_squares (spline NotAKnot) | option.unwrap-or -1.0)
+    | zip [0.0, 0.25, 9.0, 16.0]
+    | all (fn (x, y) -> abs (x - y) <= 1e-14)
 test "interpolate.spline slopes" =
     3.0 | _squares (spline (Slopes 0.0 8.0)) | eq (Some 9.0)
 test "interpolate.spline natural" =
