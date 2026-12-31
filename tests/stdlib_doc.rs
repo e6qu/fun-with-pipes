@@ -51,6 +51,8 @@ const IMPORTED: &[(&str, &str)] = &[
     ("sparse", "Sparse matrices"),
     ("interpolate", "Curves through points"),
     ("integrate", "Integrals"),
+    ("root", "Zeros of functions"),
+    ("optimize", "Minima, curve fitting and systems of equations"),
 ];
 
 fn is_comment(l: &str) -> bool {
