@@ -343,6 +343,43 @@ reported rather than forbidden. Also report the time to import each module.
   matrix around each search for a pivot takes about 1,050 instructions for each
   system, a tenth of the library's work.
 
+### Part B: eigenvalues, singular values and pivoted QR
+
+- **Two results have another form than planned.** `linear.eigen` gives the real and
+  the imaginary parts as two arrays, because an array of `Complex` records takes a
+  separate allocation for each element. `linear.qr-pivoted` gives the QR factors and
+  the column order; `linear.rank` reads the rank for an explicit tolerance.
+- **Accuracy: within every limit** at `e5f4a12d`
+  ([run 52821838073](https://github.com/e6qu/fun-with-pipes/actions/runs/52821838073),
+  Linux ARM64 and AMD64, with equal reports): 1,683 cases in F32, F64 and F128 at O1
+  and O2, and the 1,410 of up to 33 rows in the interpreter. All 2,971 damaged results
+  were noticed. The 1-norm estimate reached the true value, which is its upper bound. Largest share of the other limits: orthogonality of singular vectors 0.913
+  (F32, 100 rows), of symmetric eigenvectors 0.327, and general eigenvectors 0.093.
+- **Storage, F64 at 200 rows: within every limit** in the same run.
+- **Every size in the interpreter equals compiled code**, number by number, up to 100
+  rows, at `08d6adcd` ([run 52833120482](https://github.com/e6qu/fun-with-pipes/actions/runs/52833120482),
+  Linux ARM64 and AMD64). At `e5f4a12d` these jobs had reached their limit of 60
+  minutes, because the interpreter copies an array for each write; they are now
+  divided by number type and into four parallel shares.
+- **Compile cost of programs that do not import `linear`: one miss** at `08d6adcd`,
+  2.1% more time in one of 64 comparisons, with a limit of 2%.
+  [Report](eigenvalues-compile-cost-2026-12-30/README.md).
+- **Importing `linear` takes 73 to 77 ms** at `08d6adcd`
+  ([run 52833146039](https://github.com/e6qu/fun-with-pipes/actions/runs/52833146039)):
+  emitting C for one line takes 240.0 ms without it and 317.6 ms with it on ARM64
+  (Neoverse-N2), and 237.9 and 311.0 ms on AMD64 (Xeon 8573C). It was 11 to 12 ms for
+  part A, on other processors. The module has 4.8 times as much code now.
+- **QR time with the shared reflection** (same run), at sizes 8, 64 and 256: 2.65,
+  **0.79** and **0.65** times C on ARM64, and 2.54, 1.56 and **1.05** on AMD64. That is
+  within the range of part A.
+- **Repairs found by these checks:** F32 matrices of ones gave no singular values or
+  symmetric eigenvalues; `linear.svd` read outside its array; the vectors of
+  `linear.eigen` were wrong while its balancing factors shared storage with a scratch
+  row; and the checker did not notice a damaged F128 condition number.
+- **Same bits on every platform:** `tests/run/linear_spectra.fwp` prints a digest of
+  each result for sizes up to 20. Its expected output comes from this library, not
+  from a separate program; the accuracy check above is what shows the numbers right.
+
 ## Delivery
 
 | PR | Contents |

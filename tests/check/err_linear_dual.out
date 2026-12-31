@@ -1,0 +1,3 @@
+check/err_linear_dual.fwp:3:36: error: no implementation of `linear.Real[Dual[F64]]`
+3 | values = matrix [[dual.var 2.0]] | linear.eigen-symmetric
+  |                                    ^^^^^^^^^^^^^^^^^^^^^^

@@ -1,13 +1,37 @@
 # Current work
 
 Updated 2026-12-30. **Active project: linear algebra and transforms (milestone
-10)**, on branch `linear-algebra` from main `cef215c5`.
+10)**, part B, on branch `eigenvalues` from main `913126ca`.
 
-**Next: pass the nine production jobs and the audit of PR A, then merge it.** The
-maintainer decided on 2026-12-30 to delete `solve`, `determinant`, `inverse`,
-`cholesky` and `qr` although some times miss the limit of the
-[frozen contract](measurements/linear-algebra.md#results-so-far). `lib/linear.fwp`
-has LU, Cholesky, QR, least squares and the inverse.
+**Next: pass the nine production jobs and the documentation audit on the PR of part B,
+search the complete logs and squash-merge it.** Part B adds eigenvalues, singular
+values, pivoted QR, rank, condition and the shortest least-squares solution to
+`lib/linear.fwp`, under the
+[frozen contract](measurements/linear-algebra.md#part-b-eigenvalues-singular-values-and-pivoted-qr).
+Then part C: `sin-pi`, `cos-pi` and `fourier`.
+
+| Check | Run | Result |
+|---|---|---|
+| Accuracy, storage, library and ownership at `08d6adcd` | 52833120482 | pass, with every size in the interpreter; the golden jobs failed because `linear_spectra` had no expected output yet |
+| Compile cost at `08d6adcd` | 52833171493 | [one of 64 comparisons over its limit](measurements/eigenvalues-compile-cost-2026-12-30/README.md): 2.1% against 2% |
+| QR time and time to import `linear` at `08d6adcd` | 52833146039 | QR as in part A; importing takes 73–77 ms |
+
+Not run yet: the `wasm` suite and the golden jobs with the expected output of
+`linear_spectra`.
+
+## Delivered: matrix factorizations in fwp (#295)
+
+[PR #295](https://github.com/e6qu/fun-with-pipes/pull/295) squash-merged on
+2026-12-30 as `913126ca`; tested head `6bb7d403` has the same tree. All nine
+production jobs (run 52754600601) and the documentation audit (52754600743) passed,
+and the complete logs were searched. On main all nine jobs (52779849314, second
+attempt: GitHub had no ARM64 Mac for two jobs before) and the audit (52779849311)
+passed.
+
+`lib/linear.fwp` has LU, Cholesky, QR, least squares and the inverse. The maintainer
+decided on 2026-12-30 to delete the old `solve`, `determinant`, `inverse`, `cholesky`
+and `qr` although some times miss the
+[limit](measurements/linear-algebra.md#results-so-far).
 
 | Part | State at `1e7bc73d` |
 |---|---|

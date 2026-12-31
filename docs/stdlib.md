@@ -3251,10 +3251,17 @@ Matrix factorizations and solving equations: `import linear`.
 | `a \| linear.qr` | the factors of any matrix by Householder reflections |
 | `factors \| linear.orthogonal-triangular` | `(q, r)` with `q r = a`; `linear.orthogonal` and `linear.triangular` give one of them |
 | `b \| linear.least-squares factors` | the `x` that makes `a x` nearest to `b`; `None` when columns of `a` depend on each other |
+| `b \| linear.least-squares-svd tolerance a` | the shortest such `x`, also when columns depend on each other |
+| `a \| linear.qr-pivoted` | `factors` like those of `linear.qr`, and the `order` of the columns; `linear.rank tolerance` counts the independent ones |
+| `a \| linear.condition` | how much errors can grow when solving equations; `a \| linear.condition-estimate factors` is faster and approximate |
+| `a \| linear.eigen-symmetric` | `values` in ascending order and `vectors`, one column each, of a symmetric matrix |
+| `a \| linear.eigen` | `values` and `vectors`, one column each, of any square matrix; both have real parts `re` and imaginary parts `im` |
+| `a \| linear.svd` | singular `values` in descending order, with the columns of `left` and `right` for them |
 
 Factoring takes most of the work, so one `linear.lu` serves any number of
-right sides. The functions accept F32, F64, F128 and `Dual` elements, and
-give the same bits on every platform.
+right sides. The functions accept F32, F64 and F128 elements, and give the same
+bits on every platform. The functions for LU, Cholesky and plain QR also
+accept `Dual` elements.
 [Accuracy limits](measurements/linear-algebra.md) are tested.
 
 ```fwp
@@ -3314,4 +3321,83 @@ linear.orthogonal-triangular : Qr[t, m, n] -> (Matrix[t, m, _k], Matrix[t, _k, n
 # `b | linear.least-squares factors` is the `x` that makes `a x` nearest to `b`,
 # for the factors of `a`. `None` when the columns of `a` are not independent.
 linear.least-squares : Qr[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Pivot[t]
+
+# Numbers with the precision that iterative methods need to know when to stop.
+# There is no `Dual` version: these methods do not carry derivatives.
+trait Real[T] : Pivot[T], Floating[T] =
+    # Half the gap between 1 and the next number.
+    unit : T
+    # Smaller numbers have too few correct digits left after multiplying.
+    floor : T
+    # A power of two. Matrices are scaled up to it, so that more numbers lie
+    # above `floor`; its square times the size of a matrix does not overflow.
+    headroom : T
+
+# Eigenvalues in ascending order. Column `j` of `vectors` belongs to value `j`;
+# the columns have length 1 and are orthogonal.
+EigenSymmetric[T, N] = { values: Vector[T, N], vectors: Matrix[T, N, N] }
+
+# The eigenvalues and eigenvectors of a symmetric matrix. `None` when an element
+# is infinite or NaN, or when the method does not converge.
+linear.eigen-symmetric : Matrix[t, n, n] -> Option[EigenSymmetric[t, n]] where Real[t]
+
+# The parts of an m by n matrix `a`, with `k` the smaller size: `values` in
+# descending order, and orthogonal columns of length 1 in `left` and `right`.
+# `a` is the sum of `values[j]` times column `j` of `left` times column `j` of
+# `right` as a row.
+Svd[T, M, K, N] = {
+    left: Matrix[T, M, K],
+    values: Vector[T, K],
+    right: Matrix[T, N, K],
+}
+
+# The singular values and vectors of any matrix. `None` when an element is
+# infinite or NaN, or when the method does not converge.
+linear.svd : Matrix[t, m, n] -> Option[Svd[t, m, _k, n]] where Real[t]
+
+# Eigenvalues of any square matrix, in no particular order, except that the two
+# of a conjugate pair are neighbors. Column `j` of `vectors` belongs to value `j`
+# and has length 1. The real parts are one vector or matrix, and the imaginary
+# parts another.
+Eigen[T, N] = {
+    values: Complex[Vector[T, N]],
+    vectors: Complex[Matrix[T, N, N]],
+}
+
+# The eigenvalues and eigenvectors of a square matrix. Both are complex, also
+# when the numbers happen to be real. A matrix without `n` independent vectors
+# gives some of them more than once. `None` when an element is infinite or NaN,
+# or when the method does not converge.
+linear.eigen : Matrix[t, n, n] -> Option[Eigen[t, n]] where Real[t]
+
+# The factors of a matrix whose columns were put in another order: column `j` of
+# their product was column `order[j]`. The diagonal of the triangle descends in
+# size.
+QrPivoted[T, M, N] = { factors: Qr[T, M, N], order: Array[I64] }
+
+# Householder reflections that take the longest remaining column first. Read the
+# factors with `linear.orthogonal-triangular`. It answers for every matrix; an
+# infinity or a NaN in it makes the factors NaN.
+linear.qr-pivoted : Matrix[t, m, n] -> QrPivoted[t, m, n] where Real[t]
+
+# `factors | linear.rank tolerance` counts the independent columns: the diagonal
+# elements of the triangle above `tolerance` times the first one.
+linear.rank : t -> QrPivoted[t, m, n] -> I64 where Real[t]
+
+# The largest singular value divided by the smallest: how many times larger a
+# relative error can become when solving equations. It is infinite when columns
+# or rows depend on each other. `None` when `linear.svd` gives `None`.
+linear.condition : Matrix[t, m, n] -> Option[t] where Real[t]
+
+# `a | linear.condition-estimate factors`, with the factors of `a`, estimates the
+# condition number in the 1-norm: the largest sum of sizes in a column of `a`
+# times that of its inverse. It is usually within a factor of 3 and needs far
+# less work than `linear.condition`.
+linear.condition-estimate : Lu[t, n] -> Matrix[t, n, n] -> t where Pivot[t]
+
+# `b | linear.least-squares-svd tolerance a` is the shortest `x` that makes `a x`
+# nearest to `b`, also when columns of `a` depend on each other. Singular values
+# up to `tolerance` times the largest count as zero. `None` when `linear.svd`
+# gives `None`.
+linear.least-squares-svd : t -> Matrix[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Real[t]
 ```

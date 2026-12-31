@@ -141,9 +141,11 @@ records the current value contract.
 ## Dense matrices
 
 A dense matrix stores every element, including zeros. `import linear` gives LU,
-Cholesky and QR factorizations, solving, least squares, determinants and inverses.
-They are written in fwp once, for F32, F64, F128 and `Dual` elements, so that
-derivatives pass through them. The [library reference](stdlib.md) lists them.
+Cholesky and QR factorizations, solving, least squares, determinants, inverses,
+eigenvalues and singular values. They are written in fwp once, for F32, F64 and
+F128. Derivatives with `Dual` elements pass through the first four rows of the
+table; the other routines reject `Dual` when the program is compiled. The
+[library reference](stdlib.md) lists them.
 
 | Operation | Method | Storage requested beyond the input matrix |
 |---|---|---|
@@ -151,11 +153,20 @@ derivatives pass through them. The [library reference](stdlib.md) lists them.
 | `linear.inverse` | Solves for all columns of the identity | One matrix and vectors |
 | `linear.cholesky` | Lower triangle of a positive definite matrix | None |
 | `linear.qr`, then `least-squares` | Householder reflections | One matrix and vectors; one more matrix for each factor read out |
+| `linear.qr-pivoted`, then `rank` | The same, always taking the longest remaining column | One matrix and vectors for each factor read out |
+| `linear.eigen-symmetric` | Tridiagonal form, then implicit QL | One matrix and vectors |
+| `linear.eigen` | Balancing, Hessenberg form, then double-shift QR | Four matrices and vectors: two hold the complex vectors |
+| `linear.svd`, `condition`, `least-squares-svd` | QR, then one-sided Jacobi | Four matrices and vectors for `svd` |
+| `linear.condition-estimate` | Hager and Higham's estimate from an LU value | Vectors only |
+
+Complex eigenvalues and vectors are given as separate real and imaginary parts, so
+that their numbers lie next to each other instead of in one record each. Routines
+that repeat steps until they converge give `None` if they do not.
 
 LU and Cholesky reuse the storage of a matrix that nothing else needs; otherwise
 they copy it once. The [contract](measurements/linear-algebra.md) has accuracy
-limits, tests and times. Against C programs for F64, on two Linux processors, they
-took 0.24 to 1.48 times as long at sizes 64 and 256, and 0.94 to 2.60 times at
+limits, tests and times. Against C programs for F64, on two Linux processors, the
+first four took 0.24 to 1.48 times as long at sizes 64 and 256, and 0.94 to 2.60 times at
 size 8.
 
 Conjugate gradients (`cg`) solve symmetric positive definite F64 systems with an

@@ -25,11 +25,12 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linear_spectra.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc
           # Later jobs need a library that compiles and passes its own tests.
           target/debug/fwp test --std --interp
           target/debug/fwp run docs/tutorials/25-monte-carlo/main.fwp > science-generated/monte-carlo.out
+          target/debug/fwp run tests/run/linear_spectra.fwp > science-generated/linear_spectra.out
           git diff --binary > science-generated/generated.patch
           git diff --stat
       - uses: actions/upload-artifact@v7
@@ -70,33 +71,41 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
+        part: [F32, F64, F128, derivatives]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --release --locked --bin fwp
       - name: Accuracy of large matrices in the interpreter
+        if: ${{ matrix.part != 'derivatives' }}
         run: |
           set -euo pipefail
           mkdir -p science-evidence
-          check() {
-            source=tests/fixtures/linear_$1.fwp
-            target/release/fwp build -O2 $source -o science-evidence/$1-O2
-            python3 -I scripts/check-linear-$1.py --report science-evidence/$1-O2.txt -- science-evidence/$1-O2
-            time python3 -I scripts/check-linear-$1.py --report science-evidence/$1-interpreter.txt -- target/release/fwp run --interp $source
-            cmp science-evidence/$1-O2.txt science-evidence/$1-interpreter.txt
-          }
-          check accuracy & accuracy=$!
-          check derivatives & derivatives=$!
+          source=tests/fixtures/linear_accuracy.fwp
+          target/release/fwp build -O2 $source -o science-evidence/accuracy-O2
+          jobs=()
+          for share in 1 2 3 4; do
+            (time python3 -I scripts/check-linear-accuracy.py --type ${{ matrix.part }} --share $share/4 --same-as science-evidence/accuracy-O2 --report science-evidence/accuracy-$share.txt -- target/release/fwp run --interp $source) & jobs+=($!)
+          done
           status=0
-          wait $accuracy || status=1
-          wait $derivatives || status=1
+          for job in "${jobs[@]}"; do wait "$job" || status=1; done
           exit $status
+      - name: Large derivatives in the interpreter
+        if: ${{ matrix.part == 'derivatives' }}
+        run: |
+          set -euo pipefail
+          mkdir -p science-evidence
+          source=tests/fixtures/linear_derivatives.fwp
+          target/release/fwp build -O2 $source -o science-evidence/derivatives-O2
+          python3 -I scripts/check-linear-derivatives.py --report science-evidence/O2.txt -- science-evidence/derivatives-O2
+          python3 -I scripts/check-linear-derivatives.py --report science-evidence/interpreter.txt -- target/release/fwp run --interp $source
+          cmp science-evidence/O2.txt science-evidence/interpreter.txt
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: science-interpreter-${{ matrix.runner }}
+          name: science-interpreter-${{ matrix.runner }}-${{ matrix.part }}
           path: science-evidence/
           if-no-files-found: ignore
 
@@ -158,13 +167,15 @@ jobs:
           source=tests/fixtures/linear_accuracy.fwp
           for level in O1 O2; do target/debug/fwp build -$level $source -o science-evidence/accuracy-$level; done
           check() { python3 -I scripts/check-linear-accuracy.py --report science-evidence/accuracy-$1.txt "${@:2}"; }
-          status=0
-          check python --self-test || status=1
+          jobs=()
+          check python --self-test & jobs+=($!)
           # The interpreter copies an array for each write, which is slow for 100 rows.
-          check interpreter --largest 33 -- target/debug/fwp run --interp $source || status=1
-          check O2-small --largest 33 -- science-evidence/accuracy-O2 || status=1
-          check O1 -- science-evidence/accuracy-O1 || status=1
-          check O2 -- science-evidence/accuracy-O2 || status=1
+          check interpreter --largest 33 -- target/debug/fwp run --interp $source & jobs+=($!)
+          check O2-small --largest 33 -- science-evidence/accuracy-O2 & jobs+=($!)
+          check O1 -- science-evidence/accuracy-O1 & jobs+=($!)
+          check O2 -- science-evidence/accuracy-O2 & jobs+=($!)
+          status=0
+          for job in "${jobs[@]}"; do wait "$job" || status=1; done
           cmp science-evidence/accuracy-O1.txt science-evidence/accuracy-O2.txt || status=1
           cmp science-evidence/accuracy-interpreter.txt science-evidence/accuracy-O2-small.txt || status=1
           exit $status

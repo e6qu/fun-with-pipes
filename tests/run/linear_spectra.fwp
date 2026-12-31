@@ -1,0 +1,83 @@
+# The bits of eigenvalues, singular values, pivoted QR and condition numbers.
+# scripts/check-linear-accuracy.py checks the same routines against exact
+# arithmetic; this program checks that every platform gives the same numbers.
+import linear
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+digest : (t -> F64) -> Array[t] -> String
+digest = fn wide -> array.fold (fn check -> wide | mix check) 0 | show
+
+numbers : I64 -> I64 -> Array[F64]
+numbers = fn seed -> fn count ->
+    array.generate count (fn i ->
+        int.to-float ((31 * i * i * i + 17 * i + seed) % 1009))
+
+found : Option[a] -> a
+found = match
+    Some x -> x
+    None -> prim.trap "no answer"
+
+squares : (t -> F64) -> (F64 -> t) -> I64 -> List[String] where linear.Real[t]
+squares = fn wide -> fn narrow -> fn n ->
+    let a = numbers 13 (n * n) | array.map narrow | matrix.square n
+    in let symmetric = a | matmul (transpose a) | linear.eigen-symmetric | found
+    in let general = a | linear.eigen | found
+    in let factors = a | linear.lu | found
+    in [
+        symmetric | .values | .data | digest wide,
+        symmetric | .vectors | .data | digest wide,
+        general | .values | .re | .data | digest wide,
+        general | .values | .im | .data | digest wide,
+        general | .vectors | .re | .data | digest wide,
+        general | .vectors | .im | .data | digest wide,
+        a | linear.condition | found | array.make 1 | digest wide,
+        a | linear.condition-estimate factors | array.make 1 | digest wide,
+    ]
+
+shapes : (t -> F64) -> (F64 -> t) -> I64 -> I64 -> List[String] where linear.Real[t]
+shapes = fn wide -> fn narrow -> fn rows -> fn cols ->
+    let data = numbers 13 (rows * cols) | array.map narrow
+    in let a = Matrix { rows, cols, data }
+    in let parts = a | linear.svd | found
+    in let pivoted = a | linear.qr-pivoted
+    in let (q, r) = pivoted | .factors | linear.orthogonal-triangular
+    in [
+        parts | .values | .data | digest wide,
+        parts | .left | .data | digest wide,
+        parts | .right | .data | digest wide,
+        pivoted | .order | array.to-list | map show | join ",",
+        pivoted | linear.rank (narrow 0.001) | show,
+        q | .data | digest wide,
+        r | .data | digest wide,
+        numbers 5 rows
+        | array.map narrow
+        | vector.wrap
+        | linear.least-squares-svd (narrow 0.001) a
+        | found
+        | .data
+        | digest wide,
+    ]
+
+# Named conversions fix the number type; `float.convert` alone would leave it open.
+single : F64 -> F32
+single = float.convert
+
+quadruple : F64 -> F128
+quadruple = float.convert
+
+report : String -> (t -> F64) -> (F64 -> t) -> I64 -> () ! {IO} where linear.Real[t]
+report = fn name -> fn wide -> fn narrow -> fn n ->
+    [
+        [name, show n],
+        squares wide narrow n,
+        shapes wide narrow (n + 3) n,
+        shapes wide narrow n (n + 3),
+    ] | flatten | join " " | print
+
+main = [
+    [1, 2, 3, 8, 20] | each (report "F64" (fn x -> x) (fn x -> x)),
+    [1, 2, 3, 8] | each (report "F32" float.convert single),
+    [1, 2, 3, 8] | each (report "F128" float.convert quadruple),
+] | ignore
