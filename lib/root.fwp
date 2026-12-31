@@ -44,85 +44,99 @@ _finite : t -> Bool where real.Real[t]
 _finite = fn x -> real.vanishes (x - x)
 
 _larger : t -> t -> t where real.Real[t]
-_larger = fn y -> fn x -> x | real.exceeds y | match
-    True -> real.size x
-    False -> real.size y
+_larger = fn y -> fn x ->
+    x | real.exceeds y | match
+        True -> real.size x
+        False -> real.size y
 
 # `size` with the sign of `x`, plus for zero.
 _with-sign : t -> t -> t where real.Real[t]
-_with-sign = fn x -> fn size -> real.positive (neg x) | match
-    True -> neg size
-    False -> size
+_with-sign = fn x -> fn size ->
+    real.positive (neg x) | match
+        True -> neg size
+        False -> size
 
 # The result when `f x` is exactly 0. The zero lies between `a` and `b`, and `x` may be
 # one of them.
 _exact : I64 -> t -> (t -> t) -> t -> t -> t -> I64 -> Root[t] where real.Real[t]
-_exact = fn evaluations -> fn tolerance -> fn f -> fn a -> fn b -> fn x -> fn used ->
-    let (low, high) = a | real.above b | match
-        True -> (b, a)
-        False -> (a, b)
-    in let least = real.two * real.two * real.unit * real.size x
-    in let near = tolerance | _larger least | _larger real.floor
-    in let (left, right) = (x - near, x + near)
-    in let try-left = left | real.above low
-    in let try-right = high | real.above right
-    in let calls = bool.to-num try-left + bool.to-num try-right
-    in let enough = used + calls <= evaluations
-    in let flat-left = enough | and try-left | match
-        True -> real.vanishes (f left)
-        False -> False
-    in let flat-right = enough | and try-right | match
-        True -> real.vanishes (f right)
-        False -> False
-    in let sure = enough | and (not (flat-left | or flat-right))
-    in Root {
-        value = x,
-        error = sure | match { True -> zero, False -> _larger (x - low) (high - x) },
-        evaluations = enough | match { True -> used + calls, False -> used },
-        outcome = sure | match
-            True -> real.Met
-            False -> enough | match
-                True -> real.Stalled
-                False -> real.Limit,
-    }
+_exact = fn evaluations -> fn tolerance -> fn f -> fn a -> fn b -> fn x ->
+    fn used ->
+        let (low, high) = a | real.above b | match
+            True -> (b, a)
+            False -> (a, b)
+        in let least = real.two * real.two * real.unit * real.size x
+        in let near = tolerance | _larger least | _larger real.floor
+        in let (left, right) = (x - near, x + near)
+        in let try-left = left | real.above low
+        in let try-right = high | real.above right
+        in let calls = bool.to-num try-left + bool.to-num try-right
+        in let enough = used + calls <= evaluations
+        in let flat-left = enough | and try-left | match
+            True -> real.vanishes (f left)
+            False -> False
+        in let flat-right = enough | and try-right | match
+            True -> real.vanishes (f right)
+            False -> False
+        in let sure = enough | and (not (flat-left | or flat-right))
+        in Root {
+            value = x,
+            error = sure | match
+                True -> zero
+                False -> _larger (x - low) (high - x),
+            evaluations = enough | match
+                True -> used + calls
+                False -> used,
+            outcome = sure | match
+                True -> real.Met
+                False -> enough | match
+                    True -> real.Stalled
+                    False -> real.Limit,
+        }
 
 # The answers that the values at the ends already give; otherwise that of `search`.
 _between : I64 -> t -> (t -> t) -> t -> t -> t -> t -> (() -> Root[t]) -> Option[Root[t]] where real.Real[t]
-_between = fn evaluations -> fn tolerance -> fn f -> fn a -> fn b -> fn at-a -> fn at-b -> fn search ->
-    zero | real.at-most tolerance | and (_finite a) | and (_finite b) | match
-        False -> None
-        True -> _finite at-a | and (_finite at-b) | match
-            False -> Some Root {
-                value = a,
-                error = _infinity,
-                evaluations = 2,
-                outcome = real.Undefined,
-            }
-            True -> real.vanishes at-a | match
-                True -> _exact evaluations tolerance f a b a 2 | Some
-                False -> real.vanishes at-b | match
-                    True -> _exact evaluations tolerance f a b b 2 | Some
-                    False -> real.positive at-a == real.positive at-b | match
-                        True -> None
-                        False -> () | search | Some
+_between = fn evaluations -> fn tolerance -> fn f -> fn a -> fn b -> fn at-a ->
+    fn at-b -> fn search ->
+        zero
+        | real.at-most tolerance
+        | and (_finite a)
+        | and (_finite b)
+        | match
+            False -> None
+            True -> _finite at-a | and (_finite at-b) | match
+                False -> Some Root {
+                    value = a,
+                    error = _infinity,
+                    evaluations = 2,
+                    outcome = real.Undefined,
+                }
+                True -> real.vanishes at-a | match
+                    True -> _exact evaluations tolerance f a b a 2 | Some
+                    False -> real.vanishes at-b | match
+                        True -> _exact evaluations tolerance f a b b 2 | Some
+                        False ->
+                            real.positive at-a == real.positive at-b | match
+                                True -> None
+                                False -> () | search | Some
 
 # The result for an interval of length `width` around `x`. Shorter than `least` it
 # cannot become. `largest` is the size of the values at the first ends.
 _found : t -> t -> t -> t -> (t, t) -> I64 -> Root[t] where real.Real[t]
-_found = fn tolerance -> fn least -> fn largest -> fn x -> fn (value, width) -> fn used ->
-    let width = real.size width
-    in Root {
-        value = x,
-        error = width,
-        evaluations = used,
-        outcome = value | real.exceeds largest | match
-            True -> real.Undefined
-            False -> width | real.at-most tolerance | match
-                True -> real.Met
-                False -> width | real.at-most least | match
-                    True -> real.Stalled
-                    False -> real.Limit,
-    }
+_found = fn tolerance -> fn least -> fn largest -> fn x -> fn (value, width) ->
+    fn used ->
+        let width = real.size width
+        in Root {
+            value = x,
+            error = width,
+            evaluations = used,
+            outcome = value | real.exceeds largest | match
+                True -> real.Undefined
+                False -> width | real.at-most tolerance | match
+                    True -> real.Met
+                    False -> width | real.at-most least | match
+                        True -> real.Stalled
+                        False -> real.Limit,
+        }
 
 # Brent's method: a step to where a curve through the last three points is zero, or
 # to the middle when such steps do not shrink fast enough. `b` is the best position
@@ -247,13 +261,14 @@ newton = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
                                         False -> Again (a, b, at-a, at-b, half * a + half * b, b - a, used + 1)))
 
 _near : F64 -> Option[Root[F64]] -> Bool
-_near = fn wanted -> fn found -> found | match
-    None -> False
-    Some { value, outcome } -> outcome | match
-        real.Met -> abs (value - wanted) <= 1e-12
-        real.Limit -> False
-        real.Stalled -> False
-        real.Undefined -> False
+_near = fn wanted -> fn found ->
+    found | match
+        None -> False
+        Some { value, outcome } -> outcome | match
+            real.Met -> abs (value - wanted) <= 1e-12
+            real.Limit -> False
+            real.Stalled -> False
+            real.Undefined -> False
 
 test "root.bracketed" =
     (0.0, 2.0) | bracketed 100 1e-12 (fn x -> x * x - 2.0) | _near (sqrt 2.0)
@@ -271,11 +286,12 @@ test "root at an end" = (0.0, 1.0) | bracketed 3 0.0 (fn x -> x) | _near 0.0
 test "root of values too small for the type" =
     (-1.0f32, 1.5f32)
     | bracketed 1000 1e-6f32 (fn x -> let y = x * x * x in y * y * y)
-    | option.map (fn { value, error, outcome } -> outcome | match
-        real.Stalled -> abs value <= error
-        real.Met -> False
-        real.Limit -> False
-        real.Undefined -> False)
+    | option.map (fn { value, error, outcome } ->
+        outcome | match
+            real.Stalled -> abs value <= error
+            real.Met -> False
+            real.Limit -> False
+            real.Undefined -> False)
     | eq (Some True)
 test "root without a change of sign" =
     (-1.0, 1.0)
@@ -285,11 +301,12 @@ test "root without a change of sign" =
 test "root of a pole" =
     (-1.0, 2.0)
     | bracketed 1000 1e-9 (fn x -> 1.0 / x)
-    | option.map (fn { outcome } -> outcome | match
-        real.Undefined -> True
-        real.Met -> False
-        real.Limit -> False
-        real.Stalled -> False)
+    | option.map (fn { outcome } ->
+        outcome | match
+            real.Undefined -> True
+            real.Met -> False
+            real.Limit -> False
+            real.Stalled -> False)
     | eq (Some True)
 test "root.bracketed stops" =
     (0.0, 2.0)
