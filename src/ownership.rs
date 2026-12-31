@@ -234,7 +234,9 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         "udp.recv-from" => (&[B, B], ResultOwnership::OwnedTree, None, &[]),
         "udp.close" => (&[B], R, None, &[]),
         "dns.resolve" => (&[B], ResultOwnership::OwnedTree, None, &[]),
-        "device.run" => (&[B, B, B, B, B], ResultOwnership::FreshLeaf, None, &[]),
+        "device.run" | "device.sparse" => {
+            (&[B, B, B, B, B], ResultOwnership::FreshLeaf, None, &[])
+        }
         "device.sum" => (&[B, B, B, B, B], R, None, &[]),
         "metrics.add" | "metrics.set" | "metrics.observe" => (&[B, B], R, None, &[]),
         "metrics.snapshot" => (&[B], ResultOwnership::OwnedTree, None, &[]),
@@ -591,7 +593,6 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         "simd.add" | "simd.sub" | "simd.mul" | "simd.div" | "simd.min" | "simd.max" => {
             (&[B, B], ResultOwnership::OwnedTree, None, &[])
         }
-        "linalg.cg" => (&[B, B, B, B, B], ResultOwnership::OwnedTree, None, &[]),
         "list.transpose" => (&[B], ResultOwnership::CopiedStructure, None, &[0]),
         "nth" => (&[B, B], ResultOwnership::FreshOuter, None, &[1]),
         "last" => (&[B], ResultOwnership::FreshOuter, None, &[0]),

@@ -656,7 +656,46 @@ typedef struct {
     const V *consts;
     const double **inputs;
     size_t depth;
+    struct fwp_sparse *sparse; /* a product with compressed rows instead of code */
 } fwp_kernel;
+
+/* Borrowed arrays. A worker that finds a bad index sets `bad` and stops; only the
+ * calling thread traps, after every worker has finished. */
+typedef struct fwp_sparse {
+    const unsigned char *starts, *columns, *values, *x;
+    size_t entries, cols;
+    int bad;
+} fwp_sparse;
+
+static inline int64_t fwp_sparse_index(const unsigned char *data, size_t i) {
+    int64_t index;
+    memcpy(&index, data + i * sizeof index, sizeof index);
+    return index;
+}
+
+static inline double fwp_sparse_number(const unsigned char *data, size_t i) {
+    double number;
+    memcpy(&number, data + i * sizeof number, sizeof number);
+    return number;
+}
+
+/* rows start..start+len, each added from the left */
+static void fwp_sparse_range(fwp_sparse *s, size_t start, size_t len, double *out) {
+    for (size_t r = 0; r < len; r++) {
+        int64_t from = fwp_sparse_index(s->starts, start + r), to = fwp_sparse_index(s->starts, start + r + 1);
+        if (from < 0 || to < from || (uint64_t)to > s->entries) goto bad;
+        double sum = 0.0;
+        for (size_t i = (size_t)from; i < (size_t)to; i++) {
+            uint64_t column = (uint64_t)fwp_sparse_index(s->columns, i);
+            if (column >= s->cols) goto bad;
+            sum += fwp_sparse_number(s->values, i) * fwp_sparse_number(s->x, (size_t)column);
+        }
+        memcpy(out + r, &sum, sizeof sum);
+    }
+    return;
+bad:
+    __atomic_store_n(&s->bad, 1, __ATOMIC_RELAXED);
+}
 
 /* elements start..start+len (len <= FWP_KCHUNK) into out */
 static inline double fwp_kernel_constant(const fwp_kernel *k, size_t index) {
@@ -705,6 +744,10 @@ static void fwp_kernel_eval(const fwp_kernel *k, size_t start, size_t len, doubl
 
 /* elements start..start+len into out */
 static void fwp_kernel_range(const fwp_kernel *k, size_t start, size_t len, double *out) {
+    if (k->sparse) {
+        fwp_sparse_range(k->sparse, start, len, out);
+        return;
+    }
     double *stack = (double *)fwp_k_malloc((k->depth ? k->depth : 1) * FWP_KCHUNK * sizeof(double));
     for (size_t i = 0; i < len; i += FWP_KCHUNK) {
         size_t m = len - i < FWP_KCHUNK ? len - i : FWP_KCHUNK;
@@ -920,6 +963,28 @@ static V fwp_p_device_sum(V threads, V nv, V code, V consts, V inputs) {
     fwp_cleanup_pop(&cleanup); fwp_kernel_release(&owner);
 
     return fwp_from_f64(total);
+}
+
+/* The product of compressed rows with `x`. Workers take whole rows, so their number
+ * changes no bit. */
+static V fwp_p_device_sparse(V threads, V starts, V columns, V values, V x) {
+    if ((int64_t)threads < 1 || (int64_t)threads > 256)
+        fwp_trap("device: thread count must be between 1 and 256");
+    size_t bounds = fwp_array_len(starts);
+    fwp_sparse sparse = {fwp_array_data(starts), fwp_array_data(columns), fwp_array_data(values),
+                         fwp_array_data(x), fwp_array_len(values), fwp_array_len(x), 0};
+    if (!bounds || fwp_array_len(columns) != sparse.entries) fwp_trap("device: malformed sparse matrix");
+    size_t n = bounds - 1;
+    fwp_kernel_owner owner = {0};
+    owner.kernel.sparse = &sparse;
+    fwp_cleanup cleanup; fwp_cleanup_push(&cleanup, fwp_kernel_release, &owner);
+    owner.output = fwp_rc_fresh(fwp_arr_new(n));
+    fwp_kernel_parallel(&owner.kernel, 0, n, n / FWP_KCHUNK + (n % FWP_KCHUNK != 0),
+                        (int64_t)threads, (double *)ARR(owner.output)->d);
+    if (sparse.bad) fwp_trap("device: malformed sparse matrix");
+    V result = owner.output; owner.output = 0;
+    fwp_cleanup_pop(&cleanup); fwp_kernel_release(&owner);
+    return result;
 }
 
 /* F64 matrix fast path: exact shape guards preserve cast/malformed fallback. */

@@ -51,7 +51,6 @@ main = [
     a | linear.lu | option.map linear.inverse | echo,
     a | linear.cholesky | echo,
     a | linear.qr | linear.orthogonal-triangular | echo,
-    b | cg 50 1e-12 a | echo,
     2 | identity | the-imatrix | echo,
     z1 | mul z2 | echo,
     z2 | div z1 | echo,

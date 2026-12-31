@@ -419,7 +419,8 @@ current state. Neither returns pointers into temporary parsing or registry memor
 | `dns.resolve` | Borrow hostname | Owned address strings/list; release OS resolver entries and partial results |
 | `syntax.show` | Borrow syntax tree | Fresh text; release formatting buffer even if result allocation traps |
 | `device.run` | Borrow worker count, element count, instruction array, constants and input arrays | Owned numeric array; workers write distinct ranges and all finish before return/cleanup |
-| `device.sum` | Same five borrowed arguments | Inline F64; release input table, worker workspace and block sums |
+| `device.sparse` | Borrow worker count, row starts, columns, values and the vector | Owned numeric array; workers write distinct rows, need no scratch storage and all finish before return/cleanup |
+| `device.sum` | Same five as `device.run` borrowed arguments | Inline F64; release input table, worker workspace and block sums |
 
 The compression/frame helpers are native-only. Process metrics retain registry
 entries until process exit or library teardown; snapshots have ordinary value

@@ -789,6 +789,33 @@ fn sum(threads: usize, n: usize, k: &Kernel) -> f64 {
     total
 }
 
+/// The product of compressed rows with `x`, each row added from the left. The
+/// interpreter uses one thread; the number of threads changes no bit.
+fn sparse_product(starts: &[i64], columns: &[i64], values: &[f64], x: &[f64]) -> R<Vec<f64>> {
+    let bad = || trap("device: malformed sparse matrix");
+    if starts.is_empty() || columns.len() != values.len() {
+        return bad();
+    }
+    let mut out = Vec::with_capacity(starts.len() - 1);
+    for bounds in starts.windows(2) {
+        let (Ok(from), Ok(to)) = (usize::try_from(bounds[0]), usize::try_from(bounds[1])) else {
+            return bad();
+        };
+        if from > to || to > values.len() {
+            return bad();
+        }
+        let mut sum = 0.0f64;
+        for (column, value) in columns[from..to].iter().zip(&values[from..to]) {
+            let Some(y) = usize::try_from(*column).ok().and_then(|c| x.get(c)) else {
+                return bad();
+            };
+            sum += value * y;
+        }
+        out.push(sum);
+    }
+    Ok(out)
+}
+
 // -------------------------------------------------------------- primitives
 
 fn inputs(v: &Value) -> Vec<Vec<f64>> {
@@ -812,6 +839,17 @@ pub fn prim(sym: &str, a: &[Value]) -> Option<R<Value>> {
                 &[int(&a[1])],
                 &[a[2].as_f64().unwrap()],
             )?),
+            "device.sparse" => {
+                if !(1..=256).contains(&int(&a[0])) {
+                    return trap("device: thread count must be between 1 and 256");
+                }
+                f64_array(&sparse_product(
+                    &ints(&a[1]),
+                    &ints(&a[2]),
+                    &f64s(&a[3]),
+                    &f64s(&a[4]),
+                )?)
+            }
             "device.run" | "device.sum" => {
                 let threads = int(&a[0]);
                 if !(1..=256).contains(&threads) {

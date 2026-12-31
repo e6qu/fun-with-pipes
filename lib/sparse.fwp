@@ -19,6 +19,7 @@
 # |---|---|
 # | `values \| sparse.from-entries m n rows columns` | the `m` by `n` matrix with `values[i]` in row `rows[i]` and column `columns[i]`; entries for one place are added |
 # | `a \| sparse.apply x` | the vector `a x` |
+# | `a \| sparse.apply-on device x` | the same on several workers, for F64 |
 # | `a \| sparse.transpose` | the matrix with rows and columns exchanged |
 # | `a \| sparse.diagonal` | the elements of a square matrix with equal row and column |
 # | `a \| sparse.to-dense` | the same matrix with every element stored |
@@ -296,6 +297,28 @@ apply = fn x -> fn a ->
             | _product a (x | .data) 0
             | vector.wrap
 
+# internal
+foreign "fwp" device.sparse : I64 -> Array[I64] -> Array[I64] -> Array[F64] -> Array[F64] -> Array[F64]
+
+# `a | sparse.apply-on device x` is `a | sparse.apply x` with the workers that
+# `device` allows, for F64 only. Each takes whole rows, so their number changes no
+# bit. A worker count outside 1 to 256 traps.
+apply-on : Device -> Vector[F64, n] -> Sparse[F64, m, n] -> Vector[F64, m]
+apply-on = fn device -> fn x -> fn { rows, cols, starts, columns, values } ->
+    let workers = device | match
+        Cpu -> 1
+        CpuParallel n -> n
+    in
+        vector.length x == cols
+        | and (array.length starts == rows + 1)
+        | match
+            False -> prim.trap "sparse.apply-on: the vector needs one element for each column"
+            True ->
+                x
+                | .data
+                | device.sparse workers starts columns values
+                | vector.wrap
+
 # --------------------------------------------------------------- Solvers
 
 # Numbers that the solvers can compare.
@@ -344,7 +367,7 @@ jacobi = fn a ->
 
 _dot : I64 -> Array[t] -> Array[t] -> t where Real[t]
 _dot = fn n -> fn y -> fn x ->
-    array.fold-pairs (fn sum -> fn b -> fn a -> sum + a * b) zero 0 y n 0 x
+    array.fold-pairs (fn sum -> fn b -> fn a -> sum + a * b) zero 0 y 0 n x
 
 # `x | _add-scaled n scale y` is `x + scale * y`.
 _add-scaled : I64 -> t -> Array[t] -> Array[t] -> Array[t] where Real[t]
@@ -460,8 +483,8 @@ _weighted = fn n -> fn divisors -> fn r ->
                 zero
                 0
                 divisors
-                n
                 0
+                n
                 r
 
 # `p | _direction n divisors scale r` is `r` after preconditioning, and `scale * p`.
@@ -546,10 +569,10 @@ _orthogonal = fn n -> fn high -> fn j -> fn basis -> fn h ->
                         array.fold-pairs
                             (fn sum -> fn y -> fn x -> sum + x * y)
                             zero
-                            (i * n)
-                            basis
-                            n
                             to
+                            basis
+                            (i * n)
+                            n
                             basis
                     in Again (
                         i + 1,
@@ -780,6 +803,15 @@ test "sparse.apply" =
     | apply (vector [1.0, 2.0, 3.0])
     | vector.to-list
     | eq [13.0, 4.0, 2.0]
+
+test "sparse.apply-on" =
+    [Cpu, CpuParallel 2]
+    | map (fn device ->
+        _general
+        | apply-on device (vector [1.0, 2.0, 3.0])
+        | vector.to-list
+        | eq [13.0, 4.0, 2.0])
+    | all id
 
 test "sparse.transpose" =
     _general

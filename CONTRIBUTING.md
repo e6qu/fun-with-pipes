@@ -325,7 +325,7 @@ Each one is implemented in both engines:
 1. Declare it in the module it belongs to: `foreign "fwp" name : Type`
    in `lib/<module>.fwp`, with a doc comment and a `test`.
 2. Implement it in the interpreter (`src/prims_std.rs`, or the module for
-   its area: `src/web.rs`, `src/linalg.rs`, …).
+   its area: `src/web.rs`, `src/numerics.rs`, …).
 3. Implement it in C: a mapping in `src/cgen.rs` and, where needed, a
    function in `runtime/fwp_rt*.c`.
 4. Add a golden program that uses it, so both engines are compared.

@@ -236,7 +236,7 @@ jobs:
             'std_tests', 'tls', 'cli_ownership', 'console_ownership', 'process_ownership',
             'terminal_ownership', 'cli', 'clock_ownership', 'directory_report', 'working_directory',
             'exec_protocol_ownership', 'exec_invocation_ownership', 'arc_tasks', 'arc_execution', 'arc_corpus', 'server_entry_ownership',
-            'arc_library', 'transpose_ownership', 'linalg_ownership', 'array_loop_borrows', 'loop_ownership',
+            'arc_library', 'transpose_ownership', 'array_loop_borrows', 'loop_ownership',
             'loop_preparation_ownership', 'nested_loop_boxing', 'field_moves', 'boxed_projection_ownership', 'boxed_field_moves',
             'field_context_ownership', 'match_context_ownership', 'unboxed_worker_locals', 'compiler_call_liveness', 'worker_preparation_ownership', 'worker_boxing_ownership',
             'ffi', 'raw_memory_ownership', 'library_input_ownership', 'library_result_ownership', 'record_conversion_ownership',

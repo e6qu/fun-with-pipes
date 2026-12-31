@@ -387,24 +387,10 @@ identity = make Matrix {
             (both div rem | uncurry (fork eq) | flip compose bool.to-num),
 }
 
-# ------------------------------------------------- dense linear algebra (F64)
+# Factorizations, equations, determinants and inverses: `import linear`. Matrices
+# with few elements other than zero, and iterative solvers: `import sparse`.
 
-# Factorizations, equations, determinants and inverses: `import linear`.
-
-foreign "fwp" linalg.cg : I64 -> F64 -> I64 -> Array[F64] -> Array[F64] -> Array[F64]
 foreign "fwp" list.transpose : List[List[a]] -> List[List[a]]
-
-# `b | cg iterations tolerance a`: conjugate gradient for symmetric
-# positive-definite a
-cg : I64 -> F64 -> Matrix[F64, n, n] -> Vector[F64, n] -> Vector[F64, n]
-cg = curry3 (cg._raw | vector.via)
-
-cg._raw : (I64, F64, Matrix[F64, n, n]) -> Array[F64] -> Array[F64]
-cg._raw =
-    both
-        (both (both .0 .1 | uncurry linalg.cg) (.2 | .rows) | uncurry id)
-        (.2 | .data)
-    | uncurry id
 
 # ----------------------------------------------------------- complex numbers
 
@@ -580,12 +566,6 @@ test "matrix.apply" =
     | eq [3, 7]
 test "identity" =
     2 | identity | matrix._test-im | matrix.rows-of | eq [[1, 0], [0, 1]]
-test "cg" =
-    vector [2.0, 8.0]
-    | cg 10 1e-12 (matrix [[2.0, 0.0], [0.0, 4.0]])
-    | vector.to-list
-    | zip-with sub [1.0, 2.0]
-    | all (abs | lt 1e-9)
 test "complex add" =
     complex 1.0 2.0 | add (complex 3.0 -1.0) | eq (complex 4.0 1.0)
 test "complex sub" =
