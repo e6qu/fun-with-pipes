@@ -1,0 +1,89 @@
+import ode
+import real
+
+# Six decimals are enough to read.
+short : F64 -> F64
+short = mul 1000000.0 | round | div 1000000.0
+
+line : List[String] -> () ! {IO}
+line = join " " | print
+
+# The pull of a star at the origin: towards it, and weaker with the squared distance.
+pull : F64 -> F64 -> (F64, F64)
+pull = fn x -> fn y ->
+    let square = x * x + y * y
+    in let cube = square * sqrt square
+    in (neg x / cube, neg y / cube)
+
+# How fast each of the four numbers x, y, u and v changes. The position changes with
+# the velocity, and the velocity with the pull.
+moving : (F64, Vector[F64, 4]) -> Vector[F64, 4]
+moving = fn (time, { data }) ->
+    let at = fn i -> data | array.get i | option.unwrap-or 0.0
+    in let (a, b) = pull (at 0) (at 1)
+    in vector [at 2, at 3, a, b]
+
+# The same for `ode.leapfrog`, which keeps positions and velocities apart.
+falling : Vector[F64, 2] -> Vector[F64, 2]
+falling = fn { data } ->
+    let at = fn i -> data | array.get i | option.unwrap-or 0.0
+    in let (a, b) = pull (at 0) (at 1)
+    in vector [a, b]
+
+# The planet starts at its closest point and is back after a year of 2 pi.
+year : F64
+year = 2.0 * 3.141592653589793
+
+# Its position x, y and its velocity u, v there.
+start : Vector[F64, 4]
+start = vector [0.5, 0.0, 0.0, sqrt 3.0]
+
+# Where the planet is after each quarter of a year.
+quarters : F64 -> () ! {IO}
+quarters = fn tolerance ->
+    start
+    | ode.adaptive
+        1000
+        tolerance
+        moving
+        (array.generate 5 (fn i -> int.to-float i * year / 4.0))
+    | match
+        None -> line ["bad times or tolerance"]
+        Some { values, steps, outcome } -> [
+            values
+            | matrix.rows-of
+            | each (fn row -> row | take 2 | map (short | show) | line),
+            line ["steps:", show steps, "finished:", outcome | finished | show],
+        ] | ignore
+
+finished : real.Outcome -> Bool
+finished = fn outcome ->
+    outcome | match
+        real.Met -> True
+        other -> False
+
+# Energy of motion and of position together. It is -0.5 and must stay the same.
+energy : List[F64] -> F64
+energy = fn numbers ->
+    numbers | match
+        Cons x (Cons y (Cons u (Cons v others))) ->
+            (u * u + v * v) / 2.0 - 1.0 / sqrt (x * x + y * y)
+        other -> 0.0
+
+# The energy after many years of 40 steps, by both methods with fixed steps.
+drift : I64 -> () ! {IO}
+drift = fn years ->
+    let (steps, h) = (40 * years, year / 40.0)
+    in let classic = (0.0, start) | ode.rk4 steps h moving
+    in let { x, v } =
+        (vector [0.5, 0.0], vector [0.0, sqrt 3.0])
+        | ode.leapfrog steps h falling
+    in line [
+        show years,
+        "years: rk4",
+        classic | .x | vector.to-list | energy | short | show,
+        "leapfrog",
+        x | vector.to-list | append (vector.to-list v) | energy | short | show,
+    ]
+
+main = [quarters 1e-9, [1, 10, 100] | each drift] | ignore

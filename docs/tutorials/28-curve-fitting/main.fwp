@@ -1,0 +1,75 @@
+import optimize
+import real
+import special
+
+# Two decimals are enough to read.
+short : F64 -> F64
+short = mul 100.0 | round | div 100.0
+
+line : List[String] -> () ! {IO}
+line = join " " | print
+
+# Minutes, and the degrees of a cup of coffee.
+measured : List[(F64, F64)]
+measured = [
+    (0.0, 90.2),
+    (5.0, 74.6),
+    (10.0, 62.7),
+    (15.0, 53.6),
+    (20.0, 46.2),
+    (30.0, 36.5),
+    (45.0, 27.9),
+    (60.0, 24.0),
+]
+
+# `special.exp` for numbers that carry a derivative. The derivative of exp is exp.
+exp-of : Dual[F64] -> Dual[F64]
+exp-of = fn { re, eps } -> let y = special.exp re in dual y (y * eps)
+
+# The room's degrees, how much hotter the coffee starts, and the minutes in which that
+# difference falls to about a third.
+coffee : List[Dual[F64]] -> F64 -> Dual[F64]
+coffee = fn parameters -> fn time ->
+    parameters | match
+        Cons room (Cons hotter (Cons minutes others)) ->
+            room + hotter * exp-of (dual.const (neg time) / minutes)
+        other -> dual.const 0.0
+
+# How far the curve is from each measurement.
+misses : Vector[Dual[F64], n] -> Vector[Dual[F64], m]
+misses = fn parameters ->
+    let curve = parameters | vector.to-list | coffee
+    in
+        measured
+        | map (fn (time, degrees) -> curve time - dual.const degrees)
+        | array.from-list
+        | vector.wrap
+
+why : real.Outcome -> String
+why = fn outcome ->
+    outcome | match
+        real.Met -> "found"
+        real.Limit -> "too few evaluations"
+        real.Stalled -> "no further progress"
+        real.Undefined -> "not a number"
+
+show-fit : Option[optimize.Optimum[n]] -> () ! {IO}
+show-fit = fn found ->
+    found | match
+        None -> line ["bad start or tolerance"]
+        Some { x, value, evaluations, outcome } -> line [
+            why outcome,
+            "after",
+            show evaluations,
+            "evaluations:",
+            x | vector.to-list | map (short | show) | join " ",
+            "size of all misses:",
+            value | short | show,
+        ]
+
+main = [
+    vector [10.0, 50.0, 10.0]
+    | optimize.least-squares 100 1e-10 misses
+    | show-fit,
+    vector [10.0, 50.0, 10.0] | optimize.least-squares 3 1e-10 misses | show-fit,
+] | ignore
