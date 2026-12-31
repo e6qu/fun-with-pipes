@@ -686,9 +686,9 @@ _parts = fn { re, im } ->
 
 # Divide the first `count` numbers by `n`.
 _shared : I64 -> I64 -> Array[t] -> Array[t] where Real[t]
-_shared = fn n -> fn count ->
+_shared = fn n -> fn count -> fn xs ->
     let size = from-float (int.to-float n)
-    in array.update-from (fn _ -> fn x -> x / size) 0 0 count
+    in xs | array.update-from (fn _ -> fn x -> x / size) 0 0 count
 
 # The transform of complex numbers.
 forward : Complex[Vector[t, n]] -> Complex[Vector[t, n]] where Real[t]

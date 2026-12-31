@@ -11,7 +11,9 @@ total = .data | array.fold add 0.0
 
 numbers : I64 -> I64 -> Vector[F64, n]
 numbers = fn seed -> fn n ->
-    array.generate n (fn i -> int.to-float ((31 * i + 17 * (i % 101) + seed) % 1009))
+    array.generate
+        n
+        (fn i -> int.to-float ((31 * i + 17 * (i % 101) + seed) % 1009))
     | vector.wrap
 
 work : I64 -> I64 -> U64
@@ -21,9 +23,10 @@ work = fn n -> fn repeats ->
         i < repeats | match
             False -> Stop check
             True ->
-                let { re, im } =
-                    Complex { re = numbers (i % 7) n, im = numbers 5 n }
-                    | fourier.forward
+                let { re, im } = Complex {
+                    re = numbers (i % 7) n,
+                    im = numbers 5 n,
+                } | fourier.forward
                 in Again (i + 1, mix (mix check (total re)) (total im)))
 
 number : String -> I64

@@ -57,6 +57,16 @@ fn transforms_request_at_most_three_arrays_of_their_input() {
         std::fs::write(&source, text).unwrap();
         let executable = directory.join(format!("{name}.exe"));
         build(&source, &executable);
+        if let Some(root) = std::env::var_os("FWP_PRNG_ARTIFACTS") {
+            std::fs::create_dir_all(&root).unwrap();
+            output(
+                Command::new(env!("CARGO_BIN_EXE_fwp"))
+                    .args(["build", "-O2", "--emit-c"])
+                    .arg(&source)
+                    .arg("-o")
+                    .arg(Path::new(&root).join(format!("{name}.c"))),
+            );
+        }
         let run = Command::new(&executable)
             .env("FWP_ALLOC_STATS", "1")
             .output()
