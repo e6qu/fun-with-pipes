@@ -3,14 +3,17 @@
 Updated 2026-12-31. **Active project: linear algebra and transforms (milestone
 10)**, part C, on branch `fourier` from main `56526c03`.
 
-**Next: pass the first GitHub run of part C.** It adds `sin-pi` and `cos-pi` to
-`lib/special.fwp` and the module `lib/fourier.fwp`, under the
-[frozen contract](measurements/linear-algebra.md). A prototype in plain Python of the
-same formulas stays within 0.26 of the accuracy limits for all lengths up to 1024
-(3,796 cases), and `sin-pi` and `cos-pi` within 0.73 units in the last place. The fwp
-version has not been compiled yet. The references of `sin-pi` and `cos-pi`, the
-fingerprint in `tests/support/special_values.rs` and the expected output of
-`tests/run/fourier_bits.fwp` come from that run.
+**Next: pass the science and `wasm` suites, then open the PR of part C.** It adds
+`sin-pi` and `cos-pi` to `lib/special.fwp` and the module `lib/fourier.fwp`, under the
+[frozen contract](measurements/linear-algebra.md#part-c-sin-pi-cos-pi-and-fourier).
+
+| Check | Run | Result |
+|---|---|---|
+| `sin-pi` and `cos-pi` at `19d59dc0` | 52869404146 | within the limit, equal bits on Linux ARM64 and AMD64 |
+| Accuracy of transforms at `19d59dc0`, ARM64 | the same, cancelled later | within the limits; interpreter, O1 and O2 give the same bits |
+| Storage of transforms at `19d59dc0` | the same | **over the limit**: the step of 7 needed 18 loop values, above the 16 that stay in variables, and allocated for every element. Its constants are now inside the loop; not tested yet |
+| Time against C at `f2a540a7` | 52871810130 | 1.92–2.69 times C; no target |
+| Compile cost at `f2a540a7` | 52871813164 | [within limits](measurements/fourier-compile-cost-2026-12-31/README.md) where it qualifies |
 
 ## Delivered: eigenvalues and singular values (#296)
 

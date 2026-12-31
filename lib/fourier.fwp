@@ -197,6 +197,9 @@ _by-four = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                                         (qi + sr)),
                             ))
 
+# The constants are inside the loops, because a loop keeps at most 16 values in
+# variables, including those it takes from outside.
+#
 # For an odd factor `p`, results `k` and `p - k` use the same products: the sums
 # of opposite numbers times cosines, and their differences times sines, of
 # multiples of a `p`-th of a turn.
@@ -204,8 +207,6 @@ _by-three : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[
 _by-three = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
     fn yi ->
         let m = n / 3
-        in let cosine = from-float -0.5
-        in let sine = from-float 0.8660254037844386
         in
             (0, 0, 0, yr, yi)
             | loop (fn (c, i, at, yr, yi) ->
@@ -214,7 +215,9 @@ _by-three = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                     False -> c < m | match
                         False -> Stop (yr, yi)
                         True ->
-                            let (ar, ai) = (_at c xr, _at c xi)
+                            let cosine = from-float -0.5
+                            in let sine = from-float 0.8660254037844386
+                            in let (ar, ai) = (_at c xr, _at c xi)
                             in let (br, bi) = (_at (c + m) xr, _at (c + m) xi)
                             in let (cr, ci) =
                                 (_at (c + 2 * m) xr, _at (c + 2 * m) xi)
@@ -260,10 +263,6 @@ _by-five : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t
 _by-five = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
     fn yi ->
         let m = n / 5
-        in let c1 = from-float 0.30901699437494745
-        in let c2 = from-float -0.8090169943749475
-        in let s1 = from-float 0.9510565162951535
-        in let s2 = from-float 0.5877852522924731
         in
             (0, 0, 0, yr, yi)
             | loop (fn (c, i, at, yr, yi) ->
@@ -272,7 +271,11 @@ _by-five = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                     False -> c < m | match
                         False -> Stop (yr, yi)
                         True ->
-                            let (ar, ai) = (_at c xr, _at c xi)
+                            let c1 = from-float 0.30901699437494745
+                            in let c2 = from-float -0.8090169943749475
+                            in let s1 = from-float 0.9510565162951535
+                            in let s2 = from-float 0.5877852522924731
+                            in let (ar, ai) = (_at c xr, _at c xi)
                             in let (br, bi) = (_at (c + m) xr, _at (c + m) xi)
                             in let (cr, ci) =
                                 (_at (c + 2 * m) xr, _at (c + 2 * m) xi)
@@ -365,12 +368,6 @@ _by-seven : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[
 _by-seven = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
     fn yi ->
         let m = n / 7
-        in let c1 = from-float 0.6234898018587335
-        in let c2 = from-float -0.2225209339563144
-        in let c3 = from-float -0.9009688679024191
-        in let s1 = from-float 0.7818314824680298
-        in let s2 = from-float 0.9749279121818236
-        in let s3 = from-float 0.4338837391175581
         in
             (0, 0, 0, yr, yi)
             | loop (fn (c, i, at, yr, yi) ->
@@ -379,7 +376,13 @@ _by-seven = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                     False -> c < m | match
                         False -> Stop (yr, yi)
                         True ->
-                            let (ar, ai) = (_at c xr, _at c xi)
+                            let c1 = from-float 0.6234898018587335
+                            in let c2 = from-float -0.2225209339563144
+                            in let c3 = from-float -0.9009688679024191
+                            in let s1 = from-float 0.7818314824680298
+                            in let s2 = from-float 0.9749279121818236
+                            in let s3 = from-float 0.4338837391175581
+                            in let (ar, ai) = (_at c xr, _at c xi)
                             in let (br, bi) = (_at (c + m) xr, _at (c + m) xi)
                             in let (cr, ci) =
                                 (_at (c + 2 * m) xr, _at (c + 2 * m) xi)
