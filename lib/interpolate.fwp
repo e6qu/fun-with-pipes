@@ -169,7 +169,9 @@ slope = fn x -> fn curve ->
             True -> _rise i (curve | .positions) (curve | .values) | Some
             False ->
                 let (y, t, s, m, bend, twist) = curve | _cubic x i
-                in Some (m + s * (real.two * bend + (real.two + one) * s * twist))
+                in
+                    Some
+                        (m + s * (real.two * bend + (real.two + one) * s * twist))
 
 # ------------------------------------------------------------- Curves
 
