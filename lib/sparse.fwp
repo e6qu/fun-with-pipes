@@ -845,7 +845,11 @@ test "sparse products carry derivatives" =
     in
         [t * t, t, dual.const 2.0]
         | array.from-list
-        | from-entries 2 2 ([0, 1, 1] | array.from-list) ([0, 0, 1] | array.from-list)
+        | from-entries
+            2
+            2
+            ([0, 1, 1] | array.from-list)
+            ([0, 0, 1] | array.from-list)
         | match
             None -> False
             Some a ->
