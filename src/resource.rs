@@ -2,45 +2,48 @@
 use crate::ir::*;
 use std::collections::HashSet;
 
-fn contains_where(shapes: &Shapes, ty: &MT, names: fn(&str) -> bool, closures: bool) -> bool {
-    fn visit(
-        shapes: &Shapes,
-        ty: &MT,
-        seen: &mut HashSet<MT>,
-        names: fn(&str) -> bool,
-        closures: bool,
-    ) -> bool {
-        if !seen.insert(ty.clone()) {
-            return false;
-        }
-        match ty {
-            MT::Con(name, _) if names(name) => true,
-            MT::Con(name, _) if name == "std::WeakChannel" => false,
-            MT::Record(fields) => fields
-                .iter()
-                .any(|(_, ty)| visit(shapes, ty, seen, names, closures)),
-            MT::Con(_, args) => {
-                args.iter()
-                    .any(|ty| visit(shapes, ty, seen, names, closures))
-                    || match shapes.get(ty) {
-                        Some(TypeShape::Record(fields)) => fields
-                            .iter()
-                            .any(|(_, ty)| visit(shapes, ty, seen, names, closures)),
-                        Some(TypeShape::Adt(variants)) => variants.iter().any(|(_, fields)| {
-                            fields
-                                .iter()
-                                .any(|ty| visit(shapes, ty, seen, names, closures))
-                        }),
-                        _ => false,
-                    }
-            }
-            // An arrow does not own its input/output types, but its runtime
-            // closure may own captures whose types are absent from the arrow.
-            MT::Fun(..) => closures,
-            MT::Nat(_) => false,
-        }
+/// Whether `ty` holds a type that `names` accepts. `seen` has the types searched
+/// before without finding one.
+fn search<'a>(
+    shapes: &'a Shapes,
+    ty: &'a MT,
+    seen: &mut HashSet<&'a MT>,
+    names: fn(&str) -> bool,
+    closures: bool,
+) -> bool {
+    if !seen.insert(ty) {
+        return false;
     }
-    visit(shapes, ty, &mut HashSet::new(), names, closures)
+    match ty {
+        MT::Con(name, _) if names(name) => true,
+        MT::Con(name, _) if name == "std::WeakChannel" => false,
+        MT::Record(fields) => fields
+            .iter()
+            .any(|(_, ty)| search(shapes, ty, seen, names, closures)),
+        MT::Con(_, args) => {
+            args.iter()
+                .any(|ty| search(shapes, ty, seen, names, closures))
+                || match shapes.get(ty) {
+                    Some(TypeShape::Record(fields)) => fields
+                        .iter()
+                        .any(|(_, ty)| search(shapes, ty, seen, names, closures)),
+                    Some(TypeShape::Adt(variants)) => variants.iter().any(|(_, fields)| {
+                        fields
+                            .iter()
+                            .any(|ty| search(shapes, ty, seen, names, closures))
+                    }),
+                    _ => false,
+                }
+        }
+        // An arrow does not own its input/output types, but its runtime
+        // closure may own captures whose types are absent from the arrow.
+        MT::Fun(..) => closures,
+        MT::Nat(_) => false,
+    }
+}
+
+fn contains_where(shapes: &Shapes, ty: &MT, names: fn(&str) -> bool, closures: bool) -> bool {
+    search(shapes, ty, &mut HashSet::new(), names, closures)
 }
 
 pub(crate) fn contains_resource(shapes: &Shapes, ty: &MT) -> bool {
@@ -78,14 +81,21 @@ pub(crate) fn contains_channel(shapes: &Shapes, ty: &MT) -> bool {
 /// Weak observations make final channel release observable. Programs without
 /// weak channels keep their existing last-use ownership optimization.
 pub(crate) fn uses_weak_channels(funcs: &[Func], shapes: &Shapes) -> bool {
-    fn signature(shapes: &Shapes, ty: &MT) -> bool {
+    fn signature<'a>(shapes: &'a Shapes, ty: &'a MT, seen: &mut HashSet<&'a MT>) -> bool {
         match ty {
-            MT::Fun(input, output) => signature(shapes, input) || signature(shapes, output),
-            _ => contains_where(shapes, ty, |name| name == "std::WeakChannel", false),
+            MT::Fun(input, output) => {
+                signature(shapes, input, seen) || signature(shapes, output, seen)
+            }
+            _ => search(shapes, ty, seen, |name| name == "std::WeakChannel", false),
         }
     }
+    let mut seen = HashSet::new();
     funcs.iter().any(|function| {
-        signature(shapes, &function.ty) || function.locals.iter().any(|ty| signature(shapes, ty))
+        signature(shapes, &function.ty, &mut seen)
+            || function
+                .locals
+                .iter()
+                .any(|ty| signature(shapes, ty, &mut seen))
     })
 }
 
@@ -98,21 +108,19 @@ pub(crate) fn observable_type(funcs: &[Func], shapes: &Shapes, ty: &MT) -> bool 
 /// Socket values can be captured; File values cannot. Only programs that use
 /// these handles need to preserve opaque closure holders as resource owners.
 pub(crate) fn has_observable_captures(funcs: &[Func], shapes: &Shapes) -> bool {
+    let captured = |name: &str| {
+        matches!(
+            name,
+            "std::UdpSocket" | "std::Conn" | "std::Listener" | "std::H2Stream"
+        )
+    };
+    let mut seen = HashSet::new();
     uses_weak_channels(funcs, shapes)
         || funcs.iter().any(|function| {
-            function.locals.iter().any(|ty| {
-                contains_where(
-                    shapes,
-                    ty,
-                    |name| {
-                        matches!(
-                            name,
-                            "std::UdpSocket" | "std::Conn" | "std::Listener" | "std::H2Stream"
-                        )
-                    },
-                    false,
-                )
-            })
+            function
+                .locals
+                .iter()
+                .any(|ty| search(shapes, ty, &mut seen, captured, false))
         })
 }
 

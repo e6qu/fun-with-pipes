@@ -11,6 +11,7 @@ use crate::ir::*;
 use crate::resource::{
     contains_channel, contains_resource, has_observable_captures, may_hold_resource,
 };
+use std::cell::OnceCell;
 use std::collections::HashMap;
 
 /// Most fields of the new state. A direct loop keeps each in a C variable, so the
@@ -182,7 +183,7 @@ fn close_traps(prog: &mut Program) {
     for id in 0..prog.funcs.len() {
         let f = &prog.funcs[id];
         let Body::Expr(body) = &f.body else { continue };
-        let MT::Con(name, args) = f.ty.params(f.arity as usize).1 else {
+        let MT::Con(name, args) = f.ty.after_args(f.arity as usize) else {
             continue;
         };
         let [_, answer] = args.as_slice() else {
@@ -217,8 +218,9 @@ fn close_traps(prog: &mut Program) {
 
 struct Close<'a> {
     prog: &'a Program,
-    /// Whether a function may capture an owner whose release is observable.
-    observable_captures: bool,
+    /// Whether a function may capture an owner whose release is observable. The
+    /// answer needs every type of the program, so it is found at the first use.
+    observable_captures: &'a OnceCell<bool>,
     made: Vec<Func>,
     shapes: Vec<(MT, TypeShape)>,
     known: HashMap<(FuncId, FuncId), Option<Closed>>,
@@ -232,7 +234,10 @@ impl Close<'_> {
         let shapes = &self.prog.shapes;
         !contains_resource(shapes, t)
             && !contains_channel(shapes, t)
-            && !(self.observable_captures && may_hold_resource(shapes, t))
+            && !(may_hold_resource(shapes, t)
+                && *self
+                    .observable_captures
+                    .get_or_init(|| has_observable_captures(&self.prog.funcs, shapes)))
     }
 
     fn step(&mut self, prim: FuncId, h: FuncId, captures: usize) -> Option<Closed> {
@@ -383,21 +388,28 @@ impl Close<'_> {
 pub fn close(prog: &mut Program) {
     close_traps(prog);
     let mut known = HashMap::new();
+    // New steps only have types that the program had before.
+    let observable_captures = OnceCell::new();
     // A new step can hold loops that capture values too.
     let mut first = 0;
     while first < prog.funcs.len() {
         let count = prog.funcs.len();
-        round(prog, first, &mut known);
+        round(prog, first, &mut known, &observable_captures);
         first = count;
     }
 }
 
 /// Close the loops in the functions from `first` on.
-fn round(prog: &mut Program, first: usize, known: &mut HashMap<(FuncId, FuncId), Option<Closed>>) {
+fn round(
+    prog: &mut Program,
+    first: usize,
+    known: &mut HashMap<(FuncId, FuncId), Option<Closed>>,
+    observable_captures: &OnceCell<bool>,
+) {
     let program: &Program = prog;
     let mut close = Close {
         prog: program,
-        observable_captures: has_observable_captures(&program.funcs, &program.shapes),
+        observable_captures,
         made: Vec::new(),
         shapes: Vec::new(),
         known: std::mem::take(known),
