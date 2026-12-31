@@ -1,25 +1,42 @@
 # Current work
 
-Updated 2026-12-31. **Active project: numerical methods (milestone
-11)**, part B, on branch `root-optimize` from main `cf30e7b7`, under the
+Updated 2027-01-01. **Active project: numerical methods (milestone
+11)**, part C, on branch `ode` from main `5ac3b7b5`, under the
 [frozen contract](measurements/numerical-methods.md).
 
-**Next: merge part B** (`root` and `optimize`). Part C (`ode`) waits on branch `ode`.
-Two lessons and a compiler fix for effects of callbacks wait on `numerical-peers`; the
-comparison with C, Rust, Swift and Go is still to be written there.
+**Next: merge part C** (`ode`). Part D waits on branch `numerical-peers`: two lessons, a
+compiler fix for effects of callbacks, and the comparison with C, Rust, Swift and Go.
+Branch `written-arrays` follows, with a faster way to make arrays from written lists.
 
-| Check of part B | Run | Result |
+| Check of part C | Run | Result |
 |---|---|---|
-| Accuracy, storage, library, ownership and golden files, together with parts C and D | 53013940065 | all 38 jobs pass, Linux ARM64 and AMD64 |
-| WebAssembly | 53029339918 | pass |
-| Import time, together with part C | 53035136212 | `linear` and `sparse` at most 1.009 times main; `root` adds 12–13 ms, `optimize` 107–108 ms |
+| Accuracy, storage, library, ownership and golden files, together with part D | 53013940065 | all 38 jobs pass, Linux ARM64 and AMD64 |
+| WebAssembly | 53035139709 | pass |
+| Import time | 53035136212 | `linear` and `sparse` at most 1.009 times main; `ode` adds 169–175 ms |
 
-Open: `root.newton` requests 64 bytes for each evaluation against a limit of 0, because
-calling a function with `Dual` numbers boxes its argument and its result. This is a
-candidate for milestone 12.
+Open: `root.newton` requests 64 bytes for each evaluation against a limit of 0, and
+`ode.stiff` 19,674 bytes for each step with 10 variables against 8,960. Calling a
+function with `Dual` numbers boxes its argument and its result. This is a candidate for
+milestone 12.
+
+GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
 
 The local guard works again: the computer has more than 64 GiB free. The Rust unit tests
 exceed its 1 GiB memory limit and run on GitHub.
+
+## Delivered: roots, optimizers and curve fitting (#300)
+
+[PR #300](https://github.com/e6qu/fun-with-pipes/pull/300) squash-merged on
+2027-01-01 as `5ac3b7b5`; tested head `8024cf88` has the same tree. All nine
+production jobs (run 53040101107) and the documentation audit (53040101122) passed, and
+the complete logs were searched.
+
+| Check | Run | Result |
+|---|---|---|
+| Accuracy, storage, library, ownership and golden files | 53013940065 | all 38 jobs pass, Linux ARM64 and AMD64 |
+| WebAssembly | 53029339918 | pass |
+| Compile cost at `021cf529` | 53036047915 | missed once: word frequency takes 2.004% longer in one of four sessions, against 2% |
+| Compile cost at `8024cf88` | 53040326837 | at most 1.6% longer |
 
 ## Delivered: interpolation and integrals (#299)
 
@@ -27,7 +44,9 @@ exceed its 1 GiB memory limit and run on GitHub.
 2026-12-31 as `cf30e7b7`; tested head `04949d69` has the same tree. All nine
 production jobs (run 53006406922) and the documentation audit (53006406955) passed, and
 the complete logs were searched. The job `macos_ownership (macos-15)` passed at the
-second attempt; GitHub had no ARM64 Mac for the first.
+second attempt; GitHub had no ARM64 Mac for the first. On main the
+audit (53035922782) passed. In run 53035922860 one Intel Mac could not reach Rust's
+download server, and its tests of encryption failed without OpenSSL; it runs again.
 
 | Check | Run | Result |
 |---|---|---|

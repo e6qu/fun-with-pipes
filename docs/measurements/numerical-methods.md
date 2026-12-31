@@ -244,9 +244,9 @@ on an ARM64 Mac and on Linux ARM64 and AMD64.
   answer. That is far more than 1.10 times the work. `_solve` also needs no interval,
   only a start.
 
-**Part C: differential equations.** Results on one ARM64 Mac, with the same bits at O1,
-at O2 and in the interpreter; the other platforms follow. The interpreter skips two
-cases that take 300,000 and a million steps.
+**Part C: differential equations.** The same results at O1, at O2 and in the interpreter,
+on an ARM64 Mac and on Linux ARM64 and AMD64. The interpreter skips two cases that take
+300,000 and a million steps.
 
 | Result | Limit | Measured |
 |---|---|---|
@@ -276,6 +276,8 @@ cases that take 300,000 and a million steps.
   second variable stays below 4e−5, so the tolerance permits any value of it, also a
   negative one, from which the solution diverges. The solver says `Stalled`. The module's
   documentation tells users to choose a smaller tolerance or another unit.
+- `ode` adds 169–175 ms to the compilation of a program that imports it: it imports
+  `optimize` and `linear`.
 - **Problems that amplify errors** have no limit. After three orbits the error is 17 to
   1,530 times the tolerance, for Lorenz's equations at time 5 it is 14 to 163 times.
 - **Between the ends of its steps, `stiff` is less accurate:** up to 34 times the tolerance
