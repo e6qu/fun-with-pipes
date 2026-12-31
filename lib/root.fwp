@@ -1,0 +1,249 @@
+# Where a function is zero: `import root`.
+#
+#     import root
+#     main =
+#         (fn x -> x * x - 2.0)
+#         | root.bracketed 100 1e-12 0.0 2.0
+#         | option.map .value
+#         | echo
+#
+# | Function | Result |
+# |---|---|
+# | `f \| root.bracketed evaluations tolerance a b` | a zero of `f` between `a` and `b` |
+# | `f \| root.newton evaluations tolerance a b` | the same, with derivatives; `f` takes and gives a `Dual` |
+#
+# Both need `f a` and `f b` to have different signs, and keep an interval in which
+# the sign changes. They stop once it is no longer than `tolerance`, or when `f`
+# gives exactly 0. They call `f` at most `evaluations` times, but always at `a` and
+# `b`. The result has the `value`, the `error`, which is the length of that interval,
+# the number of `evaluations`, and the `outcome`: `real.Met`, or why the tolerance
+# was not met. It is `None` when the signs are equal, or when the tolerance is
+# negative or a NaN.
+#
+# At a pole such as that of `1 / x` the sign changes without a zero. There the values
+# grow, and the outcome is `real.Undefined`. A jump from one side of 0 to the other
+# is not noticed. A value too small for the number type is 0, so a very flat function
+# can seem to have its zero too early.
+#
+# `newton` usually needs fewer calls; each also calculates the derivative. The
+# functions accept F32, F64 and F128.
+# [Accuracy limits](measurements/numerical-methods.md) are tested.
+
+import real
+
+Root[T] = { value: T, error: T, evaluations: I64, outcome: real.Outcome }
+
+_infinity : t where real.Real[t]
+_infinity = one / zero
+
+_finite : t -> Bool where real.Real[t]
+_finite = fn x -> real.vanishes (x - x)
+
+_larger : t -> t -> t where real.Real[t]
+_larger = fn y -> fn x -> x | real.exceeds y | match
+    True -> real.size x
+    False -> real.size y
+
+# `size` with the sign of `x`, plus for zero.
+_with-sign : t -> t -> t where real.Real[t]
+_with-sign = fn x -> fn size -> real.positive (neg x) | match
+    True -> neg size
+    False -> size
+
+# The answers that the values at the ends already give; otherwise that of `search`.
+_between : t -> t -> t -> t -> t -> (() -> Root[t]) -> Option[Root[t]] where real.Real[t]
+_between = fn tolerance -> fn a -> fn b -> fn at-a -> fn at-b -> fn search ->
+    let ends = fn value -> fn error -> fn outcome -> Some Root {
+        value = value,
+        error = error,
+        evaluations = 2,
+        outcome = outcome,
+    }
+    in zero | real.at-most tolerance | and (_finite a) | and (_finite b) | match
+        False -> None
+        True -> _finite at-a | and (_finite at-b) | match
+            False -> ends a _infinity real.Undefined
+            True -> real.vanishes at-a | match
+                True -> ends a zero real.Met
+                False -> real.vanishes at-b | match
+                    True -> ends b zero real.Met
+                    False -> real.positive at-a == real.positive at-b | match
+                        True -> None
+                        False -> () | search | Some
+
+# The result for an interval of length `width` around `x`. Shorter than `least` it
+# cannot become. `largest` is the size of the values at the first ends.
+_found : t -> t -> t -> t -> (t, t) -> I64 -> Root[t] where real.Real[t]
+_found = fn tolerance -> fn least -> fn largest -> fn x -> fn (value, width) -> fn used ->
+    let width = real.vanishes value | match
+        True -> zero
+        False -> real.size width
+    in Root {
+        value = x,
+        error = width,
+        evaluations = used,
+        outcome = value | real.exceeds largest | match
+            True -> real.Undefined
+            False -> width | real.at-most tolerance | match
+                True -> real.Met
+                False -> width | real.at-most least | match
+                    True -> real.Stalled
+                    False -> real.Limit,
+    }
+
+# Brent's method: a step to where a curve through the last three points is zero, or
+# to the middle when such steps do not shrink fast enough. `b` is the best position
+# so far, and the zero lies between `b` and `c`. `a` is the previous `b`; `d` is the
+# last step and `e` the one before.
+bracketed : I64 -> t -> t -> t -> (t -> t) -> Option[Root[t]] where real.Real[t]
+bracketed = fn evaluations -> fn tolerance -> fn a -> fn b -> fn f ->
+    let (at-a, at-b) = (f a, f b)
+    in _between tolerance a b at-a at-b (fn _ ->
+        let half = one / real.two
+        in let three = real.two + one
+        in let largest = at-b | _larger at-a
+        in
+            (a, b, a, b - a, b - a, at-a, at-b, at-a, 2)
+            | loop (fn (a, b, c, d, e, at-a, at-b, at-c, used) ->
+                # The zero must lie between `b` and `c`.
+                let same = real.positive at-b == real.positive at-c
+                in let (c, at-c, d, e) = same | match
+                    True -> (a, at-a, b - a, b - a)
+                    False -> (c, at-c, d, e)
+                in let swap = at-b | real.exceeds at-c
+                in let (a, b, c, at-a, at-b, at-c) = swap | match
+                    True -> (b, c, b, at-b, at-c, at-b)
+                    False -> (a, b, c, at-a, at-b, at-c)
+                in let least = real.two * real.two * real.unit * real.size b
+                in let near = half * _larger tolerance least
+                in let middle = half * (c - b)
+                in real.vanishes at-b
+                | or (real.size middle | real.at-most near)
+                | or (used >= evaluations)
+                | match
+                    True -> Stop (_found tolerance (real.two * near) largest b (at-b, c - b) used)
+                    False ->
+                        let halves = near | real.exceeds e | or (not (at-a | real.exceeds at-b))
+                        in let (d, e) = halves | match
+                            True -> (middle, middle)
+                            False ->
+                                let s = at-b / at-a
+                                in let (p, q) = real.vanishes (a - c) | match
+                                    True -> (real.two * middle * s, one - s)
+                                    False ->
+                                        let q = at-a / at-c
+                                        in let r = at-b / at-c
+                                        in (
+                                            s * (real.two * middle * q * (q - r) - (b - a) * (r - one)),
+                                            ((q - one) * (r - one) * (s - one)),
+                                        )
+                                in let q = real.positive p | match
+                                    True -> neg q
+                                    False -> q
+                                in let p = real.size p
+                                in let inside = three * middle * q - real.size (near * q)
+                                in real.two * p | real.above inside | or (real.two * p | real.above (real.size (e * q))) | match
+                                    True -> (middle, middle)
+                                    # A step of zero over zero passes the test above.
+                                    False -> _finite (p / q) | match
+                                        True -> (p / q, d)
+                                        False -> (middle, middle)
+                        in let next = d | real.exceeds near | match
+                            True -> b + d
+                            False -> b + _with-sign middle near
+                        in let at-next = f next
+                        in _finite at-next | match
+                            False -> Stop Root {
+                                value = next,
+                                error = _infinity,
+                                evaluations = used + 1,
+                                outcome = real.Undefined,
+                            }
+                            True -> Again (b, next, c, d, e, at-b, at-next, at-c, used + 1)))
+
+# Newton's method, or the middle of the interval when its step leaves the interval or
+# is more than half as long as the one before. The last steps go a little too far, so
+# that the interval closes from both sides.
+newton : I64 -> t -> t -> t -> (Dual[t] -> Dual[t]) -> Option[Root[t]] where real.Real[t]
+newton = fn evaluations -> fn tolerance -> fn a -> fn b -> fn f ->
+    let (at-a, at-b) = (a | dual.var | f | .re, b | dual.var | f | .re)
+    in _between tolerance a b at-a at-b (fn _ ->
+        let half = one / real.two
+        in let largest = at-b | _larger at-a
+        in let sign = real.positive at-a
+        in
+            (a, b, at-a, at-b, half * a + half * b, b - a, 2)
+            | loop (fn (a, b, at-a, at-b, x, before, used) ->
+                let width = b - a
+                in let least = real.two * real.two * real.unit * _larger a b
+                in let near = _larger tolerance least
+                in real.size width | real.at-most near | or (used >= evaluations) | match
+                    True -> at-a | real.exceeds at-b | match
+                        True -> Stop (_found tolerance least largest b (at-b, width) used)
+                        False -> Stop (_found tolerance least largest a (at-a, width) used)
+                    False ->
+                        let { re = value, eps = slope } = x | dual.var | f
+                        in _finite value | match
+                            False -> Stop Root {
+                                value = x,
+                                error = _infinity,
+                                evaluations = used + 1,
+                                outcome = real.Undefined,
+                            }
+                            True -> real.vanishes value | match
+                                True -> Stop (_found tolerance least largest x (value, zero) (used + 1))
+                                False ->
+                                    let at-first = real.positive value == sign
+                                    in let (a, at-a) = at-first | match
+                                        True -> (x, value)
+                                        False -> (a, at-a)
+                                    in let (b, at-b) = at-first | match
+                                        True -> (b, at-b)
+                                        False -> (x, value)
+                                    in let step = value / slope
+                                    in let next = near | real.exceeds step | match
+                                        True -> x - step - _with-sign step (half * near)
+                                        False -> x - step
+                                    # Strictly between `a` and `b`; false for a NaN.
+                                    in let inside = real.positive ((next - a) * _with-sign (b - a) one)
+                                    | and (real.positive ((b - next) * _with-sign (b - a) one))
+                                    in real.two * step | real.exceeds before | not | and inside | match
+                                        True -> Again (a, b, at-a, at-b, next, step, used + 1)
+                                        False -> Again (a, b, at-a, at-b, half * a + half * b, b - a, used + 1)))
+
+_near : F64 -> Option[Root[F64]] -> Bool
+_near = fn wanted -> fn found -> found | match
+    None -> False
+    Some { value, outcome } -> outcome | match
+        real.Met -> abs (value - wanted) <= 1e-12
+        real.Limit -> False
+        real.Stalled -> False
+        real.Undefined -> False
+
+test "root.bracketed" =
+    (fn x -> x * x - 2.0) | bracketed 100 1e-12 0.0 2.0 | _near (sqrt 2.0)
+test "root.bracketed downwards" =
+    (fn x -> 2.0 - x * x) | bracketed 100 1e-12 2.0 0.0 | _near (sqrt 2.0)
+test "root.newton" =
+    (fn x -> x * x - dual.const 2.0) | newton 100 1e-12 0.0 2.0 | _near (sqrt 2.0)
+test "root of a triple zero" =
+    (fn x -> let y = x - 1.0 in y * y * y)
+    | bracketed 200 1e-12 -1.0 2.5
+    | _near 1.0
+test "root at an end" = (fn x -> x) | bracketed 2 0.0 0.0 1.0 | _near 0.0
+test "root without a change of sign" =
+    (fn x -> x * x + 1.0) | bracketed 100 1e-12 -1.0 1.0 | option.is-some | not
+test "root of a pole" =
+    (fn x -> 1.0 / x)
+    | bracketed 1000 1e-9 -1.0 2.0
+    | option.map (fn { outcome } -> outcome | match
+        real.Undefined -> True
+        real.Met -> False
+        real.Limit -> False
+        real.Stalled -> False)
+    | eq (Some True)
+test "root.bracketed stops" =
+    (fn x -> x * x - 2.0)
+    | bracketed 4 1e-12 0.0 2.0
+    | option.map .evaluations
+    | eq (Some 4)
