@@ -48,6 +48,23 @@ delay equations, constrained optimization and events are outside this milestone.
 **Derivatives.** Interpolated values carry `Dual` derivatives of the position and of the
 data. The other functions reject `Dual` when the program is compiled.
 
+**Added on 2026-12-31, by decision, before any ODE solver was written:** `ode.rk4`, the
+classic Runge–Kutta method of order 4 with fixed steps, for F32, F64 and F128. It has no
+error estimate, so it reports none and has no tolerance; the number of steps is an
+argument. It is for a predictable cost, a fixed time grid, and derivatives: unlike the
+other solvers it accepts `Dual`, for the start, the parameters and the length of a step.
+
+| Result of `ode.rk4` | Quantity | Limit |
+|---|---|---|
+| Order, on decay, the oscillator and two bodies with eccentricity 0.5 | Slope of error against step length, before rounding dominates | 3.8 to 4.2 |
+| One step on y' = λy | Relative to 1 + z + z²/2 + z³/6 + z⁴/24, z = λh, for −1 ≤ z ≤ 1 | 10 *u* |
+| Derivatives by the start and by a parameter | Relative difference from the derivative of the same steps in 60 digits | 1e−12 in F64 |
+| Work | Evaluations per step | exactly 4 |
+| Storage | Arrays of the state's size requested per step | at most 6 |
+
+An undefined value ends the steps early and is reported. Its peers are timed on two
+bodies, 100 orbits of 1,000 steps.
+
 ## Explicit limits and honest results
 
 - Every tolerance and every largest number of steps or evaluations is an argument.
