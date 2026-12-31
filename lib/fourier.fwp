@@ -80,12 +80,12 @@ _turn-im = fn n -> fn k ->
 
 # Element `at` of the result, turned.
 _turned-re : I64 -> Array[t] -> Array[t] -> t -> t -> t where Real[t]
-_turned-re =
-    fn at -> fn wr -> fn wi -> fn re -> fn im -> re * real._at at wr - im * real._at at wi
+_turned-re = fn at -> fn wr -> fn wi -> fn re -> fn im ->
+    re * real._at at wr - im * real._at at wi
 
 _turned-im : I64 -> Array[t] -> Array[t] -> t -> t -> t where Real[t]
-_turned-im =
-    fn at -> fn wr -> fn wi -> fn re -> fn im -> re * real._at at wi + im * real._at at wr
+_turned-im = fn at -> fn wr -> fn wi -> fn re -> fn im ->
+    re * real._at at wi + im * real._at at wr
 
 _by-two : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
 _by-two = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
@@ -100,7 +100,8 @@ _by-two = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                         False -> Stop (yr, yi)
                         True ->
                             let (ar, ai) = (real._at c xr, real._at c xi)
-                            in let (br, bi) = (real._at (c + m) xr, real._at (c + m) xi)
+                            in let (br, bi) =
+                                (real._at (c + m) xr, real._at (c + m) xi)
                             in let (dr, di) = (ar - br, ai - bi)
                             in let out = c + at
                             in Again (
@@ -109,10 +110,14 @@ _by-two = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                                 at,
                                 yr
                                 | real._put out (ar + br)
-                                | real._put (out + step) (_turned-re at wr wi dr di),
+                                | real._put
+                                    (out + step)
+                                    (_turned-re at wr wi dr di),
                                 yi
                                 | real._put out (ai + bi)
-                                | real._put (out + step) (_turned-im at wr wi dr di),
+                                | real._put
+                                    (out + step)
+                                    (_turned-im at wr wi dr di),
                             ))
 
 _by-four : I64 -> I64 -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
@@ -128,11 +133,16 @@ _by-four = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                         False -> Stop (yr, yi)
                         True ->
                             let (ar, ai) = (real._at c xr, real._at c xi)
-                            in let (br, bi) = (real._at (c + m) xr, real._at (c + m) xi)
-                            in let (cr, ci) =
-                                (real._at (c + 2 * m) xr, real._at (c + 2 * m) xi)
-                            in let (dr, di) =
-                                (real._at (c + 3 * m) xr, real._at (c + 3 * m) xi)
+                            in let (br, bi) =
+                                (real._at (c + m) xr, real._at (c + m) xi)
+                            in let (cr, ci) = (
+                                real._at (c + 2 * m) xr,
+                                real._at (c + 2 * m) xi,
+                            )
+                            in let (dr, di) = (
+                                real._at (c + 3 * m) xr,
+                                real._at (c + 3 * m) xi,
+                            )
                             in let (pr, pi) = (ar + cr, ai + ci)
                             in let (qr, qi) = (ar - cr, ai - ci)
                             in let (rr, ri) = (br + dr, bi + di)
@@ -207,9 +217,12 @@ _by-three = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                             let cosine = from-float -0.5
                             in let sine = from-float 0.8660254037844386
                             in let (ar, ai) = (real._at c xr, real._at c xi)
-                            in let (br, bi) = (real._at (c + m) xr, real._at (c + m) xi)
-                            in let (cr, ci) =
-                                (real._at (c + 2 * m) xr, real._at (c + 2 * m) xi)
+                            in let (br, bi) =
+                                (real._at (c + m) xr, real._at (c + m) xi)
+                            in let (cr, ci) = (
+                                real._at (c + 2 * m) xr,
+                                real._at (c + 2 * m) xi,
+                            )
                             in let (sr, si) = (br + cr, bi + ci)
                             in let (dr, di) =
                                 ((br - cr) * sine, (bi - ci) * sine)
@@ -265,13 +278,20 @@ _by-five = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                             in let s1 = from-float 0.9510565162951535
                             in let s2 = from-float 0.5877852522924731
                             in let (ar, ai) = (real._at c xr, real._at c xi)
-                            in let (br, bi) = (real._at (c + m) xr, real._at (c + m) xi)
-                            in let (cr, ci) =
-                                (real._at (c + 2 * m) xr, real._at (c + 2 * m) xi)
-                            in let (dr, di) =
-                                (real._at (c + 3 * m) xr, real._at (c + 3 * m) xi)
-                            in let (er, ei) =
-                                (real._at (c + 4 * m) xr, real._at (c + 4 * m) xi)
+                            in let (br, bi) =
+                                (real._at (c + m) xr, real._at (c + m) xi)
+                            in let (cr, ci) = (
+                                real._at (c + 2 * m) xr,
+                                real._at (c + 2 * m) xi,
+                            )
+                            in let (dr, di) = (
+                                real._at (c + 3 * m) xr,
+                                real._at (c + 3 * m) xi,
+                            )
+                            in let (er, ei) = (
+                                real._at (c + 4 * m) xr,
+                                real._at (c + 4 * m) xi,
+                            )
                             in let (pr, pi) = (br + er, bi + ei)
                             in let (qr, qi) = (cr + dr, ci + di)
                             in let (ur, ui) = (br - er, bi - ei)
@@ -372,17 +392,28 @@ _by-seven = fn n -> fn step -> fn wr -> fn wi -> fn xr -> fn xi -> fn yr ->
                             in let s2 = from-float 0.9749279121818236
                             in let s3 = from-float 0.4338837391175581
                             in let (ar, ai) = (real._at c xr, real._at c xi)
-                            in let (br, bi) = (real._at (c + m) xr, real._at (c + m) xi)
-                            in let (cr, ci) =
-                                (real._at (c + 2 * m) xr, real._at (c + 2 * m) xi)
-                            in let (dr, di) =
-                                (real._at (c + 3 * m) xr, real._at (c + 3 * m) xi)
-                            in let (er, ei) =
-                                (real._at (c + 4 * m) xr, real._at (c + 4 * m) xi)
-                            in let (fr, fi) =
-                                (real._at (c + 5 * m) xr, real._at (c + 5 * m) xi)
-                            in let (gr, gi) =
-                                (real._at (c + 6 * m) xr, real._at (c + 6 * m) xi)
+                            in let (br, bi) =
+                                (real._at (c + m) xr, real._at (c + m) xi)
+                            in let (cr, ci) = (
+                                real._at (c + 2 * m) xr,
+                                real._at (c + 2 * m) xi,
+                            )
+                            in let (dr, di) = (
+                                real._at (c + 3 * m) xr,
+                                real._at (c + 3 * m) xi,
+                            )
+                            in let (er, ei) = (
+                                real._at (c + 4 * m) xr,
+                                real._at (c + 4 * m) xi,
+                            )
+                            in let (fr, fi) = (
+                                real._at (c + 5 * m) xr,
+                                real._at (c + 5 * m) xi,
+                            )
+                            in let (gr, gi) = (
+                                real._at (c + 6 * m) xr,
+                                real._at (c + 6 * m) xi,
+                            )
                             in let (pr, pi) = (br + gr, bi + gi)
                             in let (qr, qi) = (cr + fr, ci + fi)
                             in let (rr, ri) = (dr + er, di + ei)
@@ -756,7 +787,11 @@ _combine : I64 -> Array[t] -> Array[t] -> (Array[t], Array[t]) where Real[t]
 _combine = fn h -> fn re -> fn im ->
     let (a, b) = (real._at 0 re, real._at h re)
     in
-        (1, re | real._put 0 ((a + b) * _half), im | real._put 0 ((a - b) * _half))
+        (
+            1,
+            re | real._put 0 ((a + b) * _half),
+            im | real._put 0 ((a - b) * _half),
+        )
         | loop (fn (k, re, im) ->
             2 * k <= h | match
                 False -> Stop (re, im)

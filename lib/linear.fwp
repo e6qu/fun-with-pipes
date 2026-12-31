@@ -500,7 +500,8 @@ _reflect-vector = fn rows -> fn cols -> fn k -> fn factors -> fn scale ->
                 i < rows | match
                     False -> Stop sum
                     True ->
-                        let product = real._at (i * cols + k) factors * real._at i b
+                        let product =
+                            real._at (i * cols + k) factors * real._at i b
                         in Again (i + 1, sum + product))
         in let step = scale * sum
         in
@@ -522,7 +523,10 @@ least-squares = fn { rows, cols, data, scales } -> fn b ->
         | loop (fn (k, independent) ->
             independent | and (k < cols) | match
                 False -> Stop independent
-                True -> Again (k + 1, real._at (k * cols + k) data | real.vanishes | not))
+                True -> Again (
+                    k + 1,
+                    real._at (k * cols + k) data | real.vanishes | not,
+                ))
     in array.length b == rows | match
         False -> prim.trap "linear.least-squares: the vector has another size"
         True -> independent | match
@@ -702,7 +706,7 @@ _part-end = fn n -> fn l -> fn diagonal -> fn beside ->
                 False -> Stop m
                 True ->
                     let near =
-                        real.size (real._at m diagonal) + real.size (real._at (m + 1) diagonal)
+                        (real.size (real._at m diagonal) + real.size (real._at (m + 1) diagonal))
                     in let e = real._at m beside
                     in
                         e
@@ -844,9 +848,12 @@ _ascending = fn n -> fn values -> fn data ->
         k < n | match
             False -> Stop (values, data)
             True -> i < n | match
-                True -> real._at least values - real._at i values | real.positive | match
-                    True -> Again (k, i + 1, i, values, data)
-                    False -> Again (k, i + 1, least, values, data)
+                True ->
+                    real._at least values - real._at i values
+                    | real.positive
+                    | match
+                        True -> Again (k, i + 1, i, values, data)
+                        False -> Again (k, i + 1, least, values, data)
                 False -> Again (
                     k + 1,
                     k + 2,
@@ -872,7 +879,9 @@ _flipped = fn n -> fn width -> fn first -> fn data ->
                     in Again (
                         i,
                         j + 1,
-                        data | real._put right (real._at left data) | real._put left x,
+                        data
+                        | real._put right (real._at left data)
+                        | real._put left x,
                     ))
 
 # The eigenvalues and eigenvectors of a symmetric matrix. `None` when an element
@@ -985,7 +994,10 @@ _spread = fn rows -> fn cols -> fn along -> fn across -> fn power -> fn data ->
                         in Again (
                             j,
                             i + 1,
-                            real._put (j * width + i) (x / power * real.headroom) work,
+                            real._put
+                                (j * width + i)
+                                (x / power * real.headroom)
+                                work,
                         ))
 
 # Reflections with pivoting for `rows` rows of `cols` elements, `width` apart.
@@ -1097,7 +1109,9 @@ _unpack = fn rows -> fn cols -> fn width -> fn diagonal -> fn scales ->
                                 i + 1,
                                 0,
                                 data
-                                | real._put (i * width + cols + i) (real._at i diagonal),
+                                | real._put
+                                    (i * width + cols + i)
+                                    (real._at i diagonal),
                             ))
             | (fn data ->
                 (steps - 1, data)
@@ -1315,7 +1329,11 @@ _columns = fn place -> fn rows -> fn cols -> fn width -> fn first -> fn data ->
                         False -> Again (j + 1, 0, out)
                         True ->
                             let x = real._at (j * width + first + k) data
-                            in Again (j, k + 1, real._put (place k * cols + j) x out)),
+                            in Again (
+                                j,
+                                k + 1,
+                                real._put (place k * cols + j) x out,
+                            )),
     }
 
 # The singular values and vectors of any matrix. `None` when an element is
@@ -1469,7 +1487,11 @@ _scale-column = fn n -> fn width -> fn i -> fn f -> fn data ->
     | loop (fn (r, at, data) ->
         r < n | match
             False -> Stop data
-            True -> Again (r + 1, at + width, real._put at (real._at at data * f) data))
+            True -> Again (
+                r + 1,
+                at + width,
+                real._put at (real._at at data * f) data,
+            ))
 
 # Reflections that leave zeros below the elements next to the diagonal.
 _hessenberg : I64 -> I64 -> Array[t] -> Array[t] where real.Real[t]
@@ -1598,7 +1620,7 @@ _block-start = fn width -> fn hi -> fn largest -> fn data ->
                 False ->
                     let at = l * width + l
                     in let near =
-                        real.size (real._at at data) + real.size (real._at (at - width - 1) data)
+                        (real.size (real._at at data) + real.size (real._at (at - width - 1) data))
                     in let near = real.vanishes near | match
                         True -> largest
                         False -> near
@@ -1740,7 +1762,8 @@ _step-start = fn width -> fn l -> fn hi -> fn sum -> fn product -> fn data ->
                 in let at = m * width + m
                 in let near =
                     (real.size (real._at (at - width - 1) data) + real.size (real._at at data) + real.size (real._at (at + width + 1) data))
-                in let left = real._at (at - 1) data * (real.size y + real.size z)
+                in let left =
+                    real._at (at - 1) data * (real.size y + real.size z)
                 in left | real.exceeds (real.unit * real.size x * near) | match
                     True -> Again (m - 1)
                     False -> Stop m)
@@ -1935,7 +1958,10 @@ _put-complex = fn n -> fn at -> fn (re, im) -> fn data ->
 # complex numbers from `x` on.
 _complex-dot : I64 -> I64 -> I64 -> I64 -> Array[t] -> (t, t) where real.Ordered[t]
 _complex-dot = fn n -> fn first -> fn x -> fn count -> fn data ->
-    (data | real._dot first data x count, data | real._dot first data (x + n) count)
+    (
+        data | real._dot first data x count,
+        data | real._dot first data (x + n) count,
+    )
 
 # The vector of eigenvalue `re + im i`, before the reflections are undone: solve
 # upwards from row `i`. Its elements up to `top` are in the first extra row, real
@@ -2245,7 +2271,10 @@ _exchange-columns = fn rows -> fn cols -> fn j -> fn k -> fn data ->
                 let row = i * cols
                 in let x = real._at (row + j) data
                 in let y = real._at (row + k) data
-                in Again (i + 1, data | real._put (row + j) y | real._put (row + k) x))
+                in Again (
+                    i + 1,
+                    data | real._put (row + j) y | real._put (row + k) x,
+                ))
 
 # Householder reflections that take the longest remaining column first. Read the
 # factors with `linear.orthogonal-triangular`. It answers for every matrix; an
@@ -2394,9 +2423,12 @@ rank = fn tolerance -> fn { factors } ->
                 | loop (fn k ->
                     k < rows | match
                         False -> Stop k
-                        True -> real._at (k * cols + k) data | real.exceeds least | match
-                            True -> Again (k + 1)
-                            False -> Stop k)
+                        True ->
+                            real._at (k * cols + k) data
+                            | real.exceeds least
+                            | match
+                                True -> Again (k + 1)
+                                False -> Stop k)
 
 # The largest singular value divided by the smallest: how many times larger a
 # relative error can become when solving equations. It is infinite when columns
@@ -2568,7 +2600,10 @@ least-squares-svd = fn tolerance -> fn a -> fn b ->
                                         i < array.length b | match
                                             False -> Stop sum
                                             True ->
-                                                let u = real._at (i * count + j) left
+                                                let u =
+                                                    real._at
+                                                        (i * count + j)
+                                                        left
                                                 in Again (
                                                     i + 1,
                                                     sum + u * real._at i b,
@@ -2581,7 +2616,10 @@ least-squares-svd = fn tolerance -> fn a -> fn b ->
                                         i < rows | match
                                             False -> Stop x
                                             True ->
-                                                let v = real._at (i * count + j) data
+                                                let v =
+                                                    real._at
+                                                        (i * count + j)
+                                                        data
                                                 in Again (
                                                     i + 1,
                                                     real._put

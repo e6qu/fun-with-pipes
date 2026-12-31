@@ -50,32 +50,6 @@ jobs:
               print('qr', n, 'library/C %.3f' % median(2 * b / (a + c) for a, b, c in rows),
                     'C again/C %.3f' % median(c / a for a, b, c in rows))
           PY
-      # Fresh processes that emit C for one line, with and without the module.
-      - name: Time to import the module
-        if: ${{ !cancelled() }}
-        run: |
-          python3 - <<'PY'
-          import subprocess, time
-          from statistics import median
-          programs = {'none': 'main = 1 | echo\n', 'linear': 'import linear\nmain = 1 | echo\n', 'fourier': 'import fourier\nmain = 1 | echo\n', 'sparse': 'import sparse\nmain = 1 | echo\n'}
-          for name, text in programs.items():
-              with open(f'linear-speed/import-{name}.fwp', 'w') as out:
-                  out.write(text)
-          times = {name: [] for name in programs}
-          for turn in range(41):
-              for name in sorted(programs, reverse=turn % 2 == 1):
-                  start = time.perf_counter_ns()
-                  subprocess.run(['target/release/fwp', 'build', '-O2', '--emit-c', f'linear-speed/import-{name}.fwp', '-o', 'linear-speed/import.c'], check=True)
-                  if turn:
-                      times[name].append((time.perf_counter_ns() - start) / 1e6)
-          without = median(times.pop('none'))
-          report = '\n'.join(
-              f'without {without:.1f} ms, with {name} {median(rows):.1f} ms, difference {median(rows) - without:.1f} ms'
-              for name, rows in times.items())
-          print(report)
-          with open('linear-speed/import.txt', 'w') as out:
-              out.write(report + '\n')
-          PY
       # Which row updates the compiler turned into vector instructions, or why not.
       - name: Vector instructions
         if: ${{ !cancelled() }}
@@ -166,3 +140,74 @@ jobs:
         with:
           name: fourier-speed-${{ matrix.runner }}
           path: fourier-speed/
+
+  # Fresh processes that emit C for one line, with and without each module, by the
+  # compiler of this branch and by that of main where the branch began. Main runs
+  # before and after this branch, to show how much equal programs differ.
+  imports:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build both compilers
+        run: |
+          set -euo pipefail
+          mkdir -p imports
+          lscpu > imports/host.txt
+          cargo build --release --locked --bin fwp
+          cp target/release/fwp imports/branch
+          base=$(git merge-base HEAD origin/main)
+          echo "$base" | tee imports/base.txt
+          git checkout -q "$base"
+          cargo build --release --locked --bin fwp
+          cp target/release/fwp imports/main
+      - name: Time the imports
+        run: |
+          python3 - <<'PY'
+          import subprocess, time
+          from statistics import median
+          modules = ('none', 'special', 'linear', 'fourier', 'sparse', 'interpolate', 'integrate')
+          for name in modules:
+              with open(f'imports/{name}.fwp', 'w') as out:
+                  out.write(('' if name == 'none' else f'import {name}\n') + 'main = 1 | echo\n')
+          def run(compiler, name):
+              start = time.perf_counter_ns()
+              done = subprocess.run([f'imports/{compiler}', 'build', '-O2', '--emit-c', f'imports/{name}.fwp', '-o', 'imports/out.c'], capture_output=True)
+              return (time.perf_counter_ns() - start) / 1e6 if done.returncode == 0 else None
+          known = {c: [m for m in modules if run(c, m) is not None] for c in ('main', 'branch')}
+          print('known', known)
+          assert 'sparse' in known['main'] and 'sparse' in known['branch']
+          times = {(c, m): [] for c in known for m in known[c]}
+          ratios = {m: [] for m in known['main']}
+          copies = {m: [] for m in known['main']}
+          for turn in range(25):
+              for m in sorted(known['branch'], reverse=turn % 2 == 1):
+                  if m in ratios:
+                      a, b, c = run('main', m), run('branch', m), run('main', m)
+                      times['main', m] += [a, c]
+                      ratios[m].append(2 * b / (a + c))
+                      copies[m].append(c / a)
+                  else:
+                      b = run('branch', m)
+                  times['branch', m].append(b)
+          with open('imports/times.txt', 'w') as out:
+              for m in known['branch']:
+                  added = median(times['branch', m]) - median(times['branch', 'none'])
+                  line = f'import {m}: {median(times["branch", m]):.1f} ms, adds {added:.1f} ms'
+                  if m in ratios:
+                      line += f', branch/main {median(ratios[m]):.4f}, main again/main {median(copies[m]):.4f}'
+                  print(line)
+                  print(line, file=out)
+          PY
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: imports-${{ matrix.runner }}
+          path: imports/*.txt

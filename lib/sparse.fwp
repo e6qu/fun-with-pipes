@@ -66,7 +66,10 @@ _starts = fn count -> fn keys ->
                 False -> Stop sizes
                 True ->
                     let to = real._at i keys + 1
-                    in Again (i + 1, sizes | real._put to (real._at to sizes + 1)))
+                    in Again (
+                        i + 1,
+                        sizes | real._put to (real._at to sizes + 1),
+                    ))
     in
         (1, sizes)
         | loop (fn (i, starts) ->
@@ -74,7 +77,8 @@ _starts = fn count -> fn keys ->
                 False -> Stop starts
                 True -> Again (
                     i + 1,
-                    starts | real._put i (real._at (i - 1) starts + real._at i starts),
+                    starts
+                    | real._put i (real._at (i - 1) starts + real._at i starts),
                 ))
 
 # Sort by `keys`, keeping the order of equal ones: the starts of the groups, and
@@ -227,7 +231,9 @@ to-dense = fn { rows, cols, starts, columns, values } ->
                 True -> Again (
                     i + 1,
                     data
-                    | real._put (real._at i groups * cols + real._at i columns) (real._at i values),
+                    | real._put
+                        (real._at i groups * cols + real._at i columns)
+                        (real._at i values),
                 ))
     in Matrix { rows = rows, cols = cols, data = data }
 
@@ -241,7 +247,11 @@ diagonal = fn { rows, starts, columns, values } ->
             True -> i < real._at (row + 1) starts | match
                 False -> Again (row + 1, i, found)
                 True -> real._at i columns == row | match
-                    True -> Again (row, i + 1, found | real._put row (real._at i values))
+                    True -> Again (
+                        row,
+                        i + 1,
+                        found | real._put row (real._at i values),
+                    )
                     False -> Again (row, i + 1, found))
     | vector.wrap
 
@@ -260,7 +270,7 @@ _product = fn { rows, starts, columns, values } -> fn x -> fn to -> fn y ->
                         row,
                         i + 1,
                         end,
-                        sum + real._at i values * real._at (real._at i columns) x,
+                        (sum + real._at i values * real._at (real._at i columns) x),
                         y,
                     )
                     False ->
@@ -321,7 +331,9 @@ jacobi = fn a ->
     let divisors = a | diagonal | .data
     in
         divisors
-        | array.fold (fn good -> fn x -> good | and (real.size x | real.above zero)) True
+        | array.fold
+            (fn good -> fn x -> good | and (real.size x | real.above zero))
+            True
         | match
             True -> Some Preconditioner { divisors = divisors }
             False -> None
@@ -333,7 +345,10 @@ _add-scaled = fn n -> fn scale -> fn y -> fn x ->
     | loop (fn (i, x) ->
         i < n | match
             False -> Stop x
-            True -> Again (i + 1, x | real._put i (real._at i x + scale * real._at i y)))
+            True -> Again (
+                i + 1,
+                x | real._put i (real._at i x + scale * real._at i y),
+            ))
 
 # Both solvers work in cycles. `cycle size steps x r` improves `x`, whose residual
 # is `r`, and gives the steps taken so far with the new `x`. After each cycle the
@@ -432,7 +447,8 @@ cg = fn steps -> fn tolerance -> fn { divisors } -> fn a ->
                                 in let x = x | _add-scaled n length p
                                 in let r = r | _add-scaled n (zero - length) q
                                 in let now = r | _weighted n divisors
-                                in let left = sqrt (r | real._dot 0 r 0 n) / whole
+                                in let left =
+                                    sqrt (r | real._dot 0 r 0 n) / whole
                                 in
                                     left
                                     | real.above tolerance
@@ -506,7 +522,9 @@ _rotated = fn high -> fn j -> fn cosines -> fn sines -> fn h ->
                 in let (x, y) = (real._at at h, real._at (at + 1) h)
                 in Again (
                     i + 1,
-                    h | real._put at (c * x + s * y) | real._put (at + 1) (c * y - s * x),
+                    h
+                    | real._put at (c * x + s * y)
+                    | real._put (at + 1) (c * y - s * x),
                 ))
 
 # Solve the upper triangular equations of the first `count` columns of `h`.
@@ -520,7 +538,10 @@ _shares = fn high -> fn count -> fn h -> fn right ->
                 True -> Again (
                     i,
                     j + 1,
-                    y | real._put i (real._at i y - real._at (j * high + i) h * real._at j y),
+                    y
+                    | real._put
+                        i
+                        (real._at i y - real._at (j * high + i) h * real._at j y),
                 )
                 False -> Again (
                     i - 1,
@@ -540,10 +561,14 @@ _add-basis = fn n -> fn divisors -> fn basis -> fn j -> fn share -> fn x ->
                 True ->
                     let y = share * real._at (j * n + i) basis
                     in without | match
-                        True -> Again (i + 1, x | real._put i (real._at i x + y))
+                        True ->
+                            Again (i + 1, x | real._put i (real._at i x + y))
                         False -> Again (
                             i + 1,
-                            x | real._put i (real._at i x + y / real._at i divisors),
+                            x
+                            | real._put
+                                i
+                                (real._at i x + y / real._at i divisors),
                         ))
 
 # Generalized minimal residuals, for any square `a`. After `restart` steps it

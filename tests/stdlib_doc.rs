@@ -49,6 +49,8 @@ const IMPORTED: &[(&str, &str)] = &[
     ("linear", "Factorizations and equations"),
     ("fourier", "Fourier transforms"),
     ("sparse", "Sparse matrices"),
+    ("interpolate", "Curves through points"),
+    ("integrate", "Integrals"),
 ];
 
 fn is_comment(l: &str) -> bool {

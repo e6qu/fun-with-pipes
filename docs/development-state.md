@@ -3,9 +3,10 @@
 Updated 2026-12-31. **Active project: numerical methods (milestone
 11)**, part A, on branch `numerical-methods` from main `7c71a737`.
 
-**Next: write the module `real`** from the two traits `linear.Real` and `sparse.Real`
-and the helpers that both modules repeat, then `interpolate` and `integrate`, under the
-[frozen contract](measurements/numerical-methods.md). Nothing is implemented yet.
+**Next: compile and test `interpolate` and `integrate`**, then write their accuracy checks, under the
+[frozen contract](measurements/numerical-methods.md). The module `real` now has the
+traits and helpers that `linear`, `sparse` and `fourier` repeated. `linear` keeps its own
+calculation of a vector's length, which rounds differently from the one in `real`.
 
 ## Delivered: sparse matrices and peer comparisons (#298)
 

@@ -78,6 +78,17 @@ impl Real[F128] =
     floor = 1e-291f128 * 1e-291f128
     headroom = 1267650600228229401496703205376.0f128
 
+# Why a method that approaches its answer step by step stopped.
+Outcome =
+    # The estimated error is within the tolerance.
+    | Met
+    # The steps or evaluations allowed were used up.
+    | Limit
+    # The number type is not precise enough to come closer.
+    | Stalled
+    # The function gave an infinity or a NaN.
+    | Undefined
+
 two : t where Ordered[t]
 two = one + one
 
@@ -158,10 +169,16 @@ norm = fn first -> fn end -> fn xs ->
             in largest * sqrt sum
 
 test "real.size" = [-2.0, 0.0, 3.0] | map size | eq [2.0, 0.0, 3.0]
-test "real.power" =
-    [1.0, 5.0, -0.3, 0.0, 1.0 / 0.0, 0.0 / 0.0, 1.7976931348623157e308, 5e-324]
-    | map power
-    | eq [1.0, 4.0, 0.25, 1.0, 1.0, 1.0, 8.98846567431158e307, 5e-324]
+test "real.power" = [
+    1.0,
+    5.0,
+    -0.3,
+    0.0,
+    1.0 / 0.0,
+    0.0 / 0.0,
+    1.7976931348623157e308,
+    5e-324,
+] | map power | eq [1.0, 4.0, 0.25, 1.0, 1.0, 1.0, 8.98846567431158e307, 5e-324]
 test "real.largest" =
     [9.0, 0.0 / 0.0, -4.0, 3.0, 8.0] | array.from-list | largest 1 4 | eq 4.0
 test "real.finite" =

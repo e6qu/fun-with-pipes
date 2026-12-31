@@ -54,6 +54,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Balanced ternary](#balanced-ternary)
 - [SIMD](#simd)
 - [C interop](#c-interop)
+- [Real numbers for numerical modules](#real-numbers-for-numerical-modules)
 - [Pseudorandom numbers](#pseudorandom-numbers)
 - [Special functions](#special-functions)
 - [Probability distributions](#probability-distributions)
@@ -2871,6 +2872,68 @@ ptr.read-string : Ptr[a] -> String ! {Unsafe}
 ptr.address : Ptr[a] -> U64
 ```
 
+## Real numbers for numerical modules
+
+`lib/real.fwp`
+
+What numerical modules need to know about real numbers: `import real`.
+
+    import real
+    main = [3.0, 4.0] | array.from-list | real.norm 0 2 | echo
+
+| Trait | Numbers | Adds |
+|---|---|---|
+| `real.Ordered` | F32, F64, F128 and `Dual` of them | comparisons, which ignore derivatives |
+| `real.Real` | F32, F64, F128 | square roots, and how precise the type is |
+
+The modules `linear` and `sparse` state these traits in their signatures. A
+function that calls them for any number type repeats the trait.
+
+```fwp
+import real
+
+trait Ordered[T] : Field[T], Neg[T], Dup[T] =
+    # `x | exceeds y` tells whether the size of `x` is above that of `y`.
+    exceeds : T -> T -> Bool
+    # `x | above y` is `x > y`, and `x | at-most y` is `x <= y`; both are false
+    # for a NaN.
+    above : T -> T -> Bool
+    at-most : T -> T -> Bool
+    vanishes : T -> Bool
+    # False for a NaN.
+    positive : T -> Bool
+
+# Numbers with the precision that iterative methods need to know when to stop.
+# There is no `Dual` version: these methods do not carry derivatives.
+trait Real[T] : Ordered[T], Floating[T] =
+    # Half the gap between 1 and the next number.
+    unit : T
+    # Smaller numbers have too few correct digits left after multiplying.
+    floor : T
+    # A power of two. Matrices are scaled up to it, so that more numbers lie
+    # above `floor`; its square times the size of a matrix does not overflow.
+    headroom : T
+real.two : t where Ordered[t]
+
+# The number without its sign.
+real.size : t -> t where Ordered[t]
+
+# False when an element is an infinity or a NaN.
+real.finite : Array[t] -> Bool where Ordered[t]
+
+# The largest power of two that is not above the size of `x`. Dividing by it is
+# exact, except for numbers that become too small. It is 1 for zero, an infinity
+# and a NaN.
+real.power : t -> t where Ordered[t]
+
+# The largest size among the elements from `first` up to `end`, passing over NaNs.
+real.largest : I64 -> I64 -> Array[t] -> t where Ordered[t]
+
+# The square root of the sum of squares of the elements from `first` up to `end`,
+# also when a square would be too large or too small.
+real.norm : I64 -> I64 -> Array[t] -> t where Real[t]
+```
+
 ## Pseudorandom numbers
 
 `lib/prng.fwp`
@@ -3271,14 +3334,6 @@ accept `Dual` elements.
 ```fwp
 import linear
 
-# Numbers that elimination can choose pivots from.
-trait Pivot[T] : Field[T], Neg[T], Dup[T] =
-    # `x | exceeds y` tells whether the size of `x` is above that of `y`.
-    exceeds : T -> T -> Bool
-    vanishes : T -> Bool
-    # False for a NaN.
-    positive : T -> Bool
-
 # The factors of a square matrix. `data` holds U on and above the diagonal and
 # the multipliers of L below it. Row `i` of the factors was row `order[i]` of
 # the matrix; `odd` tells whether that took an odd number of exchanges.
@@ -3286,22 +3341,22 @@ Lu[T, N] = { size: I64, data: Array[T], order: Array[I64], odd: Bool }
 
 # Gaussian elimination with partial pivoting. `None` when a pivot is zero,
 # which means that the matrix is singular.
-linear.lu : Matrix[t, n, n] -> Option[Lu[t, n]] where Pivot[t]
+linear.lu : Matrix[t, n, n] -> Option[Lu[t, n]] where real.Ordered[t]
 
 # `b | linear.solve factors` is the `x` with `a x = b`, for the factors of `a`.
-linear.solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where Pivot[t]
+linear.solve : Lu[t, n] -> Vector[t, n] -> Vector[t, n] where real.Ordered[t]
 
 # The inverse of the matrix that was factored. Its columns solve `a x = b` for
 # the columns `b` of the identity; whole rows are eliminated at a time.
-linear.inverse : Lu[t, n] -> Matrix[t, n, n] where Pivot[t]
+linear.inverse : Lu[t, n] -> Matrix[t, n, n] where real.Ordered[t]
 
 # The determinant of the matrix that was factored. A matrix without factors
 # has determinant zero.
-linear.determinant : Lu[t, n] -> t where Pivot[t]
+linear.determinant : Lu[t, n] -> t where real.Ordered[t]
 
 # The lower triangular `l` with `l lᵀ = a`, for a symmetric `a`; only its lower
 # triangle is read. `None` when `a` is not positive definite.
-linear.cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where Pivot[t], Floating[t]
+linear.cholesky : Matrix[t, n, n] -> Option[Matrix[t, n, n]] where real.Ordered[t], Floating[t]
 
 # The factors of an m by n matrix as reflections `x - s v (v · x)`, one for each
 # column up to the smaller size. `data` holds R on and above the diagonal, the
@@ -3311,31 +3366,20 @@ Qr[T, M, N] = { rows: I64, cols: I64, data: Array[T], scales: Array[T] }
 
 # Householder reflections: `a = q r` with orthogonal columns in `q`. It answers
 # for every matrix. Read the factors with `linear.orthogonal-triangular`.
-linear.qr : Matrix[t, m, n] -> Qr[t, m, n] where Pivot[t], Floating[t]
+linear.qr : Matrix[t, m, n] -> Qr[t, m, n] where real.Ordered[t], Floating[t]
 
 # The orthogonal columns: as many as the smaller size of the matrix.
-linear.orthogonal : Qr[t, m, n] -> Matrix[t, m, _k] where Pivot[t]
+linear.orthogonal : Qr[t, m, n] -> Matrix[t, m, _k] where real.Ordered[t]
 
 # The upper triangular factor, with a row for each orthogonal column.
-linear.triangular : Qr[t, m, n] -> Matrix[t, _k, n] where Pivot[t]
+linear.triangular : Qr[t, m, n] -> Matrix[t, _k, n] where real.Ordered[t]
 
 # Both factors, `(q, r)`, with sizes that agree: `q | matmul r` is the matrix.
-linear.orthogonal-triangular : Qr[t, m, n] -> (Matrix[t, m, _k], Matrix[t, _k, n]) where Pivot[t]
+linear.orthogonal-triangular : Qr[t, m, n] -> (Matrix[t, m, _k], Matrix[t, _k, n]) where real.Ordered[t]
 
 # `b | linear.least-squares factors` is the `x` that makes `a x` nearest to `b`,
 # for the factors of `a`. `None` when the columns of `a` are not independent.
-linear.least-squares : Qr[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Pivot[t]
-
-# Numbers with the precision that iterative methods need to know when to stop.
-# There is no `Dual` version: these methods do not carry derivatives.
-trait Real[T] : Pivot[T], Floating[T] =
-    # Half the gap between 1 and the next number.
-    unit : T
-    # Smaller numbers have too few correct digits left after multiplying.
-    floor : T
-    # A power of two. Matrices are scaled up to it, so that more numbers lie
-    # above `floor`; its square times the size of a matrix does not overflow.
-    headroom : T
+linear.least-squares : Qr[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where real.Ordered[t]
 
 # Eigenvalues in ascending order. Column `j` of `vectors` belongs to value `j`;
 # the columns have length 1 and are orthogonal.
@@ -3343,7 +3387,7 @@ EigenSymmetric[T, N] = { values: Vector[T, N], vectors: Matrix[T, N, N] }
 
 # The eigenvalues and eigenvectors of a symmetric matrix. `None` when an element
 # is infinite or NaN, or when the method does not converge.
-linear.eigen-symmetric : Matrix[t, n, n] -> Option[EigenSymmetric[t, n]] where Real[t]
+linear.eigen-symmetric : Matrix[t, n, n] -> Option[EigenSymmetric[t, n]] where real.Real[t]
 
 # The parts of an m by n matrix `a`, with `k` the smaller size: `values` in
 # descending order, and orthogonal columns of length 1 in `left` and `right`.
@@ -3357,7 +3401,7 @@ Svd[T, M, K, N] = {
 
 # The singular values and vectors of any matrix. `None` when an element is
 # infinite or NaN, or when the method does not converge.
-linear.svd : Matrix[t, m, n] -> Option[Svd[t, m, _k, n]] where Real[t]
+linear.svd : Matrix[t, m, n] -> Option[Svd[t, m, _k, n]] where real.Real[t]
 
 # Eigenvalues of any square matrix, in no particular order, except that the two
 # of a conjugate pair are neighbors. Column `j` of `vectors` belongs to value `j`
@@ -3372,7 +3416,7 @@ Eigen[T, N] = {
 # when the numbers happen to be real. A matrix without `n` independent vectors
 # gives some of them more than once. `None` when an element is infinite or NaN,
 # or when the method does not converge.
-linear.eigen : Matrix[t, n, n] -> Option[Eigen[t, n]] where Real[t]
+linear.eigen : Matrix[t, n, n] -> Option[Eigen[t, n]] where real.Real[t]
 
 # The factors of a matrix whose columns were put in another order: column `j` of
 # their product was column `order[j]`. The diagonal of the triangle descends in
@@ -3382,28 +3426,28 @@ QrPivoted[T, M, N] = { factors: Qr[T, M, N], order: Array[I64] }
 # Householder reflections that take the longest remaining column first. Read the
 # factors with `linear.orthogonal-triangular`. It answers for every matrix; an
 # infinity or a NaN in it makes the factors NaN.
-linear.qr-pivoted : Matrix[t, m, n] -> QrPivoted[t, m, n] where Real[t]
+linear.qr-pivoted : Matrix[t, m, n] -> QrPivoted[t, m, n] where real.Real[t]
 
 # `factors | linear.rank tolerance` counts the independent columns: the diagonal
 # elements of the triangle above `tolerance` times the first one.
-linear.rank : t -> QrPivoted[t, m, n] -> I64 where Real[t]
+linear.rank : t -> QrPivoted[t, m, n] -> I64 where real.Real[t]
 
 # The largest singular value divided by the smallest: how many times larger a
 # relative error can become when solving equations. It is infinite when columns
 # or rows depend on each other. `None` when `linear.svd` gives `None`.
-linear.condition : Matrix[t, m, n] -> Option[t] where Real[t]
+linear.condition : Matrix[t, m, n] -> Option[t] where real.Real[t]
 
 # `a | linear.condition-estimate factors`, with the factors of `a`, estimates the
 # condition number in the 1-norm: the largest sum of sizes in a column of `a`
 # times that of its inverse. It is usually within a factor of 3 and needs far
 # less work than `linear.condition`.
-linear.condition-estimate : Lu[t, n] -> Matrix[t, n, n] -> t where Pivot[t]
+linear.condition-estimate : Lu[t, n] -> Matrix[t, n, n] -> t where real.Ordered[t]
 
 # `b | linear.least-squares-svd tolerance a` is the shortest `x` that makes `a x`
 # nearest to `b`, also when columns of `a` depend on each other. Singular values
 # up to `tolerance` times the largest count as zero. `None` when `linear.svd`
 # gives `None`.
-linear.least-squares-svd : t -> Matrix[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where Real[t]
+linear.least-squares-svd : t -> Matrix[t, m, n] -> Vector[t, m] -> Option[Vector[t, n]] where real.Real[t]
 ```
 
 ## Fourier transforms
@@ -3539,14 +3583,6 @@ sparse.apply : Vector[t, n] -> Sparse[t, m, n] -> Vector[t, m] where Ring[t], Du
 # bit. A worker count outside 1 to 256 traps.
 sparse.apply-on : Device -> Vector[F64, n] -> Sparse[F64, m, n] -> Vector[F64, m]
 
-# Numbers that the solvers can compare.
-trait Real[T] : Field[T], Floating[T], Dup[T] =
-    # `x | above y` is `x > y`, and `x | at-most y` is `x <= y`; both are false
-    # for a NaN.
-    above : T -> T -> Bool
-    at-most : T -> T -> Bool
-    size : T -> T
-
 # What a solver found. `residual` is the size of `b - a x` divided by that of `b`.
 Solution[T, N] = { x: Vector[T, N], steps: I64, residual: T, met: Bool }
 
@@ -3556,13 +3592,13 @@ Preconditioner[T, N] = { divisors: Array[T] }
 sparse.plain : Preconditioner[t, n]
 
 # Divide by the diagonal of `a`. `None` when that has a zero or a NaN.
-sparse.jacobi : Sparse[t, n, n] -> Option[Preconditioner[t, n]] where Real[t]
+sparse.jacobi : Sparse[t, n, n] -> Option[Preconditioner[t, n]] where real.Real[t]
 
 # Conjugate gradients, for a symmetric positive definite `a`. They stop early
 # when they notice that `a` is not positive definite.
-sparse.cg : I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where Real[t]
+sparse.cg : I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where real.Real[t]
 
 # Generalized minimal residuals, for any square `a`. After `restart` steps it
 # starts again from the solution so far, which limits the storage.
-sparse.gmres : I64 -> I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where Real[t]
+sparse.gmres : I64 -> I64 -> t -> Preconditioner[t, n] -> Sparse[t, n, n] -> Vector[t, n] -> Solution[t, n] where real.Real[t]
 ```
