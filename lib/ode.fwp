@@ -1,0 +1,929 @@
+# Solving ordinary differential equations: `import ode`.
+#
+#     import ode
+#     import real
+#     cooling : (F64, Vector[F64, n]) -> Vector[F64, n]
+#     cooling = fn (time, { data }) ->
+#         data | array.map (fn x -> -0.5 * x) | vector.wrap
+#     main =
+#         vector [100.0]
+#         | ode.adaptive 1000 1e-9 cooling (array.from-list [0.0, 1.0, 2.0])
+#         | option.map .values
+#         | echo
+#
+# | Function | Method |
+# |---|---|
+# | `start \| ode.adaptive steps tolerance f times` | steps of changing length, from an estimate of the error; for most problems |
+# | `start \| ode.stiff steps tolerance f times` | the same for stiff problems, where fast changes die out; `f` takes and gives `Dual` numbers |
+# | `(time, start) \| ode.rk4 steps h f` | `steps` steps of length `h` of the classic method of Runge and Kutta, without an estimate |
+# | `(x, v) \| ode.leapfrog steps h f` | the same for positions and velocities; the energy of an orbit does not drift |
+#
+# `f (time, x)` gives the speed at which every element of `x` changes. For
+# `leapfrog`, `f x` gives the acceleration at the positions `x`.
+#
+# `adaptive` and `stiff` start at the first of `times` and give the values at each of them, one
+# row for each. The times must rise or fall throughout. They take at most `steps`
+# steps, whose lengths do not depend on `times`. The estimated error of a step is at
+# most `tolerance`, relative to elements larger than 1; errors of many steps can add
+# up. An element that stays far smaller than 1 but still matters needs a smaller
+# tolerance, or another unit. The result has the number of `steps` and `evaluations` and the `outcome`:
+# `real.Met` at the last time, or why it stopped earlier. Then the rows end at the last
+# time reached. The result is `None` when the times are not in order or not finite, or
+# when the tolerance is negative or a NaN.
+#
+# `rk4` and `leapfrog` also stop when a value is an infinity or a NaN, with the outcome
+# `real.Undefined`. `rk4` accepts F32, F64, F128 and `Dual`, `leapfrog` the first three.
+# [Accuracy limits](measurements/numerical-methods.md) are tested.
+
+import linear
+import optimize
+import real
+import special
+
+# ---------------------------------------------------------- Fixed steps
+
+# `ys | _plus scale xs` is `ys + scale * xs`, in the storage of `ys` when no one else
+# uses it.
+_plus : t -> Array[t] -> Array[t] -> Array[t] where real.Ordered[t]
+_plus = fn scale -> fn xs -> fn ys ->
+    let n = array.length ys
+    in
+        (0, ys)
+        | loop (fn (i, ys) ->
+            i < n | match
+                False -> Stop ys
+                True -> Again (
+                    i + 1,
+                    ys | real._put i (real._at i ys + scale * real._at i xs),
+                ))
+
+# `ks | _onto scale xs` is `xs + scale * ks`, in the storage of `ks`.
+_onto : t -> Array[t] -> Array[t] -> Array[t] where real.Ordered[t]
+_onto = fn scale -> fn xs -> fn ks ->
+    let n = array.length ks
+    in
+        (0, ks)
+        | loop (fn (i, ks) ->
+            i < n | match
+                False -> Stop ks
+                True -> Again (
+                    i + 1,
+                    ks | real._put i (real._at i xs + scale * real._at i ks),
+                ))
+
+Fixed[T, N] = { time: T, x: Vector[T, N], steps: I64, outcome: real.Outcome }
+
+# Runge and Kutta's method of order 4. When a value is undefined, the result is that
+# of the step before.
+rk4 : I64 -> t -> ((t, Vector[t, n]) -> Vector[t, n]) -> (t, Vector[t, n]) -> Fixed[t, n] where real.Ordered[t]
+rk4 = fn steps -> fn h -> fn f -> fn (start, { data }) ->
+    let half = h / real.two
+    in let sixth = h / (real.two * (real.two + one))
+    in
+        (0, zero, data)
+        | loop (fn (i, count, x) ->
+            let time = start + count * h
+            in i < steps | match
+                False -> Stop Fixed {
+                    time,
+                    x = vector.wrap x,
+                    steps = i,
+                    outcome = real.Met,
+                }
+                True ->
+                    let first = (time, vector.wrap x) | f | .data
+                    in let second = (
+                        time + half,
+                        x
+                        | array.zip-with (fn k -> fn x -> x + half * k) first
+                        | vector.wrap,
+                    ) | f | .data
+                    in let sum = first | _plus real.two second
+                    in let third = (
+                        time + half,
+                        second | _onto half x | vector.wrap,
+                    ) | f | .data
+                    in let sum = sum | _plus real.two third
+                    in let last =
+                        (time + h, third | _onto h x | vector.wrap) | f | .data
+                    in let next = sum | _plus one last | _onto sixth x
+                    in real.finite next | match
+                        True -> Again (i + 1, count + one, next)
+                        False -> Stop Fixed {
+                            time,
+                            x = vector.wrap x,
+                            steps = i,
+                            outcome = real.Undefined,
+                        })
+
+Orbit[T, N] = {
+    x: Vector[T, N],
+    v: Vector[T, N],
+    steps: I64,
+    outcome: real.Outcome,
+}
+
+# Half a step for the velocities, a step for the positions, and the other half. When a
+# value is undefined, the result is that step's.
+leapfrog : I64 -> t -> (Vector[t, n] -> Vector[t, n]) -> (Vector[t, n], Vector[t, n]) -> Orbit[t, n] where real.Real[t]
+leapfrog = fn steps -> fn h -> fn f -> fn (x, v) ->
+    let half = h / real.two
+    in
+        (0, x | .data, v | .data, x | f | .data)
+        | loop (fn (i, x, v, a) ->
+            let done = fn outcome -> fn i ->
+                Orbit {
+                    x = vector.wrap x,
+                    v = vector.wrap v,
+                    steps = i,
+                    outcome,
+                }
+            in i < steps | match
+                False -> Stop (done real.Met i)
+                True ->
+                    let v = v | _plus half a
+                    in let x = x | _plus h v
+                    in let a = x | vector.wrap | f | .data
+                    in let v = v | _plus half a
+                    in real.finite x | and (real.finite v) | match
+                        True -> Again (i + 1, x, v, a)
+                        False -> Stop Orbit {
+                            x = vector.wrap x,
+                            v = vector.wrap v,
+                            steps = i,
+                            outcome = real.Undefined,
+                        })
+
+# ------------------------------------------------------- Changing steps
+
+Path[M, N] = {
+    values: Matrix[F64, M, N],
+    steps: I64,
+    evaluations: I64,
+    outcome: real.Outcome,
+}
+
+_finite : F64 -> Bool
+_finite = fn x -> x - x == 0.0
+
+_raised : F64 -> F64 -> F64
+_raised = fn power -> fn x -> special.exp (power * special.ln x)
+
+# Whether every time is finite and they rise throughout or fall throughout.
+_ordered : Array[F64] -> Bool
+_ordered = fn times ->
+    let n = array.length times
+    in let rising = n > 1 | match
+        True -> real._at 1 times > real._at 0 times
+        False -> True
+    in
+        n > 0
+        | and (real.finite times)
+        | and (1
+            | loop (fn i ->
+                i < n | match
+                    False -> Stop True
+                    True ->
+                        let (before, time) =
+                            (real._at (i - 1) times, real._at i times)
+                        in
+                            time != before
+                            | and ((time > before) == rising)
+                            | match
+                                True -> Again (i + 1)
+                                False -> Stop False))
+
+# The unit in which the error of an element is counted.
+_unit : F64 -> F64 -> F64
+_unit = fn tolerance -> fn x -> tolerance * max 1.0 (abs x)
+
+# The square root of the mean square of `f i` for `i` below `n`.
+_mean : I64 -> (I64 -> F64) -> F64
+_mean = fn n -> fn f ->
+    n == 0 | match
+        True -> 0.0
+        False ->
+            (0, 0.0)
+            | loop (fn (i, sum) ->
+                i < n | match
+                    True -> let x = f i in Again (i + 1, sum + x * x)
+                    False -> Stop (sqrt (sum / int.to-float n)))
+
+# Write `xs` into `items` from `first` on.
+_into : I64 -> Array[F64] -> Array[F64] -> Array[F64]
+_into = fn first -> fn xs -> fn items ->
+    let n = array.length xs
+    in
+        (0, items)
+        | loop (fn (i, items) ->
+            i < n | match
+                False -> Stop items
+                True ->
+                    Again (i + 1, items | real._put (first + i) (real._at i xs)))
+
+# Dormand and Prince's method of order 5. Slope `s` is taken at the share `_nodes[s]`
+# of the step, at `y + h * (the sum of _shares * the slopes before)`. The last
+# slope is the first of the next step. `_errors` gives the difference to a result
+# of order 4, and `_middle` the values between both ends.
+_nodes : Array[F64]
+_nodes = array.from-list [0.0, 0.2, 0.3, 0.8, 8.0 / 9.0, 1.0, 1.0]
+
+_shares : Array[F64]
+_shares = array.from-list [
+    0.2,
+    3.0 / 40.0,
+    9.0 / 40.0,
+    44.0 / 45.0,
+    -56.0 / 15.0,
+    32.0 / 9.0,
+    19372.0 / 6561.0,
+    -25360.0 / 2187.0,
+    64448.0 / 6561.0,
+    -212.0 / 729.0,
+    9017.0 / 3168.0,
+    -355.0 / 33.0,
+    46732.0 / 5247.0,
+    49.0 / 176.0,
+    -5103.0 / 18656.0,
+    35.0 / 384.0,
+    0.0,
+    500.0 / 1113.0,
+    125.0 / 192.0,
+    -2187.0 / 6784.0,
+    11.0 / 84.0,
+]
+
+_errors : Array[F64]
+_errors = array.from-list [
+    71.0 / 57600.0,
+    0.0,
+    -71.0 / 16695.0,
+    71.0 / 1920.0,
+    -17253.0 / 339200.0,
+    22.0 / 525.0,
+    -0.025,
+]
+
+_middle : Array[F64]
+_middle = array.from-list [
+    -12715105075.0 / 11282082432.0,
+    0.0,
+    87487479700.0 / 32700410799.0,
+    -10690763975.0 / 1880347072.0,
+    701980252875.0 / 199316789632.0,
+    -1453857185.0 / 822651844.0,
+    69997945.0 / 29380423.0,
+]
+
+# The sum of `count` shares from `first` on, times the slopes of element `i`.
+_mixed : Array[F64] -> I64 -> I64 -> I64 -> I64 -> Array[F64] -> F64
+_mixed = fn shares -> fn first -> fn count -> fn n -> fn i -> fn slopes ->
+    (0, 0.0)
+    | loop (fn (j, sum) ->
+        j < count | match
+            False -> Stop sum
+            True -> Again (
+                j + 1,
+                sum + real._at (first + j) shares * real._at (j * n + i) slopes,
+            ))
+
+# A step of length `h` from `y`: all seven slopes and the new values.
+_tried : ((F64, Vector[F64, n]) -> Vector[F64, n]) -> F64 -> F64 -> Array[F64] -> Array[F64] -> (Array[F64], Array[F64])
+_tried = fn f -> fn time -> fn h -> fn y -> fn slopes ->
+    let n = array.length y
+    in
+        (1, slopes, y)
+        | loop (fn (s, slopes, x) ->
+            s > 6 | match
+                True -> Stop (slopes, x)
+                False ->
+                    let first = s * (s - 1) / 2
+                    in let x = array.generate n (fn i ->
+                        real._at i y + h * _mixed _shares first s n i slopes)
+                    in let slope =
+                        (time + real._at s _nodes * h, vector.wrap x)
+                        | f
+                        | .data
+                    in Again (s + 1, slopes | _into (s * n) slope, x))
+
+# The first length to try, from the sizes of the first two derivatives.
+_beginning : ((F64, Vector[F64, n]) -> Vector[F64, n]) -> F64 -> F64 -> F64 -> Array[F64] -> Array[F64] -> F64
+_beginning = fn f -> fn tolerance -> fn time -> fn span -> fn y -> fn slope ->
+    let n = array.length y
+    in let unit = fn i -> _unit tolerance (real._at i y)
+    in let place = _mean n (fn i -> real._at i y / unit i)
+    in let speed = _mean n (fn i -> real._at i slope / unit i)
+    in let small = place < 1e-5 | or (speed < 1e-5) | match
+        True -> 1e-6
+        False -> 0.01 * place / speed
+    in let small = min small (abs span)
+    in let h = span > 0.0 | match
+        True -> small
+        False -> 0.0 - small
+    in let next = (
+        time + h,
+        y | array.zip-with (fn k -> fn x -> x + h * k) slope | vector.wrap,
+    ) | f | .data
+    in let bend =
+        _mean n (fn i -> (real._at i next - real._at i slope) / unit i) / small
+    in let most = max speed bend
+    in let long = most <= 1e-15 | match
+        True -> max 1e-6 (small * 0.001)
+        False -> _raised 0.2 (0.01 / most)
+    in let long = min (100.0 * small) long | min (abs span)
+    in _finite long | and (long > 0.0) | match
+        False -> h
+        True -> span > 0.0 | match
+            True -> long
+            False -> 0.0 - long
+
+# Fill the rows whose times lie in the step of length `h` from `time` to `end`.
+_filled : Array[F64] -> F64 -> F64 -> F64 -> Array[F64] -> Array[F64] -> Array[F64] -> I64 -> Array[F64] -> (I64, Array[F64])
+_filled = fn times -> fn time -> fn h -> fn end -> fn y -> fn next ->
+    fn slopes -> fn row -> fn values ->
+        let (n, m) = (array.length y, array.length times)
+        in
+            (row, values)
+            | loop (fn (row, values) ->
+                let reached = row < m | match
+                    False -> False
+                    True -> h > 0.0 | match
+                        True -> real._at row times <= end
+                        False -> real._at row times >= end
+                in reached | match
+                    False -> Stop (row, values)
+                    True ->
+                        let wanted = real._at row times
+                        in let s = (wanted - time) / h
+                        in let values =
+                            (0, values)
+                            | loop (fn (i, values) ->
+                                i < n | match
+                                    False -> Stop values
+                                    True ->
+                                        let (from, to) =
+                                            (real._at i y, real._at i next)
+                                        in let value = wanted == end | match
+                                            True -> to
+                                            False ->
+                                                let change = to - from
+                                                in let left =
+                                                    (h * real._at i slopes - change)
+                                                in let right =
+                                                    (change - h * real._at (6 * n + i) slopes - left)
+                                                in let middle =
+                                                    (h * _mixed _middle 0 7 n i slopes)
+                                                in
+                                                    (from + s * (change + (1.0 - s) * (left + s * (right + (1.0 - s) * middle))))
+                                        in Again (
+                                            i + 1,
+                                            values
+                                            | real._put (row * n + i) value,
+                                        ))
+                        in Again (row + 1, values))
+
+# The lengths follow the estimated error of this step and, a little, of the last one.
+adaptive : I64 -> F64 -> ((F64, Vector[F64, n]) -> Vector[F64, n]) -> Array[F64] -> Vector[F64, n] -> Option[Path[m, n]]
+adaptive = fn steps -> fn tolerance -> fn f -> fn times -> fn start ->
+    let y = start | .data
+    in let (n, m) = (array.length y, array.length times)
+    in tolerance >= 0.0 | and (_ordered times) | match
+        False -> None
+        True ->
+            let (begin, end) = (real._at 0 times, real._at (m - 1) times)
+            in let slope = (begin, start) | f | .data
+            in let values = array.make (m * n) 0.0 | _into 0 y
+            in let slopes = array.make (7 * n) 0.0 | _into 0 slope
+            in let path = fn used -> fn more -> fn outcome -> fn row ->
+                fn values ->
+                    Some Path {
+                        values = Matrix {
+                            rows = row,
+                            cols = n,
+                            data = values | array.slice 0 (row * n),
+                        },
+                        steps = used,
+                        evaluations = 1 + more + 6 * used,
+                        outcome,
+                    }
+            in real.finite y | and (real.finite slope) | match
+                False -> path 0 0 real.Undefined 1 values
+                True -> m == 1 | match
+                    True -> path 0 0 real.Met 1 values
+                    False ->
+                        let h =
+                            _beginning f tolerance begin (end - begin) y slope
+                        in let (outcome, used, row, values) =
+                            (begin, h, y, slopes, values, 1, 0, 1e-4, False)
+                            | loop
+                                (fn (time, h, y, slopes, values, row, used, before, held) ->
+                                    row >= m | match
+                                        True ->
+                                            Stop (real.Met, used, row, values)
+                                        False -> used >= steps | match
+                                            True -> Stop (
+                                                real.Limit,
+                                                used,
+                                                row,
+                                                values,
+                                            )
+                                            False ->
+                                                let left = end - time
+                                                in let last =
+                                                    abs left <= 1.01 * abs h
+                                                in let h = last | match
+                                                    True -> left
+                                                    False -> h
+                                                in let (slopes, next) =
+                                                    slopes | _tried f time h y
+                                                in let error = _mean n (fn i ->
+                                                    (h * _mixed _errors 0 7 n i slopes / _unit tolerance (max (abs (real._at i y)) (abs (real._at i next)))))
+                                                in let shrink =
+                                                    _raised 0.17 error / 0.9
+                                                in error <= 1.0 | match
+                                                    True ->
+                                                        let to = last | match
+                                                            True -> end
+                                                            False -> time + h
+                                                        in let (row, values) =
+                                                            values
+                                                            | _filled
+                                                                times
+                                                                time
+                                                                h
+                                                                to
+                                                                y
+                                                                next
+                                                                slopes
+                                                                row
+                                                        in let growth =
+                                                            error > 0.0 | match
+                                                                True ->
+                                                                    (_raised 0.04 before / shrink)
+                                                                False -> 10.0
+                                                        in let growth =
+                                                            min
+                                                                growth
+                                                                (held | match
+                                                                    True -> 1.0
+                                                                    False ->
+                                                                        10.0)
+                                                            | max 0.2
+                                                        in Again (
+                                                            to,
+                                                            h * growth,
+                                                            next,
+                                                            slopes
+                                                            | _first-slope n,
+                                                            values,
+                                                            row,
+                                                            used + 1,
+                                                            max error 1e-4,
+                                                            False,
+                                                        )
+                                                    False ->
+                                                        let share =
+                                                            _finite error
+                                                            | match
+                                                                True ->
+                                                                    max
+                                                                        0.2
+                                                                        (1.0 / shrink)
+                                                                False -> 0.1
+                                                        in
+                                                            (abs (h * share) <= 16.0 * real.unit * max (abs time) (abs left))
+                                                            | match
+                                                                False -> Again (
+                                                                    time,
+                                                                    h * share,
+                                                                    y,
+                                                                    slopes,
+                                                                    values,
+                                                                    row,
+                                                                    used + 1,
+                                                                    before,
+                                                                    True,
+                                                                )
+                                                                True ->
+                                                                    _finite
+                                                                        error
+                                                                    | match
+                                                                        True ->
+                                                                            Stop
+                                                                                (
+                                                                                    real.Stalled,
+                                                                                    (used + 1),
+                                                                                    row,
+                                                                                    values,
+                                                                                )
+                                                                        False ->
+                                                                            Stop
+                                                                                (
+                                                                                    real.Undefined,
+                                                                                    (used + 1),
+                                                                                    row,
+                                                                                    values,
+                                                                                ))
+                        in path used 1 outcome row values
+
+# The last slope becomes the first.
+_first-slope : I64 -> Array[F64] -> Array[F64]
+_first-slope = fn n -> fn slopes ->
+    (0, slopes)
+    | loop (fn (i, slopes) ->
+        i < n | match
+            False -> Stop slopes
+            True -> Again (
+                i + 1,
+                slopes | real._put i (real._at (6 * n + i) slopes),
+            ))
+
+# --------------------------------------------------------- Stiff problems
+
+# The Radau IIA method of order 5 (Hairer and Wanner, RADAU5). Its three stages lie at
+# the shares `_early`, `_late` and 1 of a step. They depend on each other, so every
+# step solves equations with Newton's method. A change of variables, `_to-parts` and
+# back `_to-stages`, splits these into one system of `n` equations and one of `2 n`.
+_root6 : F64
+_root6 = 2.449489742783178
+
+_early : F64
+_early = (4.0 - _root6) / 10.0
+
+_late : F64
+_late = (4.0 + _root6) / 10.0
+
+# The eigenvalues of the inverse of the method's matrix: one is `_real`, and two are
+# `_even` plus and minus `_odd` times i.
+_real : F64
+_real = 3.6378342527444957
+
+_even : F64
+_even = 2.6810828736277521
+
+_odd : F64
+_odd = 3.0504301992474105
+
+_to-stages : (F64, F64, F64) -> (F64, F64, F64)
+_to-stages = fn (a, b, c) ->
+    (
+        (0.091232394870892942792 * a - 0.14125529502095420843 * b - 0.030029194105147424492 * c),
+        (0.24171793270710701896 * a + 0.20412935229379993199 * b + 0.38294211275726193779 * c),
+        0.96604818261509293619 * a + b,
+    )
+
+_to-parts : (F64, F64, F64) -> (F64, F64, F64)
+_to-parts = fn (a, b, c) ->
+    (
+        (4.3255798900631553510 * a + 0.33919925181580986954 * b + 0.54177053993587487119 * c),
+        (-4.1787185915519047273 * a - 0.32768282076106238708 * b + 0.47662355450055045196 * c),
+        (-0.50287263494578687595 * a + 2.5719269498556054292 * b - 0.59603920482822492497 * c),
+    )
+
+# Element `i` of the three blocks of `n` elements.
+_three : I64 -> I64 -> Array[F64] -> (F64, F64, F64)
+_three = fn n -> fn i -> fn xs ->
+    (real._at i xs, real._at (n + i) xs, real._at (2 * n + i) xs)
+
+# All elements of three blocks, changed by `f i`.
+_blocks : I64 -> (I64 -> (F64, F64, F64)) -> Array[F64]
+_blocks = fn n -> fn f ->
+    (0, array.make (3 * n) 0.0)
+    | loop (fn (i, items) ->
+        i < n | match
+            False -> Stop items
+            True ->
+                let (a, b, c) = f i
+                in Again (
+                    i + 1,
+                    items
+                    | real._put i a
+                    | real._put (n + i) b
+                    | real._put (2 * n + i) c,
+                ))
+
+# The speeds at `y + the block of stages from first on`.
+_speeds : ((Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]) -> F64 -> Array[F64] -> I64 -> Array[F64] -> Array[Dual[F64]]
+_speeds = fn f -> fn time -> fn y -> fn first -> fn stages ->
+    let x =
+        array.generate
+            (array.length y)
+            (fn i -> dual (real._at i y + real._at (first + i) stages) 0.0)
+    in (dual.const time, vector.wrap x) | f | .data
+
+_plain : Array[Dual[F64]] -> Array[F64]
+_plain = array.map .re
+
+# The factors of both systems for a step of length `h`.
+_systems : F64 -> Matrix[F64, n, n] -> Option[(linear.Lu[F64, n], linear.Lu[F64, _k])]
+_systems = fn h -> fn { rows = n, data } ->
+    let small =
+        array.generate
+            (n * n)
+            (fn at ->
+                at % (n + 1) == 0 | match
+                    True -> _real / h - real._at at data
+                    False -> 0.0 - real._at at data)
+    in let large =
+        array.generate
+            (4 * n * n)
+            (fn at ->
+                let (row, col) = (at / (2 * n), at % (2 * n))
+                in (row < n) == (col < n) | match
+                    True ->
+                        let (i, j) = (row % n, col % n)
+                        in i == j | match
+                            True -> _even / h - real._at (i * n + j) data
+                            False -> 0.0 - real._at (i * n + j) data
+                    False -> row == col + n | match
+                        True -> _odd / h
+                        False -> col == row + n | match
+                            True -> 0.0 - _odd / h
+                            False -> 0.0)
+    in Matrix { rows = n, cols = n, data = small } | linear.lu | match
+        None -> None
+        Some small ->
+            Matrix { rows = 2 * n, cols = 2 * n, data = large }
+            | linear.lu
+            | match
+                None -> None
+                Some large -> Some (small, large)
+
+# Newton's method for the stages. The result has the stages, `None` when the method
+# does not converge, how fast it did, and how many times it evaluated all three.
+_stages : ((Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]) -> F64 -> (I64 -> F64) -> F64 -> F64 -> Array[F64] -> (linear.Lu[F64, n], linear.Lu[F64, k]) -> Array[F64] -> (Option[Array[F64]], F64, I64)
+_stages = fn f -> fn precise -> fn unit -> fn time -> fn h -> fn y -> fn (small, large) -> fn guess ->
+    let n = array.length y
+    in let parts = _blocks n (fn i -> guess | _three n i | _to-parts)
+    in
+        (1, guess, parts, 0.0, 0.0)
+        | loop (fn (k, stages, parts, before, rate) ->
+            let first = stages | _speeds f (time + _early * h) y 0
+            in let second = stages | _speeds f (time + _late * h) y n
+            in let third = stages | _speeds f (time + h) y (2 * n)
+            in let wanted = _blocks n (fn i ->
+                let (a, b, c) = _to-parts (real._at i first | .re, real._at i second | .re, real._at i third | .re)
+                in let (x, y, z) = parts | _three n i
+                in (a - _real * x / h, b - (_even * y - _odd * z) / h, c - (_even * z + _odd * y) / h))
+            in let one-part = wanted | array.slice 0 n | vector.wrap | linear.solve small | .data
+            in let two-parts = wanted | array.slice n (2 * n) | vector.wrap | linear.solve large | .data
+            in let change = _mean (3 * n) (fn i ->
+                i < n | match
+                    True -> real._at i one-part / unit i
+                    False -> real._at (i - n) two-parts / unit (i % n))
+            in let rate = k | match
+                1 -> 0.0
+                2 -> change / before
+                other -> sqrt (rate * (change / before))
+            # The error left, and that after the last step allowed.
+            in let left = k == 1 | match
+                True -> change
+                False -> rate / (1.0 - rate) * change
+            # A change this small is made of rounding errors, whose rate says nothing.
+            in let settled = change <= 0.01 * precise | or (k > 1 | and (rate < 0.99) | and (left <= precise))
+            in let hopeless = not (_finite change) | or (k > 1 | and (not settled) | and (rate >= 0.99 | or (left * _raised (int.to-float (7 - k)) rate > precise)))
+            in hopeless | match
+                True -> Stop (None, rate, k)
+                False ->
+                    let parts = _blocks n (fn i ->
+                        let (a, b, c) = parts | _three n i
+                        in (a + real._at i one-part, b + real._at i two-parts, c + real._at (n + i) two-parts))
+                    in let stages = _blocks n (fn i -> parts | _three n i | _to-stages)
+                    in settled | match
+                        True -> Stop (Some stages, rate, k)
+                        False -> k >= 7 | match
+                            True -> Stop (None, rate, k)
+                            False -> Again (k + 1, stages, parts, change, rate))
+
+# The curve through the start and the stages of a step, at the share `s` counted from
+# its end: 0 there and -1 at the start. The result is the way from the end.
+_curved : (F64, F64, F64) -> F64 -> F64
+_curved = fn (a, b, c) -> fn s ->
+    let last = (b - c) / (_late - 1.0)
+    in let between = (a - b) / (_early - _late)
+    in let bend = (between - last) / (_early - 1.0)
+    in let twist = bend - (between - a / _early) / _late
+    in s * (last + (s - (_late - 1.0)) * (bend + (s - (_early - 1.0)) * twist))
+
+# The estimated error of a step: `slope` is the speed at the start.
+_missed : ((Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]) -> (I64 -> F64) -> F64 -> F64 -> Array[F64] -> Array[F64] -> linear.Lu[F64, n] -> Bool -> Array[F64] -> (F64, I64)
+_missed = fn f -> fn unit -> fn time -> fn h -> fn y -> fn slope -> fn small ->
+    fn careful -> fn stages ->
+        let n = array.length y
+        in let rest = array.generate n (fn i ->
+            let (a, b, c) = stages | _three n i
+            in
+                (((-7.0 * _root6 - 13.0) * a + (7.0 * _root6 - 13.0) * b - c) / (3.0 * h)))
+        in let error =
+            rest
+            | array.zip-with (fn k -> fn x -> x + k) slope
+            | vector.wrap
+            | linear.solve small
+            | .data
+        in let size = _mean n (fn i -> real._at i error / unit i)
+        in size >= 1.0 | and careful | match
+            False -> (size, 0)
+            True ->
+                let speeds = error | _speeds f time y 0
+                in let error =
+                    array.generate
+                        n
+                        (fn i -> real._at i rest + (real._at i speeds | .re))
+                    | vector.wrap
+                    | linear.solve small
+                    | .data
+                in (_mean n (fn i -> real._at i error / unit i), 1)
+
+Stiff[N] = {
+    time: F64,
+    h: F64,
+    y: Array[F64],
+    slope: Array[F64],
+    slopes: Matrix[F64, N, N],
+    fresh: Bool,
+    last: Option[(F64, Array[F64])],
+    held: Bool,
+    row: I64,
+    values: Array[F64],
+    steps: I64,
+    evaluations: I64,
+}
+
+# `f` runs once for every variable to calculate the matrix of derivatives, which later
+# steps keep while Newton's method converges quickly.
+stiff : I64 -> F64 -> ((Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]) -> Array[F64] -> Vector[F64, n] -> Option[Path[m, n]]
+stiff = fn steps -> fn tolerance -> fn f -> fn times -> fn start ->
+    let y = start | .data
+    in let (n, m) = (array.length y, array.length times)
+    in tolerance >= 0.0 | and (_ordered times) | match
+        False -> None
+        True ->
+            let (begin, end) = (real._at 0 times, real._at (m - 1) times)
+            in let derivatives = fn time -> fn y -> y | vector.wrap | optimize.jacobian (fn x -> (dual.const time, x) | f)
+            # The estimate is of order 3, so a smaller tolerance does for the steps.
+            in let inner = 0.1 * _raised (2.0 / 3.0) tolerance
+            in let precise = max (10.0 * real.unit / inner) (min 0.03 (sqrt inner))
+            in let ended = fn outcome -> fn state -> Some Path {
+                values = Matrix { rows = state | .row, cols = n, data = state | .values | array.slice 0 ((state | .row) * n) },
+                steps = state | .steps,
+                evaluations = state | .evaluations,
+                outcome,
+            }
+            in let (value, slopes) = y | derivatives begin
+            in let slope = value | .data
+            in let state = Stiff {
+                time = begin, h = 0.0, y, slope, slopes, fresh = True, last = None, held = False,
+                row = 1, values = array.make (m * n) 0.0 | _into 0 y, steps = 0, evaluations = max 1 n,
+            }
+            in real.finite y | and (real.finite slope) | and (slopes | .data | real.finite) | match
+                False -> ended real.Undefined state
+                True -> m == 1 | match
+                    True -> ended real.Met state
+                    False ->
+                        let h = _beginning (fn (time, x) -> (dual.const time, x | .data | array.map dual.const | vector.wrap) | f | .data | _plain | vector.wrap) inner begin (end - begin) y slope
+                        in (state | with { h = h, evaluations = max 1 n + 1 })
+                        | loop (fn state ->
+                            let { time, h, y, slope, slopes, fresh, last, held, row, values, steps = used, evaluations } = state
+                            in row >= m | match
+                                True -> Stop (ended real.Met state)
+                                False -> used >= steps | match
+                                    True -> Stop (ended real.Limit state)
+                                    False -> abs h <= 16.0 * real.unit * max (abs time) (abs (end - time)) | match
+                                        True -> Stop (ended real.Stalled state)
+                                        False ->
+                                            let left = end - time
+                                            in let final = abs left <= 1.01 * abs h
+                                            in let h = final | match
+                                                True -> left
+                                                False -> h
+                                            in let unit = fn i -> _unit inner (real._at i y)
+                                            in let guess = last | match
+                                                None -> array.make (3 * n) 0.0
+                                                Some (length, stages) ->
+                                                    let ratio = h / length
+                                                    in _blocks n (fn i ->
+                                                        let bent = stages | _three n i | _curved
+                                                        in (bent (_early * ratio), bent (_late * ratio), bent ratio))
+                                            in let (factors, found, rate, rounds) = slopes | _systems h | match
+                                                None -> (None, None, 1.0, 0)
+                                                Some factors ->
+                                                    let (found, rate, rounds) = guess | _stages f precise unit time h y factors
+                                                    in (Some factors, found, rate, rounds)
+                                            in let evaluations = evaluations + 3 * rounds
+                                            in (factors, found) | match
+                                                (Some (small, large), Some stages) ->
+                                                    let (error, more) = stages | _missed f unit time h y slope small (held | or (option.is-none last))
+                                                    in let evaluations = evaluations + more
+                                                    in let safe = 0.9 * 15.0 / (14.0 + int.to-float rounds)
+                                                    in let growth = error > 0.0 | match
+                                                        True -> _finite error | match
+                                                            True -> safe / _raised 0.25 error | min 8.0 | max 0.2
+                                                            False -> 0.1
+                                                        False -> 8.0
+                                                    in error < 1.0 | match
+                                                        False -> Again (state | with { h = h * min growth 0.9, held = True, steps = used + 1, evaluations = evaluations })
+                                                        True ->
+                                                            let next = array.generate n (fn i -> real._at i y + real._at (2 * n + i) stages)
+                                                            in let to = final | match
+                                                                True -> end
+                                                                False -> time + h
+                                                            in let (row, values) = values | _between times time h to next stages row
+                                                            in let growth = held | match
+                                                                True -> min growth 1.0
+                                                                False -> growth
+                                                            in let keep = rate <= 0.001 | and (rounds <= 2)
+                                                            in let (slope, slopes, calls) = keep | match
+                                                                True -> (array.make n 0.0 | (fn zeros -> zeros | _speeds f to next 0 | _plain), slopes, 1)
+                                                                False -> let (value, slopes) = next | derivatives to in (value | .data, slopes, max 1 n)
+                                                            in real.finite slope | and (slopes | .data | real.finite) | match
+                                                                False -> Stop (ended real.Undefined (state | with { row = row, values = values, steps = used + 1, evaluations = evaluations + calls }))
+                                                                True -> Again Stiff {
+                                                                    time = to, h = h * growth, y = next, slope, slopes, fresh = not keep, last = Some (h, stages),
+                                                                    held = False, row, values, steps = used + 1, evaluations = evaluations + calls,
+                                                                }
+                                                (none, neither) -> fresh | match
+                                                    True -> Again (state | with { h = h * 0.5, held = True, steps = used + 1, evaluations = evaluations })
+                                                    False ->
+                                                        let (value, slopes) = y | derivatives time
+                                                        in Again (state | with { h = h, slopes = slopes, fresh = True, held = True, steps = used + 1, evaluations = evaluations + max 1 n }))
+
+# Fill the rows whose times lie in the step of length `h` from `time` to `end`.
+_between : Array[F64] -> F64 -> F64 -> F64 -> Array[F64] -> Array[F64] -> I64 -> Array[F64] -> (I64, Array[F64])
+_between = fn times -> fn time -> fn h -> fn end -> fn next -> fn stages ->
+    fn row -> fn values ->
+        let (n, m) = (array.length next, array.length times)
+        in
+            (row, values)
+            | loop (fn (row, values) ->
+                let reached = row < m | match
+                    False -> False
+                    True -> h > 0.0 | match
+                        True -> real._at row times <= end
+                        False -> real._at row times >= end
+                in reached | match
+                    False -> Stop (row, values)
+                    True ->
+                        let s = (real._at row times - end) / h
+                        in let values =
+                            (0, values)
+                            | loop (fn (i, values) ->
+                                i < n | match
+                                    False -> Stop values
+                                    True -> Again (
+                                        i + 1,
+                                        values
+                                        | real._put
+                                            (row * n + i)
+                                            (real._at i next + _curved (stages | _three n i) s),
+                                    ))
+                        in Again (row + 1, values))
+
+# ---------------------------------------------------------------- Tests
+
+_turning : (F64, Vector[F64, n]) -> Vector[F64, n]
+_turning = fn (_, { data }) ->
+    [real._at 1 data, 0.0 - real._at 0 data] | array.from-list | vector.wrap
+
+test "ode.adaptive" =
+    vector [0.0, 1.0]
+    | adaptive 1000 1e-10 _turning (array.from-list [0.0, 1.0, 2.5])
+    | match
+        None -> False
+        Some { values = { data } } ->
+            data
+            | array.to-list
+            | zip [0.0, 1.0, sin 1.0, cos 1.0, sin 2.5, cos 2.5]
+            | all (fn (x, y) -> abs (x - y) < 1e-9)
+test "ode.stiff" =
+    vector [1.0, 0.0]
+    | stiff
+        100
+        1e-8
+        (fn (_, { data }) ->
+            let (slow, fast) = (real._at 0 data, real._at 1 data)
+            in
+                [neg slow, dual.const 1e6 * (slow - fast)]
+                | array.from-list
+                | vector.wrap)
+        (array.from-list [0.0, 1.0])
+    | match
+        None -> False
+        Some { values = { data } } ->
+            abs (real._at 2 data - exp -1.0) < 1e-7
+            | and (abs (real._at 3 data - exp -1.0) < 1e-6)
+test "ode.rk4" =
+    let { x, time, steps } = (0.0, vector [0.0, 1.0]) | rk4 100 0.01 _turning
+    in x | .data | real._at 0 | (fn x -> abs (x - sin 1.0) < 1e-9)
+test "ode.leapfrog" =
+    let { x, v } =
+        (vector [0.0], vector [1.0])
+        | leapfrog
+            1000
+            0.001
+            (fn { data } -> data | array.map neg | vector.wrap)
+    in x | .data | real._at 0 | (fn x -> abs (x - sin 1.0) < 1e-6)
+test "ode of times out of order" =
+    vector [1.0]
+    | adaptive 10 0.1 (fn (_, x) -> x) (array.from-list [0.0, 2.0, 1.0])
+    | option.is-some
+    | not
