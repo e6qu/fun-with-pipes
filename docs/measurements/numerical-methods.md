@@ -76,6 +76,17 @@ tolerances. For x³¹ and 1e−12, rounding alone is far larger than the toleran
 function said `Stalled` in 27 such cases, as it should. These cases are still run
 and listed, and a wrong `Met` still fails.
 
+**Added on 2026-12-31, after the first run of the checker for part B:**
+
+- **Values too small for the type.** In F32, x⁹ is exactly 0 for every x closer to 0
+  than about 1e−5. At tolerance 1e−6 the root finders took such an x for the root and
+  said `Met`, 4 and 7 times too far away. After an exact 0 they now try the
+  positions one tolerance to each side, and say `Stalled` if the function is 0 there
+  too. The checker lists these cases as unsolvable, as it does for tolerance 0.
+- **`optimize.simplex` had no limit in the table below.** The test asks for a position
+  within 100 *tol*, and within √*tol* for Powell's singular function, whose minimum is
+  flat.
+
 ## Explicit limits and honest results
 
 - Every tolerance and every largest number of steps or evaluations is an argument.
@@ -197,6 +208,35 @@ and AMD64, at O1, O2 and in the interpreter.
   `tests/run/borrowed_field_arms.fwp` covers it.
 - `tests/run/numerical_bits.fwp` compares the bits of curves and integrals on all native
   platforms and in WebAssembly.
+
+**Part B: roots and optimizers.** The same results at O1, at O2 and in the interpreter,
+on an ARM64 Mac and on Linux ARM64 and AMD64.
+
+| Result | Limit | Measured |
+|---|---|---|
+| Roots reported `Met`, 58 solvable cases | share of the limit at most 1 | 0.381 |
+| `minimum`, 14 cases | the same | 0.536 |
+| `bfgs` and `l-bfgs`, 12 cases each | the same | 0.936 and 0.992 |
+| `system`, 6 cases | the same | 0.658 |
+| `least-squares`, 6 NIST problems from both starts | 6 equal digits | all; largest share 0.00004 |
+| `simplex`, 6 cases | the test's own | 0.017 |
+| Solvable cases not met | at most 5% | none |
+| Bytes for each additional evaluation, `bracketed` and `minimum` | 0 | 0 |
+| The same, `newton` | 0 | **64, missed** |
+
+- **`root.newton` misses the storage limit.** A function that takes and gives a `Dual`
+  is called through its general form, which puts the argument and the result on the
+  heap, 32 bytes each. They are freed at once; at most 48 bytes are live.
+- `root` adds 12–13 ms to the compilation of a program that imports it, and `optimize`
+  107–108 ms, most of it for `linear`. Importing `linear` takes at most 1.003 times as
+  long as on main, and `sparse` 1.009 times (limit 1.02).
+- **The methods for several variables** request whole arrays for each evaluation, and
+  the function's own tape. Gradients no longer pass through lists: with 32 variables,
+  `bfgs` requests 5,216 bytes for each evaluation instead of 8,928.
+- **`dist._solve` stays.** For 15 gamma quantiles it takes 2 to 5 evaluations of the
+  distribution, and `root.newton` 5 to 7, although it was given an interval around the
+  answer. That is far more than 1.10 times the work. `_solve` also needs no interval,
+  only a start.
 
 ## Delivery
 

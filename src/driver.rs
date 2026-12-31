@@ -84,6 +84,12 @@ pub const LIBRARY_MODULES: &[(&str, &str, &str)] = &[
         "<std>/integrate.fwp",
         include_str!("../lib/integrate.fwp"),
     ),
+    ("root", "<std>/root.fwp", include_str!("../lib/root.fwp")),
+    (
+        "optimize",
+        "<std>/optimize.fwp",
+        include_str!("../lib/optimize.fwp"),
+    ),
 ];
 
 /// Whether a module belongs to the library rather than to the user.

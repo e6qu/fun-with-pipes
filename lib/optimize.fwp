@@ -1,0 +1,977 @@
+# The smallest value of a function, curve fitting and systems of equations:
+# `import optimize`.
+#
+#     import optimize
+#     main =
+#         vector [3.0, -4.0]
+#         | optimize.simplex 1000 1.0 1e-9 (vector.to-list | map (fn x -> x * x) | sum)
+#         | option.map .value
+#         | echo
+#
+# | Function | Result |
+# |---|---|
+# | `(a, b) \| optimize.minimum evaluations tolerance f` | where `f` is smallest between `a` and `b`, without derivatives |
+# | `start \| optimize.bfgs evaluations tolerance f` | the same for several variables, from the gradient; keeps an `n` by `n` matrix |
+# | `start \| optimize.l-bfgs memory evaluations tolerance f` | the same for many variables; keeps `2 memory` vectors |
+# | `start \| optimize.simplex evaluations size tolerance f` | the same without derivatives, for few variables; first steps have length `size` |
+# | `start \| optimize.least-squares evaluations tolerance f` | where the squares of the values of `f` have the smallest sum |
+# | `start \| optimize.system evaluations tolerance f` | where every value of `f` is 0 |
+#
+# `bfgs` and `l-bfgs` call `f` with `Rev` numbers and stop once no element of the
+# gradient is larger than `tolerance`. `least-squares` and `system` call it with
+# `Dual` numbers. The first stops once no parameter changes by more than the share
+# `tolerance` of itself, the second once no value is larger than `tolerance`.
+# `minimum` and `simplex` stop once the position is known to `tolerance`.
+#
+# The result has the position, the `value` there, the number of `evaluations`, and the
+# `outcome`: `real.Met`, or why the tolerance was not met. For `least-squares` and
+# `system` the value is the size of all values together, the square root of the sum of
+# their squares, and an evaluation gives all derivatives. The result is `None` when
+# the tolerance is negative or a NaN, or when the start is not finite.
+#
+# These methods find a minimum near the start, which need not be the smallest of all.
+# [Accuracy limits](measurements/numerical-methods.md) are tested.
+
+import real
+import linear
+
+_infinity : F64
+_infinity = 1.0 / 0.0
+
+_finite : F64 -> Bool
+_finite = fn x -> x - x == 0.0
+
+_dot : Array[F64] -> Array[F64] -> F64
+_dot = fn y -> fn x -> x | real._dot 0 y 0 (array.length y)
+
+_largest : Array[F64] -> F64
+_largest = fn xs -> xs | real.largest 0 (array.length xs)
+
+# `x + scale * y`.
+_step : F64 -> Array[F64] -> Array[F64] -> Array[F64]
+_step = fn scale -> fn y -> fn x ->
+    array.zip-with (fn b -> fn a -> a + scale * b) y x
+
+# ----------------------------------------------------------- One variable
+
+# (3 - sqrt 5) / 2, and the square root of `real.unit`.
+_golden : F64
+_golden = 0.3819660112501051
+
+_precision : F64
+_precision = 1.0536712127723509e-08
+
+Minimum = { at: F64, value: F64, evaluations: I64, outcome: real.Outcome }
+
+_lowest : F64 -> F64 -> real.Outcome -> I64 -> Option[Minimum]
+_lowest = fn x -> fn value -> fn outcome -> fn used ->
+    Some Minimum { at = x, value, evaluations = used, outcome }
+
+# Brent's method: a step to the lowest point of a parabola through the three best
+# positions, or a fixed share of the longer side when such steps do not shrink fast
+# enough. At the end one call on each side shows whether the values there are higher
+# by more than their rounding errors. If not, the outcome is `real.Stalled`.
+minimum : I64 -> F64 -> (F64 -> F64) -> (F64, F64) -> Option[Minimum]
+minimum = fn evaluations -> fn tolerance -> fn f -> fn (a, b) ->
+    tolerance >= 0.0 | and (_finite a) | and (_finite b) | match
+        False -> None
+        True ->
+            let (first, last) = (min a b, max a b)
+            in let x = first + _golden * (last - first)
+            in let at-x = f x
+            in
+                (first, last, x, x, x, at-x, at-x, at-x, 0.0, 0.0, 1)
+                | loop (fn (a, b, x, w, v, at-x, at-w, at-v, d, e, used) ->
+                    let middle = a * 0.5 + b * 0.5
+                    in let near = max (tolerance / 3.0) (_precision * abs x)
+                    in _finite at-x | match
+                        False -> Stop (_lowest x at-x real.Undefined used)
+                        True ->
+                            abs (x - middle) <= 2.0 * near - (b - a) * 0.5
+                            | match
+                                True ->
+                                    let away =
+                                        max tolerance (4.0 * _precision * abs x)
+                                    in let least =
+                                        at-x + 4.0 * real.unit * abs at-x
+                                    in let low = x - away
+                                    in let high = x + away
+                                    in let left =
+                                        low <= first | or (f low > least)
+                                    in let right =
+                                        high >= last | or (f high > least)
+                                    in left | and right | match
+                                        True -> Stop (_lowest
+                                            x
+                                            at-x
+                                            real.Met
+                                            (used + 2))
+                                        False -> Stop (_lowest
+                                            x
+                                            at-x
+                                            real.Stalled
+                                            (used + 2))
+                                False -> used + 3 > evaluations | match
+                                    True ->
+                                        Stop (_lowest x at-x real.Limit used)
+                                    False ->
+                                        let r = (x - w) * (at-x - at-v)
+                                        in let q = (x - v) * (at-x - at-w)
+                                        in let p = (x - v) * q - (x - w) * r
+                                        in let q = 2.0 * (q - r)
+                                        in let p = q > 0.0 | match
+                                            True -> 0.0 - p
+                                            False -> p
+                                        in let q = abs q
+                                        in let parabola =
+                                            abs e > near
+                                            | and (abs p < abs (0.5 * q * e))
+                                            | and (p > q * (a - x))
+                                            | and (p < q * (b - x))
+                                        in let (d, e) = parabola | match
+                                            True ->
+                                                let u = x + p / q
+                                                in
+                                                    u - a < 2.0 * near
+                                                    | or (b - u < 2.0 * near)
+                                                    | match
+                                                        True ->
+                                                            x < middle | match
+                                                                True ->
+                                                                    (near, d)
+                                                                False -> (
+                                                                    0.0 - near,
+                                                                    d,
+                                                                )
+                                                        False -> (p / q, d)
+                                            False -> x >= middle | match
+                                                True ->
+                                                    (_golden * (a - x), a - x)
+                                                False ->
+                                                    (_golden * (b - x), b - x)
+                                        in let u = abs d >= near | match
+                                            True -> x + d
+                                            False -> d > 0.0 | match
+                                                True -> x + near
+                                                False -> x - near
+                                        in let at-u = f u
+                                        in at-u <= at-x | match
+                                            True -> u >= x | match
+                                                True -> Again (
+                                                    x,
+                                                    b,
+                                                    u,
+                                                    x,
+                                                    w,
+                                                    at-u,
+                                                    at-x,
+                                                    at-w,
+                                                    d,
+                                                    e,
+                                                    used + 1,
+                                                )
+                                                False -> Again (
+                                                    a,
+                                                    x,
+                                                    u,
+                                                    x,
+                                                    w,
+                                                    at-u,
+                                                    at-x,
+                                                    at-w,
+                                                    d,
+                                                    e,
+                                                    used + 1,
+                                                )
+                                            False ->
+                                                let (a, b) = u < x | match
+                                                    True -> (u, b)
+                                                    False -> (a, u)
+                                                in
+                                                    at-u <= at-w
+                                                    | or (w == x)
+                                                    | match
+                                                        True -> Again (
+                                                            a,
+                                                            b,
+                                                            x,
+                                                            u,
+                                                            w,
+                                                            at-x,
+                                                            at-u,
+                                                            at-w,
+                                                            d,
+                                                            e,
+                                                            used + 1,
+                                                        )
+                                                        False ->
+                                                            at-u <= at-v
+                                                            | or (v == x)
+                                                            | or (v == w)
+                                                            | match
+                                                                True -> Again (
+                                                                    a,
+                                                                    b,
+                                                                    x,
+                                                                    w,
+                                                                    u,
+                                                                    at-x,
+                                                                    at-w,
+                                                                    at-u,
+                                                                    d,
+                                                                    e,
+                                                                    used + 1,
+                                                                )
+                                                                False -> Again (
+                                                                    a,
+                                                                    b,
+                                                                    x,
+                                                                    w,
+                                                                    v,
+                                                                    at-x,
+                                                                    at-w,
+                                                                    at-v,
+                                                                    d,
+                                                                    e,
+                                                                    used + 1,
+                                                                ))
+
+# ------------------------------------------------------------ Gradients
+
+Optimum[N] = {
+    x: Vector[F64, N],
+    value: F64,
+    evaluations: I64,
+    outcome: real.Outcome,
+}
+
+# A position with the value and the gradient there.
+Point = { x: Array[F64], value: F64, gradient: Array[F64] }
+
+_evaluated : (Vector[Rev[F64], n] -> Rev[F64]) -> Array[F64] -> Point
+_evaluated = fn f -> fn x ->
+    let (value, gradient) =
+        ad.scope2 rev._array-value-and-grad (vector.wrap | f) x
+    in Point { x, value, gradient }
+
+# A lower point from `start` in the direction `d`, where the function falls by
+# `slope` per unit. It meets the strong Wolfe conditions: the value is clearly lower,
+# and the slope at most nine tenths as steep. The steps grow until such a point lies
+# between two of them, `low` and `high`; then a cubic through both suggests the next.
+# `None` when no lower point was found. Also the evaluations used so far.
+_search : (Array[F64] -> Point) -> Point -> Array[F64] -> F64 -> F64 -> I64 -> I64 -> (Option[Point], I64)
+_search = fn f -> fn start -> fn d -> fn slope -> fn first -> fn evaluations -> fn used ->
+    let origin = start | .value
+    in let noise = 10.0 * real.unit * abs origin
+    in
+        (0.0, origin, slope, False, 0.0, 0.0, 0.0, first, used, None)
+        | loop (fn (low, at-low, slope-low, closed, high, at-high, slope-high, step, used, best) ->
+            used >= evaluations | match
+                True -> Stop (best, used)
+                False ->
+                    let point = start | .x | _step step d | f
+                    in let value = point | .value
+                    in let rise = point | .gradient | _dot d
+                    in let usable = _finite value | and (_finite rise)
+                    # Close to the minimum, values differ by rounding errors only;
+                    # there the slope decides.
+                    in let level = usable
+                    | and (abs (value - origin) <= noise)
+                    in let lower = usable
+                    | and (value <= origin + 0.0001 * step * slope | or (level | and (rise <= -0.9998 * slope)))
+                    in lower | and (abs rise <= 0.9 * abs slope) | match
+                        True -> Stop (Some point, used + 1)
+                        False ->
+                            let better = best | match
+                                None -> True
+                                Some old -> value < (old | .value)
+                            in let best = lower | and better | match
+                                True -> Some point
+                                False -> best
+                            in let beyond = not lower | or (value >= at-low | and (low > 0.0) | and (not level))
+                            in let turned = closed | match
+                                True -> rise * (high - low) >= 0.0
+                                False -> rise >= 0.0
+                            in let (closed, high, at-high, slope-high) = beyond | match
+                                True -> usable | match
+                                    True -> (True, step, value, rise)
+                                    False -> (True, step, _infinity, 0.0)
+                                False -> turned | match
+                                    True -> (True, low, at-low, slope-low)
+                                    False -> (closed, high, at-high, slope-high)
+                            in let (low, at-low, slope-low) = beyond | match
+                                True -> (low, at-low, slope-low)
+                                False -> (step, value, rise)
+                            in closed | match
+                                False -> Again (low, at-low, slope-low, closed, high, at-high, slope-high, 4.0 * step, used + 1, best)
+                                True ->
+                                    let width = high - low
+                                    in abs width <= 4.0 * real.unit * max (abs high) (abs low) | match
+                                        True -> Stop (best, used + 1)
+                                        False ->
+                                            let s = slope-low + slope-high - 3.0 * (at-high - at-low) / width
+                                            in let root = sqrt (max 0.0 (s * s - slope-low * slope-high))
+                                            in let root = width > 0.0 | match
+                                                True -> root
+                                                False -> 0.0 - root
+                                            in let t = high - width * (slope-high + root - s) / (slope-high - slope-low + 2.0 * root)
+                                            in let one-end = low + 0.1 * width
+                                            in let other-end = high - 0.1 * width
+                                            in let inside = t >= min one-end other-end
+                                            | and (t <= max one-end other-end)
+                                            in let next = inside | match
+                                                True -> t
+                                                False -> low + 0.5 * width
+                                            in Again (low, at-low, slope-low, closed, high, at-high, slope-high, next, used + 1, best))
+
+# Quasi-Newton steps. A `state` remembers how the gradient changed so far: `direction`
+# gives the next step for a gradient, and `learn` adds a step `s`, the change `y` of
+# the gradient over it, and their product. `None` is a state without steps.
+_descend : (s -> Array[F64] -> Array[F64]) -> (Option[s] -> Array[F64] -> Array[F64] -> F64 -> s) -> I64 -> F64 -> (Vector[Rev[F64], n] -> Rev[F64]) -> Vector[F64, n] -> Option[Optimum[n]] where Dup[s]
+_descend = fn direction -> fn learn -> fn evaluations -> fn tolerance -> fn f -> fn start ->
+    let start = start | .data
+    in tolerance >= 0.0 | and (real.finite start) | match
+        False -> None
+        True ->
+            (_evaluated f start, None, 1)
+            | loop (fn (point, state, used) ->
+                let gradient = point | .gradient
+                in let result = fn outcome -> fn used -> Optimum {
+                    x = point | .x | vector.wrap,
+                    value = point | .value,
+                    evaluations = used,
+                    outcome = outcome,
+                }
+                in _finite (point | .value) | and (real.finite gradient) | match
+                    False -> Stop (result real.Undefined used)
+                    True -> _largest gradient <= tolerance | match
+                        True -> Stop (result real.Met used)
+                        False -> used >= evaluations | match
+                            True -> Stop (result real.Limit used)
+                            False ->
+                                let downhill = gradient | array.map (fn g -> 0.0 - g)
+                                in let (d, first, fresh) = state | match
+                                    None -> (downhill, min 1.0 (1.0 / _largest gradient), True)
+                                    Some state -> (gradient | direction state, 1.0, False)
+                                in let slope = gradient | _dot d
+                                in let (found, used) = slope < 0.0 | match
+                                    True -> _search (_evaluated f) point d slope first evaluations used
+                                    False -> (None, used)
+                                in found | match
+                                    None -> used >= evaluations | match
+                                        True -> Stop (result real.Limit used)
+                                        False -> fresh | match
+                                            True -> Stop (result real.Stalled used)
+                                            # What was learned misleads: start again from here.
+                                            False -> Again (point, None, used)
+                                    Some next ->
+                                        let s = next | .x | _step -1.0 (point | .x)
+                                        in let y = next | .gradient | _step -1.0 gradient
+                                        in let product = s | _dot y
+                                        in product > 0.0 | match
+                                            True -> Again (next, Some (learn state s y product), used)
+                                            False -> Again (next, state, used))
+            | Some
+
+# The product of the symmetric `n` by `n` matrix `h` with `x`.
+_applied : Array[F64] -> Array[F64] -> Array[F64]
+_applied = fn h -> fn x ->
+    let n = array.length x
+    in array.generate n (fn i -> x | real._dot 0 h (i * n) n)
+
+# The method of Broyden, Fletcher, Goldfarb and Shanno. The state is an estimate of
+# the inverse of the matrix of second derivatives.
+bfgs : I64 -> F64 -> (Vector[Rev[F64], n] -> Rev[F64]) -> Vector[F64, n] -> Option[Optimum[n]]
+bfgs =
+    _descend
+        (fn h -> fn gradient ->
+            gradient | _applied h | array.map (fn x -> 0.0 - x))
+        (fn state -> fn s -> fn y -> fn product ->
+            let n = array.length s
+            in let h = state | match
+                Some h -> h
+                None ->
+                    let scale = product / (y | _dot y)
+                    in
+                        array.generate
+                            (n * n)
+                            (fn i ->
+                                i % (n + 1) == 0 | match
+                                    True -> scale
+                                    False -> 0.0)
+            in let z = y | _applied h
+            in let c = (1.0 + (y | _dot z) / product) / product
+            in
+                (0, 0, 0, h)
+                | loop (fn (i, j, at, h) ->
+                    i < n | match
+                        False -> Stop h
+                        True -> j < n | match
+                            False -> Again (i + 1, 0, at, h)
+                            True ->
+                                let (si, zi) = (real._at i s, real._at i z)
+                                in let (sj, zj) = (real._at j s, real._at j z)
+                                in let change =
+                                    c * si * sj - (zi * sj + si * zj) / product
+                                in Again (
+                                    i,
+                                    j + 1,
+                                    at + 1,
+                                    h | real._put at (real._at at h + change),
+                                )))
+
+# The last steps and changes of the gradient, the latest first.
+Pair = { s: Array[F64], y: Array[F64], product: F64 }
+
+# BFGS from the last `memory` steps instead of a matrix. `memory` below 1 counts as 1.
+l-bfgs : I64 -> I64 -> F64 -> (Vector[Rev[F64], n] -> Rev[F64]) -> Vector[F64, n] -> Option[Optimum[n]]
+l-bfgs = fn memory ->
+    _descend
+        (fn pairs -> fn gradient ->
+            let (q, shares) =
+                pairs
+                | fold
+                    (fn (q, shares) -> fn { s, y, product } ->
+                        let share = (q | _dot s) / product
+                        in (q | _step (0.0 - share) y, Cons share shares))
+                    (gradient, [])
+            in let scale = pairs | match
+                Cons { y, product } others -> product / (y | _dot y)
+                Nil -> 1.0
+            in
+                pairs
+                | reverse
+                | zip shares
+                | fold
+                    (fn q -> fn ({ s, y, product }, share) ->
+                        q | _step (share - (q | _dot y) / product) s)
+                    (q | array.map (fn x -> x * scale))
+                | array.map (fn x -> 0.0 - x))
+        (fn state -> fn s -> fn y -> fn product ->
+            let pairs = state | option.unwrap-or []
+            in
+                Cons Pair { s = s, y = y, product = product } pairs
+                | take (max 1 memory))
+
+# -------------------------------------------------- Without derivatives
+
+# Nelder and Mead's method: a figure with one corner more than there are variables
+# moves its highest corner over, or towards, the middle of the others. The shares are
+# those of Gao and Han, which depend on the number of variables.
+simplex : I64 -> F64 -> F64 -> (Vector[F64, n] -> F64) -> Vector[F64, n] -> Option[Optimum[n]]
+simplex = fn evaluations -> fn size -> fn tolerance -> fn f -> fn start ->
+    let start = start | .data
+    in let n = array.length start
+    in let measured = fn x -> (x | vector.wrap | f, x)
+    in tolerance >= 0.0 | and (_finite size) | and (size != 0.0) | and (n > 0) | and (real.finite start) | match
+        False -> None
+        True ->
+            let count = int.to-float (max n 2)
+            in let far = 1.0 + 2.0 / count
+            in let near = 0.75 - 0.5 / count
+            in let smaller = 1.0 - 1.0 / count
+            in let corners =
+                range 0 n
+                | map (fn i -> start | real._put i (real._at i start + size) | measured)
+                | Cons (measured start)
+            in
+                (corners, n + 1)
+                | loop (fn (corners, used) ->
+                    # A NaN counts as higher than every number.
+                    let corners = corners | sort-by (fn (value, _) -> value == value | match
+                        True -> value
+                        False -> _infinity)
+                    in let (lowest, best) = corners | head | option.unwrap-or (0.0, start)
+                    in let (highest, worst) = corners | last | option.unwrap-or (0.0, start)
+                    in let others = corners | take n
+                    in let (next-highest, _) = others | last | option.unwrap-or (0.0, start)
+                    in let width =
+                        corners
+                        | fold (fn width -> fn (_, x) -> x | _step -1.0 best | _largest | max width) 0.0
+                    in let result = fn outcome -> Optimum {
+                        x = vector.wrap best,
+                        value = lowest,
+                        evaluations = used,
+                        outcome = outcome,
+                    }
+                    in _finite lowest | match
+                        False -> Stop (result real.Undefined)
+                        True -> width <= tolerance | match
+                            True -> Stop (result real.Met)
+                            False -> used + n + 2 > evaluations | match
+                                True -> Stop (result real.Limit)
+                                False ->
+                                    let center =
+                                        others
+                                        | fold (fn sum -> fn (_, x) -> sum | _step 1.0 x) (array.make n 0.0)
+                                        | array.map (fn x -> x / int.to-float n)
+                                    in let from-worst = center | _step -1.0 worst
+                                    in let moved = fn share -> center | _step share from-worst | measured
+                                    in let (value, x) = moved 1.0
+                                    in value < lowest | match
+                                        True ->
+                                            let (further, y) = moved far
+                                            in further < value | match
+                                                True -> Again (Cons (further, y) others, used + 2)
+                                                False -> Again (Cons (value, x) others, used + 2)
+                                        False -> value < next-highest | match
+                                            True -> Again (Cons (value, x) others, used + 1)
+                                            False ->
+                                                let outside = value < highest
+                                                in let (closer, y) = outside | match
+                                                    True -> moved near
+                                                    False -> moved (0.0 - near)
+                                                in let least = outside | match
+                                                    True -> value
+                                                    False -> highest
+                                                in closer < least | match
+                                                    True -> Again (Cons (closer, y) others, used + 2)
+                                                    False -> Again (
+                                                        corners
+                                                        | drop 1
+                                                        | map (fn (_, x) ->
+                                                            best | _step smaller (x | _step -1.0 best) | measured)
+                                                        | Cons (lowest, best),
+                                                        used + 2 + n,
+                                                    ))
+                | Some
+
+# ------------------------------------------------------ Several values
+
+# The values of `f` at `x`, and the matrix of their derivatives: one row for each
+# value and one column for each variable. Each variable takes one call of `f`.
+jacobian : (Vector[Dual[t], n] -> Vector[Dual[t], m]) -> Vector[t, n] -> (Vector[t, m], Matrix[t, m, n]) where Ring[t], Dup[t]
+jacobian = fn f -> fn x ->
+    let x = x | .data
+    in let n = array.length x
+    in let inputs = x | array.map (fn value -> dual value zero)
+    # Without variables there is still one call of `f`, which gives the values.
+    in let column = fn j ->
+        j < n | match
+            True -> inputs | real._put j (dual (real._at j x) one)
+            False -> inputs
+        | vector.wrap
+        | f
+        | .data
+    in let first = column 0
+    in let m = array.length first
+    in let data =
+        (0, first, array.make (m * n) zero)
+        | loop (fn (j, values, data) ->
+            j < n | match
+                False -> Stop data
+                True ->
+                    let data =
+                        (0, data)
+                        | loop (fn (i, data) ->
+                            i < m | match
+                                False -> Stop data
+                                True -> Again (
+                                    i + 1,
+                                    data
+                                    | real._put
+                                        (i * n + j)
+                                        (real._at i values | .eps),
+                                ))
+                    in j + 1 < n | match
+                        True -> Again (j + 1, column (j + 1), data)
+                        False -> Stop data)
+    in (
+        first | array.map .re | vector.wrap,
+        Matrix { rows = m, cols = n, data = data },
+    )
+
+# The norm of each column.
+_column-norms : Matrix[F64, m, n] -> Array[F64]
+_column-norms = fn { rows, cols, data } ->
+    array.generate cols (fn j ->
+        array.generate rows (fn i -> real._at (i * cols + j) data)
+        | real.norm 0 rows)
+
+# The step `p` with the smallest sum of squares of `r + J p` and of `damping` times
+# `sizes * p`.
+_damped : F64 -> Array[F64] -> Matrix[F64, m, n] -> Array[F64] -> Option[Array[F64]]
+_damped = fn damping -> fn sizes -> fn { rows, cols, data } -> fn r ->
+    let root = sqrt damping
+    in let right =
+        array.generate
+            (rows + cols)
+            (fn i ->
+                i < rows | match
+                    True -> 0.0 - real._at i r
+                    False -> 0.0)
+    in
+        Matrix {
+            rows = rows + cols,
+            cols = cols,
+            data =
+                array.generate
+                    ((rows + cols) * cols)
+                    (fn at ->
+                        let j = at % cols
+                        in at < rows * cols | match
+                            True -> real._at at data / real._at j sizes
+                            False -> at / cols - rows == j | match
+                                True -> root
+                                False -> 0.0),
+        }
+        | linear.qr
+        | (fn factors -> right | vector.wrap | linear.least-squares factors)
+        | option.map (fn z ->
+            array.zip-with (fn size -> fn x -> x / size) sizes (z | .data))
+
+# Levenberg and Marquardt's method: steps to the minimum of the linear approximation,
+# kept short by a damping that grows until a step lowers the sum of squares.
+#
+# The first steps are almost not damped, so that they can leave a flat region.
+least-squares : I64 -> F64 -> (Vector[Dual[F64], n] -> Vector[Dual[F64], m]) -> Vector[F64, n] -> Option[Optimum[n]]
+least-squares = fn evaluations -> fn tolerance -> fn f -> fn start ->
+    let evaluated = fn x -> x | vector.wrap | jacobian f
+    in tolerance >= 0.0 | and (start | .data | real.finite) | match
+        False -> None
+        True ->
+            let (values, slopes) = start | jacobian f
+            in let n = vector.length start
+            in let whole = fn values ->
+                values | .data | (fn xs -> xs | real.norm 0 (array.length xs))
+            in
+                (
+                    start | .data,
+                    values,
+                    slopes,
+                    whole values,
+                    array.make n 0.0,
+                    1e-12,
+                    2.0,
+                    1,
+                )
+                | loop
+                    (fn (x, values, slopes, size, largest, damping, growth, used) ->
+                        let largest =
+                            array.zip-with
+                                (fn a -> fn b -> max a b)
+                                largest
+                                (_column-norms slopes)
+                        in let result = fn x -> fn outcome ->
+                            Optimum {
+                                x = vector.wrap x,
+                                value = size,
+                                evaluations = used,
+                                outcome = outcome,
+                            }
+                        in _finite size | match
+                            False -> Stop (result x real.Undefined)
+                            True ->
+                                let sizes =
+                                    largest
+                                    | array.map (fn s ->
+                                        s > 0.0 | match
+                                            True -> s
+                                            False -> 1.0)
+                                in
+                                    values
+                                    | .data
+                                    | _damped damping sizes slopes
+                                    | match
+                                        None -> Stop (result x real.Stalled)
+                                        Some p ->
+                                            let next = x | _step 1.0 p
+                                            in let small =
+                                                array.zip-with
+                                                    (fn p -> fn x ->
+                                                        (abs p <= tolerance * abs x))
+                                                    p
+                                                    x
+                                                | array.fold
+                                                    (fn all -> fn one ->
+                                                        all | and one)
+                                                    True
+                                            in
+                                                small
+                                                | and (damping <= 0.01)
+                                                | match
+                                                    True -> Stop (result
+                                                        next
+                                                        real.Met)
+                                                    False ->
+                                                        next == x
+                                                        | or (damping > 1e30)
+                                                        | match
+                                                            True -> Stop (result
+                                                                x
+                                                                real.Stalled)
+                                                            False ->
+                                                                (used >= evaluations)
+                                                                | match
+                                                                    True ->
+                                                                        Stop
+                                                                            (result
+                                                                                x
+                                                                                real.Limit)
+                                                                    False ->
+                                                                        (let (next-values, next-slopes) =
+                                                                                evaluated
+                                                                                    next
+                                                                            in let next-size =
+                                                                                whole
+                                                                                    next-values
+                                                                            in let expected =
+                                                                                slopes
+                                                                                | matrix.apply
+                                                                                    (vector.wrap
+                                                                                        p)
+                                                                                | vector.add
+                                                                                    values
+                                                                                | whole
+                                                                            in let promised =
+                                                                                ((size - expected) * (size + expected))
+                                                                            in let gained =
+                                                                                ((size - next-size) * (size + next-size))
+                                                                            in let level =
+                                                                                _finite
+                                                                                    next-size
+                                                                                | and
+                                                                                    (abs gained <= 1e-14 * size * size)
+                                                                                | and
+                                                                                    (promised <= 1e-13 * size * size)
+                                                                            in let lower =
+                                                                                _finite
+                                                                                    next-size
+                                                                                | and
+                                                                                    (gained >= 0.0)
+                                                                                | and
+                                                                                    ((promised <= 0.0)
+                                                                                        | or
+                                                                                            (gained > 0.0001 * promised))
+                                                                            in
+                                                                                lower
+                                                                                | match
+                                                                                    True ->
+                                                                                        (let share =
+                                                                                                (promised > 0.0)
+                                                                                                | match
+                                                                                                    True ->
+                                                                                                        (2.0 * gained / promised - 1.0)
+                                                                                                    False ->
+                                                                                                        1.0
+                                                                                            in let factor =
+                                                                                                max
+                                                                                                    (1.0 / 3.0)
+                                                                                                    (1.0 - share * share * share)
+                                                                                            in
+                                                                                                Again
+                                                                                                    (
+                                                                                                        next,
+                                                                                                        next-values,
+                                                                                                        next-slopes,
+                                                                                                        next-size,
+                                                                                                        largest,
+                                                                                                        max
+                                                                                                            1e-20
+                                                                                                            (damping * factor),
+                                                                                                        2.0,
+                                                                                                        (used + 1),
+                                                                                                    ))
+                                                                                    False ->
+                                                                                        level
+                                                                                        | match
+                                                                                            True ->
+                                                                                                Again
+                                                                                                    (
+                                                                                                        next,
+                                                                                                        next-values,
+                                                                                                        next-slopes,
+                                                                                                        next-size,
+                                                                                                        largest,
+                                                                                                        max
+                                                                                                            1e-20
+                                                                                                            (damping / 3.0),
+                                                                                                        2.0,
+                                                                                                        (used + 1),
+                                                                                                    )
+                                                                                            False ->
+                                                                                                Again
+                                                                                                    (
+                                                                                                        x,
+                                                                                                        values,
+                                                                                                        slopes,
+                                                                                                        size,
+                                                                                                        largest,
+                                                                                                        (damping * growth),
+                                                                                                        (2.0 * growth),
+                                                                                                        (used + 1),
+                                                                                                    )))
+                | Some
+
+# Newton's method for as many equations as variables. A step that does not lower the
+# size of the values enough is shortened.
+system : I64 -> F64 -> (Vector[Dual[F64], n] -> Vector[Dual[F64], n]) -> Vector[F64, n] -> Option[Optimum[n]]
+system = fn evaluations -> fn tolerance -> fn f -> fn start ->
+    let whole = fn values ->
+        values | .data | (fn xs -> xs | real.norm 0 (array.length xs))
+    in tolerance >= 0.0 | and (start | .data | real.finite) | match
+        False -> None
+        True ->
+            let (values, slopes) = start | jacobian f
+            in
+                (start | .data, values, slopes, 1)
+                | loop (fn (x, values, slopes, used) ->
+                    let size = whole values
+                    in let result = fn used -> fn outcome ->
+                        Optimum {
+                            x = vector.wrap x,
+                            value = size,
+                            evaluations = used,
+                            outcome = outcome,
+                        }
+                    in _finite size | and (slopes | .data | real.finite) | match
+                        False -> Stop (result used real.Undefined)
+                        True ->
+                            values
+                            | .data
+                            | _largest
+                            | (fn most -> most <= tolerance)
+                            | match
+                                True -> Stop (result used real.Met)
+                                False -> slopes | linear.lu | match
+                                    None -> Stop (result used real.Stalled)
+                                    Some factors ->
+                                        let p =
+                                            values
+                                            | linear.solve factors
+                                            | .data
+                                        in let found =
+                                            (1.0, used)
+                                            | loop (fn (share, used) ->
+                                                used >= evaluations | match
+                                                    True -> Stop (
+                                                        None,
+                                                        used,
+                                                        real.Limit,
+                                                    )
+                                                    False ->
+                                                        let next =
+                                                            x
+                                                            | _step
+                                                                (0.0 - share)
+                                                                p
+                                                        in let (next-values, next-slopes) =
+                                                            next
+                                                            | vector.wrap
+                                                            | jacobian f
+                                                        in
+                                                            (whole next-values <= (1.0 - 0.0001 * share) * size)
+                                                            | match
+                                                                True -> Stop (
+                                                                    Some (
+                                                                        next,
+                                                                        next-values,
+                                                                        next-slopes,
+                                                                    ),
+                                                                    used + 1,
+                                                                    real.Met,
+                                                                )
+                                                                False ->
+                                                                    (share < 1e-10)
+                                                                    | match
+                                                                        True ->
+                                                                            Stop
+                                                                                (
+                                                                                    None,
+                                                                                    (used + 1),
+                                                                                    real.Stalled,
+                                                                                )
+                                                                        False ->
+                                                                            Again
+                                                                                (
+                                                                                    (share * 0.5),
+                                                                                    (used + 1),
+                                                                                ))
+                                        in found | match
+                                            (None, used, outcome) ->
+                                                Stop (result used outcome)
+                                            (Some (x, values, slopes), used, outcome) ->
+                                                Again (x, values, slopes, used))
+                | Some
+
+_met : real.Outcome -> Bool
+_met = fn outcome ->
+    outcome | match
+        real.Met -> True
+        real.Limit -> False
+        real.Stalled -> False
+        real.Undefined -> False
+
+_ends-at : F64 -> List[F64] -> Option[Optimum[n]] -> Bool
+_ends-at = fn within -> fn wanted -> fn found ->
+    found | match
+        None -> False
+        Some { x, outcome } ->
+            x
+            | vector.to-list
+            | zip wanted
+            | all (fn (a, b) -> abs (a - b) <= within)
+            | and (_met outcome)
+
+# `100 (y - x^2)^2 + (1 - x)^2`, for every number type.
+_valley : t -> Vector[t, n] -> t where Ring[t], Dup[t]
+_valley = fn hundred -> fn v ->
+    let x = v | .data | real._at 0
+    in let y = v | .data | real._at 1
+    in let a = y - x * x
+    in let b = one - x
+    in hundred * a * a + b * b
+
+test "optimize.minimum" =
+    (0.0, 5.0)
+    | minimum 100 1e-6 (fn x -> let y = x - 2.0 in y * y)
+    | option.map
+        (fn { at, outcome } -> abs (at - 2.0) <= 1e-6 | and (_met outcome))
+    | eq (Some True)
+test "optimize.minimum hidden by rounding" =
+    (0.0, 5.0)
+    | minimum 100 1e-8 (fn x -> let y = x - 2.0 in y * y + 1000.0)
+    | option.map (fn { outcome } -> _met outcome)
+    | eq (Some False)
+test "optimize.bfgs" =
+    vector [-1.2, 1.0]
+    | bfgs 200 1e-8 (_valley (rev.const 100.0))
+    | _ends-at 1e-6 [1.0, 1.0]
+test "optimize.l-bfgs" =
+    vector [-1.2, 1.0]
+    | l-bfgs 5 200 1e-8 (_valley (rev.const 100.0))
+    | _ends-at 1e-6 [1.0, 1.0]
+test "optimize.simplex" =
+    vector [-1.2, 1.0]
+    | simplex 1000 1.0 1e-8 (_valley 100.0)
+    | _ends-at 1e-6 [1.0, 1.0]
+test "optimize.least-squares" =
+    vector [-1.2, 1.0]
+    | least-squares 200 1e-12 (fn v ->
+        let x = v | .data | real._at 0
+        in let y = v | .data | real._at 1
+        in vector [dual.const 10.0 * (y - x * x), one - x])
+    | _ends-at 1e-9 [1.0, 1.0]
+test "optimize.system" =
+    vector [5.0, 1.0]
+    | system 100 1e-12 (fn v ->
+        let x = v | .data | real._at 0
+        in let y = v | .data | real._at 1
+        in vector [x * x + y * y - dual.const 25.0, x - y - one])
+    | _ends-at 1e-12 [4.0, 3.0]
+test "optimize.bfgs stops" =
+    vector [-1.2, 1.0]
+    | bfgs 10 1e-8 (_valley (rev.const 100.0))
+    | option.map .evaluations
+    | eq (Some 10)
+test "optimize.jacobian without variables" =
+    vector []
+    | jacobian (fn _ -> vector [dual.const 2.0, dual.const 3.0])
+    | (fn (values, { rows, cols, data }) ->
+        (values | vector.to-list, rows, cols, array.length data)
+        | eq ([2.0, 3.0], 2, 0, 0))
+test "optimize.bfgs without variables" =
+    vector []
+    | bfgs 10 1e-9 (fn _ -> rev.const 2.0)
+    | option.map .value
+    | eq (Some 2.0)

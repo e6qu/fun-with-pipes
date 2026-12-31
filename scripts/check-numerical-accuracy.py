@@ -1,9 +1,9 @@
-"""Check `lib/interpolate.fwp` and `lib/integrate.fwp` with 90-digit arithmetic.
+"""Check `interpolate`, `integrate`, `root` and `optimize` with 90-digit arithmetic.
 
     check-numerical-accuracy.py [--report FILE] [--largest N] [--same-as PROGRAM] MODULE -- COMMAND...
     check-numerical-accuracy.py --self-test
 
-MODULE is `interpolate` or `integrate`, and the command a build of that module's
+MODULE is one of these library modules, and the command a build of that module's
 tests/fixtures/*_accuracy.fwp, or the interpreter running it. It reads one line for
 each case and prints the result. The limits for values and integrals come from
 docs/measurements/numerical-methods.md. That contract has no limit for slopes and
@@ -14,11 +14,13 @@ Every checked case also gets a damaged result, which must fail.
 """
 
 import argparse
+import json
 import random
 import struct
 import subprocess
 import sys
 from decimal import Decimal, getcontext
+from pathlib import Path
 
 getcontext().prec = 90
 UNITS = {"F32": Decimal(2) ** -24, "F64": Decimal(2) ** -53, "F128": Decimal(2) ** -113}
@@ -481,6 +483,254 @@ def check_integrals(every, found):
     return out, bad
 
 
+# ------------------------------------------------------------ Zeros and minima
+
+
+def share_met(counts, method, met):
+    solved, total = counts.get(method, (0, 0))
+    counts[method] = (solved + met, total + 1)
+
+
+def too_few(counts):
+    return [f"{method}: {solved} of {total} solvable problems met" for method, (solved, total) in counts.items() if solved < total * 0.95]
+
+
+def cubic_zero():
+    x = Decimal("2.0945514815423265")
+    for _ in range(8):
+        x -= (x**3 - 2 * x - 5) / (3 * x * x - 2)
+    return x
+
+
+ZEROS = {
+    "square": (0.0, 2.0, Decimal(2).sqrt()),
+    "cubic": (3.0, 1.0, cubic_zero()),
+    "triple": (-1.0, 2.5, Decimal(1)),
+    "ninth": (-1.0, 1.5, Decimal(0)),
+    "third": (-1000.0, 2000.0, Decimal(1) / 3),
+}
+ZERO_TOLERANCES = {"F32": (1e-3, 1e-6, 0.0), "F64": (1e-3, 1e-12, 0.0), "F128": (1e-12, 1e-28, 0.0)}
+
+
+def zero_cases():
+    for kind, tolerances in ZERO_TOLERANCES.items():
+        for method in ("bracketed", "newton"):
+            for tolerance in tolerances:
+                for name, (a, b, _) in ZEROS.items():
+                    # Below about 1e-5 the ninth power is 0 in F32, so no value shows where
+                    # its zero is. In every type that happens before a tolerance of 0.
+                    flat = name == "ninth" and (not tolerance or kind == "F32" and tolerance < 1e-5)
+                    yield "hard" if flat else "solvable" if tolerance else "exact", method, kind, name, 2000, tolerance, a, b
+                for name in ("pole", "odd-pole"):
+                    yield "impossible", method, kind, name, 2000, tolerance, -1.0, 2.0
+            yield "impossible", method, kind, "undefined", 2000, tolerances[0], 0.0, 9.0
+            yield "short", method, kind, "triple", 5, tolerances[1], -1.0, 2.5
+            for tolerance, a, b in ((-1.0, 0.0, 2.0), (float("nan"), 0.0, 2.0), (1e-3, 2.0, 3.0), (1e-3, 0.0, float("inf"))):
+                yield "rejected", method, kind, "square", 100, tolerance, a, b
+
+
+def zero_line(case):
+    _, method, kind, name, limit, *numbers = case
+    return " ".join(map(str, [method, kind, name, limit, *(encode(kind, x) for x in numbers)]))
+
+
+def zero_allowed(case, error, outcome):
+    """The largest distance to the zero. `stalled` gives its own, if that is larger."""
+    _, _, kind, name, _, tolerance, _, _ = case
+    allowed = max(Decimal(rounded(kind, tolerance)), 4 * UNITS[kind] * abs(ZEROS[name][2]))
+    return max(allowed, error) if outcome == "stalled" else allowed
+
+
+def zero_problem(case, value, error, used, outcome):
+    group, _, kind, name, limit, tolerance, _, _ = case
+    tolerance = Decimal(rounded(kind, tolerance))
+    if used > limit:
+        return f"{used} evaluations of {limit}", None
+    if group == "impossible":
+        return ("an answer to a problem without one" if outcome == "met" else None), None
+    if group == "short":
+        return (None if outcome == "limit" else f"{outcome} instead of limit"), None
+    if outcome == "met" and error > tolerance:
+        return f"met with an error of {error}", None
+    exact = ZEROS[name][2]
+    if outcome in ("met", "stalled"):
+        share = abs(value - exact) / zero_allowed(case, error, outcome)
+        return (f"misses by {float(share):.3g} of its limit" if share > 1 else None), share
+    return None, None
+
+
+def check_zeros(every, found):
+    out, bad, counts, worst = [], [], {}, Decimal(0)
+    calls = {}
+    if len(every) != len(found):
+        return [], [f"{len(found)} results for {len(every)} cases"]
+    for case, text in zip(every, found):
+        group, method, kind, name, _, tolerance, a, b = case
+        label = f"{group} {method} {kind} {name} from {a} to {b} at {tolerance}"
+        if group == "rejected" or text == "none":
+            if group != "rejected" or text != "none":
+                bad.append(f"{label}: {text}")
+            continue
+        words, width = text.split(), WIDTHS[kind]
+        value = sum(Decimal(decode(kind, int(w))) for w in words[:width])
+        parts = [Decimal(decode(kind, int(w))) for w in words[width:2 * width]]
+        # An infinite F128 is printed as an infinity and what is left of it.
+        error = parts[0] if parts[0].is_infinite() or parts[0].is_nan() else sum(parts)
+        used, outcome = int(words[-2]), words[-1]
+        problem, share = zero_problem(case, value, error, used, outcome)
+        if problem:
+            bad.append(f"{label}: {problem}")
+        if share is not None:
+            worst = max(worst, share)
+            moved = value + Decimal("2.1") * zero_allowed(case, error, outcome)
+            if not zero_problem(case, moved, error, used, outcome)[0]:
+                bad.append(f"{label}: a damaged result passed")
+        if group == "hard":
+            out.append(f"{label}: {outcome} with an error of {float(error):.3g}, true {float(abs(value - ZEROS[name][2])):.3g}")
+        if group == "solvable":
+            share_met(counts, method, outcome == "met")
+            calls[method] = calls.get(method, 0) + used
+            if outcome != "met":
+                out.append(f"{label}: {outcome}")
+    out += [f"{method}: {solved} of {total} solvable met, {calls[method]} evaluations" for method, (solved, total) in counts.items()]
+    out.append(f"{len(every)} cases, largest share of the limit {float(worst):.3f}")
+    return out, bad + too_few(counts)
+
+
+def pairs(xs):
+    return [(xs[i], xs[i + 1]) for i in range(0, len(xs), 2)]
+
+
+def gradient(name, xs):
+    """The exact gradient, by hand."""
+    if name == "rosenbrock":
+        return [g for x, y in pairs(xs) for g in (-400 * x * (y - x * x) - 2 * (1 - x), 200 * (y - x * x))]
+    if name == "bowl":
+        return [2 * Decimal(4) ** i * (x - 1) for i, x in enumerate(xs)]
+    if name == "beale":
+        x, y = xs
+        terms = [(Decimal(c) - x + x * y**k, k) for c, k in (("1.5", 1), ("2.25", 2), ("2.625", 3))]
+        return [sum(2 * t * (y**k - 1) for t, k in terms), sum(2 * t * k * x * y ** (k - 1) for t, k in terms)]
+    a, b, c, d = xs
+    p, q, r, s = a + 10 * b, c - d, b - 2 * c, a - d
+    return [2 * p + 40 * s**3, 20 * p + 4 * r**3, 10 * q - 8 * r**3, -10 * q - 40 * s**3]
+
+
+def equation_values(name, xs):
+    if name == "rosenbrock":
+        return [10 * (xs[1] - xs[0] ** 2), 1 - xs[0]]
+    if name == "powell":
+        a, b, c, d = xs
+        return [a + 10 * b, Decimal(5).sqrt() * (c - d), (b - 2 * c) ** 2, Decimal(10).sqrt() * (a - d) ** 2]
+    around = [Decimal(0), *xs, Decimal(0)]
+    return [(3 - 2 * x) * x - around[i] - 2 * around[i + 2] + 1 for i, x in enumerate(xs)]
+
+
+NIST = json.loads((Path(__file__).resolve().parent.parent / "tests/fixtures/nist_nonlinear.json").read_text())["problems"]
+LOWEST = {"parabola": Decimal(2), "raised": Decimal(2), "quartic": Decimal(1), "corner": Decimal(0.3), "cosine": Decimal(1), "logarithm": Decimal(1), "line": Decimal(0)}
+STARTS = [("rosenbrock", [-1.2, 1.0]), ("rosenbrock", [-1.2, 1.0] * 5), ("rosenbrock", [-1.2, 1.0] * 50), ("beale", [1.0, 1.0]), ("powell", [3.0, -1.0, 0.0, 1.0]), ("bowl", [0.0] * 11)]
+
+
+def minimum_cases():
+    """Group, method, problem, evaluations, tolerance, extra, start and data."""
+    ends = {"parabola": (0.0, 5.0), "raised": (0.0, 5.0), "quartic": (-3.0, 4.0), "corner": (1.0, -1.0), "cosine": (0.0, 1.9), "logarithm": (0.1, 9.0), "line": (0.0, 1.0)}
+    for name, (a, b) in ends.items():
+        for tolerance in (1e-3, 1e-6, 1e-8):
+            # At 1e-8 rounding can hide the minimum; then it must not be `met`.
+            yield "hard" if tolerance == 1e-8 else "solvable", "minimum", name, 500, tolerance, 0.0, [a, b], []
+    for tolerance in (1e-5, 1e-8):
+        for name, start in STARTS:
+            yield "solvable", "bfgs", name, 3000, tolerance, 0.0, start, []
+            yield "solvable", "l-bfgs", name, 3000, tolerance, 20.0, start, []
+    for tolerance in (1e-4, 1e-8):
+        for name, start in STARTS:
+            if len(start) <= 4:
+                yield "solvable", "simplex", name, 5000, tolerance, 1.0, start, []
+        for name, start in (("rosenbrock", [-1.2, 1.0]), ("powell", [3.0, -1.0, 0.0, 1.0]), ("broyden", [-1.0] * 10)):
+            yield "solvable", "system", name, 500, tolerance, 0.0, start, []
+    for name, problem in NIST.items():
+        for start in problem["starts"]:
+            yield "solvable", "least-squares", name, 2000, 1e-12, 0.0, start, problem["y"] + problem["x"]
+    for method in ("bfgs", "l-bfgs", "simplex"):
+        yield "impossible", method, "endless", 300, 1e-6, 1.0, [1.0], []
+        yield "impossible", method, "undefined", 300, 1e-6, 1.0, [1.0], []
+        yield "short", method, "rosenbrock", 10, 1e-8, 1.0, [-1.2, 1.0], []
+        yield "rejected", method, "rosenbrock", 100, -1.0, 1.0, [-1.2, 1.0], []
+        yield "rejected", method, "rosenbrock", 100, 1e-3, 1.0, [float("nan"), 1.0], []
+    yield "impossible", "system", "circle", 300, 1e-6, 0.0, [3.0, 1.0], []
+    yield "impossible", "minimum", "undefined", 300, 1e-6, 0.0, [0.0, 1.0], []
+    yield "short", "minimum", "quartic", 5, 1e-8, 0.0, [-3.0, 4.0], []
+    yield "rejected", "minimum", "parabola", 100, float("nan"), 0.0, [0.0, 1.0], []
+    yield "rejected", "least-squares", "Misra1a", 100, 1e-6, 0.0, [float("inf"), 1.0], NIST["Misra1a"]["y"] + NIST["Misra1a"]["x"]
+
+
+def minimum_line(case):
+    _, method, name, limit, tolerance, extra, start, data = case
+    numbers = " ".join(str(encode("F64", x)) for x in (*start, *data))
+    return f"{method} {name} {limit} {encode('F64', tolerance)} {encode('F64', extra)} {len(start)} {numbers}"
+
+
+def minimum_share(case, xs):
+    """How much of its limit a `met` result misses by."""
+    _, method, name, _, tolerance, _, start, _ = case
+    tolerance, xs = Decimal(tolerance), [Decimal(x) for x in xs]
+    if method == "minimum":
+        return abs(xs[0] - LOWEST[name]) / max(tolerance, 4 * UNITS["F64"].sqrt() * abs(LOWEST[name]))
+    if method == "least-squares":
+        certified = next(p["certified"] for n, p in NIST.items() if n == name)
+        return max(abs(x - Decimal(c)) / abs(Decimal(c)) for x, c in zip(xs, certified)) / Decimal("1e-6")
+    if method == "system":
+        return max(map(abs, equation_values(name, xs))) / tolerance
+    if method == "simplex":
+        # The contract has no limit for it. Here the position may miss by 100 times the
+        # tolerance, or for Powell's flat function by its square root.
+        wanted = {"rosenbrock": [1] * len(xs), "beale": [3, Decimal("0.5")], "powell": [0] * 4}[name]
+        allowed = 100 * tolerance if name != "powell" else tolerance.sqrt()
+        return max(abs(x - w) for x, w in zip(xs, wanted)) / allowed
+    return max(map(abs, gradient(name, xs))) / tolerance
+
+
+def check_minima(every, found):
+    out, bad, counts, worst, calls = [], [], {}, {}, {}
+    if len(every) != len(found):
+        return [], [f"{len(found)} results for {len(every)} cases"]
+    for case, text in zip(every, found):
+        group, method, name, limit, tolerance, _, start, _ = case
+        label = f"{group} {method} {name} with {len(start)} at {tolerance}"
+        if group == "rejected" or text == "none":
+            if group != "rejected" or text != "none":
+                bad.append(f"{label}: {text[:60]}")
+            continue
+        words = text.split()
+        used, outcome, xs = int(words[0]), words[1], [decode("F64", int(w)) for w in words[3:]]
+        if used > limit:
+            bad.append(f"{label}: {used} evaluations of {limit}")
+        if group == "impossible" and outcome == "met":
+            bad.append(f"{label}: an answer to a problem without one")
+        if group == "short" and outcome != "limit":
+            bad.append(f"{label}: {outcome} instead of limit")
+        if group in ("solvable", "hard"):
+            met = outcome == "met"
+            if met:
+                share = minimum_share(case, xs)
+                worst[method] = max(worst.get(method, Decimal(0)), share)
+                if share > 1:
+                    bad.append(f"{label}: misses by {float(share):.3g} of its limit")
+                step = 2.1 * max(tolerance, 4 * float(UNITS["F64"].sqrt()) * abs(xs[0])) if method == "minimum" else 0.001 * max(1.0, abs(xs[0]))
+                if method == "simplex" and tolerance > 1e-6:
+                    step = 0.1
+                if minimum_share(case, [xs[0] + step, *xs[1:]]) <= 1:
+                    bad.append(f"{label}: a damaged result passed")
+            if group == "solvable":
+                share_met(counts, method, met)
+                calls[method] = calls.get(method, 0) + used
+            if group == "hard" or not met:
+                out.append(f"{label}: {outcome}, {used} evaluations")
+    for method, (solved, total) in counts.items():
+        out.append(f"{method}: {solved} of {total} solvable met, {calls[method]} evaluations, largest share of the limit {float(worst.get(method, 0)):.3g}")
+    return out, bad + too_few(counts)
+
+
 # ------------------------------------------------------------------ Running
 
 
@@ -509,6 +759,15 @@ def self_test():
         bad.append("an impossible answer passed")
     if integral_problem(("solvable", 1e-3, 100, HARD[0]), 2.0, 1e-4, 101, "met")[0] is None:
         bad.append("too many evaluations passed")
+    zero = ("solvable", "newton", "F64", "square", 100, 1e-12, 0.0, 2.0)
+    if zero_problem(zero, Decimal(2).sqrt(), Decimal(0), 9, "met")[0] or not zero_problem(zero, Decimal("1.4142"), Decimal(0), 9, "met")[0]:
+        bad.append("a zero")
+    # The gradients by hand vanish at the known minima, and not at the starts.
+    for name, start in STARTS:
+        exact = gradient(name, [Decimal(x) for x in start])
+        known = {"rosenbrock": [1] * len(start), "beale": [3, 0.5], "powell": [0] * 4, "bowl": [1] * 11}[name]
+        if any(gradient(name, [Decimal(x) for x in known])) or len(exact) != len(start) or not any(exact):
+            bad.append(f"the gradient of {name}")
     return ["self-test"], bad
 
 
@@ -523,7 +782,7 @@ def main():
     parser.add_argument("--report")
     parser.add_argument("--largest", type=int, default=10000)
     parser.add_argument("--same-as", help="a program that must print the same numbers as the command")
-    parser.add_argument("module", nargs="?", choices=("interpolate", "integrate"))
+    parser.add_argument("module", nargs="?", choices=("interpolate", "integrate", "root", "optimize"))
     parser.add_argument("command", nargs="*")
     options = parser.parse_args()
     if options.self_test == bool(options.command):
@@ -535,8 +794,13 @@ def main():
             every = [*curve_cases(list(UNITS), options.largest), *sample_cases(list(UNITS), options.largest)]
             lines, check = [case.line() for case in every], check_curves
         else:
-            every = list(integral_cases())
-            lines, check = [integral_line(case) for case in every], check_integrals
+            make, line, check = {
+                "integrate": (integral_cases, integral_line, check_integrals),
+                "root": (zero_cases, zero_line, check_zeros),
+                "optimize": (minimum_cases, minimum_line, check_minima),
+            }[options.module]
+            every = list(make())
+            lines = [line(case) for case in every]
         found = run(options.command, lines)
         report, problems = check(every, found)
         if options.same_as:

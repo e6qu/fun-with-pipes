@@ -1,0 +1,87 @@
+# Find the zero that each line of standard input asks for:
+#
+#     METHOD TYPE FUNCTION EVALUATIONS TOLERANCE A B
+#
+# Numbers are encoded as in sparse_accuracy.fwp. The result is one line: the value,
+# the error, the evaluations and the outcome, or `none`.
+# scripts/check-numerical-accuracy.py makes the input and checks the output.
+import root
+import real
+
+wide : String -> F64
+wide = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
+
+narrow : String -> F32
+narrow = fn word ->
+    word | parse-int | match
+        Some n -> f32.from-bits n
+        None -> prim.trap "not a number"
+
+parts : F128 -> String
+parts = fn x ->
+    let first = float.convert x
+    in let rest = x - float.convert first
+    in let second = float.convert rest
+    in let third = float.convert (rest - float.convert second)
+    in [first, second, third] | map (f64.to-bits | show) | join " "
+
+# Every function works for numbers and for their `Dual` versions.
+named : String -> t -> t where Field[t], Floating[t], Dup[t]
+named = fn name -> fn x ->
+    let two = one + one
+    in name | match
+        "square" -> x * x - two
+        "cubic" -> x * x * x - two * x - (two * two + one)
+        "triple" -> let y = x - one in y * y * y
+        "ninth" -> let y = x * x * x in y * y * y
+        "third" -> (two + one) * x - one
+        "pole" -> one / x
+        "odd-pole" -> one / (x * x * x)
+        "undefined" -> sqrt (x - two) - one
+        "above" -> x * x + one
+        other -> prim.trap "unknown function"
+
+outcome : real.Outcome -> String
+outcome = fn why ->
+    why | match
+        real.Met -> "met"
+        real.Limit -> "limit"
+        real.Stalled -> "stalled"
+        real.Undefined -> "undefined"
+
+line : (String -> t) -> (t -> String) -> String -> String -> I64 -> List[String] -> String where real.Real[t]
+line = fn decode -> fn encode -> fn method -> fn name -> fn limit -> fn words ->
+    words | map decode | match
+        Cons tolerance (Cons a (Cons b others)) ->
+            let found = method | match
+                "bracketed" ->
+                    (a, b) | root.bracketed limit tolerance (named name)
+                "newton" -> (a, b) | root.newton limit tolerance (named name)
+                other -> prim.trap "unknown method"
+            in found | match
+                None -> "none"
+                Some { value, error, evaluations, outcome = why } -> [
+                    encode value,
+                    encode error,
+                    show evaluations,
+                    outcome why,
+                ] | join " "
+        others -> prim.trap "a short line"
+
+answer : List[String] -> String
+answer = fn words ->
+    words | match
+        Cons method (Cons kind (Cons name (Cons count rest))) ->
+            let limit = count | parse-int | option.unwrap-or 0
+            in kind | match
+                "F64" -> line wide (f64.to-bits | show) method name limit rest
+                "F32" -> line narrow (f32.to-bits | show) method name limit rest
+                "F128" ->
+                    line (wide | float.convert) parts method name limit rest
+                other -> prim.trap "unknown type"
+        others -> prim.trap "a short line"
+
+main = () | read-lines | each (split " " | answer | print)

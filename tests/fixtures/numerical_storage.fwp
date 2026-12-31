@@ -1,8 +1,10 @@
-# Storage of interpolation and integrals; tests/numerical.rs replaces COUNT and
+# Storage of interpolation, integrals, zeros and minima; tests/numerical.rs replaces COUNT and
 # SELECTED. The work grows with COUNT, while the results stay as small.
 import interpolate
 import integrate
+import optimize
 import real
+import root
 
 # COUNT values of one curve through 100 points.
 values : (Array[F64] -> Array[F64] -> Option[interpolate.Curve[F64]]) -> I64 -> F64
@@ -64,5 +66,58 @@ endpoints = fn count ->
             True -> 1.0
             False -> 0.0)
     | value
+
+# The sign changes at 0 without a zero, so that intervals can be halved about a
+# thousand times.
+jump : F64 -> F64
+jump = fn x ->
+    x > 0.0 | match
+        True -> 1.0
+        False -> -1.0
+
+zero-near : Option[root.Root[F64]] -> F64
+zero-near = fn found ->
+    found | match
+        None -> prim.trap "no zero"
+        Some { value } -> value
+
+bracketed : I64 -> F64
+bracketed = fn count -> (-1.0, 1.5) | root.bracketed count 0.0 jump | zero-near
+
+newton : I64 -> F64
+newton = fn count ->
+    (-1.0, 1.5)
+    | root.newton count 0.0 (fn { re } -> re | jump | dual.const)
+    | zero-near
+
+minimum : I64 -> F64
+minimum = fn count ->
+    (-1.0, 1.5) | optimize.minimum count 0.0 abs | match
+        None -> prim.trap "no minimum"
+        Some { at } -> at
+
+# Ten variables. The start is so far away that a thousand calls do not suffice.
+lowest : Option[optimize.Optimum[n]] -> F64
+lowest = fn found ->
+    found | match
+        None -> prim.trap "no minimum"
+        Some { value } -> value
+
+start : I64 -> Vector[F64, n]
+start = fn n -> array.generate n (fn i -> int.to-float i + 1.0) | vector.wrap
+
+valley : Vector[Rev[F64], n] -> Rev[F64]
+valley = fn { data } ->
+    data | array.fold (fn sum -> fn x -> let y = x * x in sum + y * y) zero
+
+bfgs : I64 -> F64
+bfgs = fn count -> start 10 | optimize.bfgs count 0.0 valley | lowest
+
+curved : Vector[Dual[F64], n] -> Vector[Dual[F64], n]
+curved = fn { data } ->
+    data | array.map (fn x -> let y = x * x in y * y) | vector.wrap
+
+system : I64 -> F64
+system = fn count -> start 10 | optimize.system count 0.0 curved | lowest
 
 main = COUNT | SELECTED | f64.to-bits | echo

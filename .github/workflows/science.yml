@@ -25,9 +25,9 @@ jobs:
           git rev-parse HEAD > science-generated/source.txt
           cargo fmt --all
           cargo build --bin fwp
-          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/fixtures/interpolate_accuracy.fwp tests/fixtures/integrate_accuracy.fwp tests/fixtures/numerical_storage.fwp tests/run/numerical_bits.fwp tests/run/borrowed_field_arms.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linear_spectra.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp tests/fixtures/fourier_accuracy.fwp tests/fixtures/fourier_storage.fwp tests/fixtures/fourier_lengths.fwp tests/run/fourier_bits.fwp tests/fixtures/fourier_speed.fwp tests/fixtures/sparse_accuracy.fwp tests/fixtures/sparse_storage.fwp tests/run/sparse_bits.fwp tests/fixtures/sparse_workers.fwp tests/fixtures/linear_peer.fwp
+          target/debug/fwp fmt lib examples docs/tutorials bench tests/run/prng_streams.fwp tests/run/nested_pairs.fwp tests/run/array_set_options.fwp tests/run/loop_captures.fwp tests/run/array_fold_records.fwp tests/run/loop_nested_states.fwp tests/run/integer_words.fwp tests/run/trap_shift.fwp tests/fixtures/prng_statistics.fwp tests/fixtures/prng_storage.fwp tests/fixtures/special_values.fwp tests/fixtures/dist_values.fwp tests/fixtures/dist_edges.fwp tests/fixtures/dist_statistics.fwp tests/fixtures/stats_values.fwp tests/fixtures/science_peer.fwp tests/fixtures/interpolate_accuracy.fwp tests/fixtures/integrate_accuracy.fwp tests/fixtures/root_accuracy.fwp tests/fixtures/optimize_accuracy.fwp tests/fixtures/numerical_storage.fwp tests/run/numerical_bits.fwp tests/run/optimize_bits.fwp tests/run/borrowed_field_arms.fwp tests/run/array_update.fwp tests/run/trap_array_update.fwp tests/run/trap_array_update_range.fwp tests/run/array_exchange.fwp tests/run/trap_array_exchange.fwp tests/run/array_fold_pairs.fwp tests/run/trap_array_fold_pairs.fwp tests/run/array_loop_owner.fwp tests/fixtures/linear_values.fwp tests/run/linear_bits.fwp tests/run/linear_spectra.fwp tests/run/linalg.fwp tests/run/trap_linalg_shape.fwp tests/fixtures/linear_accuracy.fwp tests/fixtures/linear_qr_speed.fwp tests/fixtures/linear_storage.fwp tests/fixtures/linear_derivatives.fwp tests/fixtures/fourier_accuracy.fwp tests/fixtures/fourier_storage.fwp tests/fixtures/fourier_lengths.fwp tests/run/fourier_bits.fwp tests/fixtures/fourier_speed.fwp tests/fixtures/sparse_accuracy.fwp tests/fixtures/sparse_storage.fwp tests/run/sparse_bits.fwp tests/fixtures/sparse_workers.fwp tests/fixtures/linear_peer.fwp
           FWP_BLESS=1 cargo test --test stdlib_doc --test golden_check
-          for name in sparse_accuracy sparse_workers linear_peer interpolate_accuracy integrate_accuracy; do target/debug/fwp check tests/fixtures/$name.fwp; done
+          for name in sparse_accuracy sparse_workers linear_peer interpolate_accuracy integrate_accuracy root_accuracy optimize_accuracy; do target/debug/fwp check tests/fixtures/$name.fwp; done
           # Later jobs need a library that compiles and passes its own tests.
           target/debug/fwp test --std --interp
           target/debug/fwp run docs/tutorials/25-monte-carlo/main.fwp > science-generated/monte-carlo.out
@@ -240,7 +240,7 @@ jobs:
           status=0
           for job in "${jobs[@]}"; do wait "$job" || status=1; done
           exit $status
-      - name: Accuracy of interpolation and integrals
+      - name: Accuracy of numerical methods
         if: ${{ !cancelled() && matrix.part == 'numerical' }}
         run: |
           set -euo pipefail
@@ -248,7 +248,7 @@ jobs:
           python3 -I scripts/check-numerical-accuracy.py --self-test
           check() { python3 -I scripts/check-numerical-accuracy.py --report science-evidence/$1-$2.txt "${@:3}"; }
           jobs=()
-          for module in interpolate integrate; do
+          for module in interpolate integrate root optimize; do
             source=tests/fixtures/${module}_accuracy.fwp
             for level in O1 O2; do target/debug/fwp build -$level $source -o science-evidence/$module-$level; done
             # The interpreter copies an array for each write, which is slow for many points.

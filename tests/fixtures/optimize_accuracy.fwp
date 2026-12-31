@@ -1,0 +1,231 @@
+# Solve the problem that each line of standard input names:
+#
+#     METHOD PROBLEM EVALUATIONS TOLERANCE EXTRA N START... DATA...
+#
+# EXTRA is the memory of `l-bfgs` and the first size of `simplex`. For curve fitting
+# DATA has the measured values and then their positions; for `minimum` START has the
+# two ends. F64 numbers are given as encodings. The result is one line: the
+# evaluations, the outcome, the value and the position, or `none`.
+# scripts/check-numerical-accuracy.py makes the input and checks the output.
+import optimize
+import real
+import special
+
+number : String -> F64
+number = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
+
+element : I64 -> Vector[t, n] -> t
+element = fn i -> fn v -> v | .data | real._at i
+
+# The sum of `term i` for `i` below `count`, `step` apart.
+added : I64 -> I64 -> (I64 -> t) -> t where Ring[t], Dup[t]
+added = fn step -> fn count -> fn term ->
+    (0, zero)
+    | loop (fn (i, sum) ->
+        i < count | match
+            False -> Stop sum
+            True -> Again (i + step, sum + term i))
+
+# Functions of several variables; `c` makes a constant of the number type.
+objective : (F64 -> t) -> String -> Vector[t, n] -> t where Field[t], Dup[t]
+objective = fn c -> fn name -> fn v ->
+    name | match
+        "rosenbrock" ->
+            added
+                2
+                (vector.length v)
+                (fn i ->
+                    let (x, y) = (element i v, element (i + 1) v)
+                    in let (a, b) = (y - x * x, one - x)
+                    in c 100.0 * a * a + b * b)
+        "beale" ->
+            let (x, y) = (element 0 v, element 1 v)
+            in let a = c 1.5 - x + x * y
+            in let b = c 2.25 - x + x * y * y
+            in let d = c 2.625 - x + x * y * y * y
+            in a * a + b * b + d * d
+        "powell" ->
+            let (x, y) = (element 0 v, element 1 v)
+            in let (z, w) = (element 2 v, element 3 v)
+            in let (p, q) = (x + c 10.0 * y, z - w)
+            in let (r, s) = (y - c 2.0 * z, x - w)
+            in p * p + c 5.0 * q * q + r * r * r * r + c 10.0 * s * s * s * s
+        "bowl" ->
+            added
+                1
+                (vector.length v)
+                (fn i ->
+                    let weight =
+                        (0, 1.0)
+                        | loop (fn (k, weight) ->
+                            k < i | match
+                                True -> Again (k + 1, weight * 4.0)
+                                False -> Stop weight)
+                    in let d = element i v - one
+                    in c weight * d * d)
+        "endless" -> element 0 v
+        "undefined" -> zero / (element 0 v - element 0 v)
+        other -> prim.trap "unknown problem"
+
+# Platforms may round `exp` and `ln` differently; the library's own functions do not.
+exponential : Dual[F64] -> Dual[F64]
+exponential = fn { re, eps } -> let y = special.exp re in dual y (y * eps)
+
+logarithm : Dual[F64] -> Dual[F64]
+logarithm = fn { re, eps } -> dual (special.ln re) (eps / re)
+
+# NIST's models with the parameters `b`.
+model : String -> Vector[Dual[F64], n] -> Dual[F64] -> Dual[F64]
+model = fn name -> fn b -> fn x ->
+    let p = fn i -> element i b
+    in name | match
+        "Misra1a" -> p 0 * (one - exponential (neg (p 1 * x)))
+        "Thurber" ->
+            ((p 0 + x * (p 1 + x * (p 2 + x * p 3))) / (one + x * (p 4 + x * (p 5 + x * p 6))))
+        "MGH09" -> p 0 * (x * x + x * p 1) / (x * x + x * p 2 + p 3)
+        "MGH10" -> p 0 * exponential (p 1 / (x + p 2))
+        "Eckerle4" ->
+            let z = (x - p 2) / p 1
+            in p 0 / p 1 * exponential (dual.const -0.5 * z * z)
+        "Rat43" ->
+            (p 0 * exponential (neg (logarithm (one + exponential (p 1 - p 2 * x)) / p 3)))
+        other -> prim.trap "unknown model"
+
+equations : String -> Vector[Dual[F64], n] -> Vector[Dual[F64], n]
+equations = fn name -> fn v ->
+    let c = dual.const
+    in let n = vector.length v
+    in let p = fn i -> element i v
+    in name | match
+        "rosenbrock" ->
+            [c 10.0 * (p 1 - p 0 * p 0), one - p 0]
+            | array.from-list
+            | vector.wrap
+        "powell" ->
+            let (r, s) = (p 1 - c 2.0 * p 2, p 0 - p 3)
+            in [
+                p 0 + c 10.0 * p 1,
+                c (sqrt 5.0) * (p 2 - p 3),
+                r * r,
+                c (sqrt 10.0) * s * s,
+            ] | array.from-list | vector.wrap
+        "broyden" ->
+            array.generate n (fn i ->
+                let before = i == 0 | match
+                    True -> zero
+                    False -> p (i - 1)
+                in let after = i == n - 1 | match
+                    True -> zero
+                    False -> p (i + 1)
+                in (c 3.0 - c 2.0 * p i) * p i - before - c 2.0 * after + one)
+            | vector.wrap
+        "circle" ->
+            [p 0 * p 0 + p 1 * p 1 + one, p 0 - p 1]
+            | array.from-list
+            | vector.wrap
+        other -> prim.trap "unknown equations"
+
+single : String -> F64 -> F64
+single = fn name -> fn x ->
+    name | match
+        "parabola" -> let d = x - 2.0 in d * d
+        "raised" -> let d = x - 2.0 in d * d + 1000.0
+        "quartic" -> let d = x - 1.0 in d * d * d * d
+        "corner" -> abs (x - 0.3)
+        "cosine" -> special.cos-pi x
+        "logarithm" -> x - special.ln x
+        "line" -> x
+        "undefined" -> 0.0 / (x - x)
+        other -> prim.trap "unknown function"
+
+outcome : real.Outcome -> String
+outcome = fn why ->
+    why | match
+        real.Met -> "met"
+        real.Limit -> "limit"
+        real.Stalled -> "stalled"
+        real.Undefined -> "undefined"
+
+result : I64 -> real.Outcome -> F64 -> List[F64] -> String
+result = fn used -> fn why -> fn value -> fn xs ->
+    Cons
+        (show used)
+        (Cons (outcome why) (Cons value xs | map (f64.to-bits | show)))
+    | join " "
+
+several : Option[optimize.Optimum[n]] -> String
+several = fn found ->
+    found | match
+        None -> "none"
+        Some { x, value, evaluations, outcome = why } ->
+            x | vector.to-list | result evaluations why value
+
+solved : String -> String -> I64 -> F64 -> F64 -> Array[F64] -> Array[F64] -> String
+solved = fn method -> fn name -> fn limit -> fn tolerance -> fn extra ->
+    fn start -> fn data ->
+        let from = vector.wrap start
+        in method | match
+            "minimum" ->
+                (real._at 0 start, real._at 1 start)
+                | optimize.minimum limit tolerance (single name)
+                | (fn found ->
+                    found | match
+                        None -> "none"
+                        Some { at, value, evaluations, outcome = why } ->
+                            result evaluations why value [at])
+            "bfgs" ->
+                from
+                | optimize.bfgs limit tolerance (objective rev.const name)
+                | several
+            "l-bfgs" ->
+                from
+                | optimize.l-bfgs
+                    (float.to-int extra | option.unwrap-or 1)
+                    limit
+                    tolerance
+                    (objective rev.const name)
+                | several
+            "simplex" ->
+                from
+                | optimize.simplex
+                    limit
+                    extra
+                    tolerance
+                    (objective (fn x -> x) name)
+                | several
+            "system" ->
+                from
+                | optimize.system limit tolerance (equations name)
+                | several
+            "least-squares" ->
+                let m = array.length data / 2
+                in
+                    from
+                    | optimize.least-squares limit tolerance (fn b ->
+                        array.generate m (fn i ->
+                            (model name b (dual.const (real._at (m + i) data)) - dual.const (real._at i data)))
+                        | vector.wrap)
+                    | several
+            other -> prim.trap "unknown method"
+
+answer : List[String] -> String
+answer = fn words ->
+    words | match
+        Cons method (Cons name (Cons limit (Cons tolerance (Cons extra (Cons count rest))))) ->
+            let n = count | parse-int | option.unwrap-or 0
+            in let numbers = rest | map number | array.from-list
+            in
+                solved
+                    method
+                    name
+                    (limit | parse-int | option.unwrap-or 0)
+                    (number tolerance)
+                    (number extra)
+                    (numbers | array.slice 0 n)
+                    (numbers | array.slice n (array.length numbers - n))
+        others -> prim.trap "a short line"
+
+main = () | read-lines | each (split " " | answer | print)
