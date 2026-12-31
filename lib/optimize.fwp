@@ -326,7 +326,7 @@ l-bfgs = fn memory ->
                     (gradient, [])
             in let scale = pairs | match
                 Cons { y, product } others -> product / (y | _dot y)
-                [] -> 1.0
+                Nil -> 1.0
             in
                 pairs
                 | reverse
