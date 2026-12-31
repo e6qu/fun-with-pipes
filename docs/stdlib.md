@@ -64,6 +64,8 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Sparse matrices](#sparse-matrices)
 - [Curves through points](#curves-through-points)
 - [Integrals](#integrals)
+- [Zeros of functions](#zeros-of-functions)
+- [Minima, curve fitting and systems of equations](#minima-curve-fitting-and-systems-of-equations)
 
 ## Prelude
 
@@ -3749,4 +3751,149 @@ integrate.everywhere : (F64 -> F64) -> F64 -> F64
 # rule needs an odd number of values; with an even one, the last four use his rule
 # with weights 1, 3, 3, 1. Two values give a trapezium, fewer `None`.
 integrate.samples : t -> Array[t] -> Option[t] where real.Real[t]
+```
+
+## Zeros of functions
+
+`lib/root.fwp`
+
+Where a function is zero: `import root`.
+
+    import root
+    main =
+        (0.0, 2.0)
+        | root.bracketed 100 1e-12 (fn x -> x * x - 2.0)
+        | option.map .value
+        | echo
+
+| Function | Result |
+|---|---|
+| `(a, b) \| root.bracketed evaluations tolerance f` | a zero of `f` between `a` and `b` |
+| `(a, b) \| root.newton evaluations tolerance f` | the same, with derivatives; `f` takes and gives a `Dual` |
+
+Both need `f a` and `f b` to have different signs, and keep an interval in which
+the sign changes. They stop once it is no longer than `tolerance`, or when `f`
+gives exactly 0. They call `f` at most `evaluations` times, but always at `a` and
+`b`. The result has the `value`, the `error`, which is the length of that interval,
+the number of `evaluations`, and the `outcome`: `real.Met`, or why the tolerance
+was not met. It is `None` when the signs are equal, or when the tolerance is
+negative or a NaN.
+
+At a pole such as that of `1 / x` the sign changes without a zero. There the values
+grow, and the outcome is `real.Undefined`. A jump from one side of 0 to the other
+is not noticed.
+
+A value too small for the number type is 0, so a very flat function gives 0 around
+its zero too. After an exact 0 both functions therefore try the positions as far
+away as the tolerance. If `f` is 0 there as well, the outcome is `real.Stalled`, and
+the `error` covers the whole interval that must hold the zero.
+
+`newton` usually needs fewer calls; each also calculates the derivative. The
+functions accept F32, F64 and F128.
+[Accuracy limits](measurements/numerical-methods.md) are tested.
+
+```fwp
+import root
+
+Root[T] = { value: T, error: T, evaluations: I64, outcome: real.Outcome }
+
+# Brent's method: a step to where a curve through the last three points is zero, or
+# to the middle when such steps do not shrink fast enough. `b` is the best position
+# so far, and the zero lies between `b` and `c`. `a` is the previous `b`; `d` is the
+# last step and `e` the one before.
+root.bracketed : I64 -> t -> (t -> t) -> (t, t) -> Option[Root[t]] where real.Real[t]
+
+# Newton's method, or the middle of the interval when its step leaves the interval or
+# is more than half as long as the one before. The last steps go a little too far, so
+# that the interval closes from both sides.
+root.newton : I64 -> t -> (Dual[t] -> Dual[t]) -> (t, t) -> Option[Root[t]] where real.Real[t]
+```
+
+## Minima, curve fitting and systems of equations
+
+`lib/optimize.fwp`
+
+The smallest value of a function, curve fitting and systems of equations:
+`import optimize`.
+
+    import optimize
+    main =
+        vector [3.0, -4.0]
+        | optimize.simplex 1000 1.0 1e-9 (vector.to-list | map (fn x -> x * x) | sum)
+        | option.map .value
+        | echo
+
+| Function | Result |
+|---|---|
+| `(a, b) \| optimize.minimum evaluations tolerance f` | where `f` is smallest between `a` and `b`, without derivatives |
+| `start \| optimize.bfgs evaluations tolerance f` | the same for several variables, from the gradient; keeps an `n` by `n` matrix |
+| `start \| optimize.l-bfgs memory evaluations tolerance f` | the same for many variables; keeps `2 memory` vectors |
+| `start \| optimize.simplex evaluations size tolerance f` | the same without derivatives, for few variables; first steps have length `size` |
+| `start \| optimize.least-squares evaluations tolerance f` | where the squares of the values of `f` have the smallest sum |
+| `start \| optimize.system evaluations tolerance f` | where every value of `f` is 0 |
+
+`bfgs` and `l-bfgs` call `f` with `Rev` numbers and stop once no element of the
+gradient is larger than `tolerance`. `least-squares` and `system` call it with
+`Dual` numbers. The first stops once no parameter changes by more than the share
+`tolerance` of itself, the second once no value is larger than `tolerance`.
+`minimum` and `simplex` stop once the position is known to `tolerance`.
+
+The result has the position, the `value` there, the number of `evaluations`, and the
+`outcome`: `real.Met`, or why the tolerance was not met. For `least-squares` and
+`system` the value is the size of all values together, the square root of the sum of
+their squares, and an evaluation gives all derivatives. The result is `None` when
+the tolerance is negative or a NaN, or when the start is not finite.
+
+These methods find a minimum near the start, which need not be the smallest of all.
+[Accuracy limits](measurements/numerical-methods.md) are tested.
+
+```fwp
+import optimize
+
+Minimum = { at: F64, value: F64, evaluations: I64, outcome: real.Outcome }
+
+# Brent's method: a step to the lowest point of a parabola through the three best
+# positions, or a fixed share of the longer side when such steps do not shrink fast
+# enough. At the end one call on each side shows whether the values there are higher
+# by more than their rounding errors. If not, the outcome is `real.Stalled`.
+optimize.minimum : I64 -> F64 -> (F64 -> F64) -> (F64, F64) -> Option[Minimum]
+
+Optimum[N] = {
+    x: Vector[F64, N],
+    value: F64,
+    evaluations: I64,
+    outcome: real.Outcome,
+}
+
+# A position with the value and the gradient there.
+Point = { x: Array[F64], value: F64, gradient: Array[F64] }
+
+# The method of Broyden, Fletcher, Goldfarb and Shanno. The state is an estimate of
+# the inverse of the matrix of second derivatives.
+optimize.bfgs : I64 -> F64 -> (Vector[Rev[F64], n] -> Rev[F64]) -> Vector[F64, n] -> Option[Optimum[n]]
+
+# The last steps and changes of the gradient, the latest first.
+Pair = { s: Array[F64], y: Array[F64], product: F64 }
+
+# BFGS from the last `memory` steps instead of a matrix. `memory` below 1 counts as 1.
+optimize.l-bfgs : I64 -> I64 -> F64 -> (Vector[Rev[F64], n] -> Rev[F64]) -> Vector[F64, n] -> Option[Optimum[n]]
+
+# Nelder and Mead's method: a figure with one corner more than there are variables
+# moves its highest corner over, or towards, the middle of the others. The shares are
+# those of Gao and Han, which depend on the number of variables.
+optimize.simplex : I64 -> F64 -> F64 -> (Vector[F64, n] -> F64) -> Vector[F64, n] -> Option[Optimum[n]]
+
+# The values of `f` at `x`, and the matrix of their derivatives: one row for each
+# value and one column for each variable. Each variable takes one call of `f`.
+optimize.jacobian : (Vector[Dual[t], n] -> Vector[Dual[t], m]) -> Vector[t, n] -> (Vector[t, m], Matrix[t, m, n]) where Ring[t], Dup[t]
+
+# Levenberg and Marquardt's method: steps to the minimum of the linear approximation,
+# kept short by a damping that grows until a step lowers the sum of squares.
+#
+# The first steps are almost not damped, so that they can leave a flat region.
+optimize.least-squares : I64 -> F64 -> (Vector[Dual[F64], n] -> Vector[Dual[F64], m]) -> Vector[F64, n] -> Option[Optimum[n]]
+
+# Newton's method for as many equations as variables. A step that does not lower the
+# size of the values enough is shortened.
+optimize.system : I64 -> F64 -> (Vector[Dual[F64], n] -> Vector[Dual[F64], n]) -> Vector[F64, n] -> Option[Optimum[n]]
 ```
