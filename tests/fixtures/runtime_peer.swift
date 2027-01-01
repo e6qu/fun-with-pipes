@@ -258,6 +258,46 @@ func jsonStep(_ source: String, _ check: UInt64) -> UInt64 {
     return sample(text, mix(check, nodes(value)))
 }
 
+// ------------------------------------------------------------ Parser
+
+indirect enum Expression {
+    case number(Int64)
+    case add(Expression, Expression)
+    case multiply(Expression, Expression)
+}
+
+func formula(_ at: Int64, _ size: UInt64) -> String {
+    if size == 1 { return String(at % 17 - 8) }
+    let half = size / 2
+    return (size == 2 ? "* " : "+ ") + formula(at, half) + " " + formula(at + Int64(half), size - half)
+}
+
+func parse(_ words: inout ArraySlice<Substring>) -> Expression {
+    guard let word = words.popFirst() else { fatalError("missing expression") }
+    if word == "+" || word == "*" {
+        let left = parse(&words)
+        let right = parse(&words)
+        return word == "+" ? .add(left, right) : .multiply(left, right)
+    }
+    guard let n = Int64(word) else { fatalError("expected a number") }
+    return .number(n)
+}
+
+func evaluate(_ e: Expression) -> Int64 {
+    switch e {
+    case .number(let n): return n
+    case .add(let left, let right): return evaluate(left) + evaluate(right)
+    case .multiply(let left, let right): return evaluate(left) * evaluate(right)
+    }
+}
+
+func parseStep(_ source: String, _ check: UInt64) -> UInt64 {
+    var words = source.split(whereSeparator: { $0.isWhitespace })[...]
+    let found = parse(&words)
+    precondition(words.isEmpty, "trailing input")
+    return mix(check, UInt64(evaluate(found) + 1_000_000_000))
+}
+
 // ------------------------------------------------------------ Words
 
 func prose(_ size: UInt64) -> String {
@@ -294,6 +334,9 @@ case "text": timed(repeats) { textStep(size, $0, $1) }
 case "json":
     let source = document(size)
     timed(repeats) { jsonStep(source, $1) }
+case "parse":
+    let source = formula(0, size)
+    timed(repeats) { parseStep(source, $1) }
 case "words":
     let source = prose(size)
     timed(repeats) { wordsStep(source, $1) }

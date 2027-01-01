@@ -1,4 +1,4 @@
-# Five programs that allocate and release, compared with C, Rust, Swift and Go by
+# Programs that allocate and release, compared with C, Rust, Swift and Go by
 # scripts/measure-science-peers.py. The programs runtime_peer.{c,rs,swift,go}
 # do the same work with the usual data structures of their language:
 #
@@ -104,6 +104,52 @@ json = fn source -> fn _ -> fn check ->
         Ok value ->
             value | nodes | count | mix check | sample (json.encode value)
 
+# ------------------------------------------------------------ Parser
+
+Expression =
+    | Number I64
+    | Add Expression Expression
+    | Multiply Expression Expression
+
+# Operators come before their operands: "+ 1 * 2 3" is 1 + 2 * 3.
+rec formula : I64 -> I64 -> String
+formula = fn at -> fn size ->
+    size | match
+        1 -> show (at % 17 - 8)
+        2 -> ["*", formula at 1, formula (at + 1) 1] | join " "
+        size ->
+            let half = size / 2
+            in
+                ["+", formula at half, formula (at + half) (size - half)]
+                | join " "
+
+rec expression : List[String] -> (Expression, List[String])
+expression = match
+    Nil -> prim.trap "missing expression"
+    Cons "+" rest ->
+        let (left, rest) = expression rest
+        in let (right, rest) = expression rest
+        in (Add left right, rest)
+    Cons "*" rest ->
+        let (left, rest) = expression rest
+        in let (right, rest) = expression rest
+        in (Multiply left right, rest)
+    Cons word rest -> word | parse-int | match
+        Some n -> (Number n, rest)
+        None -> prim.trap "expected a number"
+
+rec evaluate : Expression -> I64
+evaluate = match
+    Number n -> n
+    Add left right -> evaluate left + evaluate right
+    Multiply left right -> evaluate left * evaluate right
+
+parse : String -> I64 -> U64 -> U64
+parse = fn source -> fn _ -> fn check ->
+    source | words | expression | match
+        (found, Nil) -> found | evaluate | add 1000000000 | count | mix check
+        _ -> prim.trap "trailing input"
+
 # ------------------------------------------------------------ Words
 
 prose : I64 -> String
@@ -144,6 +190,7 @@ main = () | args | match
             "tree" -> report repeats (tree n)
             "text" -> report repeats (text n)
             "json" -> let source = document n in report repeats (json source)
+            "parse" -> let source = formula 0 n in report repeats (parse source)
             "words" -> let source = prose n in report repeats (words-of source)
             "start" -> report repeats (fn _ -> id)
             _ -> prim.trap "unknown workload"

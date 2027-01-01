@@ -253,6 +253,50 @@ fn json_step(source: &str, check: u64) -> u64 {
     sample(&text, mix(check, nodes(&value)))
 }
 
+// ------------------------------------------------------------ Parser
+
+enum Expression {
+    Number(i64),
+    Add(Box<Expression>, Box<Expression>),
+    Multiply(Box<Expression>, Box<Expression>),
+}
+
+fn formula(at: i64, size: u64) -> String {
+    let half = size / 2;
+    match size {
+        1 => (at % 17 - 8).to_string(),
+        _ => format!(
+            "{} {} {}",
+            if size == 2 { '*' } else { '+' },
+            formula(at, half),
+            formula(at + half as i64, size - half)
+        ),
+    }
+}
+
+fn parse<'a>(words: &mut impl Iterator<Item = &'a str>) -> Expression {
+    match words.next().expect("missing expression") {
+        "+" => Expression::Add(Box::new(parse(words)), Box::new(parse(words))),
+        "*" => Expression::Multiply(Box::new(parse(words)), Box::new(parse(words))),
+        word => Expression::Number(word.parse().expect("expected a number")),
+    }
+}
+
+fn evaluate(e: &Expression) -> i64 {
+    match e {
+        Expression::Number(n) => *n,
+        Expression::Add(left, right) => evaluate(left).checked_add(evaluate(right)).expect("overflow"),
+        Expression::Multiply(left, right) => evaluate(left).checked_mul(evaluate(right)).expect("overflow"),
+    }
+}
+
+fn parse_step(source: &str, check: u64) -> u64 {
+    let mut words = source.split_whitespace();
+    let found = parse(&mut words);
+    assert!(words.next().is_none(), "trailing input");
+    mix(check, (evaluate(&found) + 1_000_000_000) as u64)
+}
+
 // ------------------------------------------------------------ Words
 
 fn prose(size: u64) -> String {
@@ -292,6 +336,10 @@ fn main() {
         "json" => {
             let source = document(size);
             timed(repeats, |_, check| json_step(&source, check));
+        }
+        "parse" => {
+            let source = formula(0, size);
+            timed(repeats, |_, check| parse_step(&source, check));
         }
         "words" => {
             let source = prose(size);

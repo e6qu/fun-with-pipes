@@ -284,6 +284,77 @@ static uint64_t json_step(const text *source, uint64_t check) {
     return check;
 }
 
+/* ------------------------------------------------------------ Parser */
+
+typedef struct expression {
+    enum { NUMBER, ADD, MULTIPLY } kind;
+    union { int64_t number; struct { struct expression *left, *right; } parts; } as;
+} expression;
+
+static void formula(text *t, int64_t at, uint64_t size) {
+    if (size == 1) {
+        char item[24];
+        append(t, item, (size_t)snprintf(item, sizeof item, "%" PRId64, at % 17 - 8));
+        return;
+    }
+    append(t, size == 2 ? "* " : "+ ", 2);
+    formula(t, at, size / 2);
+    append(t, " ", 1);
+    formula(t, at + (int64_t)(size / 2), size - size / 2);
+}
+static int space(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+static void skip(reader *r) { while (r->at < r->size && space(r->data[r->at])) r->at++; }
+
+static expression *read_expression(reader *r) {
+    skip(r);
+    size_t start = r->at;
+    while (r->at < r->size && !space(r->data[r->at])) r->at++;
+    size_t size = r->at - start;
+    const char *word = r->data + start;
+    if (!size) fail("missing expression");
+    expression *found = allocate(sizeof *found);
+    if (size == 1 && (*word == '+' || *word == '*')) {
+        found->kind = *word == '+' ? ADD : MULTIPLY;
+        found->as.parts.left = read_expression(r);
+        found->as.parts.right = read_expression(r);
+        return found;
+    }
+    size_t i = word[0] == '-' || word[0] == '+';
+    int64_t value = 0;
+    if (i == size) fail("expected a number");
+    for (; i < size; i++) {
+        if (word[i] < '0' || word[i] > '9' || __builtin_mul_overflow(value, 10, &value)
+            || __builtin_sub_overflow(value, word[i] - '0', &value)) fail("expected a number");
+    }
+    if (word[0] != '-' && __builtin_sub_overflow(0, value, &value)) fail("expected a number");
+    found->kind = NUMBER;
+    found->as.number = value;
+    return found;
+}
+static int64_t evaluate(const expression *e) {
+    if (e->kind == NUMBER) return e->as.number;
+    int64_t left = evaluate(e->as.parts.left), right = evaluate(e->as.parts.right), result;
+    if (e->kind == ADD ? __builtin_add_overflow(left, right, &result)
+                       : __builtin_mul_overflow(left, right, &result)) fail("overflow");
+    return result;
+}
+static void release_expression(expression *e) {
+    if (e->kind != NUMBER) {
+        release_expression(e->as.parts.left);
+        release_expression(e->as.parts.right);
+    }
+    free(e);
+}
+static uint64_t parse_step(const text *source, uint64_t check) {
+    reader r = {source->data, source->size, 0};
+    expression *found = read_expression(&r);
+    skip(&r);
+    if (r.at != r.size) fail("trailing input");
+    check = mix(check, (uint64_t)(evaluate(found) + 1000000000));
+    release_expression(found);
+    return check;
+}
+
 /* ------------------------------------------------------------ Words */
 
 typedef struct { string word; uint64_t hash, count; } entry;
@@ -315,8 +386,6 @@ static int common(const void *left, const void *right) {
     int order = memcmp(a->word.data, b->word.data, size);
     return order ? order : (a->word.size > b->word.size) - (a->word.size < b->word.size);
 }
-static int space(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
-
 static uint64_t words_step(const text *source, uint64_t check) {
     size_t capacity = 16, used = 0, at = 0;
     entry *table = table_of(capacity);
@@ -382,6 +451,10 @@ int main(int count, char **arguments) {
         source = document(size);
         start = now();
         for (uint64_t i = 0; i < repeats; i++) check = json_step(&source, check);
+    } else if (!strcmp(workload, "parse")) {
+        formula(&source, 0, size);
+        start = now();
+        for (uint64_t i = 0; i < repeats; i++) check = parse_step(&source, check);
     } else if (!strcmp(workload, "words")) {
         source = prose(size);
         start = now();

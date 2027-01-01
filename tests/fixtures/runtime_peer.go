@@ -4,6 +4,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"slices"
@@ -324,6 +325,66 @@ func jsonStep(source string, check uint64) uint64 {
 	return sample(string(found.write(nil)), mix(check, found.nodes()))
 }
 
+// ------------------------------------------------------------ Parser
+
+type expression struct {
+	kind        byte // '+', '*' or 0 for a number
+	number      int64
+	left, right *expression
+}
+
+func formula(at int64, size uint64) string {
+	if size == 1 {
+		return strconv.FormatInt(at%17-8, 10)
+	}
+	name, half := "+ ", size/2
+	if size == 2 {
+		name = "* "
+	}
+	return name + formula(at, half) + " " + formula(at+int64(half), size-half)
+}
+
+func parse(words []string) (*expression, []string) {
+	word, rest := words[0], words[1:]
+	if word == "+" || word == "*" {
+		left, rest := parse(rest)
+		right, rest := parse(rest)
+		return &expression{kind: word[0], left: left, right: right}, rest
+	}
+	n, err := strconv.ParseInt(word, 10, 64)
+	if err != nil {
+		panic(err)
+	}
+	return &expression{number: n}, rest
+}
+
+func (e *expression) evaluate() int64 {
+	if e.kind == 0 {
+		return e.number
+	}
+	left, right := e.left.evaluate(), e.right.evaluate()
+	if e.kind == '+' {
+		sum := left + right
+		if (left^sum)&(right^sum) < 0 {
+			panic("addition overflow")
+		}
+		return sum
+	}
+	product := left * right
+	if left != 0 && (product/left != right || left == -1 && right == math.MinInt64) {
+		panic("multiplication overflow")
+	}
+	return product
+}
+
+func parseStep(source string, check uint64) uint64 {
+	found, rest := parse(strings.Fields(source))
+	if len(rest) > 0 {
+		panic("trailing input")
+	}
+	return mix(check, uint64(found.evaluate()+1_000_000_000))
+}
+
 // ------------------------------------------------------------ Words
 
 func prose(size uint64) string {
@@ -389,6 +450,9 @@ func main() {
 	case "json":
 		source := document(size)
 		timed(repeats, func(_, check uint64) uint64 { return jsonStep(source, check) })
+	case "parse":
+		source := formula(0, size)
+		timed(repeats, func(_, check uint64) uint64 { return parseStep(source, check) })
 	case "words":
 		source := prose(size)
 		timed(repeats, func(_, check uint64) uint64 { return wordsStep(source, check) })
