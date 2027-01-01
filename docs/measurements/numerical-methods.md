@@ -285,6 +285,26 @@ on an ARM64 Mac and on Linux ARM64 and AMD64. The interpreter skips two cases th
 - `scripts/generate-ode-references.py` solves the problems without a formula in 40-digit
   arithmetic, twice with different steps; both agree to 18 digits.
 
+**Part D: other languages.** fwp, C, Rust, Swift and Go print the same bits for all ten
+workloads on Linux ARM64 and AMD64. [Times, storage and SciPy](numerical-peers-2027-01-01/README.md).
+
+| Workload | fwp's time / C's |
+|---|---:|
+| Splines, integral, BFGS with 100 variables | 2.4–4.9 |
+| Orbits, `adaptive` and `rk4` | 3.3–9.2 |
+| Curve fits | 7.7–10.0 |
+| BFGS with 10 variables | 10.3–14.6 |
+| Stiff reactions | 15.0–20.3 |
+
+- **Derivatives cause part of the gap.** The peers' are written by hand. A gradient of fwp
+  takes 155–260 times as long as its function alone, and `Dual` numbers are boxed when a
+  function is called. Both are candidates for milestone 12.
+- **Arrays from written lists no longer pass through a list.** That makes `rk4` 45–47% and
+  `adaptive` 19–20% faster on the same processors, and `rk4` requests 63% fewer bytes.
+- **Writing the lessons found an error in the compiler:** it lost track of the effects of
+  a function given to a callback, and rejected correct programs.
+- The comparison with C for the large spline does not qualify on AMD64.
+
 ## Delivery
 
 | PR | Contents |
