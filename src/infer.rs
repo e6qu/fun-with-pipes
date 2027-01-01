@@ -1213,7 +1213,10 @@ impl<'a> Infer<'a> {
             for d in pending {
                 let l = self.env.table.resolve(&d.lhs);
                 match l {
-                    Type::Var(_) => self.deferred.push(d),
+                    Type::Var(_) => {
+                        self.env.table.await_row(&d.ctx);
+                        self.deferred.push(d)
+                    }
                     Type::Fun(..) => {
                         progress = true;
                         self.finish_compose(d.node, d.span, &d.lhs, &d.rhs, &d.result)?;
@@ -1249,20 +1252,28 @@ impl<'a> Infer<'a> {
     /// its input type.
     fn settle_effects(&mut self, callee: &Type) -> IResult<()> {
         loop {
-            if self.deferred.is_empty() {
-                return Ok(());
-            }
-            let Type::Fun(_, _, effects) = self.env.table.resolve(callee) else {
-                return Ok(());
-            };
             let table = &self.env.table;
-            let Some(tail) = table.flatten_row(&effects).tail else {
+            let Type::Fun(_, _, effects) = table.follow_bindings(callee) else {
                 return Ok(());
             };
-            let ready = self.deferred.iter().position(|d| {
-                table.flatten_row(&d.ctx).tail == Some(tail)
-                    && !matches!(table.resolve(&d.lhs), Type::Var(_))
-            });
+            // Almost no call has a marked row, so this rarely searches the pipes.
+            let Some(tail) = table
+                .row_tail(effects)
+                .filter(|v| table.vars[*v as usize].awaited)
+            else {
+                return Ok(());
+            };
+            let (mut awaited, mut ready) = (false, None);
+            for (index, d) in self.deferred.iter().enumerate() {
+                if table.row_tail(&d.ctx) == Some(tail) {
+                    awaited = true;
+                    if !matches!(table.resolve(&d.lhs), Type::Var(_)) {
+                        ready = Some(index);
+                        break;
+                    }
+                }
+            }
+            self.env.table.vars[tail as usize].awaited = awaited;
             let Some(ready) = ready else { return Ok(()) };
             let d = self.deferred.remove(ready);
             match self.env.table.resolve(&d.lhs) {
@@ -1551,14 +1562,17 @@ impl<'a> Infer<'a> {
                 }
                 match self.env.table.resolve(&tl) {
                     Type::Fun(..) => self.finish_compose(e.id, e.span, &tl, &tr, &result)?,
-                    Type::Var(_) => self.deferred.push(Deferred {
-                        node: e.id,
-                        span: e.span,
-                        lhs: tl,
-                        rhs: tr,
-                        result: result.clone(),
-                        ctx: ctx.clone(),
-                    }),
+                    Type::Var(_) => {
+                        self.env.table.await_row(ctx);
+                        self.deferred.push(Deferred {
+                            node: e.id,
+                            span: e.span,
+                            lhs: tl,
+                            rhs: tr,
+                            result: result.clone(),
+                            ctx: ctx.clone(),
+                        })
+                    }
                     _ => self.finish_apply(e.id, e.span, &tl, &tr, &result, ctx)?,
                 }
                 Ok(result)
