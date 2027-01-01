@@ -311,6 +311,88 @@ main =
     }
 }
 
+/// The state of these folds is a record that owns arrays or text.
+#[test]
+fn owned_record_folds_keep_aliases_and_allocate_no_record_for_a_step() {
+    let dir = Scratch::new("owned-records");
+    let src = dir.0.join("owned.fwp");
+    std::fs::write(
+        &src,
+        r#"
+State = { counts: Array[I64], steps: I64, last: String, unused: Array[I64] }
+start : I64 -> State
+start = fn n -> { counts = array.make 4 n, steps = 0, last = "none", unused = array.make 2 n }
+count : State -> I64 -> State
+count = fn { counts, steps, last, unused } -> fn n ->
+    let old = counts | array.get (n % 4) | option.unwrap-or 0
+    in let counts = counts | array.set (n % 4) (old + 1) | option.unwrap-or (array.make 0 0)
+    in { counts = counts, steps = steps + 1, last = last, unused = unused }
+name : State -> String -> State
+name = fn { counts, steps, unused } -> fn text ->
+    { counts = counts, steps = steps + 1, last = text, unused = unused }
+stop : State -> I64 -> State ! {Error[String]}
+stop = fn state -> fn n -> n == 3 | match
+    True -> fail (state | .last)
+    False -> count state n
+values : State -> (List[I64], I64, String, List[I64])
+values = fn { counts, steps, last, unused } ->
+    (counts | array.to-list, steps, last, unused | array.to-list)
+main =
+    let n = read-all () | string.length
+    in let seed = start n
+    in let many = range 0 1000 | map (rem 7)
+    in let words = [1, 2, 3] | map show
+    in [
+        many | fold count seed | values | show,
+        many | fold count (start n) | values | show,
+        words | fold name seed | values | show,
+        words | show,
+        [] | fold count seed | values | show,
+        [1, 2] | attempt (fold stop seed) | result.map values | show,
+        [1, 3, 2] | attempt (fold stop seed) | result.map values | show,
+        seed | values | show,
+    ] | each print
+"#,
+    )
+    .unwrap();
+    let fwp = env!("CARGO_BIN_EXE_fwp");
+    let reference = checked(
+        Command::new(fwp)
+            .args(["run", "--interp"])
+            .arg(&src)
+            .env("FWP_NO_OPT", "1"),
+    );
+    let cfile = dir.0.join("owned.c");
+    checked(
+        Command::new(fwp)
+            .arg("build")
+            .arg(&src)
+            .args(["--emit-c", "-o"])
+            .arg(&cfile),
+    );
+    let code = std::fs::read_to_string(&cfile).unwrap();
+    let folds: Vec<&str> = code
+        .split("static V fwp_owned_record_fold")
+        .skip(1)
+        .map(|text| text.split("\n}\n").next().unwrap())
+        .filter(|text| text.contains("while (xs)"))
+        .collect();
+    assert!(folds.len() >= 3, "{}", folds.len());
+    for fold in folds {
+        let (_, steps) = fold.split_once("while (xs)").unwrap();
+        let (steps, _) = steps.split_once("    }\n").unwrap();
+        assert!(!steps.contains("fwp_record("), "{steps}");
+    }
+    for opt in ["-O1", "-O2"] {
+        let exe = dir.0.join(format!("owned{opt}.exe"));
+        fwp::cgen::compile_c(&code, &exe, opt).unwrap();
+        let out = checked(Command::new(&exe).env("FWP_ALLOC_STATS", "1"));
+        assert_eq!(out.stdout, reference.stdout, "{opt}");
+        let stats = allocation_report::parse(std::str::from_utf8(&out.stderr).unwrap()).unwrap();
+        assert_eq!(stats.live, 0, "{opt}: {stats:?}");
+    }
+}
+
 #[test]
 fn numeric_record_folds_allocate_only_the_final_result() {
     let dir = Scratch::new("record-counts");

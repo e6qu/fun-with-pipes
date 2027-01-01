@@ -1,0 +1,95 @@
+# Counting and collecting with hash maps, as in hash_map_peer.c, .rs, .swift and
+# .go. Keys are made, and the result is checked once, before the time starts.
+#
+# | Workload | Size | One repeat |
+# |---|---|---|
+# | `integers`, `text` | different keys | counts 100,000 keys |
+# | `sorted-integers`, `sorted-text` | different keys | the same with `map`; only here |
+# | `grow` | different keys | counts two of each |
+# | `collect` | values | adds them to one array in a map |
+import hash-map
+
+mix : U64 -> U64 -> U64
+mix = fn check -> bit.xor check | wrapping.mul 0x100000001b3
+
+word : I64 -> U64
+word = int.convert | match
+    Some n -> n
+    None -> prim.trap "a negative number"
+
+keys-of : I64 -> I64 -> List[I64]
+keys-of = fn count -> fn different ->
+    range 0 count | map (fn k -> (k * 7919 + 13) % different * 1000003)
+
+counted : List[k] -> hash-map.HashMap[k, I64] where Hash[k], Eq[k]
+counted =
+    fold (fn m -> fn key -> m | hash-map.change key (add 1) 0) hash-map.empty
+
+# The same for every order of the keys.
+digest : (k -> I64) -> List[(k, I64)] -> U64
+digest = fn number ->
+    fold
+        (fn sum -> fn (key, count) ->
+            number key
+            | word
+            | wrapping.mul (word (count * count))
+            | wrapping.add sum)
+        0
+
+collected : List[I64] -> I64
+collected = fn values ->
+    values
+    | fold
+        (fn m -> fn value ->
+            m | hash-map.change 1 (array.push value) (array.make 0 0))
+        hash-map.empty
+    | hash-map.get 1
+    | match
+        Some found -> array.length found
+        None -> 0
+
+report : I64 -> U64 -> (() -> I64) -> () ! {IO}
+report = fn repeats -> fn first -> fn step ->
+    let start = time.monotonic () | duration.nanos
+    in let check =
+        range 0 repeats
+        | fold (fn check -> fn _ -> step () | word | mix check) first
+    in let stop = time.monotonic () | duration.nanos
+    in [show check, show (stop - start)] | join " " | print
+
+count-integers : I64 -> List[I64] -> () ! {IO}
+count-integers = fn repeats -> fn keys ->
+    let first = counted keys | hash-map.to-list | digest id
+    in report repeats first (fn _ -> counted keys | hash-map.size)
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+main = () | args | match
+    Cons workload (Cons size (Cons repeats Nil)) ->
+        let size = number size
+        in let repeats = number repeats
+        in workload | match
+            "integers" -> keys-of 100000 size | count-integers repeats
+            "grow" -> keys-of (2 * size) size | count-integers repeats
+            "text" ->
+                let keys = keys-of 100000 size | map show
+                in let first =
+                    counted keys | hash-map.to-list | digest string.length
+                in report repeats first (fn _ -> counted keys | hash-map.size)
+            "sorted-integers" ->
+                let keys = keys-of 100000 size
+                in let first = frequencies keys | map.to-list | digest id
+                in report repeats first (fn _ -> frequencies keys | map.size)
+            "sorted-text" ->
+                let keys = keys-of 100000 size | map show
+                in let first =
+                    frequencies keys | map.to-list | digest string.length
+                in report repeats first (fn _ -> frequencies keys | map.size)
+            "collect" ->
+                let values = range 0 size
+                in report repeats 0 (fn _ -> collected values)
+            _ -> prim.trap "unknown workload"
+    _ -> prim.trap "expected a workload, a size and a number of repeats"

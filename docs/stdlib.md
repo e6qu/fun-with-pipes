@@ -67,6 +67,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Zeros of functions](#zeros-of-functions)
 - [Minima, curve fitting and systems of equations](#minima-curve-fitting-and-systems-of-equations)
 - [Differential equations](#differential-equations)
+- [Hash maps](#hash-maps)
 
 ## Prelude
 
@@ -3991,4 +3992,81 @@ Stiff[N] = {
 # `f` runs once for every variable to calculate the matrix of derivatives, which later
 # steps keep while Newton's method converges quickly.
 ode.stiff : I64 -> F64 -> ((Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]) -> Array[F64] -> Vector[F64, n] -> Option[Path[m, n]]
+```
+
+## Hash maps
+
+`lib/hash-map.fwp`
+
+Maps that find a key by its hash: `import hash-map`.
+
+    import hash-map
+    main =
+        ["b", "a", "b"]
+        | fold (fn m -> fn word -> m | hash-map.change word (add 1) 0) hash-map.empty
+        | hash-map.to-list
+        | echo                          # [("b", 2), ("a", 1)]
+
+| | `map`, always available | `hash-map` |
+|---|---|---|
+| Keys need | an order, `Ord` | `Hash` and `Eq` |
+| Finding a key among n | about log n comparisons | a few steps on average |
+| Adding or removing one | moves up to n others | a few steps on average |
+| Order of `to-list` | ascending keys | the order in which keys were added |
+
+Use `map` for a few hundred keys, or when sorted order matters. Changing a map
+that something else still uses copies it first, as with every other value.
+
+- Replacing a value keeps the key's place in the order. Removing a key and
+  adding it again moves it to the end.
+- A removed key and its value stay in memory until half of the stored entries
+  are removed ones, or until `compact`.
+- Compare maps with `same`. They have no `==`, because it would also compare the
+  order of the keys. They cannot be shown or hashed; `to-list` can.
+- Keys are equal when `==` and their hashes agree: 0.0 and -0.0 are two keys.
+  A NaN equals nothing, so a key that contains one is never found.
+- The hash has no secret. Somebody who chooses the keys can choose many with the
+  same place, which makes every operation as slow as searching a list.
+
+```fwp
+import hash-map
+
+# Entry `e` has its hash, key and value at position `e` of three arrays, in the
+# order of adding. The hash of a removed entry is 0. `slots` has a power of two of
+# places, and at least half of them are empty: a place has 0, or `e + 1`. The
+# search for a key starts at the place that its hash gives and goes on to the next
+# one until it finds the key or an empty place.
+HashMap[K, V] = {
+    slots: Array[I64],
+    hashes: Array[U64],
+    keys: Array[K],
+    values: Array[V],
+    removed: I64,
+    # Always `None`. A type with a function has no `==`, `show` or `hash`, which
+    # would all depend on the order of adding.
+    sealed: Option[() -> ()],
+}
+hash-map.empty : HashMap[k, v]
+
+# The same map without the memory of removed entries.
+hash-map.compact : HashMap[k, v] -> HashMap[k, v]
+
+# `m | change k f d` applies f to the value at k (or to d if absent). When nothing
+# else uses the map, f is the only owner of the old value.
+hash-map.change : k -> (v -> v ! e) -> v -> HashMap[k, v] -> HashMap[k, v] ! e where Hash[k], Eq[k]
+hash-map.insert : k -> v -> HashMap[k, v] -> HashMap[k, v] where Hash[k], Eq[k]
+hash-map.get : k -> HashMap[k, v] -> Option[v] where Hash[k], Eq[k]
+hash-map.contains : k -> HashMap[k, v] -> Bool where Hash[k], Eq[k]
+hash-map.remove : k -> HashMap[k, v] -> HashMap[k, v] where Hash[k], Eq[k]
+hash-map.size : HashMap[k, v] -> I64
+hash-map.keys : HashMap[k, v] -> List[k]
+hash-map.values : HashMap[k, v] -> List[v]
+hash-map.to-list : HashMap[k, v] -> List[(k, v)]
+
+# A later pair replaces the value of an earlier one with the same key.
+hash-map.from-list : List[(k, v)] -> HashMap[k, v] where Hash[k], Eq[k]
+hash-map.map-values : (v -> w ! e) -> HashMap[k, v] -> HashMap[k, w] ! e
+
+# Whether two maps have the same keys with the same values, in any order.
+hash-map.same : HashMap[k, v] -> HashMap[k, v] -> Bool where Hash[k], Eq[k], Eq[v]
 ```

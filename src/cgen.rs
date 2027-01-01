@@ -508,6 +508,7 @@ struct Gen<'p> {
     owned_fold_callbacks: Vec<FuncId>,
     /// Known left folds whose flat numeric accumulator stays in worker fields.
     record_folds: Vec<FuncId>,
+    owned_record_folds: Vec<FuncId>,
     owned_right_fold_callbacks: Vec<FuncId>,
     /// Definitions of `fwp_range<i>` (`FnGen::float_range`) without repeats, as
     /// the text before and after the name.
@@ -3177,6 +3178,135 @@ impl Gen<'_> {
         let drop = self.value_drop(&accumulator_type);
         format!("static V fwp_record_fold{id}(V z, V xs) {{\n    /* Numeric record fold: one result box, borrowed input elements. */\n    if (!xs) return z;\n    fwp_wr{id} accumulator = {{{}}};\n    {drop}(z);\n    while (xs) {{\n        V element = OBJ(xs)->f[0];\n        accumulator = w{id}({});\n        xs = OBJ(xs)->f[1];\n    }}\n    return fwp_rc_fresh(fwp_record({width}, (V[]){{{}}}));\n}}\n",
             initial.join(", "), arguments.join(", "), result.join(", "))
+    }
+
+    /// A fold whose state is a record that owns values. The step function takes
+    /// and returns the fields separately, so that no step needs a record.
+    fn owned_record_fold_abi(&self, id: FuncId) -> Option<&Abi> {
+        let function = &self.prog.funcs[id];
+        if function.arity != 2 || !matches!(function.body, Body::Expr(_)) {
+            return None;
+        }
+        let (parameters, result) = function.ty.params(2);
+        let abi = self.abis[id].as_ref()?;
+        if parameters[0] != result
+            || abi.ret.is_none()
+            || abi.params[0] != abi.ret
+            || abi.params[1].is_some()
+            || self.resource_type(result)
+            || self.resource_type(parameters[1])
+            || !crate::rc::consumes_arg(self.prog, id, 0)
+        {
+            return None;
+        }
+        let fields = record_fields(&self.prog.shapes, result)?;
+        (Some(fields.len()) == abi.ret
+            && fields
+                .iter()
+                .any(|(_, ty)| crate::rc::needs_rc(&self.prog.shapes, ty)))
+        .then_some(abi)
+    }
+
+    fn owned_record_fold_def(&mut self, id: FuncId) -> String {
+        let abi = self
+            .owned_record_fold_abi(id)
+            .expect("selected owned record fold")
+            .clone();
+        let (parameters, state) = self.prog.funcs[id].ty.params(2);
+        let (state, element) = (state.clone(), parameters[1].clone());
+        let types: Vec<MT> = record_fields(&self.prog.shapes, &state)
+            .expect("selected record state")
+            .iter()
+            .map(|(_, ty)| ty.clone())
+            .collect();
+        let drop = self.value_drop(&state);
+        let counted: Vec<usize> = (0..types.len())
+            .filter(|i| crate::rc::needs_rc(&self.prog.shapes, &types[*i]))
+            .collect();
+
+        // Take the fields of the initial record: a last owner gives its own.
+        let mut out = format!("static V fwp_owned_record_fold{id}(V z, V xs) {{\n    /* Owned record fold: the state in fields, borrowed input elements. */\n    if (!xs) return z;\n");
+        for i in 0..types.len() {
+            let _ = writeln!(out, "    V field{i} = OBJ(z)->f[{i}];");
+        }
+        let protection = self.protect_values(&[("z".into(), state.clone())], "owned", "cleanup");
+        let empty: Vec<_> = counted
+            .iter()
+            .map(|i| ("0".to_string(), types[*i].clone()))
+            .collect();
+        let preparing = self.protect_values(&empty, "prepared", "preparation_cleanup");
+        let _ = writeln!(
+            out,
+            "    {protection}{preparing}\n    int move = fwp_rc_last(z);"
+        );
+        for (slot, i) in counted.iter().enumerate() {
+            let dup = self.value_dup(&types[*i]);
+            let _ = writeln!(
+                out,
+                "    if (move) {{ OBJ(z)->f[{i}] = 0; }} else {{ {dup}(field{i}); }}"
+            );
+            if !preparing.is_empty() {
+                let _ = writeln!(out, "    prepared.v{slot} = field{i};");
+            }
+        }
+        if !preparing.is_empty() {
+            out.push_str("    fwp_cleanup_pop(&preparation_cleanup);\n");
+        }
+        if !protection.is_empty() {
+            out.push_str("    fwp_cleanup_pop(&cleanup);\n");
+        }
+        let _ = writeln!(out, "    {drop}(z);");
+
+        let initial: Vec<String> = abi
+            .result_numbers(self.prog, id)
+            .into_iter()
+            .enumerate()
+            .map(|(i, number)| {
+                let field = format!("field{i}");
+                number.map_or(field.clone(), |number| number.decode_word(&field))
+            })
+            .collect();
+        let state_words = abi.result_words(self.prog, id, "state");
+        let mut arguments = state_words.clone();
+        arguments.push("element".into());
+        let arguments = abi.args_decode_words(self.prog, id, arguments);
+        let arguments = self.recording_args(id, arguments, recording::FRESH);
+        let _ = writeln!(
+            out,
+            "    fwp_wr{id} state = {{{}}};\n    while (xs) {{\n        V element = OBJ(xs)->f[0];",
+            initial.join(", ")
+        );
+        let values: Vec<_> = counted
+            .iter()
+            .map(|i| (state_words[*i].clone(), types[*i].clone()))
+            .collect();
+        // Nothing else owns the state while the element gets its own owner.
+        if crate::rc::needs_rc(&self.prog.shapes, &element)
+            && crate::rc::consumes_arg(self.prog, id, 1)
+        {
+            let dup = self.value_dup(&element);
+            let protection = self.protect_values(&values, "waiting", "element_cleanup");
+            let finish = if protection.is_empty() {
+                ""
+            } else {
+                "fwp_cleanup_pop(&element_cleanup); "
+            };
+            let _ = writeln!(out, "        {{ {protection}{dup}(element); {finish}}}");
+        }
+        let protect = self.protect_values(&values, "pending_result", "boxing_cleanup");
+        let finish = if protect.is_empty() {
+            ""
+        } else {
+            "fwp_cleanup_pop(&boxing_cleanup); "
+        };
+        let _ = writeln!(
+            out,
+            "        state = w{id}({});\n        xs = OBJ(xs)->f[1];\n    }}\n    {protect}V result = fwp_rc_fresh(fwp_record({}, (V[]){{{}}}));\n    {finish}return result;\n}}",
+            arguments.join(", "),
+            types.len(),
+            state_words.join(", ")
+        );
+        out
     }
 }
 
@@ -7128,6 +7258,17 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     call_key,
                     format!("fwp_k_fold_right_owned(fwp_owned_right_fold_k{g}, {z}, {xs}, {drop})"),
                 ));
+            }
+            if sym == "fold" && self.g.owned_record_fold_abi(g).is_some() {
+                if !self.g.owned_record_folds.contains(&g) {
+                    self.g.owned_record_folds.push(g);
+                }
+                let z = self.expr(&args[1]);
+                let xs = self.expr(&args[2]);
+                self.tail_tokens(tail);
+                return Some(
+                    self.bind_call(call_key, format!("fwp_owned_record_fold{g}({z}, {xs})")),
+                );
             }
             if sym == "fold" {
                 if !self.g.owned_fold_callbacks.contains(&g) {
@@ -11800,6 +11941,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
         owned_callbacks: Vec::new(),
         owned_fold_callbacks: Vec::new(),
         record_folds: Vec::new(),
+        owned_record_folds: Vec::new(),
         owned_right_fold_callbacks: Vec::new(),
         ranges: Vec::new(),
     };
@@ -12334,6 +12476,12 @@ static const fwp_exec_spec exec_spec{i} = {{
     for id in g.record_folds.clone() {
         record_fold_defs.push_str(&g.record_fold_def(id));
     }
+    let owned_record_fold_defs = g
+        .owned_record_folds
+        .clone()
+        .into_iter()
+        .map(|id| g.owned_record_fold_def(id))
+        .collect::<String>();
     // Each counted CAF owns its cached result. Calls return a separate owner;
     // scalar caches never send machine words through generic RC operations.
     // Prepare typed drops before emitting the helper definitions.
@@ -12624,6 +12772,7 @@ static const fwp_exec_spec exec_spec{i} = {{
         }
     }
     out.push_str(&record_fold_defs);
+    out.push_str(&owned_record_fold_defs);
     for (i, (result, rest)) in g.ranges.iter().enumerate() {
         let _ = writeln!(out, "static {result} fwp_range{i}{rest}");
     }

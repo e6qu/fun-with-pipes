@@ -1,0 +1,78 @@
+# Sets that find a value by its hash: `import hash-set`.
+#
+#     import hash-set
+#     main =
+#         ["b", "a", "b"]
+#         | hash-set.from-list
+#         | hash-set.to-list
+#         | echo                          # ["b", "a"]
+#
+# A set is a [hash map](#hash-maps) without values, with the same properties:
+# values need `Hash` and `Eq`, `to-list` gives them in the order of adding, and
+# sets are compared with `same`. The sorted `set` is always available.
+#
+# | Function | Result |
+# |---|---|
+# | `a \| union b` | `a`, then the values only `b` has |
+# | `a \| intersect b` | the values of `a` that `b` has too |
+# | `a \| diff b` | the values of `a` that `b` does not have |
+
+import hash-map
+
+HashSet[T] = hash-map.HashMap[T, ()]
+
+empty : HashSet[a]
+empty = hash-map.empty
+
+insert : a -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+insert = fn value -> hash-map.insert value ()
+
+remove : a -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+remove = hash-map.remove
+
+contains : a -> HashSet[a] -> Bool where Hash[a], Eq[a]
+contains = hash-map.contains
+
+size : HashSet[a] -> I64
+size = hash-map.size
+
+to-list : HashSet[a] -> List[a]
+to-list = hash-map.keys
+
+from-list : List[a] -> HashSet[a] where Hash[a], Eq[a]
+from-list = fold (fn s -> fn value -> s | insert value) empty
+
+union : HashSet[a] -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+union =
+    fn b -> fn a -> b | to-list | fold (fn s -> fn value -> s | insert value) a
+
+intersect : HashSet[a] -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+intersect = fn b -> fn a ->
+    a | to-list | filter (fn value -> b | contains value) | from-list
+
+diff : HashSet[a] -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+diff = fn b -> fn a ->
+    a | to-list | filter (fn value -> b | contains value | not) | from-list
+
+# Whether two sets have the same values, in any order.
+same : HashSet[a] -> HashSet[a] -> Bool where Hash[a], Eq[a]
+same = hash-map.same
+
+_small : HashSet[I64]
+_small = [3, 1, 2, 3] | from-list
+
+test "hash-set.to-list" = _small | to-list | eq [3, 1, 2]
+test "hash-set.insert and remove" =
+    _small | insert 1 | insert 5 | remove 3 | remove 9 | to-list | eq [1, 2, 5]
+test "hash-set.contains" =
+    [_small | contains 2, _small | contains 4] | eq [True, False]
+test "hash-set.size" = [_small | size, empty | insert 1 | size] | eq [3, 1]
+test "hash-set.union" =
+    _small | union (from-list [4, 1]) | to-list | eq [3, 1, 2, 4]
+test "hash-set.intersect" =
+    _small | intersect (from-list [2, 3, 7]) | to-list | eq [3, 2]
+test "hash-set.diff" = _small | diff (from-list [2, 7]) | to-list | eq [3, 1]
+test "hash-set.same" = [
+    _small | same (from-list [1, 2, 3]),
+    _small | same (from-list [1, 2]) | not,
+] | all id

@@ -4,8 +4,27 @@ Updated 2027-01-01. **Active project: hash maps and sets (milestone 13, first pa
 branch `hash-maps` from main `4411a298`, under the
 [frozen contract](measurements/hash-maps.md).
 
-**Next: write the library module in fwp** from the prototype described in the contract,
-with its tests against `map`, then the comparison with `map` and the four peers.
+The modules `hash-map` and `hash-set` are written in fwp, with their tests. The function
+that the contract calls `update` is `change`, because `update` is a keyword. `==`, `show`
+and `hash` do not accept these maps: they would depend on the order of adding.
+
+A first version took 1.1 times as long as `map` with 1,000 different I64 keys, on Apple
+ARM64; the trial's own figure for `map` was too high. The causes were in the compiler, and
+their repair helps other programs too:
+
+| Cause | Repair |
+|---|---|
+| A record pattern that leaves out a field or names a plain one counted every owner up and down | such fields move as well (`src/cgen/field_transfers.rs`) |
+| `fold` built a record for each step when its state owns values | the state stays in separate fields (`owned_record_fold_def`) |
+| `fn { … } -> fn x -> …` built a closure for each call | the call moves past the field reads (`record_field_before_locals`) |
+| A known callback stayed an indirect call in a function above 40 nodes | such functions are inlined up to 200 nodes (`CALLBACK_INLINE_SIZE`) |
+
+It now takes 0.55 times as long there. Loops still count arrays that they only read up
+and down once; borrowing them would save about 15% more.
+
+**Next: the suites `hash-map-peers`, `science-foundations`, `runtime-comparison` against
+`4411a298`, `loop-storage-compile-cost` and `wasm` on the branch**, then the results in the
+contract and the PR.
 
 GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
 
@@ -28,6 +47,9 @@ one limit missed.
 | C, Rust, Swift and Go | 53113485231, 53113488865 | same checksums; trees 3.5–9.4 times C's time, JSON 1.5–2.4 |
 | Compile cost | 53113478216 | [unchanged](measurements/runtime-compile-cost-2027-01-01/README.md) |
 | WebAssembly | 53113481622 | pass |
+
+On main the audit (53139668587) and eight of nine jobs (53139668624) passed. GitHub had no
+runner for the ninth, ARM64 `macos`, twice; its third attempt is running.
 
 The first final head, `c8e985a0` (run 53118124230), failed in four test files; the audit
 and the benchmarks passed. The compiler and the runtime did not need a change:
