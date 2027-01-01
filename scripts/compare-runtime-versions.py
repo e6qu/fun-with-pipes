@@ -5,7 +5,8 @@ Programs: the workloads of tests/fixtures/runtime_peer.fwp, the callback service
 the HTTP server. Contract: docs/measurements/runtime-ownership.md.
 
 Both versions have two identical copies. A comparison qualifies only if the medians
-of the copies of each version differ by at most 2%.
+of the copies of each version differ by at most 2%. Peak memory is measured in separate
+runs: a process started by this script would report Python's memory if that is larger.
 """
 import argparse
 import importlib.util
@@ -13,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import statistics
 import subprocess
@@ -47,15 +49,13 @@ def limit(program, workload, size):
             ('json', 1000): 0.95, ('json', 100_000): 0.95, ('words', 1000): 0.96}.get((workload, size), 1.02)
 
 
-def summarize(rows, largest):
-    """The time, whether it qualifies, and the peak memory."""
+def summarize(rows, memory, largest):
+    """The time and whether it qualifies, and the peak memory."""
     measured = [row for row in rows if row['round'] >= 0]
     medians = {role: statistics.median(row['ns'] for row in measured if row['role'] == role) for role in ROLES}
     copies = {name: max(medians[name], medians[name + '-copy']) / min(medians[name], medians[name + '-copy'])
               for name in VERSIONS}
     time = {name: (medians[name] + medians[name + '-copy']) / 2 for name in VERSIONS}
-    memory = {name: statistics.median(row['rssKiB'] for row in measured if row['role'].startswith(name))
-              for name in VERSIONS}
     ratio = time['after'] / time['before']
     return dict(medians=medians, copies=copies, qualified=max(copies.values()) <= 1.02, ratio=ratio,
                 limit=largest, met=ratio <= largest, rssKiB=memory,
@@ -119,11 +119,24 @@ class Comparison:
         rows, results = [], set()
         for number in range(-WARMUPS, ROUNDS):
             for role in PEERS.order(number, ROLES):
-                result, ns, rss = observe(role, number)
+                result, ns = observe(role, number)
                 results.add(result)
-                rows.append(dict(round=number, role=role, ns=ns, rssKiB=rss))
+                rows.append(dict(round=number, role=role, ns=ns))
         assert len(results) == 1, results
         return rows
+
+    def peak(self, program, arguments):
+        """The median peak memory of three runs of each version, in KiB."""
+        found = {}
+        for version in VERSIONS:
+            runs = []
+            for _ in range(3):
+                output = self.output / 'peak.txt'
+                self.run(['/usr/bin/time', '-f', '%M', '-o', output, self.output / f'{program}-{version}',
+                          *arguments], (0, None, ''))
+                runs.append(int(output.read_text()))
+            found[version] = statistics.median(runs)
+        return found
 
     def runtime(self, case):
         workload, size, repeats = case
@@ -135,20 +148,21 @@ class Comparison:
         assert peaks['before'] == peaks['after'], (case, peaks)
 
         def observe(role, _):
-            text, _, wall, usage = PEERS.execute(
+            text, _, wall, _ = PEERS.execute(
                 [str(self.output / f'runtime-{role}'), workload, str(size), str(repeats)], self.environment)
-            return *PEERS.observe(case, text, wall), usage.ru_maxrss
-        return self.rounds(observe)
+            return PEERS.observe(case, text, wall)
+        return self.rounds(observe), self.peak('runtime', case)
 
     def service(self, case):
         population, mode = case
 
         def call(role, batches):
-            text, _, _, usage = PEERS.execute(
+            text, *_ = PEERS.execute(
                 [str(self.output / f'service-{role}'), str(population), str(mode), str(batches)], self.environment)
-            return decode_output(text, population, mode, batches)['serviceNs'], usage.ru_maxrss
-        batches = next((n for n in BATCHES if call('before', n)[0] >= PILOT_NS), BATCHES[-1])
-        return self.rounds(lambda role, _: (batches, *call(role, batches)))
+            return decode_output(text, population, mode, batches)['serviceNs']
+        batches = next((n for n in BATCHES if call('before', n) >= PILOT_NS), BATCHES[-1])
+        rows = self.rounds(lambda role, _: (batches, call(role, batches)))
+        return rows, self.peak('service', (population, mode, batches))
 
     def http(self, requests):
         def observe(role, number):
@@ -156,8 +170,19 @@ class Comparison:
             http_run(self.output / f'http-{role}', folder, requests, self.environment, timing=True)
             row = json.loads((folder / 'command.json').read_text())
             shutil.rmtree(folder)
-            return row['responses'], row['loopNs'], row['maxRssKiB']
-        return self.rounds(observe)
+            return row['responses'], row['loopNs']
+
+        def peak(version, number):
+            """The server reports its own peak memory when it stops."""
+            folder = self.output / f'http-peak-{requests}-{number}-{version}'
+            text = http_run(self.output / f'http-{version}', folder, requests,
+                            self.environment | dict(FWP_ALLOC_STATS='1'))
+            shutil.rmtree(folder)
+            size, = re.findall(r'max RSS (\d+) KiB', text)
+            return int(size)
+        rows = self.rounds(observe)
+        return rows, {version: statistics.median(peak(version, number) for number in range(3))
+                      for version in VERSIONS}
 
 
 def report(results, sizes):
@@ -196,9 +221,9 @@ def main():
     # The second session visits the programs in the opposite order.
     results = []
     for program, workload, size, measure in cases if options.session == 1 else cases[::-1]:
-        rows = measure()
+        rows, memory = measure()
         results.append(dict(program=program, workload=workload, size=size, rows=rows,
-                            summary=summarize(rows, limit(program, workload, size))))
+                            summary=summarize(rows, memory, limit(program, workload, size))))
         print(program, workload, size, json.dumps(results[-1]['summary']), flush=True)
     results.sort(key=lambda row: (row['program'], row['workload'], row['size']))
     text = report(results, comparison.sizes)

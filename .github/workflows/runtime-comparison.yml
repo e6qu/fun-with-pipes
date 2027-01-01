@@ -30,8 +30,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
-      - name: Encryption headers for the HTTP program
-        run: sudo apt-get update && sudo apt-get install -y libssl-dev
+      - name: Encryption headers for the HTTP program, and GNU time
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev time
       - name: Build both compilers
         env:
           BEFORE: ${{ inputs.before }}
