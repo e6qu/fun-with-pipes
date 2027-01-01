@@ -1,11 +1,25 @@
 # Current work
 
-Updated 2027-01-01. **Active project: runtime ownership cost (milestone 12)**, on branch
-`runtime-cost` from main `881b359a`, under the
-[frozen contract](measurements/runtime-ownership.md).
+Updated 2027-01-01. **Active project: hash maps and sets (milestone 13, first part)**, on
+branch `hash-maps` from main `4411a298`, under the
+[frozen contract](measurements/hash-maps.md).
 
-**Next: deliver the change.** All final-head jobs and the documentation audit must pass,
-then squash-merge. After that, milestone 13 starts with a frozen contract for hash maps.
+**Next: write the library module in fwp** from the prototype described in the contract,
+with its tests against `map`, then the comparison with `map` and the four peers.
+
+GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
+
+The local guard works: the computer has more than 64 GiB free. `cargo test` exceeds its
+1 GiB memory limit, but one test file at a time, compiled with `rustc --test` against the
+built library, does not.
+
+## Delivered: runtime ownership cost (#303)
+
+[PR #303](https://github.com/e6qu/fun-with-pipes/pull/303) squash-merged on
+2027-01-01 as `4411a298`; tested head `a96887a1` has the same tree. All nine
+production jobs (run 53129093430), the documentation audit (53129093509) and WebAssembly
+(53129093542) passed, and the complete logs were searched. Milestone 12 is complete, with
+one limit missed.
 
 | Check at `0365f370` | Run | Result |
 |---|---|---|
@@ -28,11 +42,6 @@ The eight changed or related test files pass locally.
 
 Open: starting a process takes 1.01–1.04 times as long in four sessions that are too noisy
 to decide (limit 1.02).
-
-GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
-
-The local guard works again: the computer has more than 64 GiB free. The Rust unit tests
-exceed its 1 GiB memory limit and run on GitHub.
 
 ## Delivered: comparison of numerical methods (#302)
 
