@@ -19,17 +19,12 @@ def check_counts(counts, entry, scan_storage):
     if entry == 'scan' and scan_storage == 'elided':
         assert all(value == 0 for value in counts['managed'].values()), counts
         assert all(operation['calls'] == 0 for operation in counts['operations'].values()), counts
-        metadata = counts['metadata']
-        assert metadata['allocationRequests'] == metadata['requestedCountBytes'] == 0, counts
-        assert metadata['initialCountBytes'] == metadata['finalCountBytes'] == metadata['peakCountBytes'] == 0, counts
     else:
         assert counts['managed']['requests'] >= 3, counts
         if entry != 'scan':
             assert counts['managed']['requests'] == 3, counts
             assert all(operation['calls'] == 0 for operation in counts['operations'].values()), counts
-            assert counts['metadata']['requestedCountBytes'] == 0, counts
         else:
-            assert counts['metadata']['requestedCountBytes'] > 0, counts
             assert counts['operations']['fresh']['effective'] >= 3, counts
 
 

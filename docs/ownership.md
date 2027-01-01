@@ -333,6 +333,25 @@ Long-chain destruction uses iterative release where supported so that dropping
 large lists or wrapped chains need not recurse through one C frame per node.
 This is separate from optimizing a program's recursive function calls.
 
+## Where counts are stored
+
+Counts live outside values. One table has one byte for every 16 bytes of native heap,
+so the address of a count is calculated from the address of the value:
+
+```text
+count address = table + (value − heap start) / 16
+```
+
+Values start at multiples of 16 bytes, so each has its own byte. Zero means that no
+owner is counted: unique storage, storage of the runtime, and freed slots. 255 means
+that the exact count, above 254, is in a separate hash table. Releasing storage clears
+its byte before the slot can be reused. An address outside the heap has no count.
+
+Only the address where a value starts finds its count. Building generated C with
+`FWP_CHECK_COUNTS` stops the program if any other address is used; the corpus of example
+programs runs with it. WebAssembly has its own table of counts. The
+[contract](measurements/runtime-ownership.md) has the reasons and the limits.
+
 ## Proved final frees
 
 The proof delivered in #284 avoids a second count lookup when a generated destructor's

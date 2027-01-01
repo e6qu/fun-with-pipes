@@ -147,13 +147,18 @@ fn proved_final_free_preserves_guards_counts_and_storage() {
         );
     let wrong_order = measured.replace(mixed_body, &early_parent);
     assert_ne!(wrong_order, measured);
-    let wrong_reciprocal = format!("#define PROBE_BAD_RECIPROCAL\n{measured}");
+    // A reused address would then start with the count of its last value.
+    let stale_count = measured.replace(
+        "        fwp_rc_clear_slot(&fwp_heap.counts[((char *)p - fwp_heap.base) >> 4]);\n",
+        "",
+    );
+    assert_ne!(stale_count, measured);
     for opt in ["-O1", "-O2"] {
         for (source, status) in [
             (&measured, 0),
             (&missing_guard, 231),
             (&missing_free, 233),
-            (&wrong_reciprocal, 247),
+            (&stale_count, 235),
             (&missing_child, 204),
             (&missing_parent, 202),
             (&missing_child_guard, 201),
