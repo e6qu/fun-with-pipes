@@ -8,8 +8,7 @@ test "$(uname -s)" = Linux
 : "${GITHUB_ENV:?GitHub environment file is required}"
 : "${GITHUB_PATH:?GitHub path file is required}"
 
-sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
-    -o APT::Update::Error-Mode=any update
+bash "$(dirname "$0")/update-apt.sh"
 sudo env DEBIAN_FRONTEND=noninteractive apt-get \
     -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
     -o DPkg::Lock::Timeout=60 install -y \

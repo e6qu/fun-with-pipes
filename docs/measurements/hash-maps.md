@@ -4,6 +4,12 @@ First part of milestone 13. This contract was written on 2027-01-01, before the 
 module. A limit that is missed stays recorded as missed; it is not relaxed after seeing
 results.
 
+**Result (2027-01-01):** [one limit missed](hash-maps-2027-01-01/README.md), for 1,000
+different I64 keys in one AMD64 session: 0.69 against 0.60. The requirement of the same
+generated C is not met as written, because the compiler was repaired as well. All other
+limits are met. The function called `update` below is `change`, because `update` is a
+keyword. In the trial, the 8 ms for `map` came from one slow run; about 3 ms is usual.
+
 ## Why
 
 `map` and `set` keep their keys in one sorted array. Finding a key takes a binary search,

@@ -60,7 +60,7 @@ jobs:
         run: printf 'https://archive.ubuntu.com/ubuntu/\n' | sudo tee /etc/apt/apt-mirrors.txt
       - name: Install native dependencies and check observers
         run: |
-          sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o APT::Update::Error-Mode=any update
+          bash scripts/update-apt.sh
           sudo apt-get install -y gcc g++ binutils libssl-dev pkg-config time
           python3 scripts/test-proved-last-owner-free.py
           python3 scripts/test-reference-count-lookups.py
