@@ -4,27 +4,39 @@
  * positions and messages. `Json` constructors, in declaration order: Null,
  * Bool, Num, Str, Arr, Obj. */
 
-/* A parsed value whose numbers keep their text. */
+/* A parsed value. Numbers, and strings without escapes, point into the source,
+ * which the caller keeps until conversion completes. No text ends in a zero. */
 typedef struct fwp_jr fwp_jr;
+typedef struct { const char *s; size_t len; } fwp_jkey;
 struct fwp_jr {
-    int t;              /* 0 null, 1 bool, 2 number, 3 string, 4 array, 5 object */
-    int b;              /* bool */
-    const char *s;      /* number text or string bytes */
-    size_t len;
-    size_t n;           /* array items or object members */
-    fwp_jr *items;
-    const char **keys;  /* object keys */
-    size_t *klens;
+    union {
+        const char *s;  /* number text or string bytes */
+        fwp_jr *items;
+    };
+    union {
+        size_t len;     /* of the text */
+        size_t n;       /* array items or object members */
+    };
+    fwp_jkey *keys;     /* object keys */
+    uint8_t t;          /* 0 null, 1 bool, 2 number, 3 string, 4 array, 5 object */
+    uint8_t b;          /* bool */
 };
 
 /* Raw JSON nodes contain no managed values. A parse owns this scratch arena
- * until conversion completes, including syntax errors and exceptional exits. */
+ * until conversion completes, including syntax errors and exceptional exits.
+ * Blocks grow, so that a document needs few of them: glibc returns many small
+ * blocks freed together to the system, and the next document would have to
+ * request and clear the same pages again. */
 typedef struct fwp_json_block {
     struct fwp_json_block *next;
     size_t used, capacity;
     max_align_t alignment;
     unsigned char data[];
 } fwp_json_block;
+enum { JSON_BLOCK = 4096, JSON_BLOCK_MAX = 1 << 20 };
+
+/* A member of a container that is not closed yet. */
+typedef struct { fwp_jr value; fwp_jkey key; } fwp_jmember;
 
 typedef struct {
     const unsigned char *s;
@@ -32,6 +44,8 @@ typedef struct {
     int depth;
     char err[96];
     fwp_json_block *blocks;
+    fwp_jmember *open;  /* members of all open containers, innermost last */
+    size_t nopen, copen;
     fwp_cleanup cleanup;
 } fwp_jp;
 
@@ -42,14 +56,22 @@ static void fwp_json_release(void *arg) {
         j->blocks = block->next;
         free(block);
     }
+    free(j->open);
+    j->open = 0;
 }
+/* Uninitialized storage that lives as long as the parse. */
 static void *fwp_json_alloc(fwp_jp *j, size_t n) {
     const size_t alignment = _Alignof(max_align_t);
     if (n > SIZE_MAX - alignment) fwp_trap("JSON too large");
     n = (n + alignment - 1) & ~(alignment - 1);
     fwp_json_block *b = j->blocks;
     if (!b || n > b->capacity - b->used) {
-        size_t capacity = n > 4096 ? n : 4096;
+#ifdef FWP_STATIC_MEMORY
+        size_t capacity = JSON_BLOCK; /* no spare room from a fixed pool */
+#else
+        size_t capacity = !b ? JSON_BLOCK : b->capacity < JSON_BLOCK_MAX / 4 ? 4 * b->capacity : JSON_BLOCK_MAX;
+#endif
+        if (capacity < n) capacity = n;
         if (capacity > SIZE_MAX - sizeof *b) fwp_trap("JSON too large");
         b = malloc(sizeof *b + capacity);
         if (!b) fwp_trap("out of memory");
@@ -58,7 +80,6 @@ static void *fwp_json_alloc(fwp_jp *j, size_t n) {
     }
     void *result = b->data + b->used;
     b->used += n;
-    memset(result, 0, n);
     return result;
 }
 static void fwp_json_finish(fwp_jp *j) {
@@ -116,20 +137,27 @@ static int fwp_jhex4(fwp_jp *j, uint32_t *v) {
     return 1;
 }
 
-/* at the opening quote; the bytes go to the heap */
+/* at the opening quote */
 static int fwp_jstring(fwp_jp *j, const char **s, size_t *len) {
-    j->p++;
+    size_t start = ++j->p;
+    while (j->p < j->n && j->s[j->p] >= 0x20 && j->s[j->p] != '"' && j->s[j->p] != '\\') j->p++;
+    if (j->p < j->n && j->s[j->p] == '"') {
+        *s = (const char *)j->s + start;
+        *len = j->p++ - start;
+        return 1;
+    }
+    /* An escape or an error: the decoded bytes go to the arena. */
     fwp_buf b = {0};
     fwp_cleanup cleanup;
     fwp_cleanup_push(&cleanup, fwp_buf_release, &b);
+    buf_put(&b, (const char *)j->s + start, j->p - start);
     for (;;) {
         if (j->p >= j->n) { fwp_cleanup_pop(&cleanup); free(b.d); return fwp_jerr(j, "unexpected end of input", j->p); }
         unsigned char c = j->s[j->p];
         if (c == '"') {
             j->p++;
-            char *r = (char *)fwp_json_alloc(j, b.len + 1);
-            if (b.len) memcpy(r, b.d, b.len);
-            r[b.len] = 0;
+            char *r = (char *)fwp_json_alloc(j, b.len);
+            memcpy(r, b.d, b.len);
             *s = r;
             *len = b.len;
             fwp_cleanup_pop(&cleanup); free(b.d);
@@ -190,59 +218,61 @@ static int fwp_jexpect(fwp_jp *j, char c) {
     return 1;
 }
 
+static void fwp_jopen_grow(fwp_jp *j) {
+    size_t capacity = j->copen ? 2 * j->copen : 16;
+    if (capacity > SIZE_MAX / sizeof(fwp_jmember)) fwp_trap("JSON too large");
+    fwp_jmember *open = (fwp_jmember *)realloc(j->open, capacity * sizeof(fwp_jmember));
+    if (!open) fwp_trap("out of memory");
+    j->open = open;
+    j->copen = capacity;
+}
+
 static int fwp_jcontainer(fwp_jp *j, fwp_jr *out, int obj) {
     j->p++;
-    size_t n = 0, cap = 8;
-    fwp_jr *items = (fwp_jr *)fwp_json_alloc(j, cap * sizeof(fwp_jr));
-    const char **keys = obj ? (const char **)fwp_json_alloc(j, cap * sizeof(char *)) : 0;
-    size_t *klens = obj ? (size_t *)fwp_json_alloc(j, cap * sizeof(size_t)) : 0;
-    int ok = 1;
+    size_t first = j->nopen;
     fwp_jws(j);
     char close = obj ? '}' : ']';
     if (j->p < j->n && j->s[j->p] == close) {
         j->p++;
     } else {
         for (;;) {
-            if (n == cap) {
-                if (cap > SIZE_MAX / 2 / sizeof(fwp_jr)) fwp_trap("JSON too large");
-                cap *= 2;
-                fwp_jr *grown = fwp_json_alloc(j, cap * sizeof(fwp_jr));
-                memcpy(grown, items, n * sizeof(fwp_jr)); items = grown;
-                if (obj) {
-                    const char **grown_keys = fwp_json_alloc(j, cap * sizeof(char *));
-                    size_t *grown_lengths = fwp_json_alloc(j, cap * sizeof(size_t));
-                    memcpy(grown_keys, keys, n * sizeof(char *)); keys = grown_keys;
-                    memcpy(grown_lengths, klens, n * sizeof(size_t)); klens = grown_lengths;
-                }
-            }
-            memset(&items[n], 0, sizeof(fwp_jr));
+            fwp_jmember member = {0};
             if (obj) {
-                if (!fwp_jexpect(j, '"') || !fwp_jstring(j, &keys[n], &klens[n]) || !fwp_jexpect(j, ':')) { ok = 0; break; }
+                if (!fwp_jexpect(j, '"') || !fwp_jstring(j, &member.key.s, &member.key.len) || !fwp_jexpect(j, ':')) return 0;
                 j->p++;
             }
-            if (!fwp_jraw(j, &items[n])) { ok = 0; break; }
-            n++;
+            if (!fwp_jraw(j, &member.value)) return 0;
+            if (j->nopen == j->copen) fwp_jopen_grow(j);
+            j->open[j->nopen++] = member;
             int r = fwp_jnext(j, close);
-            if (!r) { ok = 0; break; }
+            if (!r) return 0;
             if (r == 2) break;
         }
     }
-    if (ok) {
-        out->t = obj ? 5 : 4;
-        out->n = n;
-        out->items = items;
-        out->keys = keys;
-        out->klens = klens;
+    /* The number of members is known now, so their storage has exactly that size. */
+    size_t n = j->nopen - first;
+    out->t = obj ? 5 : 4;
+    out->n = n;
+    out->items = 0;
+    if (n) {
+        const fwp_jmember *members = j->open + first;
+        out->items = (fwp_jr *)fwp_json_alloc(j, n * sizeof(fwp_jr));
+        for (size_t i = 0; i < n; i++) out->items[i] = members[i].value;
+        if (obj) {
+            out->keys = (fwp_jkey *)fwp_json_alloc(j, n * sizeof(fwp_jkey));
+            for (size_t i = 0; i < n; i++) out->keys[i] = members[i].key;
+        }
     }
-    return ok;
+    j->nopen = first;
+    return 1;
 }
 
 static int fwp_jword(fwp_jp *j, const char *w, int t, int b, fwp_jr *out) {
     size_t len = strlen(w);
     if (j->n - j->p >= len && !memcmp(j->s + j->p, w, len)) {
         j->p += len;
-        out->t = t;
-        out->b = b;
+        out->t = (uint8_t)t;
+        out->b = (uint8_t)b;
         return 1;
     }
     return fwp_jerr(j, "unexpected character", j->p);
@@ -305,7 +335,7 @@ static V fwp_jr_to_json(const fwp_jr *r, const fwp_desc *d) {
             else {
                 fwp_decode_fields pair;
                 fwp_decode_fields_begin(&pair, 2, payload->elem->fields, 2, NULL);
-                pair.values[0] = fwp_rc_fresh(fwp_str_new(r->keys[i], r->klens[i]));
+                pair.values[0] = fwp_rc_fresh(fwp_str_new(r->keys[i].s, r->keys[i].len));
                 pair.values[1] = fwp_jr_to_json(&r->items[i], d);
                 items.values[i] = fwp_decode_record(&pair);
             }
@@ -765,7 +795,7 @@ static void fwp_jt_pop(fwp_jt *c, size_t len) {
 static const fwp_jr *fwp_jt_member(const fwp_jr *r, const char *k) {
     size_t kl = strlen(k);
     for (size_t i = r->n; i > 0; i--)
-        if (r->klens[i - 1] == kl && memcmp(r->keys[i - 1], k, kl) == 0) return &r->items[i - 1];
+        if (r->keys[i - 1].len == kl && memcmp(r->keys[i - 1].s, k, kl) == 0) return &r->items[i - 1];
     return 0;
 }
 
@@ -1051,8 +1081,8 @@ static int fwp_jt_read_inner(fwp_jt *c, const fwp_jr *r, const fwp_desc *d, V *o
         for (size_t i = 0; i < r->n; i++) {
             size_t len = c->path.len;
             if (object) {
-                fwp_jt_push_key(c, r->keys[i], r->klens[i]);
-                fields->values[2 * i] = fwp_rc_fresh(fwp_str_new(r->keys[i], r->klens[i]));
+                fwp_jt_push_key(c, r->keys[i].s, r->keys[i].len);
+                fields->values[2 * i] = fwp_rc_fresh(fwp_str_new(r->keys[i].s, r->keys[i].len));
                 if (!fwp_jt_read(c, &r->items[i], d->elem2, &fields->values[2 * i + 1])) return 0;
             } else {
                 fwp_jt_push_index(c, i);

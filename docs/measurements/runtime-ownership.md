@@ -61,6 +61,24 @@ computer, with the best of seven runs: `tree` took 18–25% less time, `parse` 2
 `json` 9–10%, `words` 8% and `text` 10%. The limits below were set after seeing that
 trial, and are lower because other processors can differ.
 
+## Changed after the first measurement
+
+The first version, `0f766833`, missed limits on Linux ([run 53106481791](https://github.com/e6qu/fun-with-pipes/actions/runs/53106481791)):
+`json` took 1.09–1.54 times as long as before, `parse` with 1,000,000 numbers 0.90 on
+AMD64, and the `runtime` program had 1.6–1.8% more code. The limits below stay as they
+were. Two changes were added:
+
+- **JSON reader.** It builds a temporary tree in blocks of 4 KiB and frees them together.
+  Each chunk's separate counts used to lie above those blocks in the C library's memory.
+  Without them, glibc gives the blocks back to the system: 78,601 calls of `madvise` for
+  300 documents, against one before ([run 53111110748](https://github.com/e6qu/fun-with-pipes/actions/runs/53111110748)).
+  The blocks now grow up to 1 MiB, containers are stored at their exact size in nodes of
+  32 instead of 72 bytes, and strings without escapes are not copied.
+- **One copy of the allocator with GCC.** GCC inlined it at many calls, which made
+  programs larger and trees slower. Clang still inlines it, because that is faster there.
+
+The report gives the effect of the JSON reader separately from that of the counts.
+
 ## Limits
 
 "Before" is main at `881b359a`. Both versions compile the same programs with the same

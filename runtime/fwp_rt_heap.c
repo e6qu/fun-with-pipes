@@ -480,6 +480,17 @@ static inline unsigned fwp_heap_class(size_t n, size_t *slot) {
     return c;
 }
 
+/* GCC inlines these two at many calls, which makes programs larger and slower.
+ * Programs compiled by Clang are faster when it inlines them, so only GCC is told
+ * not to; it would warn that the definitions say `inline`. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define FWP_ONE_ALLOCATOR_COPY
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wattributes"
+static __attribute__((noinline)) void *fwp_heap_alloc(size_t n, int kind);
+static __attribute__((noinline)) void *fwp_alloc_init(size_t n);
+#endif
+
 static inline void *fwp_heap_alloc(size_t n, int kind) {
     if (__builtin_expect(fwp_heap.ready && n <= HEAP_MAX_SMALL, 1)) {
         size_t sz;
@@ -522,6 +533,9 @@ static inline void *fwp_alloc_init(size_t n) {
     }
     return fwp_heap_alloc(n, 0);
 }
+#ifdef FWP_ONE_ALLOCATOR_COPY
+#pragma GCC diagnostic pop
+#endif
 /* Zeroed bytes/numbers; unused slot padding need not be initialized. */
 static inline void *fwp_alloc_leaf(size_t n) { return fwp_heap_alloc(n, 1); }
 /* Compiler-proved unique storage; destruction uses fwp_mem_free directly. */
