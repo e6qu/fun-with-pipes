@@ -16,7 +16,7 @@ their repair helps other programs too:
 |---|---|
 | A record pattern that leaves out a field or names a plain one counted every owner up and down | such fields move as well (`src/cgen/field_transfers.rs`) |
 | `fold` built a record for each step when its state owns values | the state stays in separate fields (`owned_record_fold_def`) |
-| `fn { … } -> fn x -> …` built a closure for each call | the call moves past the field reads (`record_field_before_locals`) |
+| `fn { … } -> fn x -> …`, or a step with an argument such as `n % 100`, built a closure for each call | a call with plain locals as arguments moves past earlier computations (`Opt::apply`) |
 | A known callback stayed an indirect call in a function above 40 nodes | such functions are inlined up to 200 nodes (`CALLBACK_INLINE_SIZE`) |
 
 It now takes 0.55 times as long there. Loops still count arrays that they only read up
@@ -48,8 +48,8 @@ one limit missed.
 | Compile cost | 53113478216 | [unchanged](measurements/runtime-compile-cost-2027-01-01/README.md) |
 | WebAssembly | 53113481622 | pass |
 
-On main the audit (53139668587) and eight of nine jobs (53139668624) passed. GitHub had no
-runner for the ninth, ARM64 `macos`, twice; its third attempt is running.
+On main the audit (53139668587) and all nine jobs (53139668624) passed. GitHub had no
+runner for ARM64 `macos` twice; that job ran at the third attempt.
 
 The first final head, `c8e985a0` (run 53118124230), failed in four test files; the audit
 and the benchmarks passed. The compiler and the runtime did not need a change:

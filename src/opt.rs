@@ -189,23 +189,6 @@ impl<'p> Opt<'p> {
             })
     }
 
-    // The same read from any record that cannot hold a resource. The application
-    // may move past the read when its arguments are plain locals: nothing is
-    // evaluated in between, so no owner lives longer than before.
-    fn record_field_before_locals(&self, expression: &Expr, args: &[Expr]) -> bool {
-        let Expr::Field(base, _) = expression else {
-            return false;
-        };
-        let Expr::Local(local) = &**base else {
-            return false;
-        };
-        args.iter().all(|arg| matches!(arg, Expr::Local(_)))
-            && self.locals.get(*local as usize).is_some_and(|ty| {
-                record_fields(self.shapes, ty).is_some()
-                    && !crate::resource::may_hold_resource(self.shapes, ty)
-            })
-    }
-
     fn fresh(&mut self, ty: &MT) -> Local {
         self.locals.push(ty.clone());
         self.locals.len() as Local - 1
@@ -656,12 +639,14 @@ impl<'p> Opt<'p> {
             }
             // Applying a function returned through a pure binding or a proved
             // unowned field read keeps the binding before every later argument,
-            // then exposes the call in its body. Do not extend
-            // resource lifetimes or move an application into a resource frame.
+            // then exposes the call in its body. Plain locals as arguments
+            // evaluate nothing, so there the binding may be any computation.
+            // Do not extend resource lifetimes or move an application into a
+            // resource frame.
             Expr::Let(l, v, b)
                 if (self.pure(&v)
                     || self.unowned_record_field(&v)
-                    || self.record_field_before_locals(&v, &args))
+                    || args.iter().all(|arg| matches!(arg, Expr::Local(_))))
                     && !self.resource_locals.contains(&l)
                     && !crate::resource::anchored(&b, l)
                     && !crate::resource::may_hold_resource(

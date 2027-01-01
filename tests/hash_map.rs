@@ -106,3 +106,30 @@ main =
     );
     assert_eq!(live_bytes("interrupted", &output), 0);
 }
+
+/// A fold whose state is a map allocates nothing for an update of a known key.
+#[test]
+fn counting_known_keys_allocates_nothing_for_each_update() {
+    let allocated = |updates: u32| {
+        let program = format!(
+            r#"
+import hash-map
+main =
+    range 0 {updates}
+    | fold (fn m -> fn n -> m | hash-map.change (n % 100) (add 1) 0) hash-map.empty
+    | hash-map.size
+    | echo
+"#
+        );
+        let output = run("counting", MODULE, &program);
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(live_bytes("counting", &output), 0);
+        allocation_report::parse(&String::from_utf8_lossy(&output.stderr))
+            .unwrap()
+            .allocated
+    };
+    let (few, many) = (allocated(10_000), allocated(20_000));
+    println!("{few} bytes for 10,000 updates, {many} for 20,000");
+    // The list of numbers takes 32 bytes for each.
+    assert!(many - few <= 32 * 10_000, "{few} {many}");
+}
