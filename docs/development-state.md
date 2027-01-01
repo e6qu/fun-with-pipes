@@ -39,6 +39,8 @@ first, for all three users of the strict update.
 
 The first PR head, `92ca6853`, failed the audit (53176568472) and four of the nine jobs
 (53176568484) for one reason: the new tutorial example was not a program in its folder. It is now `counts.fwp`, and its output is tested.
+The second, `bee6df9e` (53190981123, 53190981169), failed the same test: the formatter had
+changed that program after the local check, and the tutorial still showed the old text.
 
 Locally all 263 Rust test files were started. 52 fail because this computer has no OpenSSL
 headers, no WebAssembly compiler or no explicit compiler setting, and ten exceed the

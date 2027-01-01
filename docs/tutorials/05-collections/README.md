@@ -73,7 +73,9 @@ import hash-map
 
 main =
     ["b", "a", "b"]
-    | fold (fn m -> fn word -> m | hash-map.change word (add 1) 0) hash-map.empty
+    | fold
+        (fn m -> fn word -> m | hash-map.change word (add 1) 0)
+        hash-map.empty
     | hash-map.to-list
     | echo
 ```
