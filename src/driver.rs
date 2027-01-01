@@ -91,6 +91,16 @@ pub const LIBRARY_MODULES: &[(&str, &str, &str)] = &[
         include_str!("../lib/optimize.fwp"),
     ),
     ("ode", "<std>/ode.fwp", include_str!("../lib/ode.fwp")),
+    (
+        "hash-map",
+        "<std>/hash-map.fwp",
+        include_str!("../lib/hash-map.fwp"),
+    ),
+    (
+        "hash-set",
+        "<std>/hash-set.fwp",
+        include_str!("../lib/hash-set.fwp"),
+    ),
 ];
 
 /// Whether a module belongs to the library rather than to the user.

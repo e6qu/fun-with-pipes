@@ -54,6 +54,8 @@ const IMPORTED: &[(&str, &str)] = &[
     ("root", "Zeros of functions"),
     ("optimize", "Minima, curve fitting and systems of equations"),
     ("ode", "Differential equations"),
+    ("hash-map", "Hash maps"),
+    ("hash-set", "Hash sets"),
 ];
 
 fn is_comment(l: &str) -> bool {

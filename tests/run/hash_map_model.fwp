@@ -1,0 +1,148 @@
+# Random operations on a hash map and on a sorted map that also records when each
+# key was added. Both must agree after every step, and older copies must keep
+# their contents. `tests/hash_map.rs` also runs this with changed hash maps.
+import hash-map
+
+# The sorted map has for each key the step that added it and the value.
+State[K] = {
+    random: U64,
+    map: hash-map.HashMap[K, Array[I64]],
+    model: Map[K, (I64, Array[I64])],
+    old-map: hash-map.HashMap[K, Array[I64]],
+    old-model: Map[K, (I64, Array[I64])],
+}
+
+next : U64 -> U64
+next = wrapping.mul 6364136223846793005 | wrapping.add 1442695040888963407
+
+# A number from 0 up to `count`, from the upper bits.
+below : I64 -> U64 -> I64
+below = fn count ->
+    bit.shr 33 | int.convert | match
+        Some n -> n % count
+        None -> prim.trap "below"
+
+expected : Map[k, (I64, Array[I64])] -> List[(k, Array[I64])]
+expected =
+    map.to-list
+    | map (fn (key, (added, value)) -> (added, (key, value)))
+    | sort-by .0
+    | map .1
+
+same-content : Map[k, (I64, Array[I64])] -> hash-map.HashMap[k, Array[I64]] -> Bool where Ord[k], Eq[k]
+same-content = fn model -> fn m ->
+    (m | hash-map.to-list) == expected model
+    | and ((m | hash-map.size) == map.size model)
+    | and ((m | hash-map.keys) == (expected model | map .0))
+    | and ((m | hash-map.values) == (expected model | map .1))
+
+check : String -> Bool -> ()
+check = fn what ->
+    match
+        True -> ()
+        False -> prim.trap what
+
+step : (I64 -> k) -> I64 -> I64 -> State[k] -> State[k] where Hash[k], Ord[k], Eq[k]
+step = fn key-of -> fn range -> fn i ->
+    fn { random, map = m, model, old-map, old-model } ->
+        let choice = next random
+        in let random = next choice
+        in let key = random | below range | key-of
+        in let (m, model) =
+            choice | below 14 | (fn n -> max (n - 9) (n % 3)) | match
+                0 ->
+                    let value = array.make 2 i
+                    in let added =
+                        model | map.get key | option.map .0 | option.unwrap-or i
+                    in (
+                        m | hash-map.insert key value,
+                        model | map.insert key (added, value),
+                    )
+                1 -> (
+                    m | hash-map.change key (array.push i) (array.make 1 0),
+                    model
+                    | map.update
+                        key
+                        (fn (added, value) -> (added, value | array.push i))
+                        (i, array.make 1 0),
+                )
+                2 -> (m | hash-map.remove key, model | map.remove key)
+                3 -> (m | hash-map.compact, model)
+                other -> (
+                    m | hash-map.map-values (array.push 7),
+                    model
+                    | map.map-values
+                        (fn (added, value) -> (added, value | array.push 7)),
+                )
+        in let probe = next random
+        in let other = probe | below range | key-of
+        in let _ =
+            check
+                "get"
+                ((m | hash-map.get other) == (model | map.get other | option.map .1))
+        in let _ =
+            check
+                "contains"
+                ((m | hash-map.contains key) == (model | map.contains key))
+        in let _ = check "size" ((m | hash-map.size) == map.size model)
+        in i % 64 == 63 | match
+            False -> {
+                random = probe,
+                map = m,
+                model = model,
+                old-map = old-map,
+                old-model = old-model,
+            }
+            True ->
+                let _ = check "content" (m | same-content model)
+                in let _ = check "older copy" (old-map | same-content old-model)
+                in let _ = check "same" (m
+                    | hash-map.same
+                        (m | hash-map.to-list | reverse | hash-map.from-list))
+                in let _ =
+                    check
+                        "not same"
+                        (m
+                            | hash-map.insert key (array.make 0 0)
+                            | hash-map.same m
+                            | not)
+                in {
+                    random = probe,
+                    map = m,
+                    model = model,
+                    old-map = m,
+                    old-model = model,
+                }
+
+run : String -> I64 -> I64 -> (I64 -> k) -> () ! {IO} where Hash[k], Ord[k], Eq[k]
+run = fn name -> fn steps -> fn range -> fn key-of ->
+    let start = {
+        random = 42,
+        map = hash-map.empty,
+        model = map.empty,
+        old-map = hash-map.empty,
+        old-model = map.empty,
+    }
+    in let last =
+        (0, start)
+        | loop (fn (i, state) ->
+            i < steps | match
+                False -> Stop state
+                True -> Again (i + 1, state | step key-of range i))
+    in
+        format
+            "{}: {} keys, {}"
+            (
+                name,
+                last | .map | hash-map.size,
+                last | .map | hash-map.values | hash,
+            )
+        | print
+
+main =
+    let _ = run "few" 1000 12 id
+    in let _ = run "integers" 1600 300 (mul 1000003)
+    in let _ = run "multiples" 600 60 (mul 4294967296)
+    in let _ = run "text" 600 80 (fn n -> format "key {}" n)
+    in let _ = run "tuples" 400 50 (fn n -> (n % 7, show (n / 7)))
+    in run "lists" 400 50 (fn n -> range 0 (n % 5) | map (add n))

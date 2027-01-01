@@ -1,0 +1,355 @@
+# Maps that find a key by its hash: `import hash-map`.
+#
+#     import hash-map
+#     main =
+#         ["b", "a", "b"]
+#         | fold (fn m -> fn word -> m | hash-map.change word (add 1) 0) hash-map.empty
+#         | hash-map.to-list
+#         | echo                          # [("b", 2), ("a", 1)]
+#
+# | | `map`, always available | `hash-map` |
+# |---|---|---|
+# | Keys need | an order, `Ord` | `Hash` and `Eq` |
+# | Finding a key among n | about log n comparisons | a few steps on average |
+# | Adding or removing one | moves up to n others | a few steps on average |
+# | Order of `to-list` | ascending keys | the order in which keys were added |
+#
+# Use `map` for a few hundred keys, or when sorted order matters. Changing a map
+# that something else still uses copies it first, as with every other value.
+#
+# - Replacing a value keeps the key's place in the order. Removing a key and
+#   adding it again moves it to the end.
+# - A removed key and its value stay in memory until half of the stored entries
+#   are removed ones, or until `compact`.
+# - Compare maps with `same`. They have no `==`, because it would also compare the
+#   order of the keys. They cannot be shown or hashed; `to-list` can.
+# - Keys are equal when `==` and their hashes agree: 0.0 and -0.0 are two keys.
+#   A NaN equals nothing, so a key that contains one is never found.
+# - The hash has no secret. Somebody who chooses the keys can choose many with the
+#   same place, which makes every operation as slow as searching a list.
+
+import real
+
+# Entry `e` has its hash, key and value at position `e` of three arrays, in the
+# order of adding. The hash of a removed entry is 0. `slots` has a power of two of
+# places, and at least half of them are empty: a place has 0, or `e + 1`. The
+# search for a key starts at the place that its hash gives and goes on to the next
+# one until it finds the key or an empty place.
+HashMap[K, V] = {
+    slots: Array[I64],
+    hashes: Array[U64],
+    keys: Array[K],
+    values: Array[V],
+    removed: I64,
+    # Always `None`. A type with a function has no `==`, `show` or `hash`, which
+    # would all depend on the order of adding.
+    sealed: Option[() -> ()],
+}
+
+empty : HashMap[k, v]
+empty = {
+    slots = array.make 1 0,
+    hashes = [] | array.from-list,
+    keys = [] | array.from-list,
+    values = [] | array.from-list,
+    removed = 0,
+    sealed = None,
+}
+
+# ---------------------------------------------------------------- Places
+
+# The upper half also takes part in the lower bits, which choose the place. The
+# highest bit is set, so that the result is not 0.
+_hash-of : k -> U64 where Hash[k]
+_hash-of = hash | (fn h -> bit.xor h (bit.shr 32 h) | bit.or 0x8000000000000000)
+
+_whole : a -> b where Integer[a], Integer[b]
+_whole = int.convert | match
+    Some n -> n
+    None -> prim.trap "hash-map: a number is out of range"
+
+_home : I64 -> U64 -> I64
+_home = fn places -> fn h -> places - 1 | _whole | bit.and h | _whole
+
+_next : I64 -> I64 -> I64
+_next = fn places -> fn p -> bit.and (places - 1) (p + 1)
+
+# The place of a key, or the empty place where it belongs.
+_find : k -> U64 -> Array[I64] -> Array[U64] -> Array[k] -> I64 where Eq[k]
+_find = fn key -> fn h -> fn slots -> fn hashes -> fn keys ->
+    let places = array.length slots
+    in
+        _home places h
+        | loop (fn p ->
+            let e = real._at p slots
+            in e == 0 | match
+                True -> Stop p
+                False -> real._at (e - 1) hashes == h | match
+                    False -> Again (_next places p)
+                    True -> real._at (e - 1) keys == key | match
+                        True -> Stop p
+                        False -> Again (_next places p))
+
+# Places for all entries, none of which is removed.
+_placed : I64 -> Array[U64] -> Array[I64]
+_placed = fn places -> fn hashes ->
+    let count = array.length hashes
+    in
+        (0, array.make places 0)
+        | loop (fn (e, slots) ->
+            e < count | match
+                False -> Stop slots
+                True ->
+                    let p =
+                        _home places (real._at e hashes)
+                        | loop (fn p ->
+                            real._at p slots == 0 | match
+                                True -> Stop p
+                                False -> Again (_next places p))
+                    in Again (e + 1, slots | real._put p (e + 1)))
+
+# Empties a place. Later entries move back, so that no search for them stops at
+# the empty place.
+_vacated : I64 -> Array[U64] -> Array[I64] -> Array[I64]
+_vacated = fn place -> fn hashes -> fn slots ->
+    let places = array.length slots
+    in
+        (place, _next places place, slots)
+        | loop (fn (gap, p, slots) ->
+            let e = real._at p slots
+            in e == 0 | match
+                True -> Stop (slots | real._put gap 0)
+                False ->
+                    let home = _home places (real._at (e - 1) hashes)
+                    in
+                        (bit.and (places - 1) (p - home) >= bit.and (places - 1) (p - gap))
+                        | match
+                            True -> Again (
+                                p,
+                                _next places p,
+                                slots | real._put gap e,
+                            )
+                            False -> Again (gap, _next places p, slots))
+
+# The elements whose entry is not removed.
+_kept : Array[U64] -> Array[a] -> Array[a]
+_kept = fn hashes -> fn items ->
+    let count = array.length hashes
+    in
+        (0, [] | array.from-list)
+        | loop (fn (e, kept) ->
+            e < count | match
+                False -> Stop kept
+                True -> real._at e hashes == 0 | match
+                    True -> Again (e + 1, kept)
+                    False -> Again (e + 1, kept | array.push (real._at e items)))
+
+# The same map without the memory of removed entries.
+compact : HashMap[k, v] -> HashMap[k, v]
+compact = fn m ->
+    (m | .removed) == 0 | match
+        True -> m
+        False ->
+            let { slots, hashes, keys, values } = m
+            in let keys = _kept hashes keys
+            in let values = _kept hashes values
+            in let hashes = _kept hashes hashes
+            in {
+                slots = _placed (array.length slots) hashes,
+                hashes = hashes,
+                keys = keys,
+                values = values,
+                removed = 0,
+                sealed = None,
+            }
+
+# After adding an entry: makes room when more than half of the places are used.
+_roomy : HashMap[k, v] -> HashMap[k, v]
+_roomy = fn m ->
+    let places = m | .slots | array.length
+    in 2 * (m | .hashes | array.length) > places | match
+        False -> m
+        True -> (m | .removed) == 0 | match
+            False -> compact m
+            True ->
+                let { hashes, keys, values } = m
+                in {
+                    slots = _placed (max 8 (2 * places)) hashes,
+                    hashes = hashes,
+                    keys = keys,
+                    values = values,
+                    removed = 0,
+                    sealed = None,
+                }
+
+# ------------------------------------------------------------- Operations
+
+# Adds a new key at the empty place where it belongs.
+_added : I64 -> U64 -> k -> v -> HashMap[k, v] -> HashMap[k, v]
+_added = fn p -> fn h -> fn key -> fn value ->
+    fn { slots, hashes, keys, values, removed } ->
+        let hashes = hashes | array.push h
+        in {
+            slots = slots | real._put p (array.length hashes),
+            hashes = hashes,
+            keys = keys | array.push key,
+            values = values | array.push value,
+            removed = removed,
+            sealed = None,
+        } | _roomy
+
+# `m | change k f d` applies f to the value at k (or to d if absent). When nothing
+# else uses the map, f is the only owner of the old value.
+change : k -> (v -> v ! e) -> v -> HashMap[k, v] -> HashMap[k, v] ! e where Hash[k], Eq[k]
+change = fn key -> fn f -> fn initial ->
+    fn { slots, hashes, keys, values, removed } ->
+        let h = _hash-of key
+        in let p = _find key h slots hashes keys
+        in let e = real._at p slots
+        in let old = e == 0 | match
+            True -> initial
+            False -> real._at (e - 1) values
+        in let values = e == 0 | match
+            True -> values
+            False -> values | real._put (e - 1) initial
+        in let new = f old
+        in e == 0 | match
+            True -> {
+                slots = slots,
+                hashes = hashes,
+                keys = keys,
+                values = values,
+                removed = removed,
+                sealed = None,
+            } | _added p h key new
+            False -> {
+                slots = slots,
+                hashes = hashes,
+                keys = keys,
+                values = values | real._put (e - 1) new,
+                removed = removed,
+                sealed = None,
+            }
+
+insert : k -> v -> HashMap[k, v] -> HashMap[k, v] where Hash[k], Eq[k]
+insert = fn key -> fn value -> change key (fn _ -> value) value
+
+get : k -> HashMap[k, v] -> Option[v] where Hash[k], Eq[k]
+get = fn key -> fn { slots, hashes, keys, values } ->
+    real._at (_find key (_hash-of key) slots hashes keys) slots | match
+        0 -> None
+        e -> array.get (e - 1) values
+
+contains : k -> HashMap[k, v] -> Bool where Hash[k], Eq[k]
+contains = fn key -> fn { slots, hashes, keys } ->
+    real._at (_find key (_hash-of key) slots hashes keys) slots != 0
+
+remove : k -> HashMap[k, v] -> HashMap[k, v] where Hash[k], Eq[k]
+remove = fn key -> fn { slots, hashes, keys, values, removed } ->
+    let p = _find key (_hash-of key) slots hashes keys
+    in let e = real._at p slots
+    in e == 0 | match
+        True -> {
+            slots = slots,
+            hashes = hashes,
+            keys = keys,
+            values = values,
+            removed = removed,
+            sealed = None,
+        }
+        False ->
+            let slots = _vacated p hashes slots
+            in let m = {
+                slots = slots,
+                hashes = hashes | real._put (e - 1) 0,
+                keys = keys,
+                values = values,
+                removed = removed + 1,
+                sealed = None,
+            }
+            in 2 * (removed + 1) >= array.length keys | match
+                True -> compact m
+                False -> m
+
+size : HashMap[k, v] -> I64
+size = fn { hashes, removed } -> array.length hashes - removed
+
+keys : HashMap[k, v] -> List[k]
+keys = compact | .keys | array.to-list
+
+values : HashMap[k, v] -> List[v]
+values = compact | .values | array.to-list
+
+to-list : HashMap[k, v] -> List[(k, v)]
+to-list =
+    compact
+    | (fn { keys, values } ->
+        values
+        | array.zip-with (fn key -> fn value -> (key, value)) keys
+        | array.to-list)
+
+# A later pair replaces the value of an earlier one with the same key.
+from-list : List[(k, v)] -> HashMap[k, v] where Hash[k], Eq[k]
+from-list = fold (fn m -> fn (key, value) -> m | insert key value) empty
+
+map-values : (v -> w ! e) -> HashMap[k, v] -> HashMap[k, w] ! e
+map-values = fn f ->
+    compact
+    | (fn { slots, hashes, keys, values } ->
+        {
+            slots = slots,
+            hashes = hashes,
+            keys = keys,
+            values = values | array.map f,
+            removed = 0,
+            sealed = None,
+        })
+
+# Whether two maps have the same keys with the same values, in any order.
+same : HashMap[k, v] -> HashMap[k, v] -> Bool where Hash[k], Eq[k], Eq[v]
+same = fn a -> fn b ->
+    size a == size b
+    | and (a | to-list | all (fn (key, value) -> (b | get key) == Some value))
+
+_words : HashMap[String, I64]
+_words =
+    ["b", "a", "b"] | fold (fn m -> fn word -> m | change word (add 1) 0) empty
+
+test "hash-map.change" = _words | to-list | eq [("b", 2), ("a", 1)]
+test "hash-map.get" = [_words | get "b", _words | get "c"] | eq [Some 2, None]
+test "hash-map.insert" =
+    _words
+    | insert "b" 5
+    | insert "c" 7
+    | to-list
+    | eq [("b", 5), ("a", 1), ("c", 7)]
+test "hash-map.remove" =
+    _words
+    | remove "b"
+    | remove "c"
+    | insert "b" 3
+    | to-list
+    | eq [("a", 1), ("b", 3)]
+test "hash-map.contains" =
+    [_words | contains "a", _words | contains "c"] | eq [True, False]
+test "hash-map.size" = [_words | size, _words | remove "a" | size] | eq [2, 1]
+test "hash-map.keys and values" =
+    (_words | keys, _words | values) | eq (["b", "a"], [2, 1])
+test "hash-map.map-values" = _words | map-values (mul 10) | values | eq [20, 10]
+test "hash-map.same" = [
+    [("a", 1), ("b", 2)] | from-list | same _words,
+    [("a", 1), ("b", 3)] | from-list | same _words | not,
+    _words | insert "c" 0 | same _words | not,
+    _words | same (_words | insert "c" 0) | not,
+] | all id
+test "hash-map.empty" = [
+    _words | remove "a" | remove "b" | same empty,
+    empty | remove 1 | insert 1 2 | get 1 | eq (Some 2),
+] | all id
+test "hash-map.compact" =
+    range 0 100
+    | fold (fn m -> fn n -> m | insert n n) empty
+    | (fn m -> range 0 40 | fold (fn m -> fn n -> m | remove n) m)
+    | compact
+    | keys
+    | eq (range 40 100)

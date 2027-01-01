@@ -1,11 +1,64 @@
 # Current work
 
-Updated 2027-01-01. **Active project: runtime ownership cost (milestone 12)**, on branch
-`runtime-cost` from main `881b359a`, under the
-[frozen contract](measurements/runtime-ownership.md).
+Updated 2027-01-01. **Active project: hash maps and sets (milestone 13, first part)**, on
+branch `hash-maps` from main `4411a298`, under the
+[frozen contract](measurements/hash-maps.md).
 
-**Next: deliver the change.** All final-head jobs and the documentation audit must pass,
-then squash-merge. After that, milestone 13 starts with a frozen contract for hash maps.
+The modules `hash-map` and `hash-set` are written in fwp, with their tests. The function
+that the contract calls `update` is `change`, because `update` is a keyword. `==`, `show`
+and `hash` do not accept these maps: they would depend on the order of adding.
+
+A first version took 1.1 times as long as `map` with 1,000 different I64 keys, on Apple
+ARM64; the trial's own figure for `map` was too high. The causes were in the compiler, and
+their repair helps other programs too:
+
+| Cause | Repair |
+|---|---|
+| A record pattern that leaves out a field or names a plain one counted every owner up and down | such fields move as well (`src/cgen/field_transfers.rs`) |
+| `fold` built a record for each step when its state owns values | the state stays in separate fields (`owned_record_fold_def`) |
+| `fn { … } -> fn x -> …`, or a step with an argument such as `n % 100`, built a closure for each call | a call with plain locals as arguments moves past earlier computations (`Opt::apply`) |
+| A known callback stayed an indirect call in a function above 40 nodes | such functions are inlined up to 200 nodes (`CALLBACK_INLINE_SIZE`) |
+
+It now takes 0.55 times as long there. Loops still count arrays that they only read up
+and down once; borrowing them would save about 15% more.
+
+**Next: the nine jobs, the audit and WebAssembly on the PR's final head**, a search of the
+complete logs, and the squash merge. Then the deque and the priority queue.
+
+| Check at `53d8ed16` | Run | Result |
+|---|---|---|
+| Against `map`, C, Rust, Swift and Go | 53164031619 | [one limit missed: 1,000 I64 keys in one AMD64 session](measurements/hash-maps-2027-01-01/README.md) |
+| Before and after | 53164039591 | 0.95–1.02 times the time; the callback service 1–5% faster |
+| Compile cost | 53164043368 | unchanged; 3 of 64 comparisons too noisy |
+| WebAssembly | 53164035585, 53176566681 | passes at `92ca6853`; before, ARM64 had no compiler, see below |
+| Accuracy, library, ownership, loops and golden files | 53164027746 | all jobs pass, Linux ARM64 and AMD64 |
+
+On ARM64 the WebAssembly job could not read the package list of packages.microsoft.com
+(HTTP 429), from which nothing is installed. `scripts/update-apt.sh` now removes that list
+first, for all three users of the strict update.
+
+The first PR head, `92ca6853`, failed the audit (53176568472) and four of the nine jobs
+(53176568484) for one reason: the new tutorial example was not a program in its folder. It is now `counts.fwp`, and its output is tested.
+The second, `bee6df9e` (53190981123, 53190981169), failed the same test: the formatter had
+changed that program after the local check, and the tutorial still showed the old text.
+
+Locally all 263 Rust test files were started. 52 fail because this computer has no OpenSSL
+headers, no WebAssembly compiler or no explicit compiler setting, and ten exceed the
+guard's limits; the jobs on GitHub run them. All others pass.
+
+GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
+
+The local guard works: the computer has more than 64 GiB free. `cargo test` exceeds its
+1 GiB memory limit, but one test file at a time, compiled with `rustc --test` against the
+built library, does not.
+
+## Delivered: runtime ownership cost (#303)
+
+[PR #303](https://github.com/e6qu/fun-with-pipes/pull/303) squash-merged on
+2027-01-01 as `4411a298`; tested head `a96887a1` has the same tree. All nine
+production jobs (run 53129093430), the documentation audit (53129093509) and WebAssembly
+(53129093542) passed, and the complete logs were searched. Milestone 12 is complete, with
+one limit missed.
 
 | Check at `0365f370` | Run | Result |
 |---|---|---|
@@ -14,6 +67,9 @@ then squash-merge. After that, milestone 13 starts with a frozen contract for ha
 | C, Rust, Swift and Go | 53113485231, 53113488865 | same checksums; trees 3.5–9.4 times C's time, JSON 1.5–2.4 |
 | Compile cost | 53113478216 | [unchanged](measurements/runtime-compile-cost-2027-01-01/README.md) |
 | WebAssembly | 53113481622 | pass |
+
+On main the audit (53139668587) and all nine jobs (53139668624) passed. GitHub had no
+runner for ARM64 `macos` twice; that job ran at the third attempt.
 
 The first final head, `c8e985a0` (run 53118124230), failed in four test files; the audit
 and the benchmarks passed. The compiler and the runtime did not need a change:
@@ -28,11 +84,6 @@ The eight changed or related test files pass locally.
 
 Open: starting a process takes 1.01–1.04 times as long in four sessions that are too noisy
 to decide (limit 1.02).
-
-GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
-
-The local guard works again: the computer has more than 64 GiB free. The Rust unit tests
-exceed its 1 GiB memory limit and run on GitHub.
 
 ## Delivered: comparison of numerical methods (#302)
 

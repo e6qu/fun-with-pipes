@@ -19,6 +19,9 @@ pub(crate) mod scoped;
 mod stages;
 
 const INLINE_SIZE: usize = 40;
+/// The same for a function that calls a parameter whose value is known here:
+/// its body then calls that function directly, without a closure.
+const CALLBACK_INLINE_SIZE: usize = 200;
 pub(crate) const MAX_BODY: usize = 4000;
 const ROUNDS: usize = 4;
 /// Most functions whose bodies one loop step takes over (`expose_step`).
@@ -40,6 +43,30 @@ pub(crate) fn size(e: &Expr) -> usize {
         Expr::SetFields(r, s) => 1 + size(r) + s.iter().map(|(_, x)| size(x)).sum::<usize>(),
         Expr::Let(_, v, b) => 1 + size(v) + size(b),
         Expr::Match(s, arms) => 1 + size(s) + arms.iter().map(|(_, b)| 1 + size(b)).sum::<usize>(),
+    }
+}
+
+/// Whether `e` applies the value of a local.
+fn applies(e: &Expr, local: Local) -> bool {
+    match e {
+        Expr::Trace(_, b)
+        | Expr::Dup(_, b)
+        | Expr::Drop(_, b)
+        | Expr::BorrowGlobal(_, _, b)
+        | Expr::ResourceRegion { body: b, .. } => applies(b, local),
+        Expr::Local(_) | Expr::Const(_) | Expr::Func(_) => false,
+        Expr::Call(_, a) | Expr::Construct(_, a) | Expr::Record(a) => {
+            a.iter().any(|x| applies(x, local))
+        }
+        Expr::Apply(f, a) => {
+            matches!(**f, Expr::Local(l) if l == local)
+                || applies(f, local)
+                || a.iter().any(|x| applies(x, local))
+        }
+        Expr::Field(r, _) => applies(r, local),
+        Expr::SetFields(r, s) => applies(r, local) || s.iter().any(|(_, x)| applies(x, local)),
+        Expr::Let(_, v, b) => applies(v, local) || applies(b, local),
+        Expr::Match(s, arms) => applies(s, local) || arms.iter().any(|(_, b)| applies(b, local)),
     }
 }
 
@@ -160,23 +187,6 @@ impl<'p> Opt<'p> {
                         .iter()
                         .all(|(_, ty)| !crate::rc::needs_rc(self.shapes, ty))
             })
-    }
-
-    // The same read from a record that may hold further records of numbers.
-    // Its owners are only those records. The application may move past the read
-    // when its arguments are plain locals: nothing is evaluated in between.
-    fn numeric_record_field(&self, expression: &Expr, args: &[Expr]) -> bool {
-        let Expr::Field(base, _) = expression else {
-            return false;
-        };
-        let Expr::Local(local) = &**base else {
-            return false;
-        };
-        args.iter().all(|arg| matches!(arg, Expr::Local(_)))
-            && self
-                .locals
-                .get(*local as usize)
-                .is_some_and(|ty| crate::fuse::numeric_state(self.shapes, ty))
     }
 
     fn fresh(&mut self, ty: &MT) -> Local {
@@ -629,12 +639,14 @@ impl<'p> Opt<'p> {
             }
             // Applying a function returned through a pure binding or a proved
             // unowned field read keeps the binding before every later argument,
-            // then exposes the call in its body. Do not extend
-            // resource lifetimes or move an application into a resource frame.
+            // then exposes the call in its body. Plain locals as arguments
+            // evaluate nothing, so there the binding may be any computation.
+            // Do not extend resource lifetimes or move an application into a
+            // resource frame.
             Expr::Let(l, v, b)
                 if (self.pure(&v)
                     || self.unowned_record_field(&v)
-                    || self.numeric_record_field(&v, &args))
+                    || args.iter().all(|arg| matches!(arg, Expr::Local(_))))
                     && !self.resource_locals.contains(&l)
                     && !crate::resource::anchored(&b, l)
                     && !crate::resource::may_hold_resource(
@@ -729,10 +741,26 @@ impl<'p> Opt<'p> {
         };
         let body_size = size(body);
         let exposed = self.exposed == Some(id);
+        let known_callback = || {
+            args.iter().enumerate().any(|(i, arg)| {
+                let known = match arg {
+                    Expr::Func(_) => true,
+                    Expr::Apply(f, _) => matches!(**f, Expr::Func(_)),
+                    _ => false,
+                };
+                known && applies(body, i as Local)
+            })
+        };
+        let limit =
+            if body_size <= INLINE_SIZE || body_size > CALLBACK_INLINE_SIZE || !known_callback() {
+                INLINE_SIZE
+            } else {
+                CALLBACK_INLINE_SIZE
+            };
         if id == self.current
             || (!exposed
                 && (depth > 8
-                    || body_size > INLINE_SIZE
+                    || body_size > limit
                     || self.budget < body_size as isize))
             || calls(body, id)
             || args.len() != callee.arity as usize

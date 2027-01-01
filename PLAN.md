@@ -95,21 +95,20 @@ Rules for the library milestones:
 - **Order follows dependencies.** A later milestone may move earlier only by an
   explicit decision recorded in the handoff.
 
-## Current work: runtime ownership cost (milestone 12)
+## Current work: core collections, text and exact numbers (milestone 13)
 
-Measured; the [results](docs/measurements/runtime-ownership-2027-01-01/README.md) are in
-review. Most programs take 3–31% less time. One limit is missed: a large parser on AMD64
-takes 0.90–0.91 times as long, and the limit is 0.87.
+First part: hash maps and sets, written in fwp on ordinary arrays, under their
+[frozen contract](docs/measurements/hash-maps.md). `map` and `set` stay for sorted keys.
+Counting 100,000 keys takes [0.01–0.45 times as long as with `map`](docs/measurements/hash-maps-2027-01-01/README.md);
+one limit is missed in one session, 0.69 against 0.60. Next: a deque and a priority queue.
 
-The [frozen contract](docs/measurements/runtime-ownership.md) has two parts, in one PR:
-
-- **Comparison:** Go versions of the seven benchmark programs, and trees, text, JSON, a
-  parser, word counts and startup in fwp, C, Rust, Swift and Go.
-- **Change:** reference counts at a fixed place, found without reading the record of
-  their heap chunk, and a smaller temporary tree for reading JSON.
-
-Candidates for later: numbers that carry derivatives are stored separately when an
-unknown function receives them. It causes two missed storage limits of milestone 11.
+**Delivered in #303: runtime ownership cost (milestone 12).** Reference counts at a fixed
+place and a smaller temporary tree for JSON, under their own
+[contract](docs/measurements/runtime-ownership.md). Most programs take
+[3–31% less time](docs/measurements/runtime-ownership-2027-01-01/README.md). One limit is
+missed: a large parser on AMD64 takes 0.90–0.91 times as long, and the limit is 0.87.
+Numbers that carry derivatives are still stored separately when an unknown function
+receives them; this causes two missed storage limits of milestone 11.
 
 **Delivered in #299–302: numerical methods (milestone 11).** Interpolation, integrals,
 root finding, optimizers and solvers for differential equations, under their own

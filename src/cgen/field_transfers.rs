@@ -1,4 +1,5 @@
-//! Move a complete group of already-separated field owners without copying.
+//! Move the already-separated field owners that a record pattern names, without
+//! copying them. Plain fields are copied; owners without a name are released.
 //!
 //! The ownership expression remains unchanged. Selection proves a call-free
 //! group with the same owners at its exit, so later call-liveness identities
@@ -12,6 +13,8 @@ struct Projection {
     parent: Local,
     temporary: Local,
     index: usize,
+    /// Whether the value gets its own owner; a plain value needs none.
+    retained: bool,
     release: Option<*const Expr>,
 }
 
@@ -25,15 +28,16 @@ fn projection(value: &Expr) -> Option<Projection> {
     let Expr::Local(parent) = &**base else {
         return None;
     };
-    let Expr::Dup(retained, body) = &**body else {
-        return None;
-    };
-    if retained != temporary || parent == temporary {
+    if parent == temporary {
         return None;
     }
-    let (release, result) = match &**body {
+    let (retained, body) = match &**body {
+        Expr::Dup(local, body) if local == temporary => (true, &**body),
+        body => (false, body),
+    };
+    let (release, result) = match body {
         Expr::Drop(released, result) if released == parent => {
-            (Some(&**body as *const Expr), &**result)
+            (Some(body as *const Expr), &**result)
         }
         result => (None, result),
     };
@@ -41,12 +45,20 @@ fn projection(value: &Expr) -> Option<Projection> {
         parent: *parent,
         temporary: *temporary,
         index: *index as usize,
+        retained,
         release,
     })
 }
 
+struct Binding {
+    local: Local,
+    temporary: Local,
+    index: usize,
+    retained: bool,
+}
+
 struct Transfer<'e> {
-    bindings: Vec<(Local, Local, usize)>,
+    bindings: Vec<Binding>,
     rest: &'e Expr,
     release: *const Expr,
 }
@@ -106,7 +118,8 @@ fn last_mentions(expr: &Expr, last: &mut HashMap<Local, *const Expr>) {
     }
 }
 
-fn complete<'e>(
+/// The bindings up to the one that releases the record.
+fn group_of<'e>(
     mut destination: Local,
     mut value: &'e Expr,
     mut body: &'e Expr,
@@ -118,24 +131,31 @@ fn complete<'e>(
     }
     let mut bindings = Vec::with_capacity(width);
     let mut seen = 0u32;
-    for position in 0..width {
+    for _ in 0..width {
         let field = projection(value)?;
         if field.parent != parent
             || field.index >= width
             || seen & (1 << field.index) != 0
             || destination == parent
-            || bindings.iter().any(|(other, _, _)| *other == destination)
-            || field.release.is_some() != (position + 1 == width)
+            || bindings
+                .iter()
+                .any(|binding: &Binding| binding.local == destination)
         {
             return None;
         }
         seen |= 1 << field.index;
-        bindings.push((destination, field.temporary, field.index));
-        if position + 1 == width {
-            return Some(Transfer {
+        bindings.push(Binding {
+            local: destination,
+            temporary: field.temporary,
+            index: field.index,
+            retained: field.retained,
+        });
+        if let Some(release) = field.release {
+            // One field alone is moved by its ordinary binding.
+            return (bindings.len() > 1).then_some(Transfer {
                 bindings,
                 rest: body,
-                release: field.release.expect("complete group releases its parent"),
+                release,
             });
         }
         let Expr::Let(next, next_value, next_body) = body else {
@@ -172,15 +192,11 @@ impl super::FnGen<'_, '_, '_> {
         {
             return None;
         }
-        let types = record_fields(&self.g.prog.shapes, ty)?;
-        if types.len() != values.len()
-            || !types
-                .iter()
-                .all(|(_, ty)| crate::rc::needs_rc(&self.g.prog.shapes, ty))
-        {
+        let types = record_fields(&self.g.prog.shapes, ty)?.to_vec();
+        if types.len() != values.len() {
             return None;
         }
-        let transfer = complete(destination, value, body, parent, values.len())?;
+        let transfer = group_of(destination, value, body, parent, values.len())?;
         let root = self.root;
         let last = self.field_last_uses.get_or_insert_with(|| {
             let mut last = HashMap::new();
@@ -190,8 +206,15 @@ impl super::FnGen<'_, '_, '_> {
         if last.get(&parent) != Some(&transfer.release) {
             return None;
         }
-        for (local, temporary, index) in &transfer.bindings {
-            if self.resource_slots.contains_key(local)
+        for Binding {
+            local,
+            temporary,
+            index,
+            retained,
+        } in &transfer.bindings
+        {
+            if *retained != crate::rc::needs_rc(&self.g.prog.shapes, &types[*index].1)
+                || self.resource_slots.contains_key(local)
                 || self.fields.contains_key(local)
                 || self.vlocals.contains_key(local)
                 || self.stack_children.contains_key(local)
@@ -202,10 +225,24 @@ impl super::FnGen<'_, '_, '_> {
             }
         }
         let values = values.clone();
+        let mut unnamed: Vec<bool> = types
+            .iter()
+            .map(|(_, ty)| crate::rc::needs_rc(&self.g.prog.shapes, ty))
+            .collect();
+        let drops: Vec<Option<String>> = types.iter().map(|(_, ty)| self.typed_drop(ty)).collect();
         self.line("/* move complete separated field owners */");
-        for (local, temporary, index) in transfer.bindings {
-            self.line(&format!("l{temporary} = {};", values[index]));
-            self.line(&format!("l{local} = l{temporary};"));
+        for binding in transfer.bindings {
+            self.line(&format!(
+                "l{} = {};",
+                binding.temporary, values[binding.index]
+            ));
+            self.line(&format!("l{} = l{};", binding.local, binding.temporary));
+            unnamed[binding.index] = false;
+        }
+        for (index, drop) in drops.iter().enumerate() {
+            if let (true, Some(drop)) = (unnamed[index], drop) {
+                self.line(&format!("{drop}({});", values[index]));
+            }
         }
         Some(transfer.rest)
     }
@@ -252,7 +289,7 @@ mod tests {
         let Expr::Let(local, value, body) = expr else {
             return None;
         };
-        let transfer = complete(*local, value, body, 0, width)?;
+        let transfer = group_of(*local, value, body, 0, width)?;
         let mut last = HashMap::new();
         last_mentions(expr, &mut last);
         (last.get(&0) == Some(&transfer.release)).then_some(transfer)
@@ -264,14 +301,19 @@ mod tests {
             let body = group(&indices, Expr::Call(3, vec![Expr::Local(1)]));
             let transfer = select(&body, indices.len()).unwrap();
             assert_eq!(transfer.bindings.len(), indices.len());
-            for (position, (destination, temporary, index)) in transfer.bindings.iter().enumerate()
-            {
+            for (position, binding) in transfer.bindings.iter().enumerate() {
                 assert_eq!(
-                    (*destination, *temporary, *index),
+                    (
+                        binding.local,
+                        binding.temporary,
+                        binding.index,
+                        binding.retained
+                    ),
                     (
                         1 + position as Local,
                         20 + position as Local,
-                        indices[position] as usize
+                        indices[position] as usize,
+                        true
                     )
                 );
             }
@@ -287,7 +329,28 @@ mod tests {
     }
 
     #[test]
-    fn repeated_partial_out_of_range_and_live_parent_transfers_are_rejected() {
+    fn plain_and_unnamed_fields_do_not_prevent_a_transfer() {
+        let plain = Expr::Let(
+            30,
+            Box::new(Expr::Field(Box::new(Expr::Local(0)), 1)),
+            Box::new(Expr::Local(30)),
+        );
+        let body = Expr::Let(
+            10,
+            Box::new(plain),
+            Box::new(group(&[3, 0], Expr::Local(1))),
+        );
+        let transfer = select(&body, 4).unwrap();
+        let named: Vec<_> = transfer
+            .bindings
+            .iter()
+            .map(|binding| (binding.index, binding.retained))
+            .collect();
+        assert_eq!(named, [(1, false), (3, true), (0, true)]);
+    }
+
+    #[test]
+    fn repeated_single_out_of_range_and_live_parent_transfers_are_rejected() {
         for (indices, width) in [
             (vec![0, 0], 2),
             (vec![0], 2),
@@ -321,7 +384,7 @@ mod tests {
             field(1, 0, 20, false),
         ] {
             let tail = group(&[1], Expr::Local(1));
-            assert!(complete(1, &value, &tail, 0, 2).is_none());
+            assert!(group_of(1, &value, &tail, 0, 2).is_none());
         }
         let value = Expr::Let(
             20,
