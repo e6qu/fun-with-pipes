@@ -1,8 +1,27 @@
 # Current work
 
-Updated 2027-01-01. **Active project: hash maps and sets (milestone 13, first part)**, on
-branch `hash-maps` from main `4411a298`, under the
-[frozen contract](measurements/hash-maps.md).
+Updated 2027-01-02. **Active project: a deque and a priority queue (milestone 13, second
+part)**, on branch `queues` from main `5489b18a`, under the
+[frozen contract](measurements/queues.md).
+
+The new primitive `array.truncate` exists in the runtime, the interpreter, the ownership
+contracts and the inventory. `tests/run/array_truncate.fwp` gives equal results in both
+engines with 0 live bytes. Prototypes of both modules meet the time limits on Apple ARM64. **Next:** find
+the 64 bytes that a queue step requests (limit 0), then write the modules with their tests.
+
+GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
+
+The local guard works: the computer has more than 64 GiB free. `cargo test` exceeds its
+1 GiB memory limit, but one test file at a time, compiled with `rustc --test` against the
+built library, does not. Test exactly the committed files: run the formatter before.
+
+## Delivered: hash maps and sets (#304)
+
+[PR #304](https://github.com/e6qu/fun-with-pipes/pull/304) squash-merged on 2027-01-02 as
+`5489b18a`; tested head `321ff76f` has the same tree. All nine production jobs (run
+53203998542), the documentation audit (53203998398) and WebAssembly (53203993301) passed,
+and the complete logs were searched. The checks on main (53217545960, 53217546151) are
+running.
 
 The modules `hash-map` and `hash-set` are written in fwp, with their tests. The function
 that the contract calls `update` is `change`, because `update` is a keyword. `==`, `show`
@@ -22,9 +41,6 @@ their repair helps other programs too:
 It now takes 0.55 times as long there. Loops still count arrays that they only read up
 and down once; borrowing them would save about 15% more.
 
-**Next: the nine jobs, the audit and WebAssembly on the PR's final head**, a search of the
-complete logs, and the squash merge. Then the deque and the priority queue.
-
 | Check at `53d8ed16` | Run | Result |
 |---|---|---|
 | Against `map`, C, Rust, Swift and Go | 53164031619 | [one limit missed: 1,000 I64 keys in one AMD64 session](measurements/hash-maps-2027-01-01/README.md) |
@@ -38,19 +54,14 @@ On ARM64 the WebAssembly job could not read the package list of packages.microso
 first, for all three users of the strict update.
 
 The first PR head, `92ca6853`, failed the audit (53176568472) and four of the nine jobs
-(53176568484) for one reason: the new tutorial example was not a program in its folder. It is now `counts.fwp`, and its output is tested.
+(53176568484) for one reason: the new tutorial example was not a program in its folder.
+It is now `counts.fwp`, and its output is tested.
 The second, `bee6df9e` (53190981123, 53190981169), failed the same test: the formatter had
 changed that program after the local check, and the tutorial still showed the old text.
 
 Locally all 263 Rust test files were started. 52 fail because this computer has no OpenSSL
 headers, no WebAssembly compiler or no explicit compiler setting, and ten exceed the
 guard's limits; the jobs on GitHub run them. All others pass.
-
-GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
-
-The local guard works: the computer has more than 64 GiB free. `cargo test` exceeds its
-1 GiB memory limit, but one test file at a time, compiled with `rustc --test` against the
-built library, does not.
 
 ## Delivered: runtime ownership cost (#303)
 

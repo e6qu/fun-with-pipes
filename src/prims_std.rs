@@ -780,6 +780,11 @@ impl<'p> Interp<'p> {
                     v.push(a[0].clone());
                     Value::Array(Rc::new(v))
                 }
+                "array.truncate" => {
+                    let mut v = arr(&a[1]).to_vec();
+                    v.truncate(count_arg(&a[0]));
+                    Value::Array(Rc::new(v))
+                }
                 "array._checked-count" => Value::I64(array_count(&a[0])? as i64),
                 "array.make" => Value::Array(Rc::new(vec![a[1].clone(); array_count(&a[0])?])),
                 "array.generate" => {

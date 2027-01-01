@@ -10195,7 +10195,10 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                 }
                                 if matches!(
                                     sym.as_str(),
-                                    "array.set" | "array.push" | "array.update-from"
+                                    "array.set"
+                                        | "array.push"
+                                        | "array.truncate"
+                                        | "array.update-from"
                                 ) {
                                     let ty = element.as_ref().unwrap();
                                     args.push(if crate::rc::needs_rc(&self.prog.shapes, ty) {
@@ -10208,6 +10211,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                     sym.as_str(),
                                     "array.set"
                                         | "array.push"
+                                        | "array.truncate"
                                         | "array.exchange"
                                         | "array.update-from"
                                         | "array.sort"

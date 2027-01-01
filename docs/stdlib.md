@@ -638,6 +638,11 @@ array.length : Array[a] -> I64
 array.get : I64 -> Array[a] -> Option[a]
 array.set : I64 -> a -> Array[a] -> Option[Array[a]]
 array.push : a -> Array[a] -> Array[a]
+
+# `xs | array.truncate n` keeps the first `n` elements. An array nobody else holds
+# is shortened in place and keeps its memory for later `array.push`; a shared one
+# is copied. `array.slice` does not copy large arrays of numbers.
+array.truncate : I64 -> Array[a] -> Array[a]
 array.make : I64 -> a -> Array[a]
 array.generate : I64 -> (I64 -> a ! e) -> Array[a] ! e
 array.map : (a -> b ! e) -> Array[a] -> Array[b] ! e

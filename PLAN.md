@@ -100,7 +100,10 @@ Rules for the library milestones:
 First part: hash maps and sets, written in fwp on ordinary arrays, under their
 [frozen contract](docs/measurements/hash-maps.md). `map` and `set` stay for sorted keys.
 Counting 100,000 keys takes [0.01–0.45 times as long as with `map`](docs/measurements/hash-maps-2027-01-01/README.md);
-one limit is missed in one session, 0.69 against 0.60. Next: a deque and a priority queue.
+one limit is missed in one session, 0.69 against 0.60. Delivered in #304.
+
+Second part, in progress: a deque and a priority queue, under their own
+[frozen contract](docs/measurements/queues.md).
 
 **Delivered in #303: runtime ownership cost (milestone 12).** Reference counts at a fixed
 place and a smaller temporary tree for JSON, under their own
