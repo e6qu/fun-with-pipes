@@ -9,6 +9,10 @@ identities. Do not edit observations to make an old experiment describe new code
 
 ## Current diagnosis
 
+[Cheaper reference counts](runtime-ownership-2027-01-01/README.md): trees, parsers, JSON
+and the callback service take 9–31% less time, and six workloads are compared with C,
+Rust, Swift and Go. One limit is missed.
+
 The [complete service dispatch comparison](service-dispatch-2026-12-01/README.md)
 meets its 25% large-service target in all sixteen comparisons: 53–78% less total
 time. Five smaller/HTTP comparisons remain noisy, so combined performance

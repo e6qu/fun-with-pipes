@@ -4,8 +4,19 @@ Updated 2027-01-01. **Active project: runtime ownership cost (milestone 12)**, o
 `runtime-cost` from main `881b359a`, under the
 [frozen contract](measurements/runtime-ownership.md).
 
-**Next: put reference counts in one table** in `runtime/fwp_rt_heap.c`, then compare
-before and after on the programs of the contract.
+**Next: deliver the change.** All final-head jobs and the documentation audit must pass,
+then squash-merge. After that, milestone 13 starts with a frozen contract for hash maps.
+
+| Check at `0365f370` | Run | Result |
+|---|---|---|
+| Before and after | 53113471022 | [one limit missed: large parser on AMD64](measurements/runtime-ownership-2027-01-01/README.md) |
+| Accuracy, library, ownership, loops and golden files | 53113474550 | all jobs pass, Linux ARM64 and AMD64 |
+| C, Rust, Swift and Go | 53113485231, 53113488865 | same checksums; trees 3.5–9.4 times C's time, JSON 1.5–2.4 |
+| Compile cost | 53113478216 | [unchanged](measurements/runtime-compile-cost-2027-01-01/README.md) |
+| WebAssembly | 53113481622 | pass |
+
+Open: starting a process takes 1.01–1.04 times as long in four sessions that are too noisy
+to decide (limit 1.02).
 
 GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
 

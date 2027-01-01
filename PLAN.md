@@ -97,12 +97,16 @@ Rules for the library milestones:
 
 ## Current work: runtime ownership cost (milestone 12)
 
+Measured; the [results](docs/measurements/runtime-ownership-2027-01-01/README.md) are in
+review. Most programs take 3–31% less time. One limit is missed: a large parser on AMD64
+takes 0.90–0.91 times as long, and the limit is 0.87.
+
 The [frozen contract](docs/measurements/runtime-ownership.md) has two parts, in one PR:
 
 - **Comparison:** Go versions of the seven benchmark programs, and trees, text, JSON, a
   parser, word counts and startup in fwp, C, Rust, Swift and Go.
 - **Change:** reference counts at a fixed place, found without reading the record of
-  their heap chunk.
+  their heap chunk, and a smaller temporary tree for reading JSON.
 
 Candidates for later: numbers that carry derivatives are stored separately when an
 unknown function receives them. It causes two missed storage limits of milestone 11.

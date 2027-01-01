@@ -31,6 +31,11 @@ with C, fwp takes 1.01–1.74 times as long to fill an array, 1.49–1.73 to sum
 samples, 1.91–2.28 to shuffle and 1.03–1.26 to summarize. It stores nothing per
 element beyond one result array. Part of the large shuffle was too noisy to count.
 
+[Trees, text, JSON, a parser, word counts and startup](measurements/runtime-ownership-2027-01-01/README.md)
+are compared with C, Rust, Swift and Go since 2027-01-01, as are the seven programs of
+`bench/`. fwp takes 3.5–9.4 times C's time for trees and 1.5–5 times for the other
+workloads with values on the heap.
+
 ## Latest complete-gradient comparison
 
 [Known array callbacks](measurements/structured-array-callbacks-2026-11-08/README.md)
