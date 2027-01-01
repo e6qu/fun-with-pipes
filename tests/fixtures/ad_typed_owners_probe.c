@@ -72,7 +72,7 @@ int main(void) {
         typed_refs[1]=typed_refs[2]=1; typed_values[2]=1;
         typed_initial_retains=typed_result_retains=typed_inactive_calls=0; typed_phase=0;
         int count=mode==4?0:3;
-        fwp_tape_scope scope={-1}; fwp_cleanup scope_cleanup;
+        static fwp_tape_scope scope={-1}; fwp_cleanup scope_cleanup;
         fwp_cleanup_push(&scope_cleanup,fwp_tape_scope_release,&scope);
         /* These outer fixtures borrow tokens owned by the external ledger. */
         struct {uint32_t tag,n;V fields[4];} params={0,4,{1,PTR(&typed_callbacks[0]),PTR(&typed_callbacks[1]),PTR(&typed_callbacks[2])}};
@@ -119,7 +119,7 @@ int main(void) {
         jmp_buf jump;
         memset(&typed_task,0,sizeof typed_task);
         if (mode==8) { typed_task.base=&jump; fwp_cur=&typed_task; fwp_budget=1000000; }
-        fwp_tape_scope scope={-1}; fwp_cleanup scope_cleanup;
+        static fwp_tape_scope scope={-1}; fwp_cleanup scope_cleanup;
         fwp_cleanup_push(&scope_cleanup,fwp_tape_scope_release,&scope);
         struct {uint32_t tag,n;V fields[4];} params={0,4,{1,PTR(&typed_callbacks[0]),PTR(&typed_callbacks[1]),PTR(&typed_callbacks[2])}};
         V inputs=0;

@@ -27,7 +27,7 @@ int main(void) {
     V first=fwp_rc_fresh(fwp_record(1,(V[]){11}));
     V second=fwp_rc_fresh(fwp_record(1,(V[]){12}));
     V pair=fwp_rc_fresh(fwp_record(2,(V[]){first,second}));
-    if(fwp_rc_slot(PTR(&OBJ(pair)->f[1]))!=fwp_rc_slot(pair))return 8;
+    if(!fwp_rc_slot(pair) || *fwp_rc_slot(pair)!=1)return 8;
     fwp_rc_dup(first);fwp_rc_dup(second);
     if(fwp_rc_unique(first)==1 || fwp_rc_unique(second)==1)return 9;
     if(!fwp_rc_release_last(pair))return 10;

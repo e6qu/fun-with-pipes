@@ -15,6 +15,17 @@ then squash-merge. After that, milestone 13 starts with a frozen contract for ha
 | Compile cost | 53113478216 | [unchanged](measurements/runtime-compile-cost-2027-01-01/README.md) |
 | WebAssembly | 53113481622 | pass |
 
+The first final head, `c8e985a0` (run 53118124230), failed in four test files; the audit
+and the benchmarks passed. The compiler and the runtime did not need a change:
+
+| Test file | Cause | Repair |
+|---|---|---|
+| `wide_counts`, `ownership` | expected an address inside a value to find its count, which the contract excludes | check only the start of a value, and that the byte of a later field stays 0 |
+| `parser_workspace` | expected no count byte for a node inside a region block | the byte must stay 0, which means "no counted owner" |
+| `autodiff_capacity_bounds` | a failing control left `main` while the exit handler still used its stack | six probes keep the scope in static storage; AddressSanitizer confirms the crash and the repair |
+
+The eight changed or related test files pass locally.
+
 Open: starting a process takes 1.01–1.04 times as long in four sessions that are too noisy
 to decide (limit 1.02).
 

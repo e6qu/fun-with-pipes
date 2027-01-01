@@ -62,7 +62,7 @@ pub fn instrument(code: &str, name: &str, target: Target, entry_kind: Entry) -> 
         ("        fwp_region_block *fresh =", "        if (++parser_allocations == parser_failure) fwp_fail(0, NULL);\n        fwp_region_block *fresh ="),
         ("        fresh->capacity = capacity;", "        fresh->capacity = capacity;\n        parser_add_block(fresh->data, capacity);"),
         ("        fwp_mem_free(block);", "        parser_remove_block(block->data);\n        fwp_mem_free(block);"),
-        ("    return PTR(node);", "    if (PTR(node) % 8 || fwp_rc_slot(PTR(node))) exit(250);\n    parser_nodes++;\n    /* extra-link-count */\n    return PTR(node);"),
+        ("    return PTR(node);", "    if (PTR(node) % 8 || (fwp_rc_slot(PTR(node)) && *fwp_rc_slot(PTR(node)))) exit(250);\n    parser_nodes++;\n    /* extra-link-count */\n    return PTR(node);"),
     ] {
         assert_eq!(measured.matches(old).count(), 1, "{old}");
         measured = measured.replace(old, new);

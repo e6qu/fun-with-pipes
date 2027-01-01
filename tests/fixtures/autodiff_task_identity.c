@@ -11,7 +11,7 @@ int main(int argc,char **argv) {
     fwp_heap_start();fwp_fns=fwp_fn_table;fwp_init_consts();
     if(mode)fwp_tasks_init();
     size_t baseline=fwp_heap.live;
-    fwp_tape_scope scope={-1};fwp_cleanup cleanup;
+    static fwp_tape_scope scope={-1};fwp_cleanup cleanup;
     fwp_cleanup_push(&cleanup,fwp_tape_scope_release,&scope);
     fwp_task *worker=NULL;
     if(mode==2){worker=fwp_task_new();fwp_cur=worker;}

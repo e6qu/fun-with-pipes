@@ -21,7 +21,7 @@ static int registry_recover(void) { return 1; }
 static jmp_buf registry_trap;
 int main(void) {
     fwp_heap_start();
-    fwp_tape_scope scope = {-1};
+    static fwp_tape_scope scope = {-1};
     fwp_cleanup cleanup;
     fwp_cleanup_push(&cleanup, fwp_tape_scope_release, &scope);
     V empty = fwp_rc_fresh(fwp_arr_new(0));
