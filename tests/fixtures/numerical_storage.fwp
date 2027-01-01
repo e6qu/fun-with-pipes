@@ -2,6 +2,7 @@
 # SELECTED. The work grows with COUNT, while the results stay as small.
 import interpolate
 import integrate
+import ode
 import optimize
 import real
 import root
@@ -119,5 +120,60 @@ curved = fn { data } ->
 
 system : I64 -> F64
 system = fn count -> start 10 | optimize.system count 0.0 curved | lowest
+
+# The tolerances and times below are such that COUNT steps never reach the end.
+moving : (t, Vector[t, n]) -> Vector[t, n] where Ring[t], Neg[t], Dup[t]
+moving = fn (_, { data }) -> data | array.map neg | vector.wrap
+
+rk4 : I64 -> F64
+rk4 = fn count -> (0.0, start 100) | ode.rk4 count 0.001 moving | .time
+
+# The same, with 10,000 more numbers for each evaluation: this counts evaluations.
+costly : (F64, Vector[F64, n]) -> Vector[F64, n]
+costly = fn (time, { data }) ->
+    let many = array.make 10000 time
+    in let more = real._at 0 many - real._at 9999 many
+    in data | array.map (fn x -> more - x) | vector.wrap
+
+rk4-calls : I64 -> F64
+rk4-calls = fn count -> (0.0, start 10) | ode.rk4 count 0.001 costly | .time
+
+leapfrog : I64 -> F64
+leapfrog = fn count ->
+    (start 100, start 100)
+    | ode.leapfrog
+        count
+        0.001
+        (fn { data } -> data | array.map neg | vector.wrap)
+    | .steps
+    | int.to-float
+
+taken : Option[ode.Path[m, n]] -> F64
+taken = fn found ->
+    found | match
+        None -> prim.trap "no path"
+        Some { steps } -> int.to-float steps
+
+ode-adaptive : I64 -> F64
+ode-adaptive = fn count ->
+    start 100
+    | ode.adaptive count 1e-13 moving (array.from-list [0.0, 1000.0])
+    | taken
+
+cubes : (Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]
+cubes =
+    fn (_, { data }) -> data | array.map (fn x -> neg (x * x * x)) | vector.wrap
+
+stiff-with : I64 -> I64 -> F64
+stiff-with = fn n -> fn count ->
+    start n
+    | ode.stiff count 1e-13 cubes (array.from-list [0.0, 100000.0])
+    | taken
+
+stiff-small : I64 -> F64
+stiff-small = stiff-with 10
+
+stiff-large : I64 -> F64
+stiff-large = stiff-with 60
 
 main = COUNT | SELECTED | f64.to-bits | echo

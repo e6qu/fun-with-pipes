@@ -1,0 +1,98 @@
+# The bits of solved differential equations, as in numerical_bits.fwp.
+import ode
+import real
+
+outcome : real.Outcome -> String
+outcome = fn why ->
+    why | match
+        real.Met -> "met"
+        real.Limit -> "limit"
+        real.Stalled -> "stalled"
+        real.Undefined -> "undefined"
+
+line : List[String] -> () ! {IO}
+line = join " " | print
+
+numbers : (t -> F64) -> Array[t] -> String where Dup[t]
+numbers = fn wide -> fn xs ->
+    xs | array.to-list | map (wide | f64.to-bits | show) | join " "
+
+path : String -> Option[ode.Path[m, n]] -> () ! {IO}
+path = fn name -> fn found ->
+    found | match
+        None -> line [name, "none"]
+        Some { values = { data }, steps, evaluations, outcome = why } -> line [
+            name,
+            outcome why,
+            show steps,
+            show evaluations,
+            numbers (fn x -> x) data,
+        ]
+
+# A body that falls towards the origin.
+falling : Vector[t, n] -> Vector[t, n] where real.Real[t]
+falling = fn { data } ->
+    let (x, y) = (real._at 0 data, real._at 1 data)
+    in let square = x * x + y * y
+    in let cube = square * sqrt square
+    in [neg x / cube, neg y / cube] | array.from-list | vector.wrap
+
+orbit : (t, Vector[t, n]) -> Vector[t, n] where real.Real[t]
+orbit = fn (_, { data }) ->
+    let (x, y) = (real._at 0 data, real._at 1 data)
+    in let square = x * x + y * y
+    in let cube = square * sqrt square
+    in
+        [real._at 2 data, real._at 3 data, neg x / cube, neg y / cube]
+        | array.from-list
+        | vector.wrap
+
+robertson : (Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]
+robertson = fn (_, { data }) ->
+    let (a, b, c) = (real._at 0 data, real._at 1 data, real._at 2 data)
+    in let slow = dual.const 0.04 * a
+    in let fast = dual.const 1e4 * b * c
+    in let square = dual.const 3e7 * b * b
+    in
+        [fast - slow, slow - fast - square, square]
+        | array.from-list
+        | vector.wrap
+
+fixed : String -> (t -> F64) -> (F64 -> t) -> () ! {IO} where real.Real[t]
+fixed = fn name -> fn wide -> fn narrow ->
+    let vector-of = fn xs -> xs | map narrow | array.from-list | vector.wrap
+    in let { x, outcome = why } = (
+        zero,
+        vector-of [0.5, 0.0, 0.0, 1.7320508075688772],
+    ) | ode.rk4 100 (narrow 0.02) orbit
+    in let around =
+        (vector-of [0.5, 0.0], vector-of [0.0, 1.7320508075688772])
+        | ode.leapfrog 100 (narrow 0.02) falling
+    in [
+        line [name, "rk4", outcome why, x | .data | numbers wide],
+        line [
+            name,
+            "leapfrog",
+            around | .outcome | outcome,
+            around | .x | .data | numbers wide,
+            around | .v | .data | numbers wide,
+        ],
+    ] | ignore
+
+single : F64 -> F32
+single = float.convert
+
+quadruple : F64 -> F128
+quadruple = float.convert
+
+main = [
+    fixed "F64" (fn x -> x) (fn x -> x),
+    fixed "F32" float.convert single,
+    fixed "F128" float.convert quadruple,
+    vector [0.5, 0.0, 0.0, 1.7320508075688772]
+    | ode.adaptive 1000 1e-8 orbit (array.from-list [0.0, 0.5, 6.0])
+    | path "adaptive",
+    vector [1.0, 0.0, 0.0]
+    | ode.stiff 1000 1e-7 robertson (array.from-list [0.0, 40.0, 10000.0])
+    | path "stiff",
+] | ignore

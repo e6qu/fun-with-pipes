@@ -1,4 +1,4 @@
-"""Check `interpolate`, `integrate`, `root` and `optimize` with 90-digit arithmetic.
+"""Check `interpolate`, `integrate`, `root`, `optimize` and `ode` with 90-digit arithmetic.
 
     check-numerical-accuracy.py [--report FILE] [--largest N] [--same-as PROGRAM] MODULE -- COMMAND...
     check-numerical-accuracy.py --self-test
@@ -15,6 +15,7 @@ Every checked case also gets a damaged result, which must fail.
 
 import argparse
 import json
+import math
 import random
 import struct
 import subprocess
@@ -734,6 +735,235 @@ def check_minima(every, found):
 # ------------------------------------------------------------------ Running
 
 
+# ------------------------------------------------------------ Differential equations
+
+ODES = json.loads((Path(__file__).resolve().parent.parent / "tests/fixtures/ode_references.json").read_text())
+
+
+def circle(x):
+    """The cosine and sine of x."""
+    x = Decimal(x) % (2 * PI)
+    parts, term, k = [Decimal(0), Decimal(0)], Decimal(1), 0
+    while abs(term) > Decimal(10) ** -85:
+        parts[k % 2] += term if k % 4 < 2 else -term
+        k += 1
+        term = term * x / k
+    return parts
+
+
+def orbit(eccentricity, time):
+    """Position and velocity of a body that starts at its closest point."""
+    e, time = Decimal(eccentricity), Decimal(time)
+    angle = time
+    for _ in range(200):
+        c, s = circle(angle)
+        change = (angle - e * s - time) / (1 - e * c)
+        angle -= change
+        if abs(change) < Decimal(10) ** -70:
+            break
+    c, s = circle(angle)
+    wide = (1 - e * e).sqrt()
+    return [c - e, wide * s, -s / (1 - e * c), wide * c / (1 - e * c)]
+
+
+def orbit_start(eccentricity):
+    e = eccentricity
+    return [1.0 - e, 0.0, 0.0, float(((1 + Decimal(e)) / (1 - Decimal(e))).sqrt())]
+
+
+def ode_exact(name, start, time):
+    if name == "decay":
+        return [Decimal(x) * (-Decimal(time)).exp() for x in start]
+    if name == "oscillator":
+        c, s = circle(time)
+        x, v = map(Decimal, start)
+        return [x * c + v * s, v * c - x * s]
+    if name == "orbit":
+        return orbit(round(1.0 - start[0], 6), time)
+    if name == "linear":
+        rate, time = Decimal(10) ** 6, Decimal(time)
+        return [(-time).exp(), rate / (rate - 1) * ((-time).exp() - (-rate * time).exp())]
+    known = ODES[name]
+    return [Decimal(x) for x in known["values"][[float(t) for t in known["times"]].index(time)]]
+
+
+ODE_TOLERANCES = (1e-4, 1e-6, 1e-8, 1e-10)
+# These bring nearby solutions together or keep their distance. The others move them
+# apart, so the contract has no limit for their errors; they are reported.
+STEADY = ("decay", "oscillator", "linear", "robertson")
+
+
+def ode_cases():
+    """(group, method, problem, steps, tolerance or length, start, times)"""
+    orbits = [("orbit", orbit_start(e), [0.0, 1.0, 20.0]) for e in (0.0, 0.5, 0.9)]
+    mild = [("decay", [1.0, -2.0, 0.5], [0.0, 0.5, 3.0]), ("oscillator", [1.0, 0.0], [0.0, 1.0, 10.0]), ("oscillator", [1.0, 0.5], [0.0, -4.0])]
+    lorenz = ("lorenz", [1.0, 1.0, 1.0], [0.0, 1.0, 5.0])
+    stiff = [
+        ("robertson", [1.0, 0.0, 0.0], [0.0, 40.0, 10000.0]),
+        ("pol", [2.0, 0.0], [0.0, 500.0, 2000.0]),
+        ("linear", [1.0, 0.0], [0.0, 0.5, 1.0]),
+    ]
+    for method, problems in (("adaptive", [*mild, *orbits, lorenz]), ("stiff", [*mild, *orbits, lorenz, *stiff])):
+        for problem in problems:
+            for tolerance in ODE_TOLERANCES:
+                yield "solvable", method, problem[0], 100000, tolerance, *problem[1:]
+        yield "impossible", method, "explosion", 5000, 1e-6, [1.0], [0.0, 0.5, 2.0]
+        yield "short", method, "oscillator", 5, 1e-10, [1.0, 0.0], [0.0, 10.0]
+        for tolerance, times in ((-1.0, [0.0, 1.0]), (float("nan"), [0.0, 1.0]), (1e-3, [0.0, 1.0, 1.0]), (1e-3, [0.0, 2.0, 1.0]), (1e-3, [0.0, float("inf")])):
+            yield "rejected", method, "decay", 100, tolerance, [1.0], times
+    yield "compared", "adaptive", "linear", 1000000, 1e-6, [1.0, 0.0], [0.0, 1.0]
+    for kind in UNITS:
+        for name, start in (("decay", [1.0, -2.0]), ("oscillator", [1.0, 0.5])):
+            yield "steps", f"rk4 {kind}", name, 50, 0.0625, start, []
+    for kind in ("F64", "F128"):
+        for name, start, length in (("decay", [1.0], 2.0), ("oscillator", [1.0, 0.0], 4.0), ("orbit", orbit_start(0.5), 4.0)):
+            first = 200 if name == "orbit" else 20
+            for steps in (first, 2 * first, 4 * first):
+                yield "order", f"rk4 {kind}", name, steps, length / steps, start, []
+    for z in (-1.0, -0.7, -0.1, -1e-3, 1e-5, 0.3, 0.9, 1.0):
+        yield "growth", "growth", "", 1, 0.25, [z / 0.25, 1.7], []
+        yield "growth", "growth", "", 100, 0.25, [z / 0.25, 1.7], []
+    yield "energy", "leapfrog", "", 1000, 0.0, [], []
+
+
+def ode_line(case):
+    group, method, name, steps, number, start, times = case
+    code = [encode("F64", x) for x in (number, *start)]
+    if group == "energy":
+        return f"leapfrog {steps}"
+    words = [method, *([name] if name else []), steps, *code]
+    if group not in ("steps", "order", "growth"):
+        words += [":", *(encode("F64", t) for t in times)]
+    return " ".join(map(str, words))
+
+
+def classic(name, start, h, steps):
+    """The steps of `rk4` for a linear problem in 90 digits."""
+    f = {"decay": lambda y: [-x for x in y], "oscillator": lambda y: [y[1], -y[0]]}[name]
+    y, h = [Decimal(x) for x in start], Decimal(h)
+    for _ in range(steps):
+        a = f(y)
+        b = f([x + h / 2 * k for x, k in zip(y, a)])
+        c = f([x + h / 2 * k for x, k in zip(y, b)])
+        d = f([x + h * k for x, k in zip(y, c)])
+        y = [x + h / 6 * (p + 2 * q + 2 * r + s) for x, p, q, r, s in zip(y, a, b, c, d)]
+    return y
+
+
+def grown(steps, h, rate, start):
+    """The value after `steps` steps on y' = rate y, and its derivatives."""
+    h, rate, start = Decimal(h), Decimal(rate), Decimal(start)
+    z = rate * h
+    factor = 1 + z + z**2 / 2 + z**3 / 6 + z**4 / 24
+    slope = 1 + z + z**2 / 2 + z**3 / 6
+    rise = steps * start * factor ** (steps - 1) * slope
+    return [start * factor**steps, factor**steps, rise * h, rise * rate]
+
+
+def growth_share(steps, exact, values):
+    """Shares of the limits: the value after one step, and the derivatives."""
+    first = 10 * UNITS["F64"] if steps == 1 else Decimal(10) ** -12
+    limits = [first, *[Decimal(10) ** -12] * 3]
+    return max(abs(v / e - 1) / limit for v, e, limit in zip(values, exact, limits))
+
+
+def fitted_order(points):
+    """The least-squares slope of -log(error) against log(work)."""
+    xs, ys = [math.log(w) for w, _ in points], [-math.log(e) for _, e in points]
+    x, y = sum(xs) / len(xs), sum(ys) / len(ys)
+    return sum((a - x) * (b - y) for a, b in zip(xs, ys)) / sum((a - x) ** 2 for a in xs)
+
+
+def largest(xs, ys):
+    return max(abs(x - y) for x, y in zip(xs, ys))
+
+
+def check_odes(every, found):
+    out, bad, counts, work, taken, worst = [], [], {}, {}, {}, {}
+    if len(every) != len(found):
+        return [], [f"{len(found)} results for {len(every)} cases"]
+
+    def limited(label, group, share, damaged):
+        worst[group] = max(worst.get(group, 0), share)
+        if not share <= 1:
+            bad.append(f"{label}: misses by {float(share):.3g} of its limit")
+        if damaged <= 1:
+            bad.append(f"{label}: a damaged result passed")
+
+    for case, text in zip(every, found):
+        group, method, name, steps, number, start, times = case
+        label = f"{group} {method} {name} from {[float(f'{x:.3g}') for x in start]}, {steps} steps, {number:.3g}"
+        if group == "rejected" or text == "none":
+            if group != "rejected" or text != "none":
+                bad.append(f"{label}: {text[:60]}")
+            continue
+        words = text.split()
+        if group in ("growth", "energy"):
+            values = [Decimal(decode("F64", int(w))) for w in words]
+            if group == "energy":
+                share = values[1] / (Decimal("1.1") * values[0])
+                out.append(f"leapfrog: energy error {float(values[0]):.3g} in the first and {float(values[1]):.3g} in the last 100 of {steps} orbits")
+                limited(label, group, share, values[1] * Decimal("1.2") / (Decimal("1.1") * values[1]))
+            else:
+                exact = grown(steps, number, *start)
+                damaged = [exact[0], exact[1], exact[2] * (1 + Decimal("2.1e-12")), exact[3]]
+                limited(label, f"growth, {steps} steps", growth_share(steps, exact, values), growth_share(steps, exact, damaged))
+            continue
+        outcome, used, n = words[0], int(words[1]), len(start)
+        if used > steps:
+            bad.append(f"{label}: {used} steps")
+        codes = words[2:] if group in ("steps", "order") else words[3:]
+        values = [Decimal(decode("F64", int(w))) for w in codes]
+        if group == "steps":
+            exact = classic(name, start, number, steps)
+            kind = method.split()[1]
+            # Each step adds a few rounding errors. F128 is printed as F64.
+            allowed = 10 * steps * UNITS[kind] + UNITS["F64"]
+            limited(label, f"steps of {method}", largest(values, exact) / allowed, largest([exact[0] + allowed * 2, *exact[1:]], exact) / allowed)
+        elif group == "order":
+            exact = ode_exact(name, start, number * steps)
+            work.setdefault((method, name, "", n), []).append((steps, float(largest(values, exact))))
+        elif group == "impossible":
+            if outcome == "met" or len(values) != 2 * n:
+                bad.append(f"{label}: {outcome} with {len(values)} values, for a solution that ends")
+        elif group == "short":
+            if outcome != "limit":
+                bad.append(f"{label}: {outcome} instead of limit")
+        else:
+            taken[method, name, number] = used
+            share_met(counts, method, outcome == "met")
+            if outcome != "met":
+                out.append(f"{label}: {outcome}")
+                continue
+            rows = [values[i : i + n] for i in range(0, len(values), n)]
+            if len(rows) != len(times) or rows[0] != [Decimal(x) for x in start]:
+                bad.append(f"{label}: {len(rows)} rows, starting with {rows[0]}")
+                continue
+            errors = [largest(row, ode_exact(name, start, t)) for row, t in zip(rows[1:], times[1:])]
+            out.append(f"{label}: {used} steps, {words[2]} evaluations, errors / tolerance " + " ".join(f"{float(e) / number:.3g}" for e in errors))
+            work.setdefault((method, name, str(start), n), []).append((int(words[2]), float(errors[-1])))
+            if name in STEADY:
+                allowed = 100 * Decimal(number)
+                moved = ode_exact(name, start, times[-1])
+                limited(label, method, errors[-1] / allowed, largest([moved[0] + Decimal("1.1") * allowed, *moved[1:]], moved) / allowed)
+    for (method, name, start, _), points in work.items():
+        if name in ("robertson", "pol", "linear"):
+            continue
+        order = fitted_order(points)
+        out.append(f"order of {method} on {name} {start}: {order:.2f}")
+        lowest, highest = (3.8, 4.2) if method.startswith("rk4") else (4.5, math.inf)
+        if not lowest <= order <= highest:
+            bad.append(f"order of {method} on {name}: {order:.2f}")
+    if ("adaptive", "linear", 1e-6) in taken:
+        few, many = taken["stiff", "linear", 1e-6], taken["adaptive", "linear", 1e-6]
+        out.append(f"linear, rates 1 and 1e6: stiff takes {few} steps, adaptive {many}")
+        if few * 100 > many:
+            bad.append("stiff takes more than a hundredth of the steps of adaptive")
+    out += [f"{group}: largest share of the limit {float(share):.3f}" for group, share in worst.items()]
+    out += [f"{method}: {solved} of {total} solvable met" for method, (solved, total) in counts.items()]
+    return out, bad + too_few(counts)
+
+
 def self_test():
     """The references against known answers, and results that must be noticed."""
     bad = []
@@ -768,6 +998,15 @@ def self_test():
         known = {"rosenbrock": [1] * len(start), "beale": [3, 0.5], "powell": [0] * 4, "bowl": [1] * 11}[name]
         if any(gradient(name, [Decimal(x) for x in known])) or len(exact) != len(start) or not any(exact):
             bad.append(f"the gradient of {name}")
+    # The orbit returns after 2 pi, and its energy is -1/2 everywhere.
+    back, moving = orbit(0.5, 2 * PI), orbit(0.5, 1)
+    energy = (moving[2] ** 2 + moving[3] ** 2) / 2 - 1 / (moving[0] ** 2 + moving[1] ** 2).sqrt()
+    if largest(back, map(Decimal, orbit_start(0.5))) > Decimal(10) ** -15 or abs(energy + Decimal("0.5")) > Decimal(10) ** -60:
+        bad.append("an orbit")
+    if abs(classic("decay", [1.0], 0.5, 3)[0] / grown(3, 0.5, -1.0, 1.0)[0] - 1) > Decimal(10) ** -80:
+        bad.append("the steps of rk4")
+    if abs(fitted_order([(10, 1e-3), (100, 1e-7)]) - 4) > 1e-9:
+        bad.append("an order")
     return ["self-test"], bad
 
 
@@ -782,7 +1021,7 @@ def main():
     parser.add_argument("--report")
     parser.add_argument("--largest", type=int, default=10000)
     parser.add_argument("--same-as", help="a program that must print the same numbers as the command")
-    parser.add_argument("module", nargs="?", choices=("interpolate", "integrate", "root", "optimize"))
+    parser.add_argument("module", nargs="?", choices=("interpolate", "integrate", "root", "optimize", "ode"))
     parser.add_argument("command", nargs="*")
     options = parser.parse_args()
     if options.self_test == bool(options.command):
@@ -798,8 +1037,12 @@ def main():
                 "integrate": (integral_cases, integral_line, check_integrals),
                 "root": (zero_cases, zero_line, check_zeros),
                 "optimize": (minimum_cases, minimum_line, check_minima),
+                "ode": (ode_cases, ode_line, check_odes),
             }[options.module]
             every = list(make())
+            if options.largest < 10000:
+                # A million and 300,000 steps take the interpreter too long.
+                every = [case for case in every if case[0] not in ("compared", "energy")]
             lines = [line(case) for case in every]
         found = run(options.command, lines)
         report, problems = check(every, found)

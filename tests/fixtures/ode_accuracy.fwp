@@ -1,0 +1,241 @@
+# Solve the differential equation that each line of standard input names:
+#
+#     adaptive|stiff PROBLEM STEPS TOLERANCE START... : TIMES...
+#     rk4 TYPE PROBLEM STEPS H START...
+#     growth STEPS H RATE START
+#     leapfrog ORBITS
+#
+# F64 numbers are given as encodings. The first two give the outcome, the steps, the
+# evaluations and all values. `growth` solves y' = RATE * y with `rk4` and gives y and
+# its derivatives by START, RATE and H. `leapfrog` gives the largest relative error of
+# the energy in the first and in the last 100 orbits with eccentricity 0.5.
+# scripts/check-numerical-accuracy.py makes the input and checks the output.
+import ode
+import real
+
+number : String -> F64
+number = fn word ->
+    word | parse-int | match
+        Some n -> f64.from-bits n
+        None -> prim.trap "not a number"
+
+code : F64 -> String
+code = f64.to-bits | show
+
+outcome : real.Outcome -> String
+outcome = fn why ->
+    why | match
+        real.Met -> "met"
+        real.Limit -> "limit"
+        real.Stalled -> "stalled"
+        real.Undefined -> "undefined"
+
+falling : List[t] -> List[t] where Floating[t], Field[t], Neg[t], Dup[t]
+falling = fn xs ->
+    xs | match
+        Cons x (Cons y others) ->
+            let square = x * x + y * y
+            in let cube = square * sqrt square
+            in [neg x / cube, neg y / cube]
+        other -> prim.trap "two positions"
+
+speeds : String -> List[t] -> List[t] where Floating[t], Field[t], Neg[t], Dup[t], FromFloat[t]
+speeds = fn name -> fn xs ->
+    name | match
+        "decay" -> xs | map neg
+        "oscillator" -> xs | match
+            Cons x (Cons v others) -> [v, neg x]
+            other -> prim.trap "two values"
+        "orbit" -> xs | match
+            Cons x (Cons y (Cons u (Cons v others))) ->
+                Cons u (Cons v (falling [x, y]))
+            other -> prim.trap "four values"
+        "lorenz" -> xs | match
+            Cons x (Cons y (Cons z others)) -> [
+                from-float 10.0 * (y - x),
+                x * (from-float 28.0 - z) - y,
+                x * y - from-float 8.0 * z / from-float 3.0,
+            ]
+            other -> prim.trap "three values"
+        "linear" -> xs | match
+            Cons slow (Cons fast others) ->
+                [neg slow, from-float 1e6 * (slow - fast)]
+            other -> prim.trap "two values"
+        "robertson" -> xs | match
+            Cons a (Cons b (Cons c others)) ->
+                let slow = from-float 0.04 * a
+                in let fast = from-float 1e4 * b * c
+                in let square = from-float 3e7 * b * b
+                in [fast - slow, slow - fast - square, square]
+            other -> prim.trap "three values"
+        "pol" -> xs | match
+            Cons x (Cons v others) ->
+                [v, from-float 1000.0 * (one - x * x) * v - x]
+            other -> prim.trap "two values"
+        # Infinite at the time 1.
+        "explosion" -> xs | map (fn x -> x * x)
+        _ -> prim.trap "unknown problem"
+
+problem : String -> (t, Vector[t, n]) -> Vector[t, n] where Floating[t], Field[t], Neg[t], Dup[t], FromFloat[t]
+problem = fn name -> fn (_, x) ->
+    x | vector.to-list | speeds name | array.from-list | vector.wrap
+
+path : Option[ode.Path[m, n]] -> String
+path = fn found ->
+    found | match
+        None -> "none"
+        Some { values = { data }, steps, evaluations, outcome = why } ->
+            Cons
+                (outcome why)
+                (Cons
+                    (show steps)
+                    (Cons (show evaluations) (data | array.to-list | map code)))
+            | join " "
+
+vectors : List[String] -> Vector[F64, n]
+vectors = map number | array.from-list | vector.wrap
+
+fixed : (F64 -> t) -> (t -> F64) -> String -> I64 -> F64 -> List[String] -> String where real.Ordered[t], Floating[t], Field[t], FromFloat[t]
+fixed = fn narrow -> fn wide -> fn name -> fn steps -> fn h -> fn start ->
+    let { x, steps, outcome = why } = (
+        zero,
+        start | map (number | narrow) | array.from-list | vector.wrap,
+    ) | ode.rk4 steps (narrow h) (problem name)
+    in
+        Cons
+            (outcome why)
+            (Cons (show steps) (x | vector.to-list | map (wide | code)))
+        | join " "
+
+# The value and one derivative after `steps` steps of y' = rate * y.
+grown : I64 -> Dual[F64] -> Dual[F64] -> Dual[F64] -> Dual[F64]
+grown = fn steps -> fn h -> fn rate -> fn start ->
+    let { x } =
+        (zero, vector [start])
+        | ode.rk4 steps h (fn (_, { data }) ->
+            data | array.map (fn y -> rate * y) | vector.wrap)
+    in x | .data | real._at 0
+
+growth : I64 -> F64 -> F64 -> F64 -> String
+growth = fn steps -> fn h -> fn rate -> fn start ->
+    let (h, rate, start) = (
+        (dual h 0.0, dual h 1.0),
+        (dual rate 0.0, dual rate 1.0),
+        (dual start 0.0, dual start 1.0),
+    )
+    in let by-start = grown steps (h | .0) (rate | .0) (start | .1)
+    in let by-rate = grown steps (h | .0) (rate | .1) (start | .0)
+    in let by-h = grown steps (h | .1) (rate | .0) (start | .0)
+    in
+        [by-start | .re, by-start | .eps, by-rate | .eps, by-h | .eps]
+        | map code
+        | join " "
+
+energy : Array[F64] -> Array[F64] -> F64
+energy = fn x -> fn v ->
+    let (a, b) = (real._at 0 x, real._at 1 x)
+    in let (c, d) = (real._at 0 v, real._at 1 v)
+    in 0.5 * (c * c + d * d) - 1.0 / sqrt (a * a + b * b)
+
+gravity : Vector[F64, n] -> Vector[F64, n]
+gravity = fn { data } ->
+    let (x, y) = (real._at 0 data, real._at 1 data)
+    in let square = x * x + y * y
+    in let cube = square * sqrt square
+    in
+        array.generate 2 (fn i ->
+            i == 0 | match
+                True -> 0.0 - x / cube
+                False -> 0.0 - y / cube)
+        | vector.wrap
+
+# A thousand steps in each orbit; the energy is read after every tenth.
+orbits : I64 -> String
+orbits = fn count ->
+    let h = 6.283185307179586 / 1000.0
+    in
+        (0, vector [0.5, 0.0], vector [0.0, sqrt 3.0], 0.0, 0.0)
+        | loop (fn (i, x, v, first, last) ->
+            i < count * 100 | match
+                False -> Stop ([first, last] | map code | join " ")
+                True ->
+                    let { x, v } = (x, v) | ode.leapfrog 10 h gravity
+                    in let error =
+                        abs (energy (x | .data) (v | .data) + 0.5) / 0.5
+                    in let first = i < 10000 | match
+                        True -> max first error
+                        False -> first
+                    in let last = i >= (count - 100) * 100 | match
+                        True -> max last error
+                        False -> last
+                    in Again (i + 1, x, v, first, last))
+
+single : F64 -> F32
+single = float.convert
+
+quadruple : F64 -> F128
+quadruple = float.convert
+
+whole : String -> I64
+whole = fn word -> word | parse-int | option.unwrap-or 0
+
+answer : List[String] -> String
+answer = fn words ->
+    words | match
+        Cons "rk4" (Cons kind (Cons name (Cons steps (Cons h start)))) ->
+            kind | match
+                "F32" ->
+                    fixed
+                        single
+                        float.convert
+                        name
+                        (whole steps)
+                        (number h)
+                        start
+                "F64" ->
+                    fixed
+                        (fn x -> x)
+                        (fn x -> x)
+                        name
+                        (whole steps)
+                        (number h)
+                        start
+                "F128" ->
+                    fixed
+                        quadruple
+                        float.convert
+                        name
+                        (whole steps)
+                        (number h)
+                        start
+                _ -> prim.trap "unknown type"
+        Cons "growth" (Cons steps (Cons h (Cons rate (Cons start others)))) ->
+            growth (whole steps) (number h) (number rate) (number start)
+        Cons "leapfrog" (Cons count others) -> count | whole | orbits
+        Cons method (Cons name (Cons steps (Cons tolerance rest))) ->
+            let start = rest | take-while (fn word -> not (word == ":"))
+            in let times =
+                rest | drop (length start + 1) | map number | array.from-list
+            in method | match
+                "adaptive" ->
+                    start
+                    | vectors
+                    | ode.adaptive
+                        (whole steps)
+                        (number tolerance)
+                        (problem name)
+                        times
+                    | path
+                "stiff" ->
+                    start
+                    | vectors
+                    | ode.stiff
+                        (whole steps)
+                        (number tolerance)
+                        (problem name)
+                        times
+                    | path
+                _ -> prim.trap "unknown method"
+        other -> prim.trap "a short line"
+
+main = () | read-lines | each (split " " | answer | print)

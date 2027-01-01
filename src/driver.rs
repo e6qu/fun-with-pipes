@@ -90,6 +90,7 @@ pub const LIBRARY_MODULES: &[(&str, &str, &str)] = &[
         "<std>/optimize.fwp",
         include_str!("../lib/optimize.fwp"),
     ),
+    ("ode", "<std>/ode.fwp", include_str!("../lib/ode.fwp")),
 ];
 
 /// Whether a module belongs to the library rather than to the user.

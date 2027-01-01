@@ -53,6 +53,7 @@ const IMPORTED: &[(&str, &str)] = &[
     ("integrate", "Integrals"),
     ("root", "Zeros of functions"),
     ("optimize", "Minima, curve fitting and systems of equations"),
+    ("ode", "Differential equations"),
 ];
 
 fn is_comment(l: &str) -> bool {

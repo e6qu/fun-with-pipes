@@ -71,12 +71,29 @@ fn evaluations_request_no_storage() {
         // Whole arrays of ten numbers and the tape of the function.
         ("bfgs", 20, 60, 2_000_000),
         ("system", 20, 60, 10_500_000),
+        // For each step of a differential equation with 100 variables: at most 6 arrays
+        // of 800 bytes for `rk4`, 16 for `adaptive`, and here 2 for `leapfrog`.
+        ("rk4", 100, 300, 4_800_000),
+        ("leapfrog", 100, 300, 1_600_000),
+        ("ode-adaptive", 100, 300, 12_800_000),
+        // Eight matrices and 32 arrays for 60 variables. Boxed `Dual` numbers exceed
+        // that with 10 variables, where it would be 8,960 bytes.
+        ("stiff-large", 30, 60, 245_760_000),
+        ("stiff-small", 30, 60, 20_000_000),
     ] {
         let more = requested(name, many).saturating_sub(requested(name, few));
         println!("{name}: {more} bytes for {} more", many - few);
         if more > limit * (many - few) / 1000 + 4096 {
             failures.push(format!("{name}: {more} bytes for {} more", many - few));
         }
+    }
+    // Every evaluation requests an array of 80,000 bytes, and the rest is far smaller.
+    let calls = requested("rk4-calls", 60) - requested("rk4-calls", 20);
+    println!("rk4-calls: {calls} bytes for 40 more");
+    if calls / 80_000 != 4 * 40 {
+        failures.push(format!(
+            "rk4-calls: {calls} bytes are not four evaluations a step"
+        ));
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }

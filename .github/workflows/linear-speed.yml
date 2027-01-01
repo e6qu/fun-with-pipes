@@ -173,7 +173,7 @@ jobs:
           python3 - <<'PY'
           import subprocess, time
           from statistics import median
-          modules = ('none', 'special', 'linear', 'fourier', 'sparse', 'interpolate', 'integrate', 'root', 'optimize')
+          modules = ('none', 'special', 'linear', 'fourier', 'sparse', 'interpolate', 'integrate', 'root', 'optimize', 'ode')
           for name in modules:
               with open(f'imports/use-{name}.fwp', 'w') as out:
                   out.write(('' if name == 'none' else f'import {name}\n') + 'main = 1 | echo\n')

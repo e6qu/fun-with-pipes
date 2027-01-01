@@ -66,6 +66,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Integrals](#integrals)
 - [Zeros of functions](#zeros-of-functions)
 - [Minima, curve fitting and systems of equations](#minima-curve-fitting-and-systems-of-equations)
+- [Differential equations](#differential-equations)
 
 ## Prelude
 
@@ -3896,4 +3897,98 @@ optimize.least-squares : I64 -> F64 -> (Vector[Dual[F64], n] -> Vector[Dual[F64]
 # Newton's method for as many equations as variables. A step that does not lower the
 # size of the values enough is shortened.
 optimize.system : I64 -> F64 -> (Vector[Dual[F64], n] -> Vector[Dual[F64], n]) -> Vector[F64, n] -> Option[Optimum[n]]
+```
+
+## Differential equations
+
+`lib/ode.fwp`
+
+Solving ordinary differential equations: `import ode`.
+
+    import ode
+    import real
+    cooling : (F64, Vector[F64, n]) -> Vector[F64, n]
+    cooling = fn (time, { data }) ->
+        data | array.map (fn x -> -0.5 * x) | vector.wrap
+    main =
+        vector [100.0]
+        | ode.adaptive 1000 1e-9 cooling (array.from-list [0.0, 1.0, 2.0])
+        | option.map .values
+        | echo
+
+| Function | Method |
+|---|---|
+| `start \| ode.adaptive steps tolerance f times` | steps of changing length, from an estimate of the error; for most problems |
+| `start \| ode.stiff steps tolerance f times` | the same for stiff problems, where fast changes die out; `f` takes and gives `Dual` numbers |
+| `(time, start) \| ode.rk4 steps h f` | `steps` steps of length `h` of the classic method of Runge and Kutta, without an estimate |
+| `(x, v) \| ode.leapfrog steps h f` | the same for positions and velocities; the energy of an orbit does not drift |
+
+`f (time, x)` gives the speed at which every element of `x` changes. For
+`leapfrog`, `f x` gives the acceleration at the positions `x`.
+
+`adaptive` and `stiff` start at the first of `times` and give the values at each of
+them, one row for each. The times must rise or fall throughout. They take at most
+`steps` steps, whose lengths do not depend on `times`, except for the last. The
+estimated error of a step is at most `tolerance`, relative to elements larger than 1;
+errors of many steps can add up. Between the ends of its steps, `stiff` is less
+accurate. An element that stays far smaller than 1 but still matters needs a smaller
+tolerance, or another unit.
+
+The result has the number of `steps` and `evaluations` and the `outcome`: `real.Met`
+at the last time, or why it stopped earlier. Then the rows end at the last time
+reached. The result is `None` when the times are not in order or not finite, or when
+the tolerance is negative or a NaN.
+
+`rk4` and `leapfrog` also stop when a value is an infinity or a NaN, with the outcome
+`real.Undefined`. `rk4` accepts F32, F64, F128 and `Dual`, `leapfrog` the first three.
+[Accuracy limits](measurements/numerical-methods.md) are tested.
+
+```fwp
+import ode
+
+Fixed[T, N] = { time: T, x: Vector[T, N], steps: I64, outcome: real.Outcome }
+
+# Runge and Kutta's method of order 4. When a value is undefined, the result is that
+# of the step before.
+ode.rk4 : I64 -> t -> ((t, Vector[t, n]) -> Vector[t, n]) -> (t, Vector[t, n]) -> Fixed[t, n] where real.Ordered[t]
+
+Orbit[T, N] = {
+    x: Vector[T, N],
+    v: Vector[T, N],
+    steps: I64,
+    outcome: real.Outcome,
+}
+
+# Half a step for the velocities, a step for the positions, and the other half. When a
+# value is undefined, the result is that step's.
+ode.leapfrog : I64 -> t -> (Vector[t, n] -> Vector[t, n]) -> (Vector[t, n], Vector[t, n]) -> Orbit[t, n] where real.Real[t]
+
+Path[M, N] = {
+    values: Matrix[F64, M, N],
+    steps: I64,
+    evaluations: I64,
+    outcome: real.Outcome,
+}
+
+# The lengths follow the estimated error of this step and, a little, of the last one.
+ode.adaptive : I64 -> F64 -> ((F64, Vector[F64, n]) -> Vector[F64, n]) -> Array[F64] -> Vector[F64, n] -> Option[Path[m, n]]
+
+Stiff[N] = {
+    time: F64,
+    h: F64,
+    y: Array[F64],
+    slope: Array[F64],
+    slopes: Matrix[F64, N, N],
+    fresh: Bool,
+    last: Option[(F64, Array[F64])],
+    held: Bool,
+    row: I64,
+    values: Array[F64],
+    steps: I64,
+    evaluations: I64,
+}
+
+# `f` runs once for every variable to calculate the matrix of derivatives, which later
+# steps keep while Newton's method converges quickly.
+ode.stiff : I64 -> F64 -> ((Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]) -> Array[F64] -> Vector[F64, n] -> Option[Path[m, n]]
 ```
