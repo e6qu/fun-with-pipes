@@ -52,12 +52,12 @@ int main(int argc, char **argv) {
         require_wide(count_wide(function) == 1 && count_wide(leaf) == 1 && !wide_live);
         fwp_closure_drop(function);
         require_wide(!owner_ledger_live && fwp_heap.live == live_bytes && !fwp_heap.rc_wide_len);
-        /* An interior alias belongs to the same live allocation and count. */
+        /* Only the start of a value has its count: counting to 601 must leave
+         * the byte of a later field, which is another part of the table, at 0. */
         V record = fwp_rc_fresh(fwp_record(2, (V[]){7, 8}));
-        V interior = PTR(&OBJ(record)->f[1]);
-        require_wide(fwp_rc_slot(interior) == fwp_rc_slot(record));
         widen(record);
-        require_wide(count_wide(interior) == 601 && wide_live == 1);
+        require_wide(count_wide(record) == 601 && wide_live == 1);
+        require_wide(!fwp_rc_slot(record)[1]);
         for (int i = 0; i < 600; i++) fwp_rc_drop(record);
         require_wide(count_wide(record) == 1 && !wide_live && OBJ(record)->f[1] == 8);
         fwp_rc_free_obj(record);

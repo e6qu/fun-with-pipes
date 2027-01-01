@@ -183,7 +183,10 @@ def comparison_failures(report, baseline, policy):
 
 
 def instrument_metadata(code):
-    """Observe separately allocated count slots, including cached storage."""
+    """Observe separately allocated count slots of runtimes before milestone 12."""
+    if 'rc_bytes' not in code:
+        raise SystemExit('This runtime keeps all counts in one table and allocates no count slots. '
+                         'Comparisons with the saved count metadata need the revision they describe.')
     declaration = '''typedef uint64_t V;
 static size_t metadata_requests, metadata_bytes, metadata_released;
 static size_t metadata_initial, metadata_peak;

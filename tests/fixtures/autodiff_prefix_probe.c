@@ -40,7 +40,7 @@ static int prefix_case(int64_t leaves, int constants, int single) {
 }
 int main(void) {
     fwp_heap_start();fwp_fns=fwp_fn_table;fwp_init_consts();
-    fwp_tape_scope scope={-1};fwp_cleanup scope_owner;
+    static fwp_tape_scope scope={-1};fwp_cleanup scope_owner;
     fwp_cleanup_push(&scope_owner,fwp_tape_scope_release,&scope);
     size_t baseline=fwp_heap.live;
     for(int round=0;round<32;round++) {

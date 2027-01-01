@@ -97,7 +97,10 @@ fn eligible_golden_programs_preserve_semantics_and_reclaim_values() {
             let main = main.replace("    fwp_init_consts();\n", "    fwp_init_consts();\n    fwp_tasks_init();\n    size_t arc_live_bytes = 0;\n")
                 .replace("    /* Ownership observation point: before runtime teardown. */\n", "    /* Ownership observation point: before runtime teardown. */\n    if (fwp_heap.live > arc_live_bytes) { fprintf(stderr, \"ARC unreclaimed bytes: %ld\\n\", (long)(fwp_heap.live - arc_live_bytes)); exit(193); }\n");
             let measured = format!("{runtime}\n{main}");
-            let measured = ownership_ledger::instrument_native(&measured, 1 << 20);
+            let measured = format!(
+                "#define FWP_CHECK_COUNTS 1\n{}",
+                ownership_ledger::instrument_native(&measured, 1 << 20)
+            );
             let binary = scratch.join(format!("{name}.exe"));
             if let Err(error) = fwp::cgen::compile_c(&measured, &binary, "-O1") {
                 failures.push(format!("native ARC build of {name}: {error}"));

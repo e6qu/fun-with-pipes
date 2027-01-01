@@ -1,36 +1,66 @@
 # Current work
 
-Updated 2027-01-01. **Active project: numerical methods (milestone
-11)**, part D, on branch `numerical-peers` from main `5c5ee6e7`, under the
-[frozen contract](measurements/numerical-methods.md).
+Updated 2027-01-01. **Active project: runtime ownership cost (milestone 12)**, on branch
+`runtime-cost` from main `881b359a`, under the
+[frozen contract](measurements/runtime-ownership.md).
 
-**Next: merge part D**, the last part: the comparison with other languages, two lessons,
-a compiler fix for effects of callbacks, and arrays filled directly from written lists.
-Then start milestone 12 by choosing its first change from measurements.
+**Next: deliver the change.** All final-head jobs and the documentation audit must pass,
+then squash-merge. After that, milestone 13 starts with a frozen contract for hash maps.
 
-| Check of part D | Run | Result |
+| Check at `0365f370` | Run | Result |
 |---|---|---|
-| Accuracy, storage, library, ownership and golden files at `b04b973d` | 53068196354 | all 38 jobs pass, Linux ARM64 and AMD64 |
-| C, Rust, Swift, Go and SciPy | 53055594788 | [same bits; 2.4–20 times C's time](measurements/numerical-peers-2027-01-01/README.md) |
-| Compile cost | 53066421242 | [at most 0.5% longer](measurements/numerical-peers-compile-cost-2027-01-01/README.md); the first version missed the limit |
-| WebAssembly at `8b5fa236` | 53063053412 | pass |
+| Before and after | 53113471022 | [one limit missed: large parser on AMD64](measurements/runtime-ownership-2027-01-01/README.md) |
+| Accuracy, library, ownership, loops and golden files | 53113474550 | all jobs pass, Linux ARM64 and AMD64 |
+| C, Rust, Swift and Go | 53113485231, 53113488865 | same checksums; trees 3.5–9.4 times C's time, JSON 1.5–2.4 |
+| Compile cost | 53113478216 | [unchanged](measurements/runtime-compile-cost-2027-01-01/README.md) |
+| WebAssembly | 53113481622 | pass |
 
-Open, candidates for milestone 12: `root.newton` requests 64 bytes for each evaluation
-against a limit of 0, and `ode.stiff` 19,674 bytes for each step with 10 variables against
-8,960, because calling a function with `Dual` numbers boxes its argument and its result.
-A gradient takes 155–260 times as long as its function.
+The first final head, `c8e985a0` (run 53118124230), failed in four test files; the audit
+and the benchmarks passed. The compiler and the runtime did not need a change:
+
+| Test file | Cause | Repair |
+|---|---|---|
+| `wide_counts`, `ownership` | expected an address inside a value to find its count, which the contract excludes | check only the start of a value, and that the byte of a later field stays 0 |
+| `parser_workspace` | expected no count byte for a node inside a region block | the byte must stay 0, which means "no counted owner" |
+| `autodiff_capacity_bounds` | a failing control left `main` while the exit handler still used its stack | six probes keep the scope in static storage; AddressSanitizer confirms the crash and the repair |
+
+The eight changed or related test files pass locally.
+
+Open: starting a process takes 1.01–1.04 times as long in four sessions that are too noisy
+to decide (limit 1.02).
 
 GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
 
 The local guard works again: the computer has more than 64 GiB free. The Rust unit tests
 exceed its 1 GiB memory limit and run on GitHub.
 
+## Delivered: comparison of numerical methods (#302)
+
+[PR #302](https://github.com/e6qu/fun-with-pipes/pull/302) squash-merged on
+2027-01-01 as `881b359a`; tested head `ccfc14b5` has the same tree. All nine
+production jobs (run 53076840610) and the documentation audit (53076840525) passed, and
+the complete logs were searched. On main all nine jobs (53092436292) and the audit
+(53092436261) passed. Milestone 11 is complete.
+
+| Check | Run | Result |
+|---|---|---|
+| Accuracy, storage, library, ownership and golden files at `b04b973d` | 53068196354 | all 38 jobs pass, Linux ARM64 and AMD64 |
+| C, Rust, Swift, Go and SciPy | 53055594788 | [same bits; 2.4–20 times C's time](measurements/numerical-peers-2027-01-01/README.md) |
+| Compile cost | 53066421242 | [at most 0.5% longer](measurements/numerical-peers-compile-cost-2027-01-01/README.md); the first version missed the limit |
+| WebAssembly at `8b5fa236` | 53063053412 | pass |
+
+Open: `root.newton` requests 64 bytes for each evaluation against a limit of 0, and
+`ode.stiff` 19,674 bytes for each step with 10 variables against 8,960, because calling
+a function with `Dual` numbers boxes its argument and its result. A gradient takes
+155–260 times as long as its function.
+
 ## Delivered: differential equations (#301)
 
 [PR #301](https://github.com/e6qu/fun-with-pipes/pull/301) squash-merged on
 2027-01-01 as `5c5ee6e7`; tested head `5cb7d1e1` has the same tree. All nine
 production jobs (run 53056489966) and the documentation audit (53056489844) passed, and
-the complete logs were searched.
+the complete logs were searched. On main all nine jobs (53076814849) and the
+audit (53076814867) passed.
 
 | Check | Run | Result |
 |---|---|---|
@@ -344,8 +374,8 @@ no further work on them is planned.
 | 8 | Implemented | #279 constructed-value proof; #280–283 diagnostics; #284 last-owner release; #285 cleanup controls; #286 helper census; #287 caller attribution; #288 direct stopping folds; all gates | Four original RSS limits; five unqualified #288 small/HTTP comparisons |
 | 9 | Implemented | #291 PRNGs; #292 loops without heap storage; #293 special functions and distributions; #294 statistics, peers and tutorial; all gates | Unqualified peer and word-counting comparisons |
 | 10 | Implemented | #295 factorizations; #296 eigenvalues and singular values; #297 Fourier transforms; #298 sparse matrices and peers; all gates | Time limits for small matrices |
-| 11 | In progress | Frozen contract | Interpolation and integrals (PR A); root finding and optimizers (B); ODE solvers (C); peers and tutorials (D) |
-| 12 | Pending | Nothing | Wider benchmark coverage, then one structural ownership-cost change |
+| 11 | Implemented | #299 interpolation and integrals; #300 roots and optimizers; #301 differential equations; #302 peers and tutorials; all gates | Storage of `root.newton` and `ode.stiff` |
+| 12 | In progress | Frozen contract | Wider comparison; counts at a fixed place |
 | 13 | Pending | Nothing | Hash collections, text, encodings, dates and exact numbers |
 | 14 | Pending | Nothing | Parallel user computation with worker-independent results |
 | 15 | Pending | Nothing | Bayesian models, samplers, filters and diagnostics |

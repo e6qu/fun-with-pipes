@@ -167,6 +167,36 @@ fn counted_metadata_releases_values_and_resources() {
                 &format!("{}\n{entry}", include_str!("fixtures/arc_metadata_probe.c")),
             )
             .replace(start, &format!("{start}    arc_metadata_probe();\n"));
+        // The corpus relies on the address check, so it must find wrong addresses.
+        // Without the check, the same lookups find a byte that belongs to no value.
+        let checked = format!("#define FWP_CHECK_COUNTS 1\n{measured}");
+        for (code, status) in [(&checked, 101), (&measured, 72)] {
+            let binary = dir.join(format!("{memory}-{status}.exe"));
+            fwp::cgen::compile_c(code, &binary, "-O1").unwrap();
+            for kind in ["inside-small", "inside-large", "inside-later-chunk"] {
+                // The table of a chunk that is not in use may not be readable.
+                if status == 72 && kind == "inside-later-chunk" {
+                    continue;
+                }
+                let output = Command::new(&binary)
+                    .env("FWP_METADATA_CASE", kind)
+                    .env_remove("FWP_ALLOC_STATS")
+                    .env_remove("FWP_MEMORY_REPORT")
+                    .output()
+                    .unwrap();
+                assert_eq!(
+                    output.status.code(),
+                    Some(status),
+                    "{memory}/{kind}: {output:?}"
+                );
+                let message = String::from_utf8_lossy(&output.stderr);
+                assert_eq!(
+                    message.contains("count of an address inside a value"),
+                    status == 101,
+                    "{memory}/{kind}: {message}"
+                );
+            }
+        }
         for opt in ["-O0", "-O1", "-O2"] {
             let label = format!("{memory}{opt}");
             let binary = dir.join(format!("{label}.exe"));
@@ -199,17 +229,11 @@ fn counted_metadata_releases_values_and_resources() {
                     .split_whitespace()
                     .map(|value| value.parse().unwrap())
                     .collect();
-                assert_eq!(fields.len(), 6, "{label}/{kind}");
-                assert_eq!(&fields[..3], &[65536, 40, 8], "{label}/{kind}");
-                assert_eq!(fields[4], 0, "live allocation: {label}/{kind}");
-                assert_eq!(fields[5], i64::from(kind == "object" || kind == "array"));
-                if kind == "unique" {
-                    assert_eq!(fields[3], 0, "unique storage reserved count metadata");
-                } else if kind == "unique-reuse" {
-                    assert_eq!(fields[3], 1, "one counted big allocation after reuse");
-                } else {
-                    assert!(fields[3] > 0, "counted storage lost count metadata");
-                }
+                assert_eq!(fields.len(), 5, "{label}/{kind}");
+                assert_eq!(&fields[..2], &[65536, 24], "{label}/{kind}");
+                assert_eq!(fields[2], 0, "counts left behind: {label}/{kind}");
+                assert_eq!(fields[3], 0, "live allocation: {label}/{kind}");
+                assert_eq!(fields[4], i64::from(kind == "object" || kind == "array"));
                 if let Some(path) = &artifacts {
                     std::fs::write(path.join(format!("{label}-{kind}.stdout")), &output.stdout)
                         .unwrap();

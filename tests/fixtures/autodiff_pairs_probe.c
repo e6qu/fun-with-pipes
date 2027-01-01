@@ -72,7 +72,7 @@ static int pair_fill(fwp_tape *t, int64_t count) {
 }
 int main(void) {
     fwp_heap_start();fwp_fns=fwp_fn_table;fwp_init_consts();
-    fwp_tape_scope scope={-1};fwp_cleanup cleanup;
+    static fwp_tape_scope scope={-1};fwp_cleanup cleanup;
     fwp_cleanup_push(&cleanup,fwp_tape_scope_release,&scope);
     for (int managed=0;managed<=1;managed++) {
         if (managed) {

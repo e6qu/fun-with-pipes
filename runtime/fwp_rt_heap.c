@@ -171,13 +171,10 @@ enum { HEAP_FREE = 0, HEAP_SMALL, HEAP_BIG, HEAP_BIG_TAIL };
 enum { HEAP_UNIQUE = 3, HEAP_KINDS = 4 };
 
 typedef struct {
-    uint8_t type, leaf, cls;       /* allocation kind; HEAP_UNIQUE has no counts */
+    uint8_t type, leaf, cls;       /* kind of chunk, kind of allocation, size class */
     uint32_t slot, nslots;
     uint32_t head;                 /* big: number of chunks; tail: its head */
     size_t size;                   /* big: bytes */
-    uint32_t recip;                /* small: 2^32 / slot, rounded up */
-    uint32_t rc_len;
-    uint8_t *rc;                   /* counted slots only; null for unique storage */
 } heap_chunk;
 
 typedef struct { char *free, *bump, *end; } heap_list;
@@ -193,7 +190,11 @@ static struct {
     uint32_t slot[HEAP_NCLS];
     uint8_t cls_of[HEAP_MAX_SMALL / 16 + 1];
     int ready, stats;
+    /* One count byte for each 16 bytes of heap, so that finding a count needs
+     * no chunk record. Only the first 16 bytes of a value have one. */
     char *base;
+    uint8_t *counts;
+    size_t limit; /* bytes from `base` that can hold values */
     void *reservation;
     size_t reservation_bytes;
     uintptr_t heap_bytes; /* high-water chunk extent, not live payload bytes */
@@ -205,7 +206,7 @@ static struct {
     size_t live, peak, nfree_chunks;
     double total_alloc, freed;
     heap_rc_wide *rc_wide[256];
-    size_t rc_wide_len, rc_bytes;
+    size_t rc_wide_len;
 } fwp_heap;
 
 static void fwp_heap_oom(void) {
@@ -235,24 +236,6 @@ static void fwp_rc_forget_slot(uint8_t *slot) {
 static inline void fwp_rc_clear_slot(uint8_t *slot) {
     if (__builtin_expect(*slot == 255, 0)) fwp_rc_forget_slot(slot);
     *slot = 0;
-}
-/* Count arrays have stable addresses while any slot can hold a live owner.
- * Unique chunks reserve no count slots, including when a free counted chunk
- * is reused. These bytes are allocator metadata, not language-value storage. */
-static void fwp_rc_prepare_chunk(heap_chunk *chunk, size_t slots) {
-    if (fwp_heap.rc_wide_len)
-        for (size_t i = 0; i < chunk->rc_len; i++)
-            if (chunk->rc[i] == 255) fwp_rc_forget_slot(&chunk->rc[i]);
-    if (chunk->rc_len != slots) {
-        fwp_heap.rc_bytes -= chunk->rc_len;
-        free(chunk->rc);
-        chunk->rc = slots ? (uint8_t *)calloc(slots, 1) : NULL;
-        if (slots && !chunk->rc) fwp_heap_oom();
-        chunk->rc_len = (uint32_t)slots;
-        fwp_heap.rc_bytes += slots;
-    } else if (slots) {
-        memset(chunk->rc, 0, slots);
-    }
 }
 static void fwp_rc_wide_dup(uint8_t *slot) {
     heap_rc_wide **link = fwp_rc_wide_link(slot);
@@ -301,6 +284,11 @@ static void *fwp_heap_reserve(size_t *bytes) {
     return 0;
 }
 
+/* The chunk records, and after them the counts. */
+static size_t fwp_heap_meta_bytes(size_t heap) {
+    return (heap >> HEAP_SHIFT) * sizeof(heap_chunk) + heap / 16;
+}
+
 static void fwp_heap_init(void) {
     fwp_heap.ready = 1;
     /* size classes: 16-byte steps up to 256, then four per doubling */
@@ -321,6 +309,7 @@ static void fwp_heap_init(void) {
     fwp_heap.meta_bytes = fwp_static.meta_bytes;
     fwp_heap.meta = (heap_chunk *)fwp_static.meta;
     fwp_heap.committed = fwp_heap.nchunks;
+    size_t bytes = fwp_static.heap_bytes;
 #else
     size_t bytes = sizeof(void *) == 8 ? (size_t)1 << 36 : (size_t)1 << 30;
     char *r = (char *)fwp_heap_reserve(&bytes);
@@ -329,7 +318,7 @@ static void fwp_heap_init(void) {
     fwp_heap.reservation_bytes = bytes + HEAP_CHUNK;
     fwp_heap.base = (char *)(((uintptr_t)r + HEAP_CHUNK - 1) & ~(uintptr_t)(HEAP_CHUNK - 1));
     fwp_heap.nchunks = bytes >> HEAP_SHIFT;
-    fwp_heap.meta_bytes = fwp_heap.nchunks * sizeof(heap_chunk);
+    fwp_heap.meta_bytes = fwp_heap_meta_bytes(bytes);
 #ifdef _WIN32
     void *m = VirtualAlloc(NULL, fwp_heap.meta_bytes, MEM_RESERVE, PAGE_NOACCESS);
     if (!m) fwp_heap_oom();
@@ -339,13 +328,26 @@ static void fwp_heap_init(void) {
 #endif
     fwp_heap.meta = (heap_chunk *)m;
 #endif
+    fwp_heap.counts = (uint8_t *)(fwp_heap.meta + fwp_heap.nchunks);
+    fwp_heap.limit = bytes;
     const char *e = getenv("FWP_ALLOC_STATS");
     fwp_heap.stats = e && *e && strcmp(e, "0") != 0;
 }
 
 #ifdef FWP_STATIC_MEMORY
-static size_t fwp_static_meta_bytes(size_t heap) { return (heap >> HEAP_SHIFT) * sizeof(heap_chunk); }
+static size_t fwp_static_meta_bytes(size_t heap) { return fwp_heap_meta_bytes(heap); }
 #endif
+
+/* Make the pages of some metadata usable. */
+static void fwp_heap_commit_meta(void *first, void *last, size_t page) {
+    uintptr_t lo = (uintptr_t)first & ~(uintptr_t)(page - 1);
+    uintptr_t hi = ((uintptr_t)last + page - 1) & ~(uintptr_t)(page - 1);
+#ifdef _WIN32
+    if (!VirtualAlloc((void *)lo, hi - lo, MEM_COMMIT, PAGE_READWRITE)) fwp_heap_oom();
+#else
+    if (mprotect((void *)lo, hi - lo, PROT_READ | PROT_WRITE) != 0) fwp_heap_oom();
+#endif
+}
 
 /* commit chunks up to `top` */
 static void fwp_heap_commit(size_t top) {
@@ -368,13 +370,9 @@ static void fwp_heap_commit(size_t top) {
         fwp_heap_oom();
     size_t pg = (size_t)sysconf(_SC_PAGESIZE);
 #endif
-    uintptr_t lo = (uintptr_t)(fwp_heap.meta + fwp_heap.committed) & ~(uintptr_t)(pg - 1);
-    uintptr_t hi = ((uintptr_t)(fwp_heap.meta + to) + pg - 1) & ~(uintptr_t)(pg - 1);
-#ifdef _WIN32
-    if (!VirtualAlloc((void *)lo, hi - lo, MEM_COMMIT, PAGE_READWRITE)) fwp_heap_oom();
-#else
-    if (mprotect((void *)lo, hi - lo, PROT_READ | PROT_WRITE) != 0) fwp_heap_oom();
-#endif
+    fwp_heap_commit_meta(fwp_heap.meta + fwp_heap.committed, fwp_heap.meta + to, pg);
+    fwp_heap_commit_meta(fwp_heap.counts + (fwp_heap.committed << HEAP_SHIFT) / 16,
+                         fwp_heap.counts + (to << HEAP_SHIFT) / 16, pg);
     fwp_heap.committed = to;
 }
 
@@ -425,10 +423,8 @@ static __attribute__((noinline)) void *fwp_heap_alloc_big(size_t n, int leaf) {
     m->leaf = (uint8_t)leaf;
     m->head = (uint32_t)k;
     m->size = n;
-    fwp_rc_prepare_chunk(m, leaf == HEAP_UNIQUE ? 0 : 1);
     for (size_t i = 1; i < k; i++) {
         heap_chunk *t = &fwp_heap.meta[ci + i];
-        fwp_rc_prepare_chunk(t, 0);
         t->type = HEAP_BIG_TAIL;
         t->head = (uint32_t)ci;
     }
@@ -450,8 +446,6 @@ static __attribute__((noinline)) char *fwp_heap_refill(heap_list *l, unsigned c,
     m->cls = (uint8_t)c;
     m->slot = fwp_heap.slot[c];
     m->nslots = (uint32_t)(HEAP_CHUNK / m->slot);
-    m->recip = (uint32_t)((((uint64_t)1 << 32) + m->slot - 1) / m->slot);
-    fwp_rc_prepare_chunk(m, leaf == HEAP_UNIQUE ? 0 : m->nslots);
     char *p = fwp_heap_chunk_addr(ci);
     l->bump = p + m->slot;
     l->end = p + (size_t)m->nslots * m->slot;
@@ -473,10 +467,34 @@ static __attribute__((noinline)) void *fwp_heap_alloc_slow(size_t n, int kind) {
     return p;
 }
 
+/* The size class of a small request. Up to 256 bytes it is calculated, and
+ * is a constant in calls with a constant size. */
+static inline unsigned fwp_heap_class(size_t n, size_t *slot) {
+    if (n - 1 < 256) {
+        unsigned c = (unsigned)((n - 1) >> 4);
+        *slot = (size_t)(c + 1) << 4;
+        return c;
+    }
+    unsigned c = fwp_heap.cls_of[(n + 15) >> 4];
+    *slot = fwp_heap.slot[c];
+    return c;
+}
+
+/* GCC inlines these two at many calls, which makes programs larger and slower.
+ * Programs compiled by Clang are faster when it inlines them, so only GCC is told
+ * not to; it would warn that the definitions say `inline`. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define FWP_ONE_ALLOCATOR_COPY
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wattributes"
+static __attribute__((noinline)) void *fwp_heap_alloc(size_t n, int kind);
+static __attribute__((noinline)) void *fwp_alloc_init(size_t n);
+#endif
+
 static inline void *fwp_heap_alloc(size_t n, int kind) {
     if (__builtin_expect(fwp_heap.ready && n <= HEAP_MAX_SMALL, 1)) {
-        unsigned c = fwp_heap.cls_of[(n + 15) >> 4];
-        size_t sz = fwp_heap.slot[c];
+        size_t sz;
+        unsigned c = fwp_heap_class(n, &sz);
         heap_list *l = &fwp_heap.lists[kind][c];
         char *p = l->free;
         if (p) {
@@ -501,8 +519,8 @@ static inline void *fwp_alloc(size_t n) { return fwp_heap_alloc(n, 2); }
 /* The caller initializes the first n bytes before publishing the value. */
 static inline void *fwp_alloc_init(size_t n) {
     if (__builtin_expect(fwp_heap.ready && n <= HEAP_MAX_SMALL, 1)) {
-        unsigned c = fwp_heap.cls_of[(n + 15) >> 4];
-        size_t sz = fwp_heap.slot[c];
+        size_t sz;
+        unsigned c = fwp_heap_class(n, &sz);
         heap_list *l = &fwp_heap.lists[0][c];
         char *p = l->free;
         if (p) l->free = (char *)~*(uintptr_t *)p;
@@ -515,6 +533,9 @@ static inline void *fwp_alloc_init(size_t n) {
     }
     return fwp_heap_alloc(n, 0);
 }
+#ifdef FWP_ONE_ALLOCATOR_COPY
+#pragma GCC diagnostic pop
+#endif
 /* Zeroed bytes/numbers; unused slot padding need not be initialized. */
 static inline void *fwp_alloc_leaf(size_t n) { return fwp_heap_alloc(n, 1); }
 /* Compiler-proved unique storage; destruction uses fwp_mem_free directly. */
@@ -535,10 +556,7 @@ static void fwp_mem_free(void *p) {
     if (!m) return;
     if (m->type == HEAP_SMALL) {
         heap_list *l = &fwp_heap.lists[m->leaf][m->cls];
-        /* Within a 64 KiB chunk the stored reciprocal gives the exact quotient,
-         * as in fwp_rc_slot; avoid a hardware division on every small free. */
-        size_t i = (size_t)(((uint64_t)((uintptr_t)p & (HEAP_CHUNK - 1)) * m->recip) >> 32);
-        if (m->rc) fwp_rc_clear_slot(&m->rc[i]);
+        fwp_rc_clear_slot(&fwp_heap.counts[((char *)p - fwp_heap.base) >> 4]);
         *(uintptr_t *)p = ~(uintptr_t)l->free;
         l->free = (char *)p;
         fwp_heap.live -= m->slot;
@@ -546,7 +564,7 @@ static void fwp_mem_free(void *p) {
     } else if (m->type == HEAP_BIG && (char *)p == fwp_heap_chunk_addr(ci)) {
         fwp_heap.live -= m->size;
         fwp_heap.freed += (double)m->size;
-        if (m->rc) fwp_rc_clear_slot(&m->rc[0]);
+        fwp_rc_clear_slot(&fwp_heap.counts[((char *)p - fwp_heap.base) >> 4]);
         size_t k = m->head;
         for (size_t i = 0; i < k; i++) fwp_heap.meta[ci + i].type = HEAP_FREE;
         fwp_heap.nfree_chunks += k;
@@ -571,20 +589,21 @@ static void *fwp_mem_realloc(void *p, size_t old, size_t n) {
  * Zero denotes storage with a separate runtime owner or unmanaged storage;
  * erasing a live counted owner at an unknown boundary is an internal error. */
 
-/* The count of a small allocation (including pointer-free leaves), or
- * of the start of a big allocation. An unmanaged pointer has no count. */
+/* The count of a value, from the address where its storage starts. An address
+ * outside the heap has none. FWP_CHECK_COUNTS makes an address inside a value
+ * an error, which would otherwise find a different byte. */
 static inline uint8_t *fwp_rc_slot(V v) {
     uintptr_t off = (uintptr_t)v - (uintptr_t)fwp_heap.base;
-    if (off >= fwp_heap.top << HEAP_SHIFT) return 0;
+    if (off >= fwp_heap.limit) return 0;
+#ifdef FWP_CHECK_COUNTS
     heap_chunk *m = &fwp_heap.meta[off >> HEAP_SHIFT];
-    if (!m->rc) return 0;
-    if (m->type == HEAP_BIG && (off & (HEAP_CHUNK - 1)) == 0) return &m->rc[0];
-    if (m->type != HEAP_SMALL) return 0;
-    /* (a word pointing inside an object counts for that object: only too
-     * high, never too low, as words are only dropped through values) */
-    size_t i = (size_t)(((uint64_t)(off & (HEAP_CHUNK - 1)) * m->recip) >> 32);
-    if (i >= m->rc_len) return 0; /* unused trailing bytes are not an allocation */
-    return &m->rc[i];
+    size_t inside = off & (HEAP_CHUNK - 1);
+    if (off >> HEAP_SHIFT >= fwp_heap.top
+        || !((m->type == HEAP_SMALL && inside % m->slot == 0 && inside / m->slot < m->nslots)
+             || (m->type == HEAP_BIG && inside == 0)))
+        fwp_trap("internal: count of an address inside a value");
+#endif
+    return &fwp_heap.counts[off >> 4];
 }
 
 static inline V fwp_rc_fresh(V v) {
@@ -728,7 +747,6 @@ static void fwp_heap_finish(void) {
         f.fn(f.obj);
     }
     free(fwp_heap.fins);
-    for (size_t i = 0; i < fwp_heap.top; i++) free(fwp_heap.meta[i].rc);
     for (size_t i = 0; i < 256; i++) {
         heap_rc_wide *entry = fwp_heap.rc_wide[i];
         while (entry) {

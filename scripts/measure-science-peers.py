@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Compare programs of tests/fixtures in fwp, C, Rust, Swift and Go.
+"""Compare programs in fwp, C, Rust, Swift and Go.
 
-The set `science` has the science_peer programs, `linear` the linear_peer ones and
-`numerical` the numerical_peer ones.
+The set `science` has the science_peer programs of tests/fixtures, `linear` the
+linear_peer ones, `numerical` the numerical_peer ones and `runtime` the runtime_peer
+ones. The set `programs` has the programs of bench/.
 
 Every program prints the same checksum, or nothing is reported. Each language
 has two identical copies; a comparison qualifies only if the medians of both
 copies differ by at most 2% for fwp and for the peer. Programs time their own
-work with a monotonic clock, without process start and input preparation.
+work with a monotonic clock, without process start and input preparation. The
+programs of bench/ and the workload `start`, which does nothing, have the time of
+the whole process instead.
 
-Contracts: docs/measurements/science-foundations.md, and linear-algebra.md and
-numerical-methods.md there.
+Contracts: docs/measurements/science-foundations.md, and linear-algebra.md,
+numerical-methods.md and runtime-ownership.md there.
 """
 import argparse
 import hashlib
@@ -53,9 +56,20 @@ CASES = dict(
         ('fit', 100, 2000), ('fit', 10000, 20),
         ('adaptive', 100, 50), ('rk4', 100, 50), ('stiff', 10000, 5000),
     ),
+    runtime=(
+        ('tree', 1000, 1000), ('tree', 100_000, 8), ('tree', 1_000_000, 1),
+        ('text', 1000, 3000), ('text', 1_000_000, 3),
+        ('json', 1000, 500), ('json', 100_000, 4),
+        ('parse', 1000, 2000), ('parse', 1_000_000, 2),
+        ('words', 1000, 2000), ('words', 1_000_000, 2),
+        ('start', 1, 1),
+    ),
+    programs=tuple((name, 1, 1) for name in (
+        'fib', 'loop', 'map', 'pipeline', 'range-set', 'strings', 'text-length')),
 )
 MODULES = dict(science=('prng', 'special', 'dist', 'stats'), linear=('linear', 'fourier', 'sparse'),
-               numerical=('real', 'interpolate', 'integrate', 'root', 'optimize', 'ode'))
+               numerical=('real', 'interpolate', 'integrate', 'root', 'optimize', 'ode'),
+               runtime=(), programs=())
 # Repeats of the same workloads by SciPy, whose functions are written in Python.
 SCIPY = {('spline', 1000): 500, ('spline', 1_000_000): 3, ('integral', 100): 30, ('bfgs', 10): 5,
          ('bfgs', 100): 2, ('fit', 100): 100, ('fit', 10000): 10, ('adaptive', 100): 1, ('stiff', 10000): 5}
@@ -103,30 +117,44 @@ def allocations(name, errors):
     return dict(requests=int(requests), bytes=int(size), peak=int(peak))
 
 
-def processor():
+def processor(chosen):
     """Flags for the instructions that fwp's programs choose on AMD64 when they start."""
-    if platform.machine() != 'x86_64':
+    if platform.machine() != 'x86_64' or chosen not in ('linear', 'numerical'):
         return dict(c=[], rust=[], swift=[], go={})
     level = 'x86-64-v3'
     return dict(c=[f'-march={level}'], rust=['-C', f'target-cpu={level}'],
                 swift=['-Xcc', f'-march={level}'], go=dict(GOAMD64='v3'))
 
 
-def build(output, fwp, environment, chosen):
-    flags = processor() if chosen != 'science' else dict(c=[], rust=[], swift=[], go={})
-    environment = environment | flags['go']
-    source = ROOT / 'tests/fixtures'
+def invocation(output, role, case):
+    """One run of a copy of a program."""
+    workload, size, repeats = case
+    if case in CASES['programs']:
+        return [str(output / workload / role)]
+    return [str(output / role), workload, str(size), str(repeats)]
+
+
+def observe(case, text, wall):
+    """The checksum or the whole output, and the time to compare."""
+    if case in CASES['programs']:
+        return text, wall
+    check, elapsed = text.split()
+    return check, wall if case[0] == 'start' else int(elapsed)
+
+
+def compile_all(output, fwp, environment, flags, stem):
+    """Two identical copies of one program in every language."""
+    output.mkdir(exist_ok=True)
     first = {name: output / name for name in LANGUAGES}
-    program = f'{chosen}_peer'
     commands = {
-        'fwp': [fwp, 'build', '-O2', source / f'{program}.fwp', '-o', first['fwp']],
+        'fwp': [fwp, 'build', '-O2', f'{stem}.fwp', '-o', first['fwp']],
         'c': ['gcc', '-O2', *flags['c'], '-std=gnu11', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror',
-              source / f'{program}.c', '-lm', '-o', first['c']],
+              f'{stem}.c', '-lm', '-o', first['c']],
         'rust': ['rustc', '--edition=2021', '-O', *flags['rust'], '-D', 'warnings',
-                 source / f'{program}.rs', '-o', first['rust']],
+                 f'{stem}.rs', '-o', first['rust']],
         'swift': ['swiftc', '-O', *flags['swift'], '-warnings-as-errors',
-                  source / f'{program}.swift', '-lm', '-o', first['swift']],
-        'go': ['go', 'build', '-o', first['go'], source / f'{program}.go'],
+                  f'{stem}.swift', '-lm', '-o', first['swift']],
+        'go': ['go', 'build', '-o', first['go'], f'{stem}.go'],
     }
     for name, command in commands.items():
         result = subprocess.run([str(part) for part in command], env=environment, cwd=ROOT,
@@ -135,48 +163,65 @@ def build(output, fwp, environment, chosen):
         if result.returncode or 'warning' in text:
             raise SystemExit(f'{name} build failed:\n{text}')
         shutil.copy2(first[name], output / f'{name}-copy')
+    return {name: [str(part) for part in command] for name, command in commands.items()}
+
+
+def build(output, fwp, environment, chosen):
+    flags = processor(chosen)
+    environment = environment | flags['go']
+    source = ROOT / 'tests/fixtures'
+    if chosen == 'programs':
+        commands = {name: compile_all(output / name, fwp, environment, flags, ROOT / 'bench' / name / 'main')
+                    for name, _, _ in CASES[chosen]}
+    else:
+        commands = compile_all(output, fwp, environment, flags, source / f'{chosen}_peer')
     counter = output / 'allocation_counter.so'
     subprocess.run(['gcc', '-O2', '-shared', '-fPIC', '-Wall', '-Wextra', '-Werror',
-                    ROOT / 'tests/fixtures/allocation_counter.c', '-o', counter], check=True)
+                    source / 'allocation_counter.c', '-o', counter], check=True)
     if chosen == 'linear':
-        commands['reference'] = ['gcc', '-O2', *flags['c'], '-std=gnu11', '-Wall', '-Wextra', '-Werror',
-                                 source / 'linear_reference.c', '-llapack', '-lopenblas', '-lfftw3', '-lm',
-                                 '-o', output / 'reference']
-        subprocess.run(commands['reference'], check=True)
-    return {name: [str(part) for part in command] for name, command in commands.items()}, counter
+        reference = ['gcc', '-O2', *flags['c'], '-std=gnu11', '-Wall', '-Wextra', '-Werror',
+                     source / 'linear_reference.c', '-llapack', '-lopenblas', '-lfftw3', '-lm',
+                     '-o', output / 'reference']
+        subprocess.run(reference, check=True)
+        commands['reference'] = [str(part) for part in reference]
+    return commands, counter
 
 
 def storage(output, counter, environment, case):
-    """What one more repeat requests, and the peak of a run with two repeats."""
+    """What one more repeat requests, and the peak of a run with two repeats.
+
+    A program of bench/ has no repeats: its whole run counts as one. Its Go version
+    does not report its requests.
+    """
     workload, size, _ = case
+    whole = case in CASES['programs']
     result = {}
     for name in LANGUAGES:
         extra = {'fwp': 'FWP_ALLOC_STATS=1', 'go': 'GO_ALLOCATIONS=1'}.get(name, f'LD_PRELOAD={counter}')
         runs = []
         for repeats in (1, 2):
-            program = [str(output / name), workload, str(size), str(repeats)]
+            program = invocation(output, name, (workload, size, repeats) if not whole else case)
             # A child of this script would inherit Python's own peak memory.
             peak = output / 'rss.txt'
-            command = ['/usr/bin/time', '-f', '%M', '-o', str(peak), 'env', extra, *program]
-            errors = execute(command, environment)[1]
-            runs.append(allocations(name, errors) | dict(rssKiB=int(peak.read_text())))
+            errors = execute(['/usr/bin/time', '-f', '%M', '-o', str(peak), 'env', extra, *program],
+                             environment)[1]
+            counts = allocations(name, errors) if name != 'go' or not whole else {}
+            runs.append(counts | dict(rssKiB=int(peak.read_text())))
         one, two = runs
         result[name] = dict(one=one, two=two, repeat={
-            key: two[key] - one[key] for key in ('requests', 'bytes') if key in one})
+            key: two[key] - (0 if whole else one[key]) for key in ('requests', 'bytes') if key in one})
     return result
 
 
 def compare(output, environment, case):
-    workload, size, repeats = case
     rows = []
     checks = set()
     for number in range(-WARMUPS, ROUNDS):
         for role in order(number, ROLES):
-            command = [str(output / role), workload, str(size), str(repeats)]
-            text, _, wall, usage = execute(command, environment)
-            check, elapsed = text.split()
+            text, _, wall, usage = execute(invocation(output, role, case), environment)
+            check, elapsed = observe(case, text, wall)
             checks.add(check)
-            rows.append(dict(round=number, role=role, ns=int(elapsed), wallNs=wall,
+            rows.append(dict(round=number, role=role, ns=elapsed, wallNs=wall,
                              cpuNs=round((usage.ru_utime + usage.ru_stime) * 1e9)))
     if len(checks) != 1:
         raise SystemExit(f'{case}: the programs disagree: {sorted(checks)}')
@@ -334,8 +379,8 @@ def report(results, imported):
             memory = case['storage'][name]
             each = case['summary']['ns']['medians'][name] / case['size'] / case['repeats']
             lines.append(f"| {case['workload']} | {case['size']} | {name} | {each:.3f} | "
-                         f"{memory['repeat'].get('requests', '-')} | {memory['repeat']['bytes']} | "
-                         f"{memory['two']['peak']} | {memory['two']['rssKiB']} |")
+                         f"{memory['repeat'].get('requests', '-')} | {memory['repeat'].get('bytes', '-')} | "
+                         f"{memory['two'].get('peak', '-')} | {memory['two']['rssKiB']} |")
     lines += ['', '| Import | Complete emit-C time, ms |', '|---|---:|']
     lines += [f'| {name} | {value / 1e6:.2f} |' for name, value in imported.items()]
     return '\n'.join(lines) + '\n'
@@ -379,8 +424,9 @@ def main():
         entry = dict(workload=workload, size=size, repeats=repeats,
                      storage=storage(output, counter, environment, case))
         if options.check_only:
-            found = {name: execute([str(output / name), workload, str(size), '2'],
-                                   environment)[0].split()[0] for name in LANGUAGES}
+            twice = case if options.set == 'programs' else (workload, size, 2)
+            found = {name: observe(twice, execute(invocation(output, name, twice), environment)[0], 0)[0]
+                     for name in LANGUAGES}
             assert len(set(found.values())) == 1, (case, found)
         else:
             entry['checksum'], entry['rows'] = compare(output, environment, case)
@@ -400,7 +446,9 @@ def main():
         (output / 'report.md').write_text(text)
         (output / 'evidence.json').write_text(json.dumps(evidence, indent=1) + '\n')
 
-    evidence['binaries'] = {name: hashlib.sha256((output / name).read_bytes()).hexdigest() for name in LANGUAGES}
+    folders = [name for name, _, _ in cases] if options.set == 'programs' else ['.']
+    evidence['binaries'] = {str(Path(folder, name)): hashlib.sha256((output / folder / name).read_bytes()).hexdigest()
+                            for folder in sorted(folders) for name in LANGUAGES}
     save()
     if options.set == 'linear':
         more = extras(output, environment, CASES[options.set]) | dict(vectors=vectors(output))

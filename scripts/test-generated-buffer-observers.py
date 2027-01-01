@@ -19,22 +19,14 @@ class ObserverControls(unittest.TestCase):
     def test_zero_storage_rejects_each_residual_cost(self):
         counts = dict(managed=dict(requests=0, requestedBytes=0, retains=0,
                                    peakChargedBytes=0, finalChargedBytes=0),
-                      operations={'dup': dict(calls=0, effective=0, last=0)},
-                      metadata=dict(allocationRequests=0, requestedCountBytes=0,
-                                    initialCountBytes=0, finalCountBytes=0, peakCountBytes=0))
+                      operations={'dup': dict(calls=0, effective=0, last=0)})
         STORAGE.check_counts(counts, 'scan', 'elided')
-        for section, keys in [('managed', counts['managed']), ('metadata', counts['metadata'])]:
-            for key in keys:
-                with self.subTest(section=section, key=key):
-                    changed = copy.deepcopy(counts)
-                    changed[section][key] = 1
-                    with self.assertRaises(AssertionError):
-                        STORAGE.check_counts(changed, 'scan', 'elided')
-        changed = copy.deepcopy(counts)
-        for key in ['initialCountBytes', 'finalCountBytes', 'peakCountBytes']:
-            changed['metadata'][key] = 1
-        with self.assertRaises(AssertionError):
-            STORAGE.check_counts(changed, 'scan', 'elided')
+        for key in counts['managed']:
+            with self.subTest(key=key):
+                changed = copy.deepcopy(counts)
+                changed['managed'][key] = 1
+                with self.assertRaises(AssertionError):
+                    STORAGE.check_counts(changed, 'scan', 'elided')
         changed = copy.deepcopy(counts)
         changed['operations']['dup']['calls'] = 1
         with self.assertRaises(AssertionError):

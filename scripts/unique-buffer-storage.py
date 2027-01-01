@@ -48,7 +48,6 @@ def rust_peer(code):
 
 def fwp(code):
     code = ARC.PROFILE.instrument(code)
-    code = ARC.instrument_metadata(code)
     code, sites = ARC.OWNERSHIP.instrument(code)
     call, = re.findall(r'int64_t result = \(int64_t\)f\d+\(\(V\)input\);', code)
     code = replace_once(code, call, '''size_t buffer_before = fwp_heap.live;
@@ -58,11 +57,4 @@ def fwp(code):
 
 
 def parse_fwp(stderr, sites):
-    rows = stderr.splitlines()
-    metadata_rows = [line for line in rows if line.startswith(b'{"allocationRequests"')]
-    managed_rows = [line for line in rows if line.startswith(b'{"requests"')]
-    assert len(metadata_rows) == len(managed_rows) == 1
-    metadata, managed = ARC.parse_metadata(b'\n'.join(metadata_rows + managed_rows))
-    ownership = ARC.parse_profile(b'\n'.join(line for line in rows if line not in metadata_rows), sites)
-    assert ownership['managed'] == managed
-    return dict(metadata=metadata, **ownership)
+    return ARC.parse_profile(stderr, sites)

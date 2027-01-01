@@ -1,0 +1,197 @@
+# Programs that allocate and release, compared with C, Rust, Swift and Go by
+# scripts/measure-science-peers.py. The programs runtime_peer.{c,rs,swift,go}
+# do the same work with the usual data structures of their language:
+#
+#     runtime_peer WORKLOAD SIZE REPEATS
+#
+# prints a checksum of all results and the nanoseconds the repeats took.
+
+mix : U64 -> U64 -> U64
+mix = fn check -> bit.xor check | wrapping.mul 0x100000001b3
+
+count : I64 -> U64
+count = int.convert | option.unwrap-or 0
+
+# Scattered keys, so that a search tree stays shallow without balancing.
+scatter : I64 -> U64
+scatter =
+    count
+    | wrapping.mul 0x9e3779b97f4a7c15
+    | (fn x -> x | bit.shr 32 | bit.xor x)
+
+# ------------------------------------------------------------ Search tree
+
+Tree =
+    | Leaf
+    | Node Tree U64 Tree
+
+rec insert : U64 -> Tree -> Tree
+insert = fn key ->
+    match
+        Leaf -> Node Leaf key Leaf
+        Node left at right -> key < at | match
+            True -> Node (insert key left) at right
+            False -> Node left at (insert key right)
+
+rec raise : Tree -> Tree
+raise = match
+    Leaf -> Leaf
+    Node left at right -> Node (raise left) (wrapping.add 1 at) (raise right)
+
+rec visit : Tree -> U64 -> U64
+visit = match
+    Leaf -> id
+    Node left at right -> visit left | flip mix at | visit right
+
+# Insert keys one by one, change all of them, and read them in order.
+tree : I64 -> I64 -> U64 -> U64
+tree = fn size -> fn i -> fn check ->
+    range i (i + size)
+    | fold (fn found -> fn k -> insert (scatter k) found) Leaf
+    | raise
+    | flip visit check
+
+# ------------------------------------------------------------ Text
+
+# The length and sixteen of the bytes.
+sample : String -> U64 -> U64
+sample = fn text -> fn check ->
+    let bytes = string.to-bytes text
+    in let size = bytes.length bytes
+    in
+        range 0 16
+        | fold
+            (fn check -> fn k ->
+                bytes
+                | bytes.get (k * size / 16)
+                | option.unwrap-or 0
+                | (fn x -> x | int.convert | option.unwrap-or 0 | mix check))
+            (mix check (count size))
+
+line : I64 -> I64 -> String
+line = fn i -> fn k -> format "{},{}" (i + k, k * 3)
+
+text : I64 -> I64 -> U64 -> U64
+text = fn size -> fn i -> range 0 size | map (line i) | join "\n" | sample
+
+# ------------------------------------------------------------ JSON
+
+Item = { id: I64, name: String, tags: List[String], price: I64 }
+
+document : I64 -> String
+document = fn size ->
+    range 0 size
+    | map (fn k ->
+        Item {
+            id = k,
+            name = format "item {}" k,
+            tags = ["new", "blue"],
+            price = k * 3,
+        })
+    | json.write
+
+rec nodes : Json -> I64
+nodes = match
+    Json.Arr items -> items | map nodes | sum | add 1
+    Json.Obj fields -> fields | map (.1 | nodes) | sum | add 1
+    _ -> const 1
+
+# Read the text into a tree, count its values, and write the tree as text.
+json : String -> I64 -> U64 -> U64
+json = fn source -> fn _ -> fn check ->
+    source | json.parse | match
+        Err _ -> prim.trap "invalid JSON"
+        Ok value ->
+            value | nodes | count | mix check | sample (json.encode value)
+
+# ------------------------------------------------------------ Parser
+
+Expression =
+    | Number I64
+    | Add Expression Expression
+    | Multiply Expression Expression
+
+# Operators come before their operands: "+ 1 * 2 3" is 1 + 2 * 3.
+rec formula : I64 -> I64 -> String
+formula = fn at -> fn size ->
+    size | match
+        1 -> show (at % 17 - 8)
+        2 -> ["*", formula at 1, formula (at + 1) 1] | join " "
+        size ->
+            let half = size / 2
+            in
+                ["+", formula at half, formula (at + half) (size - half)]
+                | join " "
+
+rec expression : List[String] -> (Expression, List[String])
+expression = match
+    Nil -> prim.trap "missing expression"
+    Cons "+" rest ->
+        let (left, rest) = expression rest
+        in let (right, rest) = expression rest
+        in (Add left right, rest)
+    Cons "*" rest ->
+        let (left, rest) = expression rest
+        in let (right, rest) = expression rest
+        in (Multiply left right, rest)
+    Cons word rest -> word | parse-int | match
+        Some n -> (Number n, rest)
+        None -> prim.trap "expected a number"
+
+rec evaluate : Expression -> I64
+evaluate = match
+    Number n -> n
+    Add left right -> evaluate left + evaluate right
+    Multiply left right -> evaluate left * evaluate right
+
+parse : String -> I64 -> U64 -> U64
+parse = fn source -> fn _ -> fn check ->
+    source | words | expression | match
+        (found, Nil) -> found | evaluate | add 1000000000 | count | mix check
+        _ -> prim.trap "trailing input"
+
+# ------------------------------------------------------------ Words
+
+prose : I64 -> String
+prose = fn size ->
+    range 0 size | map (fn k -> format "Word{}," (k * k % 1009)) | join " "
+
+# The five most frequent words; equal counts in the order of the words.
+words-of : String -> I64 -> U64 -> U64
+words-of = fn source -> fn _ -> fn check ->
+    source
+    | words
+    | map (lower | replace "," "")
+    | frequencies
+    | map.to-list
+    | sort-by (both (.1 | neg) .0)
+    | take 5
+    | fold (fn check -> fn (word, n) -> sample word (mix check (count n))) check
+
+# ------------------------------------------------------------ Program
+
+report : I64 -> (I64 -> U64 -> U64) -> () ! {IO}
+report = fn repeats -> fn step ->
+    let start = time.monotonic () | duration.nanos
+    in let check = range 0 repeats | fold (flip step) 0
+    in let stop = time.monotonic () | duration.nanos
+    in [show check, show (stop - start)] | join " " | print
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+main = () | args | match
+    Cons workload (Cons size (Cons repeats Nil)) ->
+        let n = number size
+        in let repeats = number repeats
+        in workload | match
+            "tree" -> report repeats (tree n)
+            "text" -> report repeats (text n)
+            "json" -> let source = document n in report repeats (json source)
+            "parse" -> let source = formula 0 n in report repeats (parse source)
+            "words" -> let source = prose n in report repeats (words-of source)
+            "start" -> report repeats (fn _ -> id)
+            _ -> prim.trap "unknown workload"
+    _ -> prim.trap "expected a workload, a size and a number of repeats"

@@ -1,0 +1,57 @@
+name: Runtime comparison
+
+on:
+  workflow_call:
+    inputs:
+      before:
+        description: Full commit to compare with
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  measurements:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        session: [1, 2]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+      - name: Encryption headers for the HTTP program, and GNU time
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev time
+      - name: Build both compilers
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
+          cargo build --release --locked --bin fwp
+          git worktree add --detach ../before "$BEFORE"
+          cargo build --release --locked --bin fwp --manifest-path ../before/Cargo.toml --target-dir ../before-target
+      - name: Compare time, memory and code size
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          set -euo pipefail
+          python3 scripts/compare-runtime-versions.py --before ../before-target/release/fwp --after target/release/fwp \
+            --before-source "$BEFORE" --session '${{ matrix.session }}' --output runtime-comparison 2>&1 | tee runtime-comparison.log
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: runtime-comparison-${{ matrix.runner }}-${{ matrix.session }}
+          path: |
+            runtime-comparison.log
+            runtime-comparison/evidence.json
+            runtime-comparison/report.md

@@ -353,8 +353,9 @@ and binary-absence checks; see the handoff.
 
 ### A benchmark
 
-Add `bench/<name>/main.fwp`, `main.c` and `main.rs`, three programs that
-compute the same result and print the same output. Check algorithms, data
+Add `bench/<name>/main.fwp`, `main.c`, `main.rs`, `main.swift` and `main.go`, which
+compute the same result and print the same output, and the name to the set `programs`
+in `scripts/measure-science-peers.py`. Check algorithms, data
 structures, overflow behavior and eliminated work too: matching output alone
 does not make timing an isolated language-overhead measurement. Record inputs,
 hardware, compiler versions, flags, timing samples and timing scope. Run the

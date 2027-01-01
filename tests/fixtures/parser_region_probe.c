@@ -9,6 +9,13 @@ static void *region_probe_allocate(size_t bytes) {
 @region_runtime@
 #undef fwp_alloc_unique
 
+/* A node lies inside its block, so a lookup finds a byte that no value uses.
+ * It must stay 0, which every count operation takes as "no counted owner". */
+static int region_counted(V node) {
+    uint8_t *count = fwp_rc_slot(node);
+    return count && *count;
+}
+
 static int region_fill(size_t count) {
     fwp_region region = {NULL};
     fwp_cleanup cleanup;
@@ -16,7 +23,7 @@ static int region_fill(size_t count) {
     V last = 0;
     for (size_t index = 0; index < count; index++) {
         V value = fwp_region_data(PTR(&region), 1, 2, (V[]){(V)index, last});
-        if (value % 8 || fwp_rc_slot(value) != NULL) return 241;
+        if (value % 8 || region_counted(value)) return 241;
         last = value;
     }
     /* A nested region cannot overwrite or release its caller's nodes. */
@@ -80,7 +87,7 @@ static int region_large_case(size_t field_count, size_t next_bytes, size_t failu
         if (region.blocks->capacity != sizeof(fwp_obj) + field_count * sizeof(V)) return 249;
         V small = fwp_region_data(PTR(&region), 0, 1, (V[]){42});
         if (region.blocks->capacity != next_bytes - sizeof(fwp_region_block) || region_allocations != 2) return 249;
-        if (OBJ(small)->f[0] != 42 || large % 8 || fwp_rc_slot(large)) return 249;
+        if (OBJ(small)->f[0] != 42 || large % 8 || region_counted(large)) return 249;
         for (size_t i = 0; i < field_count; i++) if (OBJ(large)->f[i] != i) return 249;
         fwp_cleanup_pop(&cleanup); fwp_region_release(&region);
         if (failure) return 245;
