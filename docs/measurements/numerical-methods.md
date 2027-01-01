@@ -304,6 +304,9 @@ workloads on Linux ARM64 and AMD64. [Times, storage and SciPy](numerical-peers-2
 - **Writing the lessons found an error in the compiler:** it lost track of the effects of
   a function given to a callback, and rejected correct programs.
 - The comparison with C for the large spline does not qualify on AMD64.
+- **Emit-C time** of the four applications grows by at most 0.5%. A first version of the
+  fix compiled one synthetic program up to four times as slowly.
+  [Both comparisons](numerical-peers-compile-cost-2027-01-01/README.md).
 
 ## Delivery
 
