@@ -369,9 +369,6 @@ fn numeric_literal_list(mut expression: &Expr) -> Option<Vec<Value>> {
     }
 }
 
-/// Longest written list that becomes an array through one call.
-pub const MAX_WRITTEN: usize = 16;
-
 /// The elements of a written list, first to last.
 fn written_list(mut expression: &Expr) -> Option<Vec<Expr>> {
     let mut elements = Vec::new();
@@ -379,7 +376,9 @@ fn written_list(mut expression: &Expr) -> Option<Vec<Expr>> {
         match expression {
             Expr::Construct(0, fields) if fields.is_empty() => return Some(elements),
             Expr::Const(Value::Data(0, fields)) if fields.is_empty() => return Some(elements),
-            Expr::Construct(1, fields) if fields.len() == 2 && elements.len() < MAX_WRITTEN => {
+            Expr::Construct(1, fields)
+                if fields.len() == 2 && elements.len() < crate::ownership::MAX_WRITTEN =>
+            {
                 elements.push(fields[0].clone());
                 expression = &fields[1];
             }
