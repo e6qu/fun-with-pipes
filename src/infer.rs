@@ -1213,7 +1213,10 @@ impl<'a> Infer<'a> {
             for d in pending {
                 let l = self.env.table.resolve(&d.lhs);
                 match l {
-                    Type::Var(_) => self.deferred.push(d),
+                    Type::Var(_) => {
+                        self.env.table.await_row(&d.ctx);
+                        self.deferred.push(d)
+                    }
                     Type::Fun(..) => {
                         progress = true;
                         self.finish_compose(d.node, d.span, &d.lhs, &d.rhs, &d.result)?;
@@ -1242,6 +1245,46 @@ impl<'a> Infer<'a> {
         }
     }
 
+    /// Resolve the waiting pipes whose effects are those of calling `callee`.
+    /// Opening a call takes the effects of its surroundings out of the callee's
+    /// own row, so an effect that such a pipe adds later would have no place.
+    /// The callee's argument has just been unified, which often gives the pipe
+    /// its input type.
+    fn settle_effects(&mut self, callee: &Type) -> IResult<()> {
+        loop {
+            let table = &self.env.table;
+            let Type::Fun(_, _, effects) = table.follow_bindings(callee) else {
+                return Ok(());
+            };
+            // Almost no call has a marked row, so this rarely searches the pipes.
+            let Some(tail) = table
+                .row_tail(effects)
+                .filter(|v| table.vars[*v as usize].awaited)
+            else {
+                return Ok(());
+            };
+            let (mut awaited, mut ready) = (false, None);
+            for (index, d) in self.deferred.iter().enumerate() {
+                if table.row_tail(&d.ctx) == Some(tail) {
+                    awaited = true;
+                    if !matches!(table.resolve(&d.lhs), Type::Var(_)) {
+                        ready = Some(index);
+                        break;
+                    }
+                }
+            }
+            self.env.table.vars[tail as usize].awaited = awaited;
+            let Some(ready) = ready else { return Ok(()) };
+            let d = self.deferred.remove(ready);
+            match self.env.table.resolve(&d.lhs) {
+                Type::Fun(..) => {
+                    self.finish_compose(d.node, d.span, &d.lhs, &d.rhs, &d.result)?;
+                }
+                _ => self.finish_apply(d.node, d.span, &d.lhs, &d.rhs, &d.result, &d.ctx)?,
+            }
+        }
+    }
+
     fn finish_apply(
         &mut self,
         node: NodeId,
@@ -1257,6 +1300,7 @@ impl<'a> Infer<'a> {
         if let Type::Fun(param, _, _) = &rr {
             let param = (**param).clone();
             self.unify(span, &param, lhs, "pipe input")?;
+            self.settle_effects(rhs)?;
         }
         let eff = ctx.clone();
         let f = Type::fun(lhs.clone(), result.clone(), eff);
@@ -1315,6 +1359,7 @@ impl<'a> Infer<'a> {
         }
         if let Type::Fun(param, _, _) = self.env.table.resolve(rhs) {
             self.unify(span, &param, &b, "pipe input (composition)")?;
+            self.settle_effects(rhs)?;
         }
         let rhs = self.open_call(rhs, Some(&e));
         self.unify(span, &g, &rhs, "the stage after `|`")?;
@@ -1517,14 +1562,17 @@ impl<'a> Infer<'a> {
                 }
                 match self.env.table.resolve(&tl) {
                     Type::Fun(..) => self.finish_compose(e.id, e.span, &tl, &tr, &result)?,
-                    Type::Var(_) => self.deferred.push(Deferred {
-                        node: e.id,
-                        span: e.span,
-                        lhs: tl,
-                        rhs: tr,
-                        result: result.clone(),
-                        ctx: ctx.clone(),
-                    }),
+                    Type::Var(_) => {
+                        self.env.table.await_row(ctx);
+                        self.deferred.push(Deferred {
+                            node: e.id,
+                            span: e.span,
+                            lhs: tl,
+                            rhs: tr,
+                            result: result.clone(),
+                            ctx: ctx.clone(),
+                        })
+                    }
                     _ => self.finish_apply(e.id, e.span, &tl, &tr, &result, ctx)?,
                 }
                 Ok(result)
@@ -1788,6 +1836,7 @@ impl<'a> Infer<'a> {
                         &format!("argument {}", i + 1),
                     )?;
                     ta = argument;
+                    self.settle_effects(&tf)?;
                 }
                 Type::Var(_) | Type::App(..) => {}
                 other => {

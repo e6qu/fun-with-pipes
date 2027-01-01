@@ -1,0 +1,43 @@
+# A callback whose effect is found late: the type of `row` is known only once `rows`
+# reaches `each`. An effect before the callback must not matter.
+line : List[String] -> () ! {IO}
+line = join " " | print
+
+after : List[List[String]] -> () ! {IO}
+after = fn rows -> [line ["after"], rows | each (fn row -> row | line)] | ignore
+
+before : List[List[String]] -> () ! {IO}
+before =
+    fn rows -> [rows | each (fn row -> row | line), line ["before"]] | ignore
+
+arms : Option[List[List[F64]]] -> () ! {IO}
+arms = fn found ->
+    found | match
+        None -> line ["none"]
+        Some rows -> rows | each (fn row -> row | take 2 | map show | line)
+
+nested : List[List[List[String]]] -> () ! {IO}
+nested = fn pages ->
+    [
+        line ["nested"],
+        pages | each (fn rows -> rows | each (fn row -> row | line)),
+    ] | ignore
+
+applied : List[List[String]] -> () ! {IO}
+applied =
+    fn rows -> [line ["applied"], each (fn row -> row | line) rows] | ignore
+
+# The callback has no effect, although one comes before it.
+pure : List[List[String]] -> List[I64] ! {IO}
+pure =
+    fn rows -> let shown = line ["pure"] in rows | map (fn row -> row | length)
+
+main = [
+    after [["a", "b"], ["c"]],
+    before [["d"]],
+    arms None,
+    arms (Some [[1.0, 2.0, 3.0]]),
+    nested [[["e"], ["f"]], [["g"]]],
+    applied [["h"]],
+    pure [["i", "j"]] | map show | line,
+] | ignore

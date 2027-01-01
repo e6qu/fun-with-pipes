@@ -1,0 +1,263 @@
+# Curves, integrals, optimizers and differential equations, compared with C, Rust,
+# Swift and Go by scripts/measure-science-peers.py. The programs
+# numerical_peer.{c,rs,swift,go} use the same algorithms as the library and print the
+# same bits. They write by hand the derivatives that fwp calculates:
+#
+#     numerical_peer WORKLOAD SIZE REPEATS
+#
+# prints a checksum of all results and the nanoseconds the repeats took.
+import integrate
+import interpolate
+import ode
+import optimize
+import real
+import special
+
+mix : U64 -> F64 -> U64
+mix = fn check -> f64.to-bits | bit.xor check | wrapping.mul 0x100000001b3
+
+mix-all : Array[F64] -> U64 -> U64
+mix-all = fn xs -> fn check -> xs | array.fold mix check
+
+at : I64 -> Array[a] -> a
+at = fn i ->
+    array.get i | match
+        Some x -> x
+        None -> prim.trap "index out of range"
+
+met : real.Outcome -> a -> a
+met = fn outcome -> fn result ->
+    outcome | match
+        real.Met -> result
+        real.Limit -> prim.trap "too many steps"
+        real.Stalled -> prim.trap "stalled"
+        real.Undefined -> prim.trap "undefined"
+
+found : Option[a] -> a
+found = fn result ->
+    result | match
+        Some x -> x
+        None -> prim.trap "no result"
+
+# Run a step that updates the checksum, `repeats` times.
+repeat : (() -> U64 -> U64) -> I64 -> U64
+repeat = fn step -> fn repeats ->
+    (0, 0)
+    | loop (fn (i, check) ->
+        i < repeats | match
+            False -> Stop check
+            True -> Again (i + 1, step () check))
+
+# ------------------------------------------------------------- Curves
+
+positions : I64 -> Array[F64]
+positions = fn n ->
+    array.generate n (fn i -> int.to-float i + int.to-float (i * i % 7) * 0.1)
+
+heights : I64 -> Array[F64]
+heights = fn n ->
+    array.generate n (fn i -> int.to-float ((31 * i + 17 * (i % 101)) % 1009))
+
+# A spline, and its values at as many positions in a scattered order.
+curve : I64 -> Array[F64] -> Array[F64] -> U64 -> U64
+curve = fn n -> fn xs -> fn ys -> fn check ->
+    let spline = ys | interpolate.spline interpolate.NotAKnot xs | found
+    in let width = at (n - 1) xs / int.to-float n
+    in
+        (0, 0.0)
+        | loop (fn (i, sum) ->
+            i < n | match
+                False -> Stop sum
+                True ->
+                    let x = (int.to-float (i * 7919 % n) + 0.35) * width
+                    in Again (i + 1, sum + (spline | interpolate.at x | found)))
+        | mix check
+
+# ---------------------------------------------------------- Integrals
+
+# Faster and faster waves: `size / 2` of them from 0 to 1.
+waves : F64 -> U64 -> U64
+waves = fn size -> fn check ->
+    (0.0, 1.0)
+    | integrate.adaptive 1000000 1e-10 (fn x -> special.sin-pi (size * x * x))
+    | found
+    | (fn { value, error, evaluations, outcome } ->
+        mix check value
+        | (fn check -> mix check error)
+        | (fn check -> mix check (int.to-float evaluations))
+        | met outcome)
+
+# ---------------------------------------------------------- Optimizers
+
+# Rosenbrock's valley.
+valley : Vector[t, n] -> t where Ring[t], Dup[t], FromFloat[t]
+valley = fn { data } ->
+    let n = array.length data
+    in
+        (0, zero)
+        | loop (fn (i, sum) ->
+            i + 1 < n | match
+                False -> Stop sum
+                True ->
+                    let (x, y) = (at i data, at (i + 1) data)
+                    in let along = y - x * x
+                    in let across = one - x
+                    in Again (
+                        i + 1,
+                        (sum + (from-float 100.0 * along * along + across * across)),
+                    ))
+
+valley-start : I64 -> Array[F64]
+valley-start = fn n ->
+    array.generate n (fn i ->
+        i % 2 == 0 | match
+            True -> -1.2
+            False -> 1.0)
+
+descent : Array[F64] -> U64 -> U64
+descent = fn start -> fn check ->
+    vector.wrap start
+    | optimize.bfgs 10000 1e-8 valley
+    | found
+    | (fn { x, value, evaluations, outcome } ->
+        mix check value
+        | (fn check -> mix check (int.to-float evaluations))
+        | mix-all (x | .data)
+        | met outcome)
+
+# The function alone, and with its gradient: only fwp runs these two.
+valley-value : Array[F64] -> U64 -> U64
+valley-value = fn x -> fn check -> vector.wrap x | valley | mix check
+
+valley-gradient : Array[F64] -> U64 -> U64
+valley-gradient = fn x -> fn check ->
+    vector.wrap x | grad-vector valley | .data | (fn g -> mix-all g check)
+
+# The values to fit: a curve with the parameters 1, 2, 0.5 and 0.1, and small errors.
+samples : I64 -> Array[(F64, F64)]
+samples = fn m ->
+    array.generate m (fn i ->
+        let t = 10.0 * int.to-float i / int.to-float m
+        in let y = (1.0 + 2.0 * t) / (1.0 + 0.5 * t + 0.1 * (t * t))
+        in (t, y + int.to-float (i * 37 % 101 - 50) * 0.0002))
+
+# The difference of `(a + b t) / (1 + c t + d t^2)` from every sample.
+differences : Array[(F64, F64)] -> Vector[Dual[F64], n] -> Vector[Dual[F64], m]
+differences = fn samples -> fn { data } ->
+    let (a, b, c, d) = (at 0 data, at 1 data, at 2 data, at 3 data)
+    in
+        samples
+        | array.map (fn (t, y) ->
+            let above = a + b * dual.const t
+            in let below = one + c * dual.const t + d * dual.const (t * t)
+            in above / below - dual.const y)
+        | vector.wrap
+
+fit : Array[(F64, F64)] -> U64 -> U64
+fit = fn samples -> fn check ->
+    vector [0.5, 1.0, 0.2, 0.2]
+    | optimize.least-squares 200 1e-10 (differences samples)
+    | found
+    | (fn { x, value, evaluations, outcome } ->
+        mix check value
+        | (fn check -> mix check (int.to-float evaluations))
+        | mix-all (x | .data)
+        | met outcome)
+
+# ---------------------------------------------- Differential equations
+
+# Two bodies, eccentricity 0.5. An orbit takes 2 pi.
+orbit : (F64, Vector[F64, n]) -> Vector[F64, n]
+orbit = fn (_, { data }) ->
+    let (x, y) = (at 0 data, at 1 data)
+    in let square = x * x + y * y
+    in let cube = square * sqrt square
+    in
+        [at 2 data, at 3 data, 0.0 - x / cube, 0.0 - y / cube]
+        | array.from-list
+        | vector.wrap
+
+turn : F64
+turn = 6.283185307179586
+
+orbits : I64 -> U64 -> U64
+orbits = fn count -> fn check ->
+    vector [0.5, 0.0, 0.0, 1.7320508075688772]
+    | ode.adaptive
+        10000000
+        1e-10
+        orbit
+        (array.from-list [0.0, int.to-float count * turn])
+    | found
+    | (fn { values = { data }, evaluations, outcome } ->
+        mix check (int.to-float evaluations) | mix-all data | met outcome)
+
+# The same in 1,000 steps for each orbit.
+steps : I64 -> U64 -> U64
+steps = fn count -> fn check ->
+    (0.0, vector [0.5, 0.0, 0.0, 1.7320508075688772])
+    | ode.rk4 (1000 * count) (turn / 1000.0) orbit
+    | (fn { x, outcome } -> mix-all (x | .data) check | met outcome)
+
+robertson : (Dual[F64], Vector[Dual[F64], n]) -> Vector[Dual[F64], n]
+robertson = fn (_, { data }) ->
+    let (a, b, c) = (at 0 data, at 1 data, at 2 data)
+    in let slow = dual.const 0.04 * a
+    in let fast = dual.const 1e4 * b * c
+    in let square = dual.const 3e7 * b * b
+    in
+        [fast - slow, slow - fast - square, square]
+        | array.from-list
+        | vector.wrap
+
+# Robertson's reactions, up to the time `end`.
+reactions : I64 -> U64 -> U64
+reactions = fn end -> fn check ->
+    vector [1.0, 0.0, 0.0]
+    | ode.stiff 100000 1e-6 robertson (array.from-list [0.0, int.to-float end])
+    | found
+    | (fn { values = { data }, steps, evaluations, outcome } ->
+        mix check (int.to-float steps)
+        | (fn check -> mix check (int.to-float evaluations))
+        | mix-all data
+        | met outcome)
+
+# ------------------------------------------------------------ Program
+
+report : I64 -> (() -> U64 -> U64) -> () ! {IO}
+report = fn repeats -> fn step ->
+    let start = time.monotonic () | duration.nanos
+    in let check = repeat step repeats
+    in let stop = time.monotonic () | duration.nanos
+    in [show check, show (stop - start)] | join " " | print
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+main = () | args | match
+    Cons workload (Cons size (Cons repeats Nil)) ->
+        let n = number size
+        in let repeats = number repeats
+        in workload | match
+            "spline" ->
+                let (xs, ys) = (positions n, heights n)
+                in report repeats (fn _ -> curve n xs ys)
+            "integral" ->
+                let size = int.to-float n in report repeats (fn _ -> waves size)
+            "bfgs" ->
+                let start = valley-start n
+                in report repeats (fn _ -> descent start)
+            "value" ->
+                let start = valley-start n
+                in report repeats (fn _ -> valley-value start)
+            "gradient" ->
+                let start = valley-start n
+                in report repeats (fn _ -> valley-gradient start)
+            "fit" -> let data = samples n in report repeats (fn _ -> fit data)
+            "adaptive" -> report repeats (fn _ -> orbits n)
+            "rk4" -> report repeats (fn _ -> steps n)
+            "stiff" -> report repeats (fn _ -> reactions n)
+            _ -> prim.trap "unknown workload"
+    _ -> prim.trap "expected a workload, a size and a number of repeats"

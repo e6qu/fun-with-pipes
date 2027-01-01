@@ -1,28 +1,43 @@
 # Current work
 
 Updated 2027-01-01. **Active project: numerical methods (milestone
-11)**, part C, on branch `ode` from main `5ac3b7b5`, under the
+11)**, part D, on branch `numerical-peers` from main `5c5ee6e7`, under the
 [frozen contract](measurements/numerical-methods.md).
 
-**Next: merge part C** (`ode`). Part D waits on branch `numerical-peers`: two lessons, a
-compiler fix for effects of callbacks, and the comparison with C, Rust, Swift and Go.
-Branch `written-arrays` follows, with a faster way to make arrays from written lists.
+**Next: merge part D**, the last part: the comparison with other languages, two lessons,
+a compiler fix for effects of callbacks, and arrays filled directly from written lists.
+Then start milestone 12 by choosing its first change from measurements.
 
-| Check of part C | Run | Result |
+| Check of part D | Run | Result |
 |---|---|---|
-| Accuracy, storage, library, ownership and golden files, together with part D | 53013940065 | all 38 jobs pass, Linux ARM64 and AMD64 |
-| WebAssembly | 53035139709 | pass |
-| Import time | 53035136212 | `linear` and `sparse` at most 1.009 times main; `ode` adds 169–175 ms |
+| Accuracy, storage, library, ownership and golden files at `b04b973d` | 53068196354 | all 38 jobs pass, Linux ARM64 and AMD64 |
+| C, Rust, Swift, Go and SciPy | 53055594788 | [same bits; 2.4–20 times C's time](measurements/numerical-peers-2027-01-01/README.md) |
+| Compile cost | 53066421242 | [at most 0.5% longer](measurements/numerical-peers-compile-cost-2027-01-01/README.md); the first version missed the limit |
+| WebAssembly at `8b5fa236` | 53063053412 | pass |
 
-Open: `root.newton` requests 64 bytes for each evaluation against a limit of 0, and
-`ode.stiff` 19,674 bytes for each step with 10 variables against 8,960. Calling a
-function with `Dual` numbers boxes its argument and its result. This is a candidate for
-milestone 12.
+Open, candidates for milestone 12: `root.newton` requests 64 bytes for each evaluation
+against a limit of 0, and `ode.stiff` 19,674 bytes for each step with 10 variables against
+8,960, because calling a function with `Dual` numbers boxes its argument and its result.
+A gradient takes 155–260 times as long as its function.
 
 GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
 
 The local guard works again: the computer has more than 64 GiB free. The Rust unit tests
 exceed its 1 GiB memory limit and run on GitHub.
+
+## Delivered: differential equations (#301)
+
+[PR #301](https://github.com/e6qu/fun-with-pipes/pull/301) squash-merged on
+2027-01-01 as `5c5ee6e7`; tested head `5cb7d1e1` has the same tree. All nine
+production jobs (run 53056489966) and the documentation audit (53056489844) passed, and
+the complete logs were searched.
+
+| Check | Run | Result |
+|---|---|---|
+| Accuracy, storage, library, ownership and golden files | 53013940065 | all 38 jobs pass, Linux ARM64 and AMD64 |
+| WebAssembly | 53035139709 | pass |
+| Import time | 53035136212 | `linear` and `sparse` at most 1.009 times main; `ode` adds 169–175 ms |
+| Compile cost | 53056487803 | at most 1.0% longer for the four applications |
 
 ## Delivered: roots, optimizers and curve fitting (#300)
 
@@ -46,7 +61,8 @@ production jobs (run 53006406922) and the documentation audit (53006406955) pass
 the complete logs were searched. The job `macos_ownership (macos-15)` passed at the
 second attempt; GitHub had no ARM64 Mac for the first. On main the
 audit (53035922782) passed. In run 53035922860 one Intel Mac could not reach Rust's
-download server, and its tests of encryption failed without OpenSSL; it runs again.
+download server, and its tests of encryption failed without OpenSSL; its second attempt
+passed.
 
 | Check | Run | Result |
 |---|---|---|

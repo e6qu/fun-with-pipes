@@ -102,6 +102,8 @@ pub struct VarInfo {
     pub kind: Kind,
     /// Rigid (skolem) variables cannot be bound; they carry the source name.
     pub rigid: Option<String>,
+    /// A waiting pipe may add effects to this row. Rows joined to it inherit the mark.
+    pub awaited: bool,
 }
 
 /// Declared nominal record: parameter template variables and field types.
@@ -213,6 +215,7 @@ impl TypeTable {
             level,
             kind,
             rigid: None,
+            awaited: false,
         });
         (self.vars.len() - 1) as TV
     }
@@ -307,6 +310,11 @@ impl TypeTable {
     }
 
     fn bind(&mut self, v: TV, t: Type) {
+        if self.vars[v as usize].awaited {
+            if let Type::Record(row) = &t {
+                self.await_row(row);
+            }
+        }
         self.vars[v as usize].bound = Some(t);
     }
 
@@ -341,7 +349,7 @@ impl TypeTable {
 
     /// Follow only variable bindings, borrowing the first unbound variable or
     /// non-variable node. Constructor applications are normalized by the walk.
-    fn follow_bindings<'a>(&'a self, mut t: &'a Type) -> &'a Type {
+    pub fn follow_bindings<'a>(&'a self, mut t: &'a Type) -> &'a Type {
         while let Type::Var(v) = t {
             match &self.vars[*v as usize].bound {
                 Some(bound) => t = bound,
@@ -349,6 +357,26 @@ impl TypeTable {
             }
         }
         t
+    }
+
+    /// The unbound variable at the end of a row.
+    pub fn row_tail(&self, r: &Row) -> Option<TV> {
+        let mut tail = r.tail;
+        while let Some(v) = tail {
+            match &self.vars[v as usize].bound {
+                Some(Type::Record(next)) => tail = next.tail,
+                Some(other) => panic!("row variable bound to non-row {:?}", other),
+                None => break,
+            }
+        }
+        tail
+    }
+
+    /// Record that a waiting pipe may add effects to this row.
+    pub fn await_row(&mut self, r: &Row) {
+        if let Some(v) = self.row_tail(r) {
+            self.vars[v as usize].awaited = true;
+        }
     }
 
     /// Flatten a row by following bound tail variables.

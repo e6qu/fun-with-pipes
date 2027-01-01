@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Compare programs of tests/fixtures in fwp, C, Rust, Swift and Go.
 
-The set `science` has the science_peer programs and `linear` the linear_peer ones.
+The set `science` has the science_peer programs, `linear` the linear_peer ones and
+`numerical` the numerical_peer ones.
 
 Every program prints the same checksum, or nothing is reported. Each language
 has two identical copies; a comparison qualifies only if the medians of both
 copies differ by at most 2% for fwp and for the peer. Programs time their own
 work with a monotonic clock, without process start and input preparation.
 
-Contracts: docs/measurements/science-foundations.md and linear-algebra.md there.
+Contracts: docs/measurements/science-foundations.md, and linear-algebra.md and
+numerical-methods.md there.
 """
 import argparse
 import hashlib
@@ -44,8 +46,21 @@ CASES = dict(
         ('fourier', 1024, 5000), ('fourier', 1009, 1200), ('fourier', 1_048_576, 2),
         ('sparse', 1000, 60000), ('sparse', 1_000_000, 30),
     ),
+    numerical=(
+        ('spline', 1000, 5000), ('spline', 1_000_000, 3),
+        ('integral', 100, 8000),
+        ('bfgs', 10, 8000), ('bfgs', 100, 30),
+        ('fit', 100, 2000), ('fit', 10000, 20),
+        ('adaptive', 100, 50), ('rk4', 100, 50), ('stiff', 10000, 5000),
+    ),
 )
-MODULES = dict(science=('prng', 'special', 'dist', 'stats'), linear=('linear', 'fourier', 'sparse'))
+MODULES = dict(science=('prng', 'special', 'dist', 'stats'), linear=('linear', 'fourier', 'sparse'),
+               numerical=('real', 'interpolate', 'integrate', 'root', 'optimize', 'ode'))
+# Repeats of the same workloads by SciPy, whose functions are written in Python.
+SCIPY = {('spline', 1000): 500, ('spline', 1_000_000): 3, ('integral', 100): 30, ('bfgs', 10): 5,
+         ('bfgs', 100): 2, ('fit', 100): 100, ('fit', 10000): 10, ('adaptive', 100): 1, ('stiff', 10000): 5}
+# The function of BFGS alone, and with its gradient: sizes and repeats of both.
+GRADIENTS = ((10, 1_000_000, 30000), (100, 200_000, 4000), (1000, 20000, 400))
 # Time per operation as matrices grow past each cache: size and repeats.
 GROWTH = ((16, 50000), (32, 10000), (64, 2000), (128, 300), (256, 50), (512, 8), (1024, 1), (2048, 1))
 WORKERS = (1, 2, 4)
@@ -98,7 +113,7 @@ def processor():
 
 
 def build(output, fwp, environment, chosen):
-    flags = processor() if chosen == 'linear' else dict(c=[], rust=[], swift=[], go={})
+    flags = processor() if chosen != 'science' else dict(c=[], rust=[], swift=[], go={})
     environment = environment | flags['go']
     source = ROOT / 'tests/fixtures'
     first = {name: output / name for name in LANGUAGES}
@@ -184,19 +199,57 @@ def summarize(rows):
     return result
 
 
+def alternating(environment, rows, checked=True):
+    """Median time of each named command, which run in alternating order."""
+    found, checks = {name: [] for name in rows}, set()
+    for number in range(EXTRA_ROUNDS):
+        for name in order(number, tuple(rows)):
+            *check, elapsed = execute([str(part) for part in rows[name]], environment)[0].split()
+            checks.update(check)
+            found[name].append(int(elapsed))
+    if checked and len(checks) != 1:
+        raise SystemExit(f'{rows}: different results: {sorted(checks)}')
+    return {name: statistics.median(values) for name, values in found.items()}
+
+
+def numerical_extras(output, environment, cases):
+    """SciPy, and a function with and without its gradient, without identical copies."""
+    environment = environment | dict(OPENBLAS_NUM_THREADS='1')
+    script = ROOT / 'tests/fixtures/numerical_reference.py'
+    libraries, gradients = [], []
+    for workload, size, repeats in cases:
+        if (workload, size) in SCIPY:
+            fewer = SCIPY[workload, size]
+            found = alternating(environment, {
+                'fwp': (output / 'fwp', workload, size, repeats),
+                'scipy': ('/usr/bin/python3', script, workload, size, fewer)})
+            libraries.append(dict(workload=workload, size=size,
+                                  ns=dict(fwp=found['fwp'] / repeats, scipy=found['scipy'] / fewer)))
+    for size, values, slopes in GRADIENTS:
+        found = alternating(environment, {
+            'value': (output / 'fwp', 'value', size, values),
+            'gradient': (output / 'fwp', 'gradient', size, slopes)}, checked=False)
+        gradients.append(dict(size=size, ns=dict(value=found['value'] / values,
+                                                 gradient=found['gradient'] / slopes)))
+    return dict(libraries=libraries, gradients=gradients)
+
+
+def numerical_report(found):
+    lines = ['', '| Workload | Size | fwp, us | SciPy, us | fwp / SciPy |', '|---|---:|---:|---:|---:|']
+    for row in found['libraries']:
+        ours, theirs = (row['ns'][name] / 1000 for name in ('fwp', 'scipy'))
+        lines.append(f"| {row['workload']} | {row['size']} | {ours:.2f} | {theirs:.2f} | {ours / theirs:.4f} |")
+    lines += ['', '| Variables | Function, ns | With its gradient, ns | Ratio |', '|---:|---:|---:|---:|']
+    for row in found['gradients']:
+        value, gradient = (row['ns'][name] for name in ('value', 'gradient'))
+        lines.append(f"| {row['size']} | {value:.1f} | {gradient:.1f} | {gradient / value:.1f} |")
+    return '\n'.join(lines) + '\n'
+
+
 def extras(output, environment, cases):
     """Reference libraries, growing matrices and workers, without identical copies."""
     def times(rows):
-        """Median time of each named command, which run in alternating order."""
-        found, checks = {name: [] for name in rows}, set()
-        for number in range(EXTRA_ROUNDS):
-            for name in order(number, tuple(rows)):
-                *check, elapsed = execute([str(part) for part in rows[name]], environment)[0].split()
-                checks.update(check)
-                found[name].append(int(elapsed))
-        if len(checks) != 1:
-            raise SystemExit(f'{rows}: different results: {sorted(checks)}')
-        return {name: statistics.median(values) for name, values in found.items()}
+        return alternating(environment, rows)
 
     environment = environment | dict(OPENBLAS_NUM_THREADS='1')
     libraries, growth, workers = [], [], []
@@ -353,6 +406,14 @@ def main():
         more = extras(output, environment, CASES[options.set]) | dict(vectors=vectors(output))
         text += extra_report(more)
         evidence |= more
+        save()
+    elif options.set == 'numerical':
+        more = numerical_extras(output, environment, CASES[options.set])
+        text += numerical_report(more)
+        evidence |= more
+        evidence['versions']['scipy'] = subprocess.check_output(
+            ['/usr/bin/python3', '-c', 'import scipy, numpy, sys; print(scipy.__version__, numpy.__version__, sys.version)'],
+            text=True)
         save()
 
 

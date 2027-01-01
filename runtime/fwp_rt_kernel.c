@@ -175,8 +175,13 @@ typedef struct {
 static fwp_tape_buffers fwp_tape_workspace;
 static size_t fwp_tape_cached_bytes;
 static int fwp_tape_workspace_enabled(void) {
-    const char *setting = getenv("FWP_AD_WORKSPACE");
-    return !setting || strcmp(setting, "0") != 0;
+    /* Read once: a search through the environment costs as much as a short tape. */
+    static int enabled = -1;
+    if (enabled < 0) {
+        const char *setting = getenv("FWP_AD_WORKSPACE");
+        enabled = !setting || strcmp(setting, "0") != 0;
+    }
+    return enabled;
 }
 static void fwp_tape_buffers_dispose(void *pointer) {
     fwp_tape_buffers *b = pointer;

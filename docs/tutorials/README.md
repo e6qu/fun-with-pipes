@@ -84,6 +84,8 @@ numerical optimization and queued callbacks through the interactive tools.
 | 24 | [Subscriptions](24-subscriptions/README.md) | Streaming callbacks, explicit finish/stop, active cancellation and reentry |
 | 25 | [Monte Carlo simulation](25-monte-carlo/README.md) | `prng`, `dist` and `stats`: random experiments, error margins, quantiles, histograms |
 | 26 | [Linear algebra](26-linear-algebra/README.md) | `linear`, `fourier` and `sparse`: equations, least squares, eigenvalues, waves, large systems |
+| 27 | [Orbits](27-orbits/README.md) | `ode`: differential equations, tolerances, outcomes, and energy over many years |
+| 28 | [Curve fitting](28-curve-fitting/README.md) | `optimize`: least squares for curves, derivatives with `Dual`, outcomes |
 
 Use the [reference](../reference.md) to look up exact syntax and the
 [terminology guide](../terminology.md) for terminology. Lessons introduce concepts before

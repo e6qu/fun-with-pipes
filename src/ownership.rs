@@ -17,6 +17,9 @@ pub enum Argument {
     Share,
 }
 
+/// Longest written list that becomes an array through one call.
+pub const MAX_WRITTEN: usize = 16;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResultOwnership {
     Shared,
@@ -693,6 +696,8 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
         // Compiler-only numeric map/list materialization. Callback results are
         // inline numbers; only the returned array owns managed storage.
         "array._range" | "set._range" => (&[B, B], ResultOwnership::OwnedTree, None, &[]),
+        // An argument for each number of a written array.
+        "array._of" => (&[B; MAX_WRITTEN], ResultOwnership::OwnedTree, None, &[]),
         "array._map-list" => (
             &[B, B],
             ResultOwnership::OwnedTree,
