@@ -68,6 +68,7 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Minima, curve fitting and systems of equations](#minima-curve-fitting-and-systems-of-equations)
 - [Differential equations](#differential-equations)
 - [Hash maps](#hash-maps)
+- [Hash sets](#hash-sets)
 
 ## Prelude
 
@@ -4069,4 +4070,46 @@ hash-map.map-values : (v -> w ! e) -> HashMap[k, v] -> HashMap[k, w] ! e
 
 # Whether two maps have the same keys with the same values, in any order.
 hash-map.same : HashMap[k, v] -> HashMap[k, v] -> Bool where Hash[k], Eq[k], Eq[v]
+```
+
+## Hash sets
+
+`lib/hash-set.fwp`
+
+Sets that find a value by its hash: `import hash-set`.
+
+    import hash-set
+    main =
+        ["b", "a", "b"]
+        | hash-set.from-list
+        | hash-set.to-list
+        | echo                          # ["b", "a"]
+
+A set is a [hash map](#hash-maps) without values, with the same properties:
+values need `Hash` and `Eq`, `to-list` gives them in the order of adding, and
+sets are compared with `same`. The sorted `set` is always available.
+
+| Function | Result |
+|---|---|
+| `a \| union b` | `a`, then the values only `b` has |
+| `a \| intersect b` | the values of `a` that `b` has too |
+| `a \| diff b` | the values of `a` that `b` does not have |
+
+```fwp
+import hash-set
+
+HashSet[T] = hash-map.HashMap[T, ()]
+hash-set.empty : HashSet[a]
+hash-set.insert : a -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+hash-set.remove : a -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+hash-set.contains : a -> HashSet[a] -> Bool where Hash[a], Eq[a]
+hash-set.size : HashSet[a] -> I64
+hash-set.to-list : HashSet[a] -> List[a]
+hash-set.from-list : List[a] -> HashSet[a] where Hash[a], Eq[a]
+hash-set.union : HashSet[a] -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+hash-set.intersect : HashSet[a] -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+hash-set.diff : HashSet[a] -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
+
+# Whether two sets have the same values, in any order.
+hash-set.same : HashSet[a] -> HashSet[a] -> Bool where Hash[a], Eq[a]
 ```

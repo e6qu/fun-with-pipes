@@ -200,13 +200,10 @@ impl<'p> Opt<'p> {
             return false;
         };
         args.iter().all(|arg| matches!(arg, Expr::Local(_)))
-            && self
-                .locals
-                .get(*local as usize)
-                .is_some_and(|ty| {
-                    record_fields(self.shapes, ty).is_some()
-                        && !crate::resource::may_hold_resource(self.shapes, ty)
-                })
+            && self.locals.get(*local as usize).is_some_and(|ty| {
+                record_fields(self.shapes, ty).is_some()
+                    && !crate::resource::may_hold_resource(self.shapes, ty)
+            })
     }
 
     fn fresh(&mut self, ty: &MT) -> Local {
@@ -769,14 +766,12 @@ impl<'p> Opt<'p> {
                 known && applies(body, i as Local)
             })
         };
-        let limit = if body_size <= INLINE_SIZE
-            || body_size > CALLBACK_INLINE_SIZE
-            || !known_callback()
-        {
-            INLINE_SIZE
-        } else {
-            CALLBACK_INLINE_SIZE
-        };
+        let limit =
+            if body_size <= INLINE_SIZE || body_size > CALLBACK_INLINE_SIZE || !known_callback() {
+                INLINE_SIZE
+            } else {
+                CALLBACK_INLINE_SIZE
+            };
         if id == self.current
             || (!exposed
                 && (depth > 8
