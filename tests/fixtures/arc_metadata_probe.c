@@ -26,6 +26,15 @@ static void arc_metadata_probe(void) {
         V next = fwp_rc_fresh(PTR(fwp_alloc_leaf(n)));
         if (next != unique || !fwp_rc_unique(next)) exit(69);
         fwp_rc_free_obj(next);
+    } else if (!strncmp(kind, "inside-", 7)) {
+        /* A build with FWP_CHECK_COUNTS must stop at each of these lookups. */
+        int large = !strcmp(kind, "inside-large");
+        V value = fwp_rc_fresh(PTR(fwp_alloc_leaf(large ? HEAP_CHUNK + 16 : 48)));
+        V inside = value + 16;
+        if (!strcmp(kind, "inside-later-chunk")) inside = value + 8 * HEAP_CHUNK;
+        else if (!large && strcmp(kind, "inside-small")) exit(62);
+        uint8_t *count = fwp_rc_slot(inside);
+        exit(count && !*count ? 72 : 73);
     } else if (!strcmp(kind, "plain")) {
         size_t sizes[] = {16, 257, HEAP_MAX_SMALL, HEAP_MAX_SMALL + 16};
         for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
