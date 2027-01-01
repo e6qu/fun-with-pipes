@@ -65,7 +65,8 @@ the original list. For the iterator example, changing `iter.take 5` to
 up to a few hundred keys, but each new key moves the ones after it. For many keys,
 import [`hash-map`](../../stdlib.md#hash-maps) or
 [`hash-set`](../../stdlib.md#hash-sets). They calculate a key's place from the key
-itself, so that a large map takes about as long for each key as a small one:
+itself, so that a large map takes about as long for each key as a small one.
+[`counts.fwp`](counts.fwp) counts words:
 
 ```fwp
 import hash-map
@@ -74,7 +75,12 @@ main =
     ["b", "a", "b"]
     | fold (fn m -> fn word -> m | hash-map.change word (add 1) 0) hash-map.empty
     | hash-map.to-list
-    | echo                                  # [("b", 2), ("a", 1)]
+    | echo
+```
+
+```console
+$ fwp run counts.fwp
+[("b", 2), ("a", 1)]
 ```
 
 The result has the keys in the order in which they were added, not sorted.

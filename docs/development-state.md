@@ -30,12 +30,15 @@ complete logs, and the squash merge. Then the deque and the priority queue.
 | Against `map`, C, Rust, Swift and Go | 53164031619 | [one limit missed: 1,000 I64 keys in one AMD64 session](measurements/hash-maps-2027-01-01/README.md) |
 | Before and after | 53164039591 | 0.95–1.02 times the time; the callback service 1–5% faster |
 | Compile cost | 53164043368 | unchanged; 3 of 64 comparisons too noisy |
-| WebAssembly | 53164035585 | AMD64 passes; ARM64 had no compiler, see below |
-| Accuracy, library, ownership, loops and golden files | 53164027746 | running |
+| WebAssembly | 53164035585, 53176566681 | passes at `92ca6853`; before, ARM64 had no compiler, see below |
+| Accuracy, library, ownership, loops and golden files | 53164027746 | all jobs pass, Linux ARM64 and AMD64 |
 
 On ARM64 the WebAssembly job could not read the package list of packages.microsoft.com
 (HTTP 429), from which nothing is installed. `scripts/update-apt.sh` now removes that list
 first, for all three users of the strict update.
+
+The first PR head, `92ca6853`, failed the audit (53176568472) and four of the nine jobs
+(53176568484) for one reason: the new tutorial example was not a program in its folder. It is now `counts.fwp`, and its output is tested.
 
 Locally all 263 Rust test files were started. 52 fail because this computer has no OpenSSL
 headers, no WebAssembly compiler or no explicit compiler setting, and ten exceed the
