@@ -95,15 +95,22 @@ Rules for the library milestones:
 - **Order follows dependencies.** A later milestone may move earlier only by an
   explicit decision recorded in the handoff.
 
-## Current work: numerical methods (milestone 11)
+## Current work: runtime ownership cost (milestone 12)
 
-The [frozen contract](docs/measurements/numerical-methods.md) fixes the functions, number
-types, accuracy, storage, peers and compile-cost limits. Four PRs deliver it:
+The [frozen contract](docs/measurements/runtime-ownership.md) has two parts, in one PR:
 
-- **A:** one shared module for real numbers, interpolation and integrals.
-- **B:** root finding and optimizers.
-- **C:** solvers for ordinary differential equations.
-- **D:** peer measurements and two tutorials.
+- **Comparison:** Go versions of the seven benchmark programs, and trees, text, JSON, a
+  parser, word counts and startup in fwp, C, Rust, Swift and Go.
+- **Change:** reference counts at a fixed place, found without reading the record of
+  their heap chunk.
+
+Candidates for later: numbers that carry derivatives are stored separately when an
+unknown function receives them. It causes two missed storage limits of milestone 11.
+
+**Delivered in #299–302: numerical methods (milestone 11).** Interpolation, integrals,
+root finding, optimizers and solvers for differential equations, under their own
+[contract](docs/measurements/numerical-methods.md), with [a comparison with other
+languages](docs/measurements/numerical-peers-2027-01-01/README.md): 2.4–20 times C's time.
 
 **Delivered in #295–298: linear algebra and transforms (milestone 10).** Factorizations,
 eigenvalues, singular values, Fourier transforms and sparse matrices, written once in
@@ -114,8 +121,6 @@ Sparse products take 2.3–4.4 times as long as C; the cause is open.
 **Delivered in #291–294: science foundations (milestone 9).** PRNGs, special
 functions, distributions and statistics, under their own
 [contract](docs/measurements/science-foundations.md).
-
-The earlier count-lookup candidate belongs to milestone 12.
 
 **Delivered in #290: zero-cost foundations.** Vector and matrix functions use
 `array.zip-with` without lists; `maximum` and `minimum` take one pass; every seed

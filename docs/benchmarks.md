@@ -399,8 +399,9 @@ regression limits, not claims of optimal space or performance.
 
 ## fwp compared with C and Rust
 
-Each directory in [`bench/`](../bench) contains `main.fwp`, `main.c` and
-`main.rs`. The programs must print the same result. The runner builds native
+Each directory in [`bench/`](../bench) contains one program in fwp, C, Rust, Swift and
+Go. They must print the same result. `scripts/measure-science-peers.py --set programs`
+compares all five on request. Every production run compares the first three: its runner builds native
 executables with `fwp build -O2`, the explicitly selected `CC -std=c11 -O2 -ffp-contract=off`,
 and `rustc --edition=2021 -O`. Native fwp uses counted ownership; there is no
 tracing mode.
