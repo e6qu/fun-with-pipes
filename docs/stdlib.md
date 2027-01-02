@@ -699,12 +699,12 @@ map.map-values : (v -> w ! e) -> Map[k, v] -> Map[k, w] ! e
 
 # `m | map.filter (fn k -> fn v -> v > 0)` keeps the entries for which the
 # callback gives True. It runs once for each entry, in key order.
-map.filter : (k -> v -> Bool ! e) -> Map[k, v] -> Map[k, v] ! e
+map.filter : (k -> v -> Bool ! e) -> Map[k, v] -> Map[k, v] ! e where Dup[k], Dup[v]
 
 # `m | map.merge-with f other` has the keys of both maps, in one pass over them.
 # For a key in both, the value is `f y x`, where `y` is from `other` and `x` from
 # `m`: the argument order of `zip-with`. `map.merge-with add` adds counts.
-map.merge-with : (v -> v -> v ! e) -> Map[k, v] -> Map[k, v] -> Map[k, v] ! e where Ord[k]
+map.merge-with : (v -> v -> v ! e) -> Map[k, v] -> Map[k, v] -> Map[k, v] ! e where Ord[k], Dup[k], Dup[v]
 set.empty : Set[a]
 set.insert : a -> Set[a] -> Set[a] where Ord[a]
 set.remove : a -> Set[a] -> Set[a] where Ord[a]

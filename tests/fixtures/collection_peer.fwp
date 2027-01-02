@@ -1,0 +1,178 @@
+# List operations on other collections, as in collection_peer.c, .rs, .swift and
+# .go. The collection is made before the time starts.
+#
+# | Workload | One repeat, for a collection of the given size |
+# |---|---|
+# | `sum` | adds the numbers of an array |
+# | `any` | looks for a number that an array does not have |
+# | `count` | counts the numbers of an array below a limit |
+# | `words` | counts the texts of an array that equal one text |
+# | `halves` | makes an array with half of each number |
+# | `entries` | adds key times value over a map |
+# | `filter` | makes a map of the entries with an odd value |
+# | `merge` | makes a map from two maps, adding the values of keys in both |
+#
+# Only here: `fold-sum`, `loop-any` and `fold-count` are written for arrays. A
+# name with `listed-` makes the list first and then does the same.
+mix : I64 -> U64 -> U64
+mix = fn x -> fn check -> bit.xor check (x | word) | wrapping.mul 0x100000001b3
+
+word : I64 -> U64
+word = int.convert | match
+    Some n -> n
+    None -> prim.trap "a negative number"
+
+truth : Bool -> I64
+truth = match
+    True -> 1
+    False -> 0
+
+# The checksum of every repeat's answer.
+timed : I64 -> (I64 -> I64) -> () ! {IO}
+timed = fn repeats -> fn answer ->
+    let begin = time.monotonic () | duration.nanos
+    in let check =
+        (0, 0)
+        | loop (fn (i, check) ->
+            i == repeats | match
+                True -> Stop check
+                False -> Again (i + 1, check | mix (answer i)))
+    in let end = time.monotonic () | duration.nanos
+    in [show check, show (end - begin)] | join " " | print
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+# The list in a result of two kinds, which no loop can read through.
+made : Array[I64] -> Option[List[I64]]
+rec made = fn xs ->
+    array.length xs < 0 | match
+        True -> made xs
+        False -> Some (xs | array.to-list)
+
+listed : (List[I64] -> I64) -> Array[I64] -> I64
+listed = fn f ->
+    made | match
+        Some xs -> f xs
+        None -> 0
+
+numbers : I64 -> Array[I64]
+numbers = fn size -> array.generate size (fn i -> i * 7919 % 1000003)
+
+texts : I64 -> Array[String]
+texts = fn size -> array.generate size (fn i -> i * 7919 % 1000 | show)
+
+# Keys `step` apart, from `first`.
+entries : I64 -> I64 -> I64 -> Map[I64, I64]
+entries = fn size -> fn first -> fn step ->
+    range 0 size
+    | map (fn i -> (first + i * step, i * 7919 % 1000003))
+    | map.from-list
+
+# Two entries of a map show that it was made, without reading all of it.
+shown : Map[I64, I64] -> I64
+shown = fn m -> map.size m + (m | map.get 6 | option.unwrap-or 0)
+
+main = () | args | match
+    Cons workload (Cons size (Cons repeats Nil)) ->
+        let size = number size
+        in let repeats = number repeats
+        in workload | match
+            "sum" ->
+                let xs = numbers size
+                in timed repeats (fn i -> (xs | array.to-list | sum) + i)
+            "fold-sum" ->
+                let xs = numbers size
+                in timed repeats (fn i -> (xs | array.fold add 0) + i)
+            "listed-sum" ->
+                let xs = numbers size
+                in timed repeats (fn i -> (xs | listed sum) + i)
+            "any" ->
+                let xs = numbers size
+                in timed repeats (fn i ->
+                    xs | array.to-list | any (fn x -> x == -1 - i) | truth)
+            "loop-any" ->
+                let xs = numbers size
+                in timed repeats (fn i ->
+                    0
+                    | loop (fn at ->
+                        xs | array.get at | match
+                            None -> Stop False
+                            Some x -> x == -1 - i | match
+                                True -> Stop True
+                                False -> Again (at + 1))
+                    | truth)
+            "listed-any" ->
+                let xs = numbers size
+                in timed repeats (fn i ->
+                    xs | listed (any (fn x -> x == -1 - i) | truth))
+            "count" ->
+                let xs = numbers size
+                in timed repeats (fn i ->
+                    xs | array.to-list | count (fn x -> x < 500000 + i))
+            "fold-count" ->
+                let xs = numbers size
+                in timed repeats (fn i ->
+                    xs
+                    | array.fold
+                        (fn n -> fn x ->
+                            x < 500000 + i | match
+                                True -> n + 1
+                                False -> n)
+                        0)
+            "listed-count" ->
+                let xs = numbers size
+                in timed repeats (fn i ->
+                    xs | listed (count (fn x -> x < 500000 + i)))
+            "words" ->
+                let xs = texts size
+                in timed repeats (fn i ->
+                    let wanted = i % 1000 | show
+                    in xs | array.to-list | count (fn x -> x == wanted))
+            "halves" ->
+                let xs = numbers size
+                in timed repeats (fn i ->
+                    xs
+                    | array.to-list
+                    | map (fn x -> (x + i) / 2)
+                    | array.from-list
+                    | array.get 1
+                    | option.unwrap-or 0)
+            "entries" ->
+                let m = entries size 0 2
+                in timed repeats (fn i ->
+                    ((m | map.to-list | fold (fn s -> fn (k, v) -> s + k * v) 0) + i))
+            "filter" ->
+                let m = entries size 0 2
+                in timed repeats (fn i ->
+                    m | map.filter (fn k -> fn v -> (v + i) % 2 == 1) | shown)
+            "listed-filter" ->
+                let m = entries size 0 2
+                in timed repeats (fn i ->
+                    m
+                    | map.to-list
+                    | filter (fn (k, v) -> (v + i) % 2 == 1)
+                    | map.from-list
+                    | shown)
+            "merge" ->
+                let m = entries size 0 2
+                in let other = entries size 0 3
+                in timed repeats (fn i ->
+                    m | map.merge-with (fn y -> fn x -> x + y + i) other | shown)
+            "listed-merge" ->
+                let m = entries size 0 2
+                in let other = entries size 0 3
+                in timed repeats (fn i ->
+                    other
+                    | map.to-list
+                    | fold
+                        (fn m -> fn (k, y) ->
+                            m | map.get k | match
+                                None -> m | map.insert k y
+                                Some x -> m | map.insert k (x + y + i))
+                        m
+                    | shown)
+            _ -> prim.trap "unknown workload"
+    _ -> prim.trap "expected a workload, a size and a number of repeats"

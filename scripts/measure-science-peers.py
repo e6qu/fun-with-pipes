@@ -3,8 +3,8 @@
 
 The set `science` has the science_peer programs of tests/fixtures, `linear` the
 linear_peer ones, `numerical` the numerical_peer ones, `runtime` the runtime_peer
-ones, `hash_map` the hash_map_peer ones and `queue` the queue_peer ones. The set
-`programs` has the programs of bench/.
+ones, `hash_map` the hash_map_peer ones, `queue` the queue_peer ones and
+`collection` the collection_peer ones. The set `programs` has the programs of bench/.
 
 Every program prints the same checksum, or nothing is reported. Each language
 has two identical copies; a comparison qualifies only if the medians of both
@@ -14,7 +14,8 @@ programs of bench/ and the workload `start`, which does nothing, have the time o
 the whole process instead.
 
 Contracts: docs/measurements/science-foundations.md, and linear-algebra.md,
-numerical-methods.md, runtime-ownership.md, hash-maps.md and queues.md there.
+numerical-methods.md, runtime-ownership.md, hash-maps.md, queues.md and
+collection-operations.md there.
 """
 import argparse
 import hashlib
@@ -76,12 +77,18 @@ CASES = dict(
         ('ends', 10000, 1000), ('ends', 1_000_000, 10),
         ('priority', 1000, 2000), ('priority', 1_000_000, 1),
     ),
+    collection=(
+        ('sum', 1000, 200_000), ('sum', 100_000, 2000), ('any', 100_000, 2000), ('count', 100_000, 2000),
+        ('words', 100_000, 400), ('halves', 1000, 100_000), ('halves', 100_000, 1000),
+        ('entries', 100_000, 1000), ('filter', 100_000, 100), ('merge', 100_000, 100),
+    ),
     programs=tuple((name, 1, 1) for name in (
         'fib', 'loop', 'map', 'pipeline', 'range-set', 'strings', 'text-length')),
 )
 MODULES = dict(science=('prng', 'special', 'dist', 'stats'), linear=('linear', 'fourier', 'sparse'),
                numerical=('real', 'interpolate', 'integrate', 'root', 'optimize', 'ode'),
-               runtime=(), hash_map=('hash-map',), queue=('deque', 'priority-queue'), programs=())
+               runtime=(), hash_map=('hash-map',), queue=('deque', 'priority-queue'),
+               collection=(), programs=())
 # Two workloads of fwp: the name, size and repeats of the new one, the name and repeats
 # of the one that it replaces, and the limit for the ratio.
 REPLACED = dict(
@@ -90,13 +97,18 @@ REPLACED = dict(
                    for size, repeats, fewer, limit in ((1000, 50, 50, 0.60), (20000, 50, 15, 0.30),
                                                        (100_000, 30, 1, 0.05))),
     queue=(('queue', 10, 1_000_000, 'list', 100_000, 0.50), ('queue', 1000, 10000, 'list', 20, 0.01),
-           ('priority', 1000, 2000, 'sorted', 20, 0.03)))
+           ('priority', 1000, 2000, 'sorted', 20, 0.03)),
+    collection=(('sum', 100_000, 2000, 'fold-sum', 2000, 1.10), ('any', 100_000, 2000, 'loop-any', 2000, 1.10),
+                ('count', 100_000, 2000, 'fold-count', 2000, 1.10), ('sum', 100_000, 2000, 'listed-sum', 200, 0.50),
+                ('any', 100_000, 2000, 'listed-any', 200, 0.50), ('count', 100_000, 2000, 'listed-count', 200, 0.50),
+                ('filter', 100_000, 100, 'listed-filter', 20, 0.70), ('merge', 100_000, 100, 'listed-merge', 1, 0.70)))
 # The growth of the time for each element: a workload, two sizes, the operations for each
 # element, and the limit for the ratio.
 GROWING = dict(
     hash_map=(('grow', 10000, 1_000_000, 2, 8), ('collect', 10000, 100_000, 1, 2)),
     queue=(('queue', 1000, 1_000_000, 1, 3), ('ends', 10000, 1_000_000, 1, 3),
-           ('priority', 1000, 1_000_000, 1, 8)))
+           ('priority', 1000, 1_000_000, 1, 8)),
+    collection=())
 # Repeats of the same workloads by SciPy, whose functions are written in Python.
 SCIPY = {('spline', 1000): 500, ('spline', 1_000_000): 3, ('integral', 100): 30, ('bfgs', 10): 5,
          ('bfgs', 100): 2, ('fit', 100): 100, ('fit', 10000): 10, ('adaptive', 100): 1, ('stiff', 10000): 5}
@@ -367,6 +379,8 @@ def collection_report(found):
         lines.append(f"| {row['workload']} | {row['old']} | {row['size']} | {row['ns']['new'] / 1000:.2f} | "
                      f"{row['ns']['old'] / 1000:.2f} | {row['ratio']:.4f}{note} | {row['limit']} | "
                      f"{row['peak']['new']} / {row['peak']['old']} |")
+    if not found['growth']:
+        return '\n'.join(lines) + '\n'
     lines += ['', '| Workload | Sizes | ns each, small | ns each, large | ratio | limit |',
               '|---|---:|---:|---:|---:|---:|']
     for row in found['growth']:

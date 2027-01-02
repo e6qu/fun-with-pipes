@@ -1,0 +1,32 @@
+# Functions that change arrays and maps: callbacks run once for each entry, in order,
+# and a collection that is used again keeps its contents.
+noisy : I64 -> I64 -> Bool ! {IO}
+noisy = fn k -> fn v -> let _ = (k, v) | echo in v > k
+
+main =
+    let m = [(3, 1), (1, 5), (2, 9)] | map.from-list
+    in let _ = m | map.filter noisy | echo
+    in let _ = m | map.merge-with sub ([(2, 4), (7, 7)] | map.from-list) | echo
+    in let _ = map.empty | map.merge-with add m | echo
+    in let _ = m | map.merge-with add map.empty | echo
+    in let _ = m | echo
+    in let xs = range 0 7 | array.from-list
+    in let _ = xs | array.reverse | echo
+    in let _ = xs | array.filter (fn x -> x % 2 == 1) | echo
+    in let _ = xs | echo
+    in let _ = [] | array.from-list | array.reverse | array.filter (gt 1) | echo
+    in let _ =
+        ["a", "bb", "c"]
+        | array.from-list
+        | array.filter (fn t -> string.length t == 1)
+        | array.reverse
+        | echo
+    in
+        1
+        | iter.count-from
+        | iter.scan mul 1
+        | iter.drop 2
+        | iter.enumerate
+        | iter.take-while (fn (i, x) -> i < 5)
+        | iter.to-list
+        | echo

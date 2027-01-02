@@ -399,15 +399,46 @@ impl Fuser<'_> {
             );
         }
         let reading = self.reading(source)?;
-        if let ([only], Reads::Array) = (stages.as_slice(), reading.from) {
+        if let ([only @ Expr::Func(_)], Reads::Array) = (stages.as_slice(), reading.from) {
             let function = MT::Fun(Box::new(reading.element), Box::new(element));
             let ty = fun2(&function, &reading.input, made);
             let map = self.prim("array.map", ty, 2);
             return Some(Expr::Call(map, vec![(*only).clone(), reading.collection]));
         }
+        self.filled(reading, &stages, made)
+    }
+
+    /// `array.map f xs` where `f` captures something and the elements are
+    /// numbers: the runtime's loop would apply it as a closure to each of them.
+    pub(super) fn captured_map(&mut self, map: FuncId, args: &[Expr]) -> Option<Expr> {
+        let [stage @ Expr::Apply(..), xs] = args else {
+            return None;
+        };
+        let (inputs, made) = self.funcs[map].ty.params(2);
+        let (input, made) = (inputs[1].clone(), made.clone());
+        let element = elem(&input)?;
+        if !unboxed_numeric(&element) || !unboxed_numeric(&elem(&made)?) {
+            return None;
+        }
+        // The function's captures are evaluated before the array.
+        let reading = Reading {
+            from: Reads::Array,
+            collection: xs.clone(),
+            input,
+            element,
+            start: 0,
+        };
+        self.filled(reading, &[stage], &made)
+    }
+
+    /// An array with the elements of a reading after each of the stages, which
+    /// are given outermost first.
+    fn filled(&mut self, reading: Reading, stages: &[&Expr], made: &MT) -> Option<Expr> {
+        let funcs = self.funcs;
+        let element = elem(made)?;
         let mut functions = Vec::new();
         let mut traps = BTreeSet::new();
-        for stage in &stages {
+        for stage in stages {
             let function = fn_value(funcs, stage, 1)?;
             let can = self.beh.call(function.0, &dummy_args(funcs, function.0));
             match can {

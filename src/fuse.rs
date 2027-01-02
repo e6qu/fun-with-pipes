@@ -278,7 +278,7 @@ fn prim(sym: &str, ty: &MT, args: &[Expr]) -> Traps {
         s if (s.starts_with("map.") || s.starts_with("set."))
             && !matches!(
                 s,
-                "map.update" | "map.map-values" | "map.filter" | "map.merge-with"
+                "map.update" | "map.map-values" | "map._key-at" | "map._value-at"
             ) =>
         {
             none()
@@ -829,6 +829,9 @@ impl Fuser<'_> {
                     unreachable!()
                 };
                 self.tested_search(v, arms).unwrap_or(e)
+            }
+            Expr::Call(id, args) if prim_sym(self.funcs, *id) == Some("array.map") => {
+                self.captured_map(*id, args).unwrap_or(e)
             }
             Expr::Call(id, args) if self.consumer(*id, args).is_some() => {
                 self.consume(*id, args).unwrap_or(e)
@@ -2173,10 +2176,13 @@ impl Fuser<'_> {
             }
             // A fold with a record as its state would allocate that record for
             // every element; as a loop it keeps the fields in variables.
+            // So does a fold whose function captures something: the runtime's
+            // loop would apply it as a closure to every element.
             e if array
                 && (!stages.is_empty()
                     || kind == "fold"
-                        && !unboxed_numeric(&cparams[1])
+                        && (!unboxed_numeric(&cparams[1])
+                            || matches!(&args[0], Expr::Apply(..)))
                         && numeric_state(self.shapes, &cparams[1])) =>
             {
                 Producer::Array(e.clone())

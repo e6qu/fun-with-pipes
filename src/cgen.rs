@@ -8006,8 +8006,8 @@ impl<'p> Gen<'p> {
             }
             "bytes._at" => Some("(V)(unsigned char)STR(l1)->d[(size_t)l0]".into()),
             "set._at" => Some("MAP(l1)->d[(size_t)l0]".into()),
-            "map._key-at" => Some("MAP(l1)->d[2 * (size_t)l0]".into()),
-            "map._value-at" => Some("MAP(l1)->d[2 * (size_t)l0 + 1]".to_string()),
+            "map._key-at" => Some("fwp_map_word(l0, l1, 0)".into()),
+            "map._value-at" => Some("fwp_map_word(l0, l1, 1)".to_string()),
             _ => None,
         } {
             // A stored quad is copied into a new box, which needs no second owner.
@@ -8939,9 +8939,8 @@ impl<'p> Gen<'p> {
                     ("map.values", "fwp_p_map_column(l0, 1, 2)"),
                     ("map.to-list", "fwp_p_map_to_list(l0)"),
                     ("map.map-values", "fwp_p_map_map_values(l0, l1)"),
-                    // Only the typed forms exist; see `MapOperation`.
-                    ("map.filter", "0"),
-                    ("map.merge-with", "0"),
+                    // Only the typed form exists; see `MapOperation`.
+                    ("map._push", "0"),
                     ("bytes.from-list", "fwp_p_bytes_from_list(l0)"),
                     ("bytes.to-list", "fwp_p_bytes_to_list(l0)"),
                     ("bytes.length", "(V)(int64_t)STR(l0)->len"),
@@ -10186,7 +10185,6 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                         | "map.remove"
                                         | "map.update"
                                         | "map.from-list"
-                                        | "map.merge-with"
                                         | "set.insert"
                                         | "set.remove"
                                         | "set.from-list"

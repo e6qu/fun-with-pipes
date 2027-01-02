@@ -87,13 +87,70 @@ foreign "fwp" map.from-list : List[(k, v)] -> Map[k, v] where Ord[k]
 # `m | map.update k f d` applies f to the value at k (or to d if absent).
 foreign "fwp" map.update : k -> (v -> v ! e) -> v -> Map[k, v] -> Map[k, v] ! e where Ord[k]
 foreign "fwp" map.map-values : (v -> w ! e) -> Map[k, v] -> Map[k, w] ! e
+# The key and the value at a position in key order, and a map with one more entry,
+# whose key must be greater than all others. Every position must be in the map.
+foreign "fwp" map._key-at : I64 -> Map[k, v] -> k
+foreign "fwp" map._value-at : I64 -> Map[k, v] -> v
+foreign "fwp" map._push : k -> v -> Map[k, v] -> Map[k, v]
+
 # `m | map.filter (fn k -> fn v -> v > 0)` keeps the entries for which the
 # callback gives True. It runs once for each entry, in key order.
-foreign "fwp" map.filter : (k -> v -> Bool ! e) -> Map[k, v] -> Map[k, v] ! e
+map.filter : (k -> v -> Bool ! e) -> Map[k, v] -> Map[k, v] ! e where Dup[k], Dup[v]
+map.filter = fn f -> fn m ->
+    (0, map.empty)
+    | loop (fn (i, kept) ->
+        i == map.size m | match
+            True -> Stop kept
+            False ->
+                let k = map._key-at i m
+                in let v = map._value-at i m
+                in f k v | match
+                    True -> Again (i + 1, kept | map._push k v)
+                    False -> Again (i + 1, kept))
+
 # `m | map.merge-with f other` has the keys of both maps, in one pass over them.
 # For a key in both, the value is `f y x`, where `y` is from `other` and `x` from
 # `m`: the argument order of `zip-with`. `map.merge-with add` adds counts.
-foreign "fwp" map.merge-with : (v -> v -> v ! e) -> Map[k, v] -> Map[k, v] -> Map[k, v] ! e where Ord[k]
+map.merge-with : (v -> v -> v ! e) -> Map[k, v] -> Map[k, v] -> Map[k, v] ! e where Ord[k], Dup[k], Dup[v]
+map.merge-with = fn f -> fn other -> fn m ->
+    (0, 0, map.empty) | loop (map._merge-step f other m)
+
+# `i` entries of `m` and `j` of `other` are merged so far.
+map._merge-step : (v -> v -> v ! e) -> Map[k, v] -> Map[k, v] -> (I64, I64, Map[k, v]) -> Step[(I64, I64, Map[k, v]), Map[k, v]] ! e where Ord[k], Dup[k], Dup[v]
+map._merge-step = fn f -> fn other -> fn m -> fn (i, j, merged) ->
+    map._next i m j other | match
+        0 ->
+            let k = map._key-at i m
+            in let v = map._value-at i m
+            in Again (i + 1, j, merged | map._push k v)
+        1 ->
+            let k = map._key-at j other
+            in let v = map._value-at j other
+            in Again (i, j + 1, merged | map._push k v)
+        2 ->
+            let k = map._key-at i m
+            in let v = f (map._value-at j other) (map._value-at i m)
+            in Again (i + 1, j + 1, merged | map._push k v)
+        finished -> Stop merged
+
+# Which map has the smaller key at these positions: 0 the first one, 1 the other
+# one, 2 both, and 3 when no entry is left.
+map._next : I64 -> Map[k, v] -> I64 -> Map[k, v] -> I64 where Ord[k], Dup[k]
+map._next = fn i -> fn m -> fn j -> fn other ->
+    i == map.size m | match
+        True -> j == map.size other | match
+            True -> 3
+            False -> 1
+        False -> j == map.size other | match
+            True -> 0
+            False ->
+                let k = map._key-at i m
+                in let l = map._key-at j other
+                in k < l | match
+                    True -> 0
+                    False -> l < k | match
+                        True -> 1
+                        False -> 2
 
 foreign "fwp" set.empty : Set[a]
 foreign "fwp" set.insert : a -> Set[a] -> Set[a] where Ord[a]

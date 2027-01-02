@@ -748,8 +748,18 @@ impl<'p> Interp<'p> {
                 // The loop has checked the position.
                 "array._at" => arr(&a[1])[int(&a[0]) as usize].clone(),
                 "bytes._at" => Value::U8(bytes(&a[1])[int(&a[0]) as usize]),
-                "map._key-at" => map_entry(&a[1], int(&a[0]) as usize).0,
-                "map._value-at" => map_entry(&a[1], int(&a[0]) as usize).1,
+                "map._key-at" | "map._value-at" => {
+                    let position = int(&a[0]);
+                    if position as u64 >= map_ref(&a[1]).len() as u64 {
+                        return trap("a position outside the map");
+                    }
+                    let (key, value) = map_entry(&a[1], position as usize);
+                    if sym == "map._key-at" {
+                        key
+                    } else {
+                        value
+                    }
+                }
                 "set._at" => set_element(&a[1], int(&a[0]) as usize),
                 "array.set" => {
                     let i = int(&a[0]);
@@ -948,27 +958,10 @@ impl<'p> Interp<'p> {
                     }
                     Value::Map(Rc::new(out))
                 }
-                "map.filter" => {
-                    let mut out = BTreeMap::new();
-                    for (k, v) in map_ref(&a[1]).iter() {
-                        let entry = vec![k.clone(), v.clone()];
-                        if self.apply(a[0].clone(), entry)?.as_bool() {
-                            out.insert(k.clone(), v.clone());
-                        }
-                    }
-                    Value::Map(Rc::new(out))
-                }
-                "map.merge-with" => {
-                    let (other, this) = (map_ref(&a[1]), map_ref(&a[2]));
-                    let mut out = (*this).clone();
-                    for (k, y) in other.iter() {
-                        let value = match this.get(k) {
-                            Some(x) => self.apply(a[0].clone(), vec![y.clone(), x.clone()])?,
-                            None => y.clone(),
-                        };
-                        out.insert(k.clone(), value);
-                    }
-                    Value::Map(Rc::new(out))
+                "map._push" => {
+                    let mut m = map(&a[2]);
+                    m.insert(a[0].clone(), a[1].clone());
+                    Value::Map(Rc::new(m))
                 }
                 "set.insert" => {
                     let mut values = set(&a[1]).clone();

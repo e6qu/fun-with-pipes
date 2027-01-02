@@ -772,7 +772,7 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             None,
             &[1],
         ),
-        "map.insert" => (
+        "map.insert" | "map._push" => (
             &[B, B, C],
             ResultOwnership::MapOperation { consumed: Some(2) },
             None,
@@ -796,13 +796,7 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             Some(Callback::Borrowed(1)),
             &[0, 1, 2, 3],
         ),
-        "map.merge-with" => (
-            &[B, B, B],
-            ResultOwnership::MapOperation { consumed: None },
-            Some(Callback::Borrowed(0)),
-            &[0, 1, 2],
-        ),
-        "map.map-values" | "map.filter" => (
+        "map.map-values" => (
             &[B, B],
             ResultOwnership::MapOperation { consumed: None },
             Some(Callback::Borrowed(0)),

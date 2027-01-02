@@ -73,8 +73,8 @@ updates preserve live aliases. Unmodeled callbacks retain explicit sharing and c
 | map/set.from-list | borrow list | counted storage retaining typed elements | none |
 | map.keys/values/to-list; set.to-list | borrow container | counted list retaining typed aliases | none |
 | map.size; set.size | borrow container | scalar | none |
-| map.filter | borrow callback/map | counted container retaining the accepted keys and values | argument0 borrows key/value |
-| map.merge-with | borrow callback/both maps | counted container retaining keys and values, adopting callback results | argument0 borrows both values |
+| map._push | borrow key/value, consume map | the only owner grows in place; otherwise a counted copy retaining keys and values | none |
+| map._key-at, map._value-at | borrow map | a counted reference to one key or value | none |
 | map.map-values | borrow callback/map | counted container retaining keys and adopting callback results | argument0 borrows values |
 | set.union/intersect/diff | borrow both sets | counted storage retaining selected typed aliases | none |
 | map.empty; set.empty | none | static shared empty value | none |
