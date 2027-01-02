@@ -2145,7 +2145,7 @@ impl Fuser<'_> {
             }
             _ if array => return None,
             Expr::Call(id, a)
-                if !stages.is_empty()
+                if (!stages.is_empty() || kind != "list")
                     && a.len() == 1
                     && prim_sym(funcs, *id) == Some("array.to-list")
                     && std::env::var("FWP_ARRAY_FUSION").map_or(true, |v| v != "0") =>
