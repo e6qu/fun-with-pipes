@@ -59,6 +59,54 @@ has been handled. `nth 0` similarly returns the first item, or `None` if absent.
 the original list. For the iterator example, changing `iter.take 5` to
 `iter.take 3` would collect `[1, 2, 4]`.
 
+## List operations on other collections
+
+Arrays, maps, sets and bytes have few functions of their own, because a list made from
+them can use all those of lists. `array.to-list`, `map.to-list`, `map.keys`, `map.values`,
+`set.to-list` and `bytes.to-list` make that list. [`prices.fwp`](prices.fwp) uses some:
+
+```fwp
+main =
+    let prices = [("fig", 3), ("pear", 5), ("plum", 2)] | map.from-list
+    in let more = [("fig", 1), ("kiwi", 4)] | map.from-list
+    in [
+        prices | map.values | sum | show,
+        prices | map.keys | find (starts-with "p") | show,
+        prices | map.filter (fn name -> fn price -> price > 2) | show,
+        prices | map.merge-with add more | show,
+        [4, 1, 3] | array.from-list | array.to-list | maximum | show,
+        1
+        | iter.count-from
+        | iter.scan add 0
+        | iter.take-while (lt 20)
+        | iter.to-list
+        | show,
+    ] | each print
+```
+
+```console
+$ fwp run prices.fwp
+10
+Some "pear"
+map{"fig": 3, "pear": 5}
+map{"fig": 4, "kiwi": 4, "pear": 5, "plum": 2}
+Some 4
+[0, 1, 3, 6, 10, 15]
+```
+
+When the list is used at once and only there, the compiler builds no list: its loop reads
+the collection itself. So `prices | map.values | sum` needs no memory for the values. This
+also holds with a `map` or `filter` between, and when `array.from-list` ends the pipe:
+
+```text
+written:  map.values → list [3, 5, 2] → sum → 10
+runs as:  read 3, 5 and 2 from the map, adding each → 10
+```
+
+`map.filter` and `map.merge-with` make a new map in one pass over the sorted keys. For
+`fig`, which both maps have, `map.merge-with add` adds 3 and 1. An iterator may be
+endless, so it has its own functions, such as `iter.scan` and `iter.take-while`.
+
 ## Which map to choose
 
 `map` and `set` keep their keys sorted. That is useful for printing and quick for

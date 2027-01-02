@@ -891,6 +891,7 @@ The optimizer removes work only when doing so preserves observable behavior:
 | Direct numeric workers | Boxing and generic word conversion at suitable calls | Closures and other generic boundaries keep conversion code |
 | Final iteration value | An unused numeric history and its reverse copy | Only exact, single-use `iterate` → `last`; shared histories remain |
 | List/array fusion | Intermediate collections between eligible map/filter/consumer stages | Interleaving must preserve effects, termination and which trap occurs first |
+| Positional reads | The list between a collection and the loop that uses it | The list has no other use; elements hold no array, map, set, function or resource |
 | Iterator specialization | Tail closures and indirect calls for known producers/consumers | Early stopping and successor lookahead remain observable |
 | Flat loop state | Rebuilding state tuples on each iteration | Unsupported shapes keep ordinary state representation |
 | Variant returns | Building `Some`/`Ok` only to immediately inspect it | Unknown whole-value consumers may require a box |
@@ -1071,6 +1072,41 @@ of `xs`. A nested state is one flat record of up to eight numbers inside the loo
 For example, a running sum with its rounding error needs no allocation per
 element. A state with an owner, a callback with effects and a callback that may
 not end keep the ordinary fold.
+
+A callback that captures a value, such as `array.fold (fn n -> fn x -> n + x * k) 0`, also
+gets such a loop. The runtime's own loop would apply it as a closure to each element.
+`array.map` with captured numbers calls its function directly in the generated C, and
+still writes into the input array when nothing else holds it.
+
+### Loops that read a collection
+
+`array.to-list`, `map.to-list`, `map.keys`, `map.values`, `set.to-list` and `bytes.to-list`
+make a list. All these collections store their elements in one ordered block, so a loop over
+that list can read them by position instead (`src/fuse/reads.rs`):
+
+```text
+m | map.values | filter f | sum
+state: position, the map, the sum
+step:  position < size ? value at position → filter → add : stop
+```
+
+| After the conversion | The loop |
+|---|---|
+| `fold`, `length`, `find`, `index-of` and what is written with them, such as `any` and `contains` | starts from position 0 |
+| `match … Cons first rest -> fold f first rest`, as in `maximum` | reads the first element, then starts from position 1 |
+| `array.from-list`, with only `map` between | fills an array of the same size |
+| `array.from-list`, with a `filter` | adds to an array that grows |
+
+An answer that is only tested, as by `any`, is a Bool instead of an Option.
+
+The usual rules decide whether stages may be joined. One callback alone may also have
+effects, since it runs in the same order either way. The list is still built when it is
+used twice, when a callback is not known, and for two kinds of elements. An element that
+holds a file or a function would be released later than before. An array, map or set inside
+the collection would have a second owner, so changing it in place would become a copy.
+
+`map.filter` and `map.merge-with` are written in fwp on the same reads. `map._push` adds an
+entry after all others without a search.
 
 ## Measuring integer text without building it
 

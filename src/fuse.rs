@@ -830,9 +830,6 @@ impl Fuser<'_> {
                 };
                 self.tested_search(v, arms).unwrap_or(e)
             }
-            Expr::Call(id, args) if prim_sym(self.funcs, *id) == Some("array.map") => {
-                self.captured_map(*id, args).unwrap_or(e)
-            }
             Expr::Call(id, args) if self.consumer(*id, args).is_some() => {
                 self.consume(*id, args).unwrap_or(e)
             }

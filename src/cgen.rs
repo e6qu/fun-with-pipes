@@ -6408,7 +6408,20 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     .all(|ty| scalar(ty).is_some()))
     }
 
-    /// Every value read must be a generator/fold's known callback argument.
+    /// Whether the loop for `array.map` can call this function directly: its
+    /// element, its result and everything it captures are plain numbers.
+    fn scalar_map_callback(&self, id: FuncId, captures: usize) -> bool {
+        let function = &self.g.prog.funcs[id];
+        let (parameters, result) = function.ty.params(captures + 1);
+        function.arity as usize == captures + 1
+            && parameters.len() == captures + 1
+            && parameters
+                .into_iter()
+                .chain([result])
+                .all(|ty| scalar(ty).is_some())
+    }
+
+    /// Every value read must be a known callback argument of a generator, map or fold.
     /// Escapes, aliases, dynamic calls and resource frames retain closure storage.
     fn only_direct_callback_uses(
         &self,
@@ -6428,6 +6441,14 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                         && matches!(&self.g.prog.funcs[*id].body, Body::Prim(s) if s == "array.generate")
                     {
                         return allowed(count);
+                    }
+                }
+                if let [Expr::Local(callback), input] = args.as_slice() {
+                    if *callback == local
+                        && self.scalar_map_callback(function, captures)
+                        && matches!(&self.g.prog.funcs[*id].body, Body::Prim(s) if s == "array.map")
+                    {
+                        return allowed(input);
                     }
                 }
                 if let [Expr::Local(callback), initial, input] = args.as_slice() {
@@ -6795,24 +6816,38 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             return Some(self.bind_call(call_key, call));
         }
         if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.map") {
-            let [Expr::Func(callback), input] = args else {
+            let [function, input] = args else {
                 return None;
             };
-            let function = &self.g.prog.funcs[*callback];
-            let (parameters, result) = function.ty.params(1);
-            if function.arity != 1
-                || parameters.len() != 1
-                || scalar(parameters[0]).is_none()
-                || scalar(result).is_none()
-            {
+            if !matches!(function, Expr::Func(_) | Expr::Local(_) | Expr::Apply(_, _)) {
                 return None;
             }
-            let input_type = parameters[0].clone();
+            let (callback, captures) = self.callback_origin(function)?;
+            if !self.scalar_map_callback(callback, captures) {
+                return None;
+            }
+            let (parameters, result) = self.g.prog.funcs[callback].ty.params(captures + 1);
+            let input_type = parameters[captures].clone();
             let result_type = result.clone();
             let input_descriptor = self.g.desc(&input_type);
             let result_descriptor = self.g.desc(&result_type);
-            // A closed function expression has no captures to evaluate. Bind
-            // the input once before allocating, preserving eager evaluation.
+            // Bind the captures, then the input, once and before allocating:
+            // that is the order in which the arguments are evaluated.
+            let captured = match function {
+                Expr::Func(_) => Vec::new(),
+                Expr::Local(l) => match self.callback_captures.get(l) {
+                    Some(values) => values.clone(),
+                    None => (0..captures)
+                        .map(|j| format!("CLO(l{l})->a[{j}]"))
+                        .collect(),
+                },
+                Expr::Apply(_, values) => self.args(values),
+                _ => unreachable!(),
+            };
+            let captured: String = captured
+                .into_iter()
+                .map(|value| self.bind(value) + ", ")
+                .collect();
             let input = self.expr(input);
             let input = self.bind(input);
             self.tail_tokens(tail);
@@ -6833,7 +6868,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             self.indent += 1;
             // Plain scalar arguments need no owner preparation. Keep the
             // ordinary function entry, including its scheduling/effect rules.
-            self.line(&format!("fwp_array_store_owned({builder}.value, {index}, f{callback}(fwp_array_load({input}, {index}, {input_descriptor})), {result_descriptor});"));
+            self.line(&format!("fwp_array_store_owned({builder}.value, {index}, f{callback}({captured}fwp_array_load({input}, {index}, {input_descriptor})), {result_descriptor});"));
             self.line(&format!("{builder}.filled++;"));
             self.indent -= 1;
             self.line("}");

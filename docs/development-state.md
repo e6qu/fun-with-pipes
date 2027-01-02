@@ -4,10 +4,22 @@ Updated 2027-01-02. **Active project: list operations on every collection (miles
 third part)**, on branch `collection-operations` from main `2a71ba61`, under the
 [frozen contract](measurements/collection-operations.md).
 
-`array.to-list | any …` builds the whole list today: 32 bytes for each element. The loop
-fusion in `src/fuse.rs` already reads arrays of numbers directly after a `map` or `filter`.
-**Next:** let `fuse_chain` start from `array.to-list` without such a stage, then from maps,
-sets and bytes, then end in `array.from-list`.
+`src/fuse/reads.rs` lets loops read arrays, maps, sets and bytes by position, so the list
+between them is not built. Done as well: the missing iterator functions, `array.reverse`,
+`array.filter`, `map.filter` and `map.merge-with` in fwp, the peer programs
+(`tests/fixtures/collection_peer.*`), the tutorial and the design notes.
+
+Two older weak spots in the compiler are repaired with it: `array.fold` and `array.map`
+applied a closure to each element when the function captured a number. A first repair of
+`array.map` as a fused loop failed `mapped_array_construction` and `array_text`: it no
+longer wrote into an array with one owner, and it blocked the join with a following fold.
+The direct loop in `src/cgen.rs` now accepts captured numbers instead.
+
+**Next:** read the GitHub suites for the head of the branch (collection peers, before and
+after, compile cost, library, WebAssembly), write the results, and open the PR.
+
+Still through a list, outside the limits: `enumerate`, `reverse`, `scan` and `take-while`
+after `array.to-list`, and elements that are arrays, maps or sets themselves.
 
 GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
 
@@ -20,8 +32,8 @@ built library, does not. Test exactly the committed files: run the formatter bef
 [PR #305](https://github.com/e6qu/fun-with-pipes/pull/305) squash-merged on 2027-01-02 as
 `2a71ba61`; tested head `a5a27e4c` has the same tree. All nine production jobs (run
 53239469057), the documentation audit (53239469017) and WebAssembly (53239468556) passed,
-and the complete logs were searched. The checks on main (53251237369, 53251237299) are
-running. The [contract](measurements/queues.md) has the design and the limits.
+and the complete logs were searched. The checks on main (53251237369, 53251237299)
+passed too. The [contract](measurements/queues.md) has the design and the limits.
 
 The modules [`deque`](stdlib.md#deques) and [`priority-queue`](stdlib.md#priority-queues)
 are written in fwp, with their tests, on the new primitive `array.truncate`.

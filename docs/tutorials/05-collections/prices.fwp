@@ -1,0 +1,16 @@
+main =
+    let prices = [("fig", 3), ("pear", 5), ("plum", 2)] | map.from-list
+    in let more = [("fig", 1), ("kiwi", 4)] | map.from-list
+    in [
+        prices | map.values | sum | show,
+        prices | map.keys | find (starts-with "p") | show,
+        prices | map.filter (fn name -> fn price -> price > 2) | show,
+        prices | map.merge-with add more | show,
+        [4, 1, 3] | array.from-list | array.to-list | maximum | show,
+        1
+        | iter.count-from
+        | iter.scan add 0
+        | iter.take-while (lt 20)
+        | iter.to-list
+        | show,
+    ] | each print
