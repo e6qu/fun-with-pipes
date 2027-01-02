@@ -1,5 +1,6 @@
 //! Preserve original observable resource lifetimes before optimization.
 use crate::ir::*;
+use std::cell::OnceCell;
 use std::collections::HashSet;
 
 /// Whether `ty` holds a type that `names` accepts. `seen` has the types searched
@@ -122,6 +123,26 @@ pub(crate) fn has_observable_captures(funcs: &[Func], shapes: &Shapes) -> bool {
                 .iter()
                 .any(|ty| search(shapes, ty, &mut seen, captured, false))
         })
+}
+
+/// Whether releasing values can be observed. What functions may capture needs
+/// every type of the program, so a pass finds that at most once.
+#[derive(Default)]
+pub(crate) struct Observed {
+    captures: OnceCell<bool>,
+}
+
+impl Observed {
+    /// Whether releasing a value of type `t` can be observed in `prog`.
+    pub(crate) fn release(&self, prog: &Program, t: &MT) -> bool {
+        let shapes = &prog.shapes;
+        contains_resource(shapes, t)
+            || contains_channel(shapes, t)
+            || (may_hold_resource(shapes, t)
+                && *self
+                    .captures
+                    .get_or_init(|| has_observable_captures(&prog.funcs, shapes)))
+    }
 }
 
 pub(crate) fn preserve_frames(program: &mut Program) {

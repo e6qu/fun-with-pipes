@@ -12,9 +12,10 @@
 //! A record that some result only passes on is left whole: taking it apart
 //! here would build it again later. Fields keep their evaluation order.
 
-use super::nested::{any, map, observable, results};
+use super::nested::{any, map, results};
 use super::{uses, Opt, MAX_BODY, ROUNDS};
 use crate::ir::*;
+use crate::resource::Observed;
 use std::collections::{HashMap, HashSet};
 
 /// Most fields of a constructor: the widest variant returned as a C struct.
@@ -207,6 +208,7 @@ struct Layouts<'a> {
     prog: &'a Program,
     /// What each function takes apart in its result, if anything.
     funcs: Vec<Option<Layout>>,
+    observed: Observed,
 }
 
 impl Layouts<'_> {
@@ -245,18 +247,23 @@ impl Layouts<'_> {
     /// The layouts of all functions: start from everything taken apart and
     /// narrow until nothing changes, since functions may call each other.
     fn of(prog: &Program) -> Layouts<'_> {
+        let observed = Observed::default();
         let funcs = prog
             .funcs
             .iter()
             .map(|f| match &f.body {
                 Body::Expr(body) if f.arity > 0 && super::size(body) <= MAX_BODY => {
                     let result = f.ty.params(f.arity as usize).1;
-                    full(prog, result).filter(|_| !observable(prog, result))
+                    full(prog, result).filter(|_| !observed.release(prog, result))
                 }
                 _ => None,
             })
             .collect();
-        let mut layouts = Layouts { prog, funcs };
+        let mut layouts = Layouts {
+            prog,
+            funcs,
+            observed,
+        };
         loop {
             let mut changed = false;
             for (id, f) in prog.funcs.iter().enumerate() {
@@ -461,7 +468,7 @@ impl Rewrite<'_, '_> {
         let mut built = Built::new(&self.locals);
         if !self.all.layouts.narrow(v, &mut built, &mut layout)
             || !layout.iter().flatten().any(Part::split)
-            || observable(prog, ty)
+            || self.all.layouts.observed.release(prog, ty)
         {
             return None;
         }
