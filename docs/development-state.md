@@ -4,10 +4,32 @@ Updated 2027-01-02. **Active project: a deque and a priority queue (milestone 13
 part)**, on branch `queues` from main `5489b18a`, under the
 [frozen contract](measurements/queues.md).
 
-The new primitive `array.truncate` exists in the runtime, the interpreter, the ownership
-contracts and the inventory. `tests/run/array_truncate.fwp` gives equal results in both
-engines with 0 live bytes. Prototypes of both modules meet the time limits on Apple ARM64. **Next:** find
-the 64 bytes that a queue step requests (limit 0), then write the modules with their tests.
+The modules [`deque`](stdlib.md#deques) and [`priority-queue`](stdlib.md#priority-queues)
+are written in fwp, with their tests, on the new primitive `array.truncate`.
+`tests/run/queues_model.fwp` compares both with a list and a sorted `set`, and
+`tests/queues.rs` checks memory, interrupted work and deliberately wrong versions.
+
+A step requested 64 bytes in the prototype, and the limit is 0. It now requests none. Four
+repairs in the compiler did this, and they help other programs too:
+
+| Cause | Repair |
+|---|---|
+| `Some (x, { … })` built two records, also when it was matched at once | its fields are returned separately (`src/opt/payloads.rs`, `tests/run/variant_payloads.fwp`) |
+| A loop built its result record when a field had an owner | such fields are returned separately too (`loop_result`) |
+| A loop that uses an outside value kept its whole old state until that value was read, so a queue in it was copied in each step | outside values are read first (`captures_first`) |
+| A type with a function inside kept all its records, because a function can hold a socket | only in programs that do this (`nested::observable`) |
+
+Record fields are calculated in the order of their names, not as written. This was so
+before; nothing documents it yet, and whether to keep it is undecided.
+
+First times on Apple ARM64, one run: a queue step takes 16 ns (a list with 1,000 elements
+7,700 ns; C and Rust 1 ns), a priority queue step 48 ns with 1,000 held and 150 ns with
+1,000,000 (C 17 and 76 ns).
+
+Local checks pass: golden examples with checked counts (15 need OpenSSL or the soft-float
+library, which GitHub has), reference scripts, and 27 Rust test files. **Next:** run the
+suites on GitHub (`queue-peers`, `runtime-comparison`, `loop-storage-compile-cost`,
+`science-foundations`, `wasm`), record the results, then open the pull request.
 
 GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
 
@@ -20,8 +42,8 @@ built library, does not. Test exactly the committed files: run the formatter bef
 [PR #304](https://github.com/e6qu/fun-with-pipes/pull/304) squash-merged on 2027-01-02 as
 `5489b18a`; tested head `321ff76f` has the same tree. All nine production jobs (run
 53203998542), the documentation audit (53203998398) and WebAssembly (53203993301) passed,
-and the complete logs were searched. The checks on main (53217545960, 53217546151) are
-running.
+and the complete logs were searched. The checks on main (53217545960, 53217546151)
+passed too.
 
 The modules `hash-map` and `hash-set` are written in fwp, with their tests. The function
 that the contract calls `update` is `change`, because `update` is a keyword. `==`, `show`

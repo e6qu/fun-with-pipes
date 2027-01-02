@@ -3,7 +3,8 @@
 
 The set `science` has the science_peer programs of tests/fixtures, `linear` the
 linear_peer ones, `numerical` the numerical_peer ones, `runtime` the runtime_peer
-ones and `hash_map` the hash_map_peer ones. The set `programs` has the programs of bench/.
+ones, `hash_map` the hash_map_peer ones and `queue` the queue_peer ones. The set
+`programs` has the programs of bench/.
 
 Every program prints the same checksum, or nothing is reported. Each language
 has two identical copies; a comparison qualifies only if the medians of both
@@ -13,7 +14,7 @@ programs of bench/ and the workload `start`, which does nothing, have the time o
 the whole process instead.
 
 Contracts: docs/measurements/science-foundations.md, and linear-algebra.md,
-numerical-methods.md, runtime-ownership.md and hash-maps.md there.
+numerical-methods.md, runtime-ownership.md, hash-maps.md and queues.md there.
 """
 import argparse
 import hashlib
@@ -70,14 +71,32 @@ CASES = dict(
         ('grow', 10000, 150), ('grow', 1_000_000, 1),
         ('collect', 10000, 300), ('collect', 100_000, 30),
     ),
+    queue=(
+        ('queue', 10, 1_000_000), ('queue', 1000, 10000), ('queue', 1_000_000, 10),
+        ('ends', 10000, 1000), ('ends', 1_000_000, 10),
+        ('priority', 1000, 2000), ('priority', 1_000_000, 1),
+    ),
     programs=tuple((name, 1, 1) for name in (
         'fib', 'loop', 'map', 'pipeline', 'range-set', 'strings', 'text-length')),
 )
 MODULES = dict(science=('prng', 'special', 'dist', 'stats'), linear=('linear', 'fourier', 'sparse'),
                numerical=('real', 'interpolate', 'integrate', 'root', 'optimize', 'ode'),
-               runtime=(), hash_map=('hash-map',), programs=())
-# Different keys, repeats with a hash map and with the sorted one, and the limit for the ratio.
-SORTED = ((1000, 50, 50, 0.60), (20000, 50, 15, 0.30), (100_000, 30, 1, 0.05))
+               runtime=(), hash_map=('hash-map',), queue=('deque', 'priority-queue'), programs=())
+# Two workloads of fwp: the name, size and repeats of the new one, the name and repeats
+# of the one that it replaces, and the limit for the ratio.
+REPLACED = dict(
+    hash_map=tuple((kind, size, repeats, f'sorted-{kind}', fewer, limit)
+                   for kind in ('integers', 'text')
+                   for size, repeats, fewer, limit in ((1000, 50, 50, 0.60), (20000, 50, 15, 0.30),
+                                                       (100_000, 30, 1, 0.05))),
+    queue=(('queue', 10, 1_000_000, 'list', 100_000, 0.50), ('queue', 1000, 10000, 'list', 20, 0.01),
+           ('priority', 1000, 2000, 'sorted', 20, 0.03)))
+# The growth of the time for each element: a workload, two sizes, the operations for each
+# element, and the limit for the ratio.
+GROWING = dict(
+    hash_map=(('grow', 10000, 1_000_000, 2, 8), ('collect', 10000, 100_000, 1, 2)),
+    queue=(('queue', 1000, 1_000_000, 1, 3), ('ends', 10000, 1_000_000, 1, 3),
+           ('priority', 1000, 1_000_000, 1, 8)))
 # Repeats of the same workloads by SciPy, whose functions are written in Python.
 SCIPY = {('spline', 1000): 500, ('spline', 1_000_000): 3, ('integral', 100): 30, ('bfgs', 10): 5,
          ('bfgs', 100): 2, ('fit', 100): 100, ('fit', 10000): 10, ('adaptive', 100): 1, ('stiff', 10000): 5}
@@ -299,55 +318,60 @@ def numerical_report(found):
     return '\n'.join(lines) + '\n'
 
 
-def hash_map_extras(output, environment, results):
-    """The hash map against the sorted one, both in fwp with identical copies, and the
-    growth of the time for one key or value, from the comparison with the peers."""
-    sorted_, growth = [], []
-    for kind in ('integers', 'text'):
-        for size, repeats, fewer, limit in SORTED:
-            commands = {'hash': ('fwp', kind, repeats), 'sorted': ('fwp', f'sorted-{kind}', fewer)}
-            roles = tuple(name + copy for copy in ('', '-copy') for name in commands)
-            times = {role: [] for role in roles}
-            for number in range(-WARMUPS, ROUNDS):
-                for role in order(number, roles):
-                    program, workload, count = commands[role.removesuffix('-copy')]
-                    path = output / (program + ('-copy' if role.endswith('-copy') else ''))
-                    text = execute([str(path), workload, str(size), str(count)], environment)[0]
-                    if number >= 0:
-                        times[role].append(int(text.split()[1]) / count)
-            medians = {role: statistics.median(values) for role, values in times.items()}
-            copies = {name: max(medians[name], medians[name + '-copy'])
-                      / min(medians[name], medians[name + '-copy']) for name in commands}
-            both = {name: (medians[name] + medians[name + '-copy']) / 2 for name in commands}
-            peaks = {}
-            for name, (_, workload, _) in commands.items():
-                errors = execute(['env', 'FWP_ALLOC_STATS=1', str(output / 'fwp'), workload, str(size), '1'],
-                                 environment)[1]
-                peaks[name] = allocations('fwp', errors)['peak']
-            sorted_.append(dict(kind=kind, size=size, ns=both, copies=copies, limit=limit, rows=times,
-                                peak=peaks, ratio=both['hash'] / both['sorted'],
-                                qualified=max(copies.values()) <= 1.02))
-    for workload, factor, limit in (('grow', 2, 8), ('collect', 1, 2)):
-        each = []
+def collection_extras(output, environment, results, chosen):
+    """A new collection against the one that it replaces, both in fwp with identical copies,
+    and the growth of the time for each element, from the comparison with the peers."""
+    replaced, growth = [], []
+    for workload, size, repeats, older, fewer, limit in REPLACED[chosen]:
+        commands = {'new': (workload, repeats), 'old': (older, fewer)}
+        roles = tuple(name + copy for copy in ('', '-copy') for name in commands)
+        times = {role: [] for role in roles}
+        for number in range(-WARMUPS, ROUNDS):
+            for role in order(number, roles):
+                program, count = commands[role.removesuffix('-copy')]
+                path = output / ('fwp-copy' if role.endswith('-copy') else 'fwp')
+                text = execute([str(path), program, str(size), str(count)], environment)[0]
+                if number >= 0:
+                    times[role].append(int(text.split()[1]) / count)
+        medians = {role: statistics.median(values) for role, values in times.items()}
+        copies = {name: max(medians[name], medians[name + '-copy'])
+                  / min(medians[name], medians[name + '-copy']) for name in commands}
+        both = {name: (medians[name] + medians[name + '-copy']) / 2 for name in commands}
+        peaks, checks = {}, set()
+        for name, (program, _) in commands.items():
+            found, errors = execute(['env', 'FWP_ALLOC_STATS=1', str(output / 'fwp'), program, str(size), '1'],
+                                    environment)[:2]
+            checks.add(found.split()[0])
+            peaks[name] = allocations('fwp', errors)['peak']
+        assert len(checks) == 1, (workload, older, size, checks)
+        replaced.append(dict(workload=workload, old=older, size=size, ns=both, copies=copies, limit=limit,
+                             rows=times, peak=peaks, ratio=both['new'] / both['old'],
+                             qualified=max(copies.values()) <= 1.02))
+    for workload, small, large, operations, limit in GROWING[chosen]:
+        each = {}
         for case in results:
             if case['workload'] == workload:
                 medians = case['summary']['ns']['medians']
-                each.append((medians['fwp'] + medians['fwp-copy']) / 2 / case['repeats'] / case['size'] / factor)
-        growth.append(dict(workload=workload, small=each[0], large=each[1], ratio=each[1] / each[0], limit=limit))
-    return dict(sorted=sorted_, growth=growth)
+                each[case['size']] = ((medians['fwp'] + medians['fwp-copy']) / 2
+                                      / case['repeats'] / case['size'] / operations)
+        growth.append(dict(workload=workload, sizes=[small, large], small=each[small], large=each[large],
+                           ratio=each[large] / each[small], limit=limit))
+    return dict(replaced=replaced, growth=growth)
 
 
-def hash_map_report(found):
-    lines = ['', '| Keys | Different | hash map, us | map, us | ratio | limit | peak bytes, hash map / map |',
-             '|---|---:|---:|---:|---:|---:|---:|']
-    for row in found['sorted']:
+def collection_report(found):
+    lines = ['', '| New | Old | Size | new, us | old, us | ratio | limit | peak bytes, new / old |',
+             '|---|---|---:|---:|---:|---:|---:|---:|']
+    for row in found['replaced']:
         note = '' if row['qualified'] else ' (not qualified)'
-        lines.append(f"| {row['kind']} | {row['size']} | {row['ns']['hash'] / 1000:.1f} | "
-                     f"{row['ns']['sorted'] / 1000:.1f} | {row['ratio']:.4f}{note} | {row['limit']} | "
-                     f"{row['peak']['hash']} / {row['peak']['sorted']} |")
-    lines += ['', '| Workload | ns each, small | ns each, large | ratio | limit |', '|---|---:|---:|---:|---:|']
+        lines.append(f"| {row['workload']} | {row['old']} | {row['size']} | {row['ns']['new'] / 1000:.2f} | "
+                     f"{row['ns']['old'] / 1000:.2f} | {row['ratio']:.4f}{note} | {row['limit']} | "
+                     f"{row['peak']['new']} / {row['peak']['old']} |")
+    lines += ['', '| Workload | Sizes | ns each, small | ns each, large | ratio | limit |',
+              '|---|---:|---:|---:|---:|---:|']
     for row in found['growth']:
-        lines.append(f"| {row['workload']} | {row['small']:.2f} | {row['large']:.2f} | {row['ratio']:.2f} | {row['limit']} |")
+        lines.append(f"| {row['workload']} | {row['sizes'][0]}, {row['sizes'][1]} | {row['small']:.2f} | "
+                     f"{row['large']:.2f} | {row['ratio']:.2f} | {row['limit']} |")
     return '\n'.join(lines) + '\n'
 
 
@@ -515,9 +539,9 @@ def main():
         text += extra_report(more)
         evidence |= more
         save()
-    elif options.set == 'hash_map':
-        more = hash_map_extras(output, environment, results)
-        text += hash_map_report(more)
+    elif options.set in REPLACED:
+        more = collection_extras(output, environment, results, options.set)
+        text += collection_report(more)
         evidence |= more
         save()
     elif options.set == 'numerical':

@@ -1046,7 +1046,7 @@ failed transfers. See [reverse mode](numerics.md#reverse-mode).
 
 ## Loop values without heap records
 
-A loop step returns `Again state` or `Stop result`. Five passes keep the small
+A loop step returns `Again state` or `Stop result`. Six passes keep the small
 records in that exchange out of the heap, after specialization and fusion:
 
 | Pass | Before | After |
@@ -1054,12 +1054,15 @@ records in that exchange out of the heap, after specialization and fusion:
 | Expose the step (`src/opt.rs`) | A large step stays a call and returns a record | Its body is placed in the loop once, at any size |
 | Close over captures (`src/opt/captures.rs`) | A step using outside values runs in the generic loop | Those values become leading state fields, up to 16 in all. They may be functions, unless the program uses sockets or weak channels, whose release is observable. A branch that ends in `prim.trap` counts as `Stop` |
 | Flatten states (`src/fuse/states.rs`) | A state `(i, xs, (sum, rest))` builds its inner records or counts references to `xs` in every iteration | `(i, xs, sum, rest)`, up to eight fields; `xs` moves on uncounted. A wider state keeps one flat record of up to eight numbers per field. `Stop` rebuilds the original value once |
+| Split matched payloads (`src/opt/payloads.rs`) | `queue \| pop \| match … Some (x, rest) -> …` allocates the pair and the record `rest` | A worker returns a private variant `Some x f0 f1`; `pop` itself builds the original value for other callers. Only records that every result builds are split, so none is built twice |
 | Split nested records (`src/opt/nested.rs`) | `(value, (a, b))` allocates `(a, b)` in every branch | One flat `(value, a, b)`; the inner record is rebuilt only where it is used whole |
 | Return fields (`src/cgen.rs`) | `Stop (a, b)` allocates its record | The loop returns a C struct of up to eight fields |
 
 A loop owns the outside values in its state, so cancellation releases them with
-the rest of it. A loop returns separate fields only when none of them has an
-owner; other results keep their record. Records holding resources or channels
+the rest of it. When the state has a record with owners, such as a queue, those
+outside values are read first. Reading one later would keep the whole old state,
+and the queue would be copied when it changes. The caller takes over the owners in
+returned fields, as it does for a function. Records holding resources or channels
 keep their layout, because their release is observable.
 
 `xs | array.fold step seed` uses the same path when its state is a record of

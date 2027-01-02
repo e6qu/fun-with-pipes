@@ -732,7 +732,8 @@ impl Gen<'_> {
     }
 
     /// The number of fields of the record a loop with this step returns as a
-    /// C struct. They have no owners, so nothing needs cleanup on the way.
+    /// C struct. The caller takes over the owners in them, as it does those in
+    /// a record that a worker returns.
     fn loop_result(&self, step: FuncId) -> Option<usize> {
         let f = &self.prog.funcs[step];
         loop_shape(f)??;
@@ -751,11 +752,7 @@ impl Gen<'_> {
             return None;
         };
         let n = small_record(self.prog, result)?;
-        if name != "std::Step"
-            || record_fields(shapes, result)?
-                .iter()
-                .any(|(_, t)| crate::rc::needs_rc(shapes, t))
-        {
+        if name != "std::Step" {
             return None;
         }
         let Body::Expr(body) = &f.body else {
@@ -767,9 +764,7 @@ impl Gen<'_> {
         found
             .iter()
             .all(|e| match e {
-                Expr::Construct(1, xs) => {
-                    matches!(xs.as_slice(), [Expr::Record(fs)] if fs.len() == n)
-                }
+                Expr::Construct(1, xs) => self.unboxed_value(&xs[0]) == Some(n),
                 _ => true,
             })
             .then_some(n)
@@ -777,7 +772,15 @@ impl Gen<'_> {
 
     /// The step, state width and result width of a call to such a loop.
     fn loop_struct_call(&self, id: FuncId, args: &[Expr]) -> Option<(FuncId, usize, usize)> {
-        let [Expr::Func(step), Expr::Record(state)] = args else {
+        let [Expr::Func(step), state] = args else {
+            return None;
+        };
+        // Reference counting names the fields that need a computation first.
+        let mut state = state;
+        while let Expr::Let(_, _, b) | Expr::Dup(_, b) | Expr::Drop(_, b) = state {
+            state = b;
+        }
+        let Expr::Record(state) = state else {
             return None;
         };
         if !matches!(&self.prog.funcs[id].body, Body::Prim(s) if s == "loop") {
@@ -1009,7 +1012,7 @@ fn small_variant(prog: &Program, t: &MT) -> Option<usize> {
 }
 
 /// Whether type `t` appears in `ft`.
-fn mentions(ft: &MT, t: &MT) -> bool {
+pub(crate) fn mentions(ft: &MT, t: &MT) -> bool {
     ft == t
         || match ft {
             MT::Con(_, args) => args.iter().any(|a| mentions(a, t)),
@@ -9460,14 +9463,28 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
         }
         // a safe point per iteration, where a task could be preempted
         let tick = if self.ticks { "FWP_TICK();" } else { "" };
+        // A record built from returned fields owns them only once it exists.
+        let mut boxing = String::new();
+        if let (Some(n), MT::Con(_, types)) = (result, f.ty.params(1).1) {
+            let fields: Vec<_> = record_fields(&self.prog.shapes, &types[1])
+                .expect("a loop result has fields")
+                .iter()
+                .enumerate()
+                .map(|(i, (_, ty))| (format!("out[{i}]"), ty.clone()))
+                .collect();
+            let protect = self.protect_values(&fields, "pending_result", "boxing_cleanup");
+            let pop = if protect.is_empty() {
+                ""
+            } else {
+                " fwp_cleanup_pop(&boxing_cleanup);"
+            };
+            let record = self.fresh(format!("fwp_record({n}, out)"));
+            boxing = format!("{protect} V boxed = {record};{pop}");
+        }
         // `Stop` writes one value, or the fields of its record.
         let (start, target, value) = match result {
             None => ("V out = 0;".to_string(), "&out", "out".to_string()),
-            Some(n) => (
-                format!("V out[{n}] = {{0}};"),
-                "out",
-                self.fresh(format!("fwp_record({n}, out)")),
-            ),
+            Some(n) => (format!("V out[{n}] = {{0}};"), "out", "boxed".to_string()),
         };
         let _ = write!(
             out,
@@ -9480,7 +9497,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
         {save}{tick}
         {transfer}
         int done = fs{id}(&st, &nx, {target}{data_arguments});
-        if (done) {{ {finish} return {value}; }}
+        if (done) {{ {finish}{boxing} return {value}; }}
         st = nx;
     }}
 }}
@@ -9504,6 +9521,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                 start,
                 target,
                 value,
+                boxing.as_str(),
             )];
             if let Some(n) = result {
                 entries.push((
@@ -9511,10 +9529,11 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                     format!("fwp_r{n} out = {{{{0}}}};"),
                     "out.f",
                     "out".into(),
+                    "",
                 ));
             }
-            for (signature, start, target, value) in entries {
-                let _ = write!(out, "{signature}({parameters}) {{\n    fwp_loop_state{step} st = {{{initial}}}, nx = {{0}};\n    {start}\n    {protect}\n{data_initializers}    for (;;) {{\n        {save}{tick}\n        {transfer}\n        int done = fs{step}(&st, &nx, {target}{data_arguments});\n        if (done) {{ {finish} return {value}; }}\n        st = nx;\n    }}\n}}\n");
+            for (signature, start, target, value, boxing) in entries {
+                let _ = write!(out, "{signature}({parameters}) {{\n    fwp_loop_state{step} st = {{{initial}}}, nx = {{0}};\n    {start}\n    {protect}\n{data_initializers}    for (;;) {{\n        {save}{tick}\n        {transfer}\n        int done = fs{step}(&st, &nx, {target}{data_arguments});\n        if (done) {{ {finish}{boxing} return {value}; }}\n        st = nx;\n    }}\n}}\n");
             }
         }
         out

@@ -56,6 +56,8 @@ const IMPORTED: &[(&str, &str)] = &[
     ("ode", "Differential equations"),
     ("hash-map", "Hash maps"),
     ("hash-set", "Hash sets"),
+    ("deque", "Deques"),
+    ("priority-queue", "Priority queues"),
 ];
 
 fn is_comment(l: &str) -> bool {

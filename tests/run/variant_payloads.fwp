@@ -1,0 +1,125 @@
+# Records inside variants that are matched at once. The compiler returns their
+# fields separately; results, order of effects and owners must not change.
+Point = { x: I64, name: String }
+
+Move =
+    | Stay
+    | Go (I64, Point)
+    | Jump String {from: Point, to: Point}
+
+noted : String -> a -> a ! {IO}
+noted = fn text -> fn value -> let _ = print text in value
+
+# The fields of a record are calculated in the order of their names.
+made : I64 -> Option[(I64, Point)] ! {IO}
+made = fn n ->
+    n < 0 | match
+        True -> None
+        False -> Some (
+            n | noted "first",
+            { x = n + 1 | noted "second", name = show n | noted "third" },
+        )
+
+moved : I64 -> Move
+moved = fn n ->
+    n % 3 | match
+        0 -> Stay
+        1 -> Go (n, { x = n * 2, name = string.repeat n "a" })
+        other ->
+            Jump
+                (show n)
+                {
+                    from = { x = n, name = "start" },
+                    to = { x = 0 - n, name = show n },
+                }
+
+described : Move -> String
+described = match
+    Stay -> "stay"
+    Go (n, { x, name }) -> format "go {} {} {}" (n, x, name)
+    Jump text { from, to } ->
+        format "jump {} {} {} {}" (text, from | .x, to | .x, to)
+
+# A record that is only passed on, next to one that is built here.
+passed : Point -> I64 -> Option[(Point, Point)]
+passed = fn old -> fn n ->
+    n == 0 | match
+        True -> None
+        False -> Some (old, { x = n, name = show n })
+
+# It calls itself, and gives the result of another function.
+search : I64 -> I64 -> Option[(I64, Point)]
+rec search = fn n -> fn limit ->
+    n * n > limit | match
+        True -> found n
+        False -> search (n + 1) limit
+
+found : I64 -> Option[(I64, Point)]
+found = fn n ->
+    n > 50 | match
+        True -> None
+        False -> Some (n, { x = n * n, name = string.repeat 3 (show n) })
+
+Wide = {
+    a: I64,
+    b: I64,
+    c: I64,
+    d: I64,
+    e: I64,
+    f: I64,
+    g: I64,
+    h: I64,
+    text: String,
+}
+
+wide : I64 -> Option[(I64, Wide)]
+wide = fn n ->
+    n == 0 | match
+        True -> None
+        False -> Some (
+            n,
+            {
+                a = n,
+                b = 2,
+                c = 3,
+                d = 4,
+                e = 5,
+                f = 6,
+                g = 7,
+                h = 8,
+                text = show n,
+            },
+        )
+
+# The record is used whole twice, and its fields too.
+both-ways : I64 -> List[Point]
+both-ways = fn limit ->
+    search 1 limit | match
+        None -> []
+        Some (n, p) -> [p, { x = p | .x | add n, name = p | .name }, p]
+
+main =
+    let _ =
+        [0 - 1, 4]
+        | each (fn n ->
+            made n | match
+                None -> print "none"
+                Some (n, { x, name }) -> format "{} {} {}" (n, x, name) | print)
+    in let _ = [3, 4, 5] | each (moved | described | print)
+    in let _ = [3, 4, 5] | map moved | map described | echo
+    in let old = { x = 9, name = "old" }
+    in let _ =
+        [0, 7]
+        | each (fn n ->
+            passed old n | match
+                None -> print "none"
+                Some (a, b) -> echo (a, b | .name, a | .x | add (b | .x)))
+    in let _ = [20, 9999] | each (both-ways | echo)
+    in let _ = search 1 30 | echo
+    in let _ =
+        [0, 6]
+        | each (fn n ->
+            wide n | match
+                None -> print "none"
+                Some (k, w) -> echo (k, w | .a, w | .h, w | .text))
+    in wide 2 | echo

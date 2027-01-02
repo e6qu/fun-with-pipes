@@ -112,6 +112,26 @@ impl Rewrite {
             e => e,
         }
     }
+
+    /// Read the captures before anything else. The state is then released once
+    /// its own fields are read. A capture read later would keep all of it, and a
+    /// collection inside one of its records would be copied when it changes.
+    fn captures_first(&mut self, types: &[MT], e: Expr) -> Expr {
+        fn named(e: Expr, first: Local, captures: u32) -> Expr {
+            match &e {
+                Expr::Field(r, i) if *i < captures && matches!(**r, Expr::Local(0)) => {
+                    Expr::Local(first + i)
+                }
+                _ => map(e, &mut |x| named(x, first, captures)),
+            }
+        }
+        let first = self.locals.len() as Local;
+        self.locals.extend_from_slice(types);
+        let body = named(e, first, self.captures);
+        (0..self.captures).rev().fold(body, |body, i| {
+            Expr::Let(first + i, Box::new(read(0, i)), Box::new(body))
+        })
+    }
 }
 
 /// The new state from the captures and an original state, which is bound to
@@ -317,7 +337,14 @@ impl Close<'_> {
             locals,
         };
         let body = rewrite.locals(body.clone());
-        let body = rewrite.again(body);
+        let mut body = rewrite.again(body);
+        let owns = |t: &MT| {
+            record_fields(&prog.shapes, t).is_some_and(|fs| fs.len() > 1)
+                && crate::rc::needs_rc(&prog.shapes, t)
+        };
+        if record_fields(&prog.shapes, &state).is_some_and(|fs| fs.iter().any(|(_, t)| owns(t))) {
+            body = rewrite.captures_first(&f.locals[..captures], body);
+        }
         let step_type = MT::Fun(Box::new(whole.clone()), Box::new(result));
         let answer = prog.funcs[prim].ty.params(2).1.clone();
         let base = prog.funcs.len() + self.made.len();

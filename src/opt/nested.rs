@@ -23,10 +23,9 @@ struct Part {
     width: Option<u32>,
 }
 
-/// Whether releasing a value of type `t` can be observed.
+/// Whether releasing a value of type `t` can be observed in this program.
 pub(crate) fn observable(prog: &Program, t: &MT) -> bool {
     crate::resource::observable_type(&prog.funcs, &prog.shapes, t)
-        || crate::resource::may_hold_resource(&prog.shapes, t)
         || crate::resource::contains_channel(&prog.shapes, t)
 }
 
@@ -439,8 +438,6 @@ impl Split<'_> {
         // Releasing a resource is observable, so its owner keeps its layout.
         if !split
             || types.len() > MAX_FLAT
-            // A loop returns only values without owners as separate fields.
-            || (from_loop && types.iter().any(|t| crate::rc::needs_rc(shapes, t)))
             || !only_fields(b, l)
             || crate::resource::anchored(b, l)
             || observable(self.prog, ty)

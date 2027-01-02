@@ -1,0 +1,159 @@
+# Steps of queues, as in queue_peer.c, .rs, .swift and .go. A step takes an
+# element and adds one. Queues are filled before the time starts.
+#
+# | Workload | Size | One repeat |
+# |---|---|---|
+# | `queue` | elements held | that many steps: take the first, add one at the end |
+# | `list` | elements held | the same with a list; only here |
+# | `ends` | elements | adds them to an empty queue, then takes the first and the last in turn |
+# | `priority` | elements held | that many steps: take the smallest, add a larger one |
+# | `sorted` | elements held | the same with a sorted set; only here |
+import deque
+import priority-queue
+
+mix : I64 -> U64 -> U64
+mix = fn x -> fn check -> bit.xor check (x | word) | wrapping.mul 0x100000001b3
+
+word : I64 -> U64
+word = int.convert | match
+    Some n -> n
+    None -> prim.trap "a negative number"
+
+next : U64 -> U64
+next = wrapping.mul 6364136223846793005 | wrapping.add 1442695040888963407
+
+# A number below 2^32, from the upper bits.
+distance : U64 -> I64
+distance = bit.shr 32 | int.convert | match
+    Some n -> n
+    None -> prim.trap "distance"
+
+# One repeat after the other, each from the state that the one before it left.
+timed : I64 -> (I64 -> (U64, q) -> (U64, q)) -> q -> () ! {IO}
+timed = fn repeats -> fn step -> fn start ->
+    let begin = time.monotonic () | duration.nanos
+    in let (check, _) =
+        (0, (0, start))
+        | loop (fn (i, state) ->
+            i == repeats | match
+                True -> Stop state
+                False -> Again (i + 1, state | step i))
+    in let end = time.monotonic () | duration.nanos
+    in [show check, show (end - begin)] | join " " | print
+
+queue-steps : I64 -> I64 -> (U64, deque.Deque[I64]) -> (U64, deque.Deque[I64])
+queue-steps = fn size -> fn _ -> fn (check, queue) ->
+    (0, check, queue)
+    | loop (fn (i, check, queue) ->
+        i == size | match
+            True -> Stop (check, queue)
+            False -> queue | deque.pop-front | match
+                None -> prim.trap "empty"
+                Some (x, queue) -> Again (
+                    i + 1,
+                    check | mix x,
+                    queue | deque.push-back (x + i),
+                ))
+
+list-steps : I64 -> I64 -> (U64, List[I64]) -> (U64, List[I64])
+list-steps = fn size -> fn _ -> fn (check, queue) ->
+    (0, check, queue)
+    | loop (fn (i, check, queue) ->
+        i == size | match
+            True -> Stop (check, queue)
+            False -> queue | match
+                Nil -> prim.trap "empty"
+                Cons x queue ->
+                    Again (i + 1, check | mix x, queue | append [x + i]))
+
+filled : I64 -> deque.Deque[I64]
+filled = fn size ->
+    (0, deque.empty)
+    | loop (fn (i, queue) ->
+        i == size | match
+            True -> Stop queue
+            False -> Again (i + 1, queue | deque.push-back i))
+
+ends : I64 -> I64 -> (U64, ()) -> (U64, ())
+ends = fn size -> fn _ -> fn (check, _) ->
+    (
+        (check, filled size)
+        | loop (fn (check, queue) ->
+            queue | deque.pop-front | match
+                None -> Stop check
+                Some (x, queue) -> queue | deque.pop-back | match
+                    None -> Stop (check | mix x)
+                    Some (y, queue) -> Again (check | mix x | mix y, queue)),
+        (),
+    )
+
+# The random state starts again from a different number in each repeat.
+seed : I64 -> U64
+seed = add 1 | word | next
+
+smallest-steps : I64 -> I64 -> (U64, priority-queue.PriorityQueue[I64, I64]) -> (U64, priority-queue.PriorityQueue[I64, I64])
+smallest-steps = fn size -> fn repeat -> fn (check, queue) ->
+    (0, seed repeat, check, queue)
+    | loop (fn (i, random, check, queue) ->
+        i == size | match
+            True -> Stop (check, queue)
+            False -> queue | priority-queue.pop | match
+                None -> prim.trap "empty"
+                Some ((priority, value), queue) ->
+                    let random = next random
+                    in let later = priority + distance random
+                    in Again (
+                        i + 1,
+                        random,
+                        check | mix (priority + value),
+                        queue | priority-queue.push later (later / 2),
+                    ))
+
+sorted-steps : I64 -> I64 -> (U64, Set[(I64, I64)]) -> (U64, Set[(I64, I64)])
+sorted-steps = fn size -> fn repeat -> fn (check, queue) ->
+    (0, seed repeat, check, queue)
+    | loop (fn (i, random, check, queue) ->
+        i == size | match
+            True -> Stop (check, queue)
+            False -> queue | set.to-list | match
+                Nil -> prim.trap "empty"
+                Cons (priority, value) others ->
+                    let random = next random
+                    in let later = priority + distance random
+                    in Again (
+                        i + 1,
+                        random,
+                        check | mix (priority + value),
+                        queue
+                        | set.remove (priority, value)
+                        | set.insert (later, later / 2),
+                    ))
+
+priorities : I64 -> List[(I64, I64)]
+priorities = fn size ->
+    range 0 size
+    | map (fn i -> i * 2654435761 % 4294967296 | (fn p -> (p, p / 2)))
+
+number : String -> I64
+number = parse-int | match
+    Some n -> n
+    None -> prim.trap "not a number"
+
+main = () | args | match
+    Cons workload (Cons size (Cons repeats Nil)) ->
+        let size = number size
+        in let repeats = number repeats
+        in workload | match
+            "queue" -> filled size | timed repeats (queue-steps size)
+            "list" -> range 0 size | timed repeats (list-steps size)
+            "ends" -> () | timed repeats (ends size)
+            "priority" ->
+                priorities size
+                | priority-queue.from-list
+                | timed repeats (smallest-steps size)
+            "sorted" ->
+                priorities size
+                | set.from-list
+                | timed repeats (sorted-steps size)
+            _ -> prim.trap "unknown workload"
+    _ -> prim.trap "expected a workload, a size and a number of repeats"
