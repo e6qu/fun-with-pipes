@@ -2132,6 +2132,8 @@ pub fn lower(env: &Env, typed: &Typed, roots: Roots) -> MResult<Program> {
         check(&prog, "closing loop captures");
         crate::fuse::states::flatten(&mut prog);
         check(&prog, "flattening loop states");
+        crate::opt::payloads::split(&mut prog);
+        check(&prog, "splitting variant payloads");
         crate::opt::nested::split(&mut prog);
         check(&prog, "splitting nested records");
         crate::tailrec::lower_pairs(&mut prog);

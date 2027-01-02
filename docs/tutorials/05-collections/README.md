@@ -87,6 +87,50 @@ $ fwp run counts.fwp
 
 The result has the keys in the order in which they were added, not sorted.
 
+## Queues
+
+A list is quick only at its start. For work that waits in line, import
+[`deque`](../../stdlib.md#deques): it adds and takes elements at both ends. When the
+most urgent work comes first, import
+[`priority-queue`](../../stdlib.md#priority-queues): it always gives the smallest
+priority next.
+
+```text
+deque            1, 2, 3  | push-back 4  → 1, 2, 3, 4   | pop-front → 1 and the rest
+priority-queue   (3, "sleep") (1, "wake") (2, "work")   | pop       → (1, "wake") and the rest
+```
+
+Taking an element can fail, because a queue may be empty. So `pop-front` and `pop`
+give an `Option`: `None`, or `Some` with the element and a queue of the others.
+[`queues.fwp`](queues.fwp) uses both:
+
+```fwp
+import deque
+import priority-queue
+
+# The first of the line goes to its end.
+turn : deque.Deque[String] -> deque.Deque[String]
+turn = deque.pop-front | match
+    None -> deque.empty
+    Some (first, others) -> others | deque.push-back first
+
+main = [
+    ["Ada", "Ben", "Cy"] | deque.from-list | turn | deque.to-list | echo,
+    [(3, "sleep"), (1, "wake"), (2, "work")]
+    | priority-queue.from-list
+    | priority-queue.push 0 "alarm"
+    | priority-queue.pop
+    | option.map .0
+    | echo,
+] | ignore
+```
+
+```console
+$ fwp run queues.fwp
+["Ben", "Cy", "Ada"]
+Some (0, "alarm")
+```
+
 ## The program
 
 [`main.fwp`](main.fwp):

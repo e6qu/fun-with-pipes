@@ -101,6 +101,12 @@ pub const LIBRARY_MODULES: &[(&str, &str, &str)] = &[
         "<std>/hash-set.fwp",
         include_str!("../lib/hash-set.fwp"),
     ),
+    ("deque", "<std>/deque.fwp", include_str!("../lib/deque.fwp")),
+    (
+        "priority-queue",
+        "<std>/priority-queue.fwp",
+        include_str!("../lib/priority-queue.fwp"),
+    ),
 ];
 
 /// Whether a module belongs to the library rather than to the user.

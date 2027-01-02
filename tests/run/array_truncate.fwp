@@ -1,0 +1,21 @@
+# array.truncate over plain, small, wide and boxed elements.
+both : I64 -> Array[a] -> (Array[a], Array[a])
+both = fn n -> fn xs -> (xs | array.truncate n, xs)
+
+main = [
+    range 0 5 | array.from-list | array.truncate 3 | array.push 9 | echo,
+    # a shared array is copied
+    range 0 5 | array.from-list | both 2 | echo,
+    [1u8, 2u8, 3u8] | array.from-list | array.truncate 2 | echo,
+    [1.0f128, 2.0f128] | array.from-list | array.truncate 1 | echo,
+    ["a", "b", "c"] | array.from-list | array.truncate 1 | array.push "d" | echo,
+    [[1], [2, 3]] | array.from-list | both 1 | echo,
+    # counts below 0 and above the length
+    ["a", "b"] | array.from-list | both (-4) | echo,
+    [[1], [2, 3]] | array.from-list | array.truncate 7 | echo,
+    # a slice shares its storage with the whole array
+    [1, 2, 3, 4, 5]
+    | array.from-list
+    | (fn xs -> (xs | array.slice 1 4 | array.truncate 2 | array.push 9, xs))
+    | echo,
+] | ignore

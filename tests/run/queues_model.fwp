@@ -1,0 +1,212 @@
+# Random operations on a deque and a list, and on a priority queue and a sorted
+# set. Both must agree after every step, and older copies must keep their
+# contents. `tests/queues.rs` also runs this with changed modules.
+import deque
+import priority-queue
+
+Ends[T] = {
+    random: U64,
+    queue: deque.Deque[T],
+    model: List[T],
+    old-queue: deque.Deque[T],
+    old-model: List[T],
+}
+
+# The set has pairs of a priority and the step that added it.
+Smallest[P] = {
+    random: U64,
+    queue: priority-queue.PriorityQueue[(P, I64), Array[I64]],
+    model: Set[(P, I64)],
+    old-queue: priority-queue.PriorityQueue[(P, I64), Array[I64]],
+    old-model: Set[(P, I64)],
+}
+
+next : U64 -> U64
+next = wrapping.mul 6364136223846793005 | wrapping.add 1442695040888963407
+
+# A number from 0 up to `count`, from the upper bits.
+below : I64 -> U64 -> I64
+below = fn count ->
+    bit.shr 33 | int.convert | match
+        Some n -> n % count
+        None -> prim.trap "below"
+
+check : String -> Bool -> ()
+check = fn what ->
+    match
+        True -> ()
+        False -> prim.trap what
+
+# What a list gives for the operations of a deque.
+list-front : List[a] -> Option[(a, List[a])]
+list-front = match
+    Nil -> None
+    Cons x rest -> Some (x, rest)
+
+list-back : List[a] -> Option[(a, List[a])]
+list-back =
+    reverse | list-front | option.map (fn (x, rest) -> (x, reverse rest))
+
+# After taking an element, if there is one: whether both gave the same one.
+taken : Option[(a, deque.Deque[a])] -> Option[(a, List[a])] -> (deque.Deque[a], List[a]) where Eq[a]
+taken = fn a -> fn b ->
+    (a, b) | match
+        (None, None) -> (deque.empty, [])
+        (Some (x, queue), Some (y, model)) ->
+            let _ = check "element" (x == y) in (queue, model)
+        other -> prim.trap "one is empty"
+
+# In turn, the deque grows for 64 steps and shrinks for 64.
+ends-step : (I64 -> a) -> I64 -> Ends[a] -> Ends[a] where Eq[a]
+ends-step = fn element-of -> fn i ->
+    fn { random, queue, model, old-queue, old-model } ->
+        let random = next random
+        in let x = element-of i
+        in let grows = i / 64 % 2 == 0
+        in let (queue, model) = ((random | below 8) < 6) == grows | match
+            True -> random | next | below 2 | match
+                0 -> (queue | deque.push-front x, Cons x model)
+                other -> (queue | deque.push-back x, model | append [x])
+            False -> random | next | below 2 | match
+                0 -> taken (queue | deque.pop-front) (list-front model)
+                other -> taken (queue | deque.pop-back) (list-back model)
+        in let random = next random
+        in let n = (random | below (length model + 2)) - 1
+        in let _ = check "size" (deque.size queue == length model)
+        in let _ = check "first" ((queue | deque.first) == (model | nth 0))
+        in let _ = check "last" ((queue | deque.last) == last model)
+        in let _ =
+            check
+                "nth"
+                ((queue | deque.nth n) == (n < 0 | (match {True -> None, False -> model | nth n})))
+        in i % 16 == 15 | match
+            False -> {
+                random = random,
+                queue = queue,
+                model = model,
+                old-queue = old-queue,
+                old-model = old-model,
+            }
+            True ->
+                let _ = check "content" ((queue | deque.to-list) == model)
+                in let _ =
+                    check
+                        "older copy"
+                        ((old-queue | deque.to-list) == old-model)
+                in let _ =
+                    check "same" (queue | deque.same (deque.from-list model))
+                in let _ =
+                    check
+                        "not same"
+                        (queue | deque.push-front x | deque.same queue | not)
+                in {
+                    random = random,
+                    queue = queue,
+                    model = model,
+                    old-queue = queue,
+                    old-model = model,
+                }
+
+smallest-step : (I64 -> p) -> I64 -> I64 -> Smallest[p] -> Smallest[p] where Ord[p], Eq[p]
+smallest-step = fn priority-of -> fn range -> fn i ->
+    fn { random, queue, model, old-queue, old-model } ->
+        let random = next random
+        in let grows = i / 128 % 2 == 0
+        in let (queue, model) = ((random | below 8) < 6) == grows | match
+            True ->
+                let priority = (random | next | below range | priority-of, i)
+                in (
+                    queue | priority-queue.push priority (array.make 2 i),
+                    model | set.insert priority,
+                )
+            False -> (queue | priority-queue.pop, model | set.to-list) | match
+                (None, Nil) -> (queue, model)
+                (Some ((priority, value), rest), Cons least others) ->
+                    let _ = check "priority" (priority == least)
+                    in let _ =
+                        check "value" (value == array.make 2 (priority | .1))
+                    in (rest, model | set.remove least)
+                other -> prim.trap "one is empty"
+        in let _ = check "size" (priority-queue.size queue == set.size model)
+        in let _ =
+            check
+                "peek"
+                ((queue | priority-queue.peek | option.map .0) == (model | set.to-list | nth 0))
+        in i % 64 == 63 | match
+            False -> {
+                random = next random,
+                queue = queue,
+                model = model,
+                old-queue = old-queue,
+                old-model = old-model,
+            }
+            True ->
+                let content = priority-queue.to-list | map .0
+                in let _ =
+                    check "content" ((queue | content) == set.to-list model)
+                in let _ =
+                    check
+                        "older copy"
+                        ((old-queue | content) == set.to-list old-model)
+                in {
+                    random = next random,
+                    queue = queue,
+                    model = model,
+                    old-queue = queue,
+                    old-model = model,
+                }
+
+repeated : I64 -> (I64 -> s -> s) -> s -> s
+repeated = fn steps -> fn step -> fn start ->
+    (0, start)
+    | loop (fn (i, state) ->
+        i < steps | match
+            False -> Stop state
+            True -> Again (i + 1, state | step i))
+
+ends : String -> I64 -> (I64 -> a) -> () ! {IO} where Eq[a], Hash[a]
+ends = fn name -> fn steps -> fn element-of ->
+    let last = {
+        random = 42,
+        queue = deque.empty,
+        model = [],
+        old-queue = deque.empty,
+        old-model = [],
+    } | repeated steps (ends-step element-of)
+    in
+        format
+            "{}: {} elements, {}"
+            (
+                name,
+                last | .queue | deque.size,
+                last | .queue | deque.to-list | hash,
+            )
+        | print
+
+smallest : String -> I64 -> I64 -> (I64 -> p) -> () ! {IO} where Ord[p], Eq[p], Hash[p]
+smallest = fn name -> fn steps -> fn range -> fn priority-of ->
+    let last = {
+        random = 7,
+        queue = priority-queue.empty,
+        model = set.empty,
+        old-queue = priority-queue.empty,
+        old-model = set.empty,
+    } | repeated steps (smallest-step priority-of range)
+    in
+        format
+            "{}: {} values, {}"
+            (
+                name,
+                last | .queue | priority-queue.size,
+                last | .queue | priority-queue.to-list | map .0 | hash,
+            )
+        | print
+
+main =
+    let _ = ends "integers" 1500 (mul 3)
+    in let _ = ends "text" 700 show
+    in let _ = ends "arrays" 700 (fn n -> array.make (n % 4) (show n))
+    in let _ = smallest "few priorities" 1500 5 id
+    in let _ = smallest "integers" 1500 100000 (sub 50000)
+    in let _ = smallest "text" 700 300 show
+    in smallest "pairs" 700 300 (fn n -> (n % 7, show n))

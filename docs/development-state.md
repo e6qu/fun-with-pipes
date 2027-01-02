@@ -1,8 +1,60 @@
 # Current work
 
-Updated 2027-01-01. **Active project: hash maps and sets (milestone 13, first part)**, on
-branch `hash-maps` from main `4411a298`, under the
-[frozen contract](measurements/hash-maps.md).
+Updated 2027-01-02. **Active project: a deque and a priority queue (milestone 13, second
+part)**, on branch `queues` from main `5489b18a`, under the
+[frozen contract](measurements/queues.md).
+
+The modules [`deque`](stdlib.md#deques) and [`priority-queue`](stdlib.md#priority-queues)
+are written in fwp, with their tests, on the new primitive `array.truncate`.
+`tests/run/queues_model.fwp` compares both with a list and a sorted `set`, and
+`tests/queues.rs` checks memory, interrupted work and deliberately wrong versions.
+
+A step requested 64 bytes in the prototype, and the limit is 0. It now requests none. Four
+repairs in the compiler did this, and they help other programs too:
+
+| Cause | Repair |
+|---|---|
+| `Some (x, { … })` built two records, also when it was matched at once | its fields are returned separately (`src/opt/payloads.rs`, `tests/run/variant_payloads.fwp`) |
+| A loop built its result record when a field had an owner | such fields are returned separately too (`loop_result`) |
+| A loop that uses an outside value kept its whole old state until that value was read, so a queue in it was copied in each step | outside values are read first (`captures_first`) |
+| A type with a function inside kept all its records, because a function can hold a socket | only in programs that do this (`nested::observable`) |
+
+Record fields are calculated in the order of their names, not as written. This was so
+before; nothing documents it yet, and whether to keep it is undecided.
+
+All limits for the modules are met: [results](measurements/queues-2027-01-02/README.md).
+
+| Check | Run | Result |
+|---|---|---|
+| Against lists, sorted sets, C, Rust, Swift and Go, at `33e30feb` | 53232396067 | all limits met; 0 bytes for each step |
+| Before and after, at `33e30feb` | 53232407026 | unchanged; the HTTP server 1.025 in one AMD64 session, with the same C code |
+| Compile cost, at `33e30feb` | 53232410032 | **failed: the HTTP server took 10–12% longer** |
+| Compile cost, at `5573e5c1` | 53238486067 | the HTTP server 0–2.0% longer, limit 2%; 58 of 64 comparisons pass, 6 on AMD64 are too noisy |
+| WebAssembly; accuracy, library, ownership and golden files, at `33e30feb` | 53232404038, 53232400834 | all jobs pass |
+
+The compile cost came from the new pass: for each type it searched the whole program for
+functions that capture sockets. Each pass now finds that once (`resource::Observed`). The
+generated C of the HTTP server and the queue programs stayed the same.
+
+Main and the branch share one local build folder. Cargo can then take the library of the
+other one as up to date: after building main, touch the sources before a build.
+
+**Next:** open the pull request, pass the nine production jobs and the audit, search the
+complete logs, then squash-merge.
+
+GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
+
+The local guard works: the computer has more than 64 GiB free. `cargo test` exceeds its
+1 GiB memory limit, but one test file at a time, compiled with `rustc --test` against the
+built library, does not. Test exactly the committed files: run the formatter before.
+
+## Delivered: hash maps and sets (#304)
+
+[PR #304](https://github.com/e6qu/fun-with-pipes/pull/304) squash-merged on 2027-01-02 as
+`5489b18a`; tested head `321ff76f` has the same tree. All nine production jobs (run
+53203998542), the documentation audit (53203998398) and WebAssembly (53203993301) passed,
+and the complete logs were searched. The checks on main (53217545960, 53217546151)
+passed too.
 
 The modules `hash-map` and `hash-set` are written in fwp, with their tests. The function
 that the contract calls `update` is `change`, because `update` is a keyword. `==`, `show`
@@ -22,9 +74,6 @@ their repair helps other programs too:
 It now takes 0.55 times as long there. Loops still count arrays that they only read up
 and down once; borrowing them would save about 15% more.
 
-**Next: the nine jobs, the audit and WebAssembly on the PR's final head**, a search of the
-complete logs, and the squash merge. Then the deque and the priority queue.
-
 | Check at `53d8ed16` | Run | Result |
 |---|---|---|
 | Against `map`, C, Rust, Swift and Go | 53164031619 | [one limit missed: 1,000 I64 keys in one AMD64 session](measurements/hash-maps-2027-01-01/README.md) |
@@ -38,19 +87,14 @@ On ARM64 the WebAssembly job could not read the package list of packages.microso
 first, for all three users of the strict update.
 
 The first PR head, `92ca6853`, failed the audit (53176568472) and four of the nine jobs
-(53176568484) for one reason: the new tutorial example was not a program in its folder. It is now `counts.fwp`, and its output is tested.
+(53176568484) for one reason: the new tutorial example was not a program in its folder.
+It is now `counts.fwp`, and its output is tested.
 The second, `bee6df9e` (53190981123, 53190981169), failed the same test: the formatter had
 changed that program after the local check, and the tutorial still showed the old text.
 
 Locally all 263 Rust test files were started. 52 fail because this computer has no OpenSSL
 headers, no WebAssembly compiler or no explicit compiler setting, and ten exceed the
 guard's limits; the jobs on GitHub run them. All others pass.
-
-GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
-
-The local guard works: the computer has more than 64 GiB free. `cargo test` exceeds its
-1 GiB memory limit, but one test file at a time, compiled with `rustc --test` against the
-built library, does not.
 
 ## Delivered: runtime ownership cost (#303)
 

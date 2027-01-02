@@ -2401,6 +2401,21 @@ static V fwp_p_array_exchange_typed(V from, V to, V count, V a, void (*dup)(V),
     for (size_t i = words; i < bytes; i++) { unsigned char byte = x[i]; x[i] = y[i]; y[i] = byte; }
     return a;
 }
+/* Keep the first elements. Each removed one leaves the array before its release. */
+static V fwp_p_array_truncate_typed(V count, V a, void (*dup)(V), void (*drop_element)(V),
+                                    void (*drop_array)(V), const fwp_desc *elem) {
+    size_t kept = fwp_count_arg(count);
+    if (kept >= fwp_array_len(a)) return a;
+    a = fwp_array_ranges_begin("array.truncate", 0, 0, 0, a, dup, drop_array, elem);
+    if (drop_element && elem->kind != K_F128)
+        for (size_t n = fwp_array_len(a); n-- > kept;) {
+            V removed = fwp_array_load(a, n, elem);
+            fwp_array_set_len(a, n);
+            drop_element(removed);
+        }
+    fwp_array_set_len(a, kept);
+    return a;
+}
 static V fwp_p_array_update_from_typed(V f, V from, V to, V count, V a, void (*dup)(V),
                                        void (*drop_element)(V), void (*drop_array)(V),
                                        const fwp_desc *elem) {

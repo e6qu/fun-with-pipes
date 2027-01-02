@@ -1,0 +1,193 @@
+# Queues open at both ends: `import deque`.
+#
+#     import deque
+#     main =
+#         [1, 2, 3]
+#         | deque.from-list
+#         | deque.push-back 4
+#         | deque.pop-front
+#         | option.map (fn (x, rest) -> (x, rest | deque.to-list))
+#         | echo                          # Some (1, [2, 3, 4])
+#
+# | | List | `deque` |
+# |---|---|---|
+# | Adding or taking at the start | one step | a few steps on average |
+# | Adding or taking at the end | copies the list | a few steps on average |
+# | Element number n | n steps | one step |
+#
+# Use `push-back` with `pop-front` for a queue, where the element added first
+# leaves first. Changing a deque that something else still uses copies it first,
+# as with every other value.
+# That includes a use in the `None` branch after `pop-front` or `pop-back`: write
+# `deque.empty` there instead of the old deque.
+#
+# Compare deques with `same`. They have no `==` and cannot be shown or hashed,
+# because deques with the same elements may be stored differently; `to-list` can.
+
+import real
+
+# `front` has its first element last and `back` has its last element last, so that
+# both ends of the deque are ends of an array. An empty side takes half of the
+# other one before it gives an element: taking all of it would move everything
+# again when the next element comes from the other end.
+Deque[T] = {
+    front: Array[T],
+    back: Array[T],
+    # Always `None`. A type with a function has no `==`, `show` or `hash`, which
+    # would all depend on how the elements are divided.
+    sealed: Option[() -> ()],
+}
+
+_deque : Array[a] -> Array[a] -> Deque[a]
+_deque = fn front -> fn back -> { front = front, back = back, sealed = None }
+
+empty : Deque[a]
+empty = _deque ([] | array.from-list) ([] | array.from-list)
+
+size : Deque[a] -> I64
+size = fn { front, back } -> array.length front + array.length back
+
+push-front : a -> Deque[a] -> Deque[a]
+push-front = fn x -> fn { front, back } -> _deque (front | array.push x) back
+
+push-back : a -> Deque[a] -> Deque[a]
+push-back = fn x -> fn { front, back } -> _deque front (back | array.push x)
+
+# The first half of `all`, reversed, in `none`, which is empty; and the rest.
+_halved : Array[a] -> Array[a] -> (Array[a], Array[a])
+_halved = fn none -> fn all ->
+    let count = array.length all
+    in let half = (count + 1) / 2
+    in let moved =
+        (half, none)
+        | loop (fn (i, moved) ->
+            i == 0 | match
+                True -> Stop moved
+                False ->
+                    Again (i - 1, moved | array.push (real._at (i - 1) all)))
+    in let kept =
+        (half, all)
+        | loop (fn (i, kept) ->
+            i == count | match
+                True -> Stop kept
+                False ->
+                    let x = real._at i kept
+                    in Again (i + 1, kept | real._put (i - half) x))
+    in (moved, kept | array.truncate (count - half))
+
+# The last element, and the others.
+_taken : Array[a] -> (a, Array[a])
+_taken = fn items ->
+    let last = array.length items - 1
+    in let x = real._at last items
+    in (x, items | array.truncate last)
+
+# The first element and a deque with the others.
+pop-front : Deque[a] -> Option[(a, Deque[a])]
+pop-front = fn { front, back } ->
+    array.length front + array.length back == 0 | match
+        True -> None
+        False ->
+            let (front, back) = array.length front == 0 | match
+                True -> _halved front back
+                False -> (front, back)
+            in let (x, front) = _taken front
+            in Some (x, _deque front back)
+
+# The last element and a deque with the others.
+pop-back : Deque[a] -> Option[(a, Deque[a])]
+pop-back = fn { front, back } ->
+    array.length front + array.length back == 0 | match
+        True -> None
+        False ->
+            let (back, front) = array.length back == 0 | match
+                True -> _halved back front
+                False -> (back, front)
+            in let (x, back) = _taken back
+            in Some (x, _deque front back)
+
+# Element number `n`, counted from 0 at the front.
+nth : I64 -> Deque[a] -> Option[a]
+nth = fn n -> fn { front, back } ->
+    let before = array.length front
+    in n < 0 | match
+        True -> None
+        False -> n < before | match
+            True -> front | array.get (before - 1 - n)
+            False -> back | array.get (n - before)
+
+first : Deque[a] -> Option[a]
+first = nth 0
+
+last : Deque[a] -> Option[a]
+last = fn q -> q | nth (size q - 1)
+
+to-list : Deque[a] -> List[a]
+to-list = fn { front, back } ->
+    front | array.fold (fn rest -> fn x -> Cons x rest) (back | array.to-list)
+
+from-list : List[a] -> Deque[a]
+from-list = fn items -> _deque ([] | array.from-list) (items | array.from-list)
+
+# Whether two deques have the same elements in the same order.
+same : Deque[a] -> Deque[a] -> Bool where Eq[a]
+same = fn b -> fn a -> size a == size b | and (to-list a == to-list b)
+
+# 2, 1 at the front and 3, 4 at the back.
+_both : Deque[I64]
+_both = empty | push-front 1 | push-front 2 | push-back 3 | push-back 4
+
+test "deque.push-front and push-back" = _both | to-list | eq [2, 1, 3, 4]
+test "deque.size" = [empty | push-front 1 | size, _both | size] | eq [1, 4]
+test "deque.pop-front" =
+    _both
+    | pop-front
+    | option.map (fn (x, rest) -> (x, rest | to-list))
+    | eq (Some (2, [1, 3, 4]))
+test "deque.pop-back" =
+    _both
+    | pop-back
+    | option.map (fn (x, rest) -> (x, rest | to-list))
+    | eq (Some (4, [2, 1, 3]))
+test "deque.pop-front takes half of the other side" =
+    from-list [1, 2, 3, 4, 5]
+    | pop-front
+    | option.map
+        (fn (x, rest) -> (x, rest | to-list, rest | .front | array.length))
+    | eq (Some (1, [2, 3, 4, 5], 2))
+test "deque.pop-back takes half of the other side" =
+    empty
+    | push-front 3
+    | push-front 2
+    | push-front 1
+    | pop-back
+    | option.map
+        (fn (x, rest) -> (x, rest | to-list, rest | .back | array.length))
+    | eq (Some (3, [1, 2], 1))
+test "deque.pop-front of one element" =
+    from-list [7]
+    | pop-front
+    | option.map (fn (x, rest) -> (x, size rest))
+    | eq (Some (7, 0))
+test "deque.pop of an empty deque" = [
+    from-list [1]
+    | pop-front
+    | option.and-then (.1 | pop-front)
+    | option.is-none,
+    from-list [1] | pop-back | option.and-then (.1 | pop-back) | option.is-none,
+] | all id
+test "deque.nth" =
+    [0 - 1, 0, 1, 2, 3, 4]
+    | map (fn n -> _both | nth n)
+    | eq [None, Some 2, Some 1, Some 3, Some 4, None]
+test "deque.first and last" = [
+    _both | first,
+    _both | last,
+    from-list [5] | last,
+    from-list [1] | push-front 0 | first,
+] | eq [Some 2, Some 4, Some 5, Some 0]
+test "deque.same" = [
+    _both | same (from-list [2, 1, 3, 4]),
+    _both | same (from-list [2, 1, 3]) | not,
+    _both | same (from-list [2, 1, 4, 3]) | not,
+] | all id

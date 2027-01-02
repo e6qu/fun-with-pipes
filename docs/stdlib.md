@@ -69,6 +69,8 @@ or through `scripts/local-guard.py` when local limits permit.
 - [Differential equations](#differential-equations)
 - [Hash maps](#hash-maps)
 - [Hash sets](#hash-sets)
+- [Deques](#deques)
+- [Priority queues](#priority-queues)
 
 ## Prelude
 
@@ -638,6 +640,11 @@ array.length : Array[a] -> I64
 array.get : I64 -> Array[a] -> Option[a]
 array.set : I64 -> a -> Array[a] -> Option[Array[a]]
 array.push : a -> Array[a] -> Array[a]
+
+# `xs | array.truncate n` keeps the first `n` elements. An array nobody else holds
+# is shortened in place and keeps its memory for later `array.push`; a shared one
+# is copied. `array.slice` does not copy large arrays of numbers.
+array.truncate : I64 -> Array[a] -> Array[a]
 array.make : I64 -> a -> Array[a]
 array.generate : I64 -> (I64 -> a ! e) -> Array[a] ! e
 array.map : (a -> b ! e) -> Array[a] -> Array[b] ! e
@@ -4112,4 +4119,126 @@ hash-set.diff : HashSet[a] -> HashSet[a] -> HashSet[a] where Hash[a], Eq[a]
 
 # Whether two sets have the same values, in any order.
 hash-set.same : HashSet[a] -> HashSet[a] -> Bool where Hash[a], Eq[a]
+```
+
+## Deques
+
+`lib/deque.fwp`
+
+Queues open at both ends: `import deque`.
+
+    import deque
+    main =
+        [1, 2, 3]
+        | deque.from-list
+        | deque.push-back 4
+        | deque.pop-front
+        | option.map (fn (x, rest) -> (x, rest | deque.to-list))
+        | echo                          # Some (1, [2, 3, 4])
+
+| | List | `deque` |
+|---|---|---|
+| Adding or taking at the start | one step | a few steps on average |
+| Adding or taking at the end | copies the list | a few steps on average |
+| Element number n | n steps | one step |
+
+Use `push-back` with `pop-front` for a queue, where the element added first
+leaves first. Changing a deque that something else still uses copies it first,
+as with every other value.
+That includes a use in the `None` branch after `pop-front` or `pop-back`: write
+`deque.empty` there instead of the old deque.
+
+Compare deques with `same`. They have no `==` and cannot be shown or hashed,
+because deques with the same elements may be stored differently; `to-list` can.
+
+```fwp
+import deque
+
+# `front` has its first element last and `back` has its last element last, so that
+# both ends of the deque are ends of an array. An empty side takes half of the
+# other one before it gives an element: taking all of it would move everything
+# again when the next element comes from the other end.
+Deque[T] = {
+    front: Array[T],
+    back: Array[T],
+    # Always `None`. A type with a function has no `==`, `show` or `hash`, which
+    # would all depend on how the elements are divided.
+    sealed: Option[() -> ()],
+}
+deque.empty : Deque[a]
+deque.size : Deque[a] -> I64
+deque.push-front : a -> Deque[a] -> Deque[a]
+deque.push-back : a -> Deque[a] -> Deque[a]
+
+# The first element and a deque with the others.
+deque.pop-front : Deque[a] -> Option[(a, Deque[a])]
+
+# The last element and a deque with the others.
+deque.pop-back : Deque[a] -> Option[(a, Deque[a])]
+
+# Element number `n`, counted from 0 at the front.
+deque.nth : I64 -> Deque[a] -> Option[a]
+deque.first : Deque[a] -> Option[a]
+deque.last : Deque[a] -> Option[a]
+deque.to-list : Deque[a] -> List[a]
+deque.from-list : List[a] -> Deque[a]
+
+# Whether two deques have the same elements in the same order.
+deque.same : Deque[a] -> Deque[a] -> Bool where Eq[a]
+```
+
+## Priority queues
+
+`lib/priority-queue.fwp`
+
+Queues that give the smallest priority first: `import priority-queue`.
+
+    import priority-queue
+    main =
+        [(3, "sleep"), (1, "wake"), (2, "work")]
+        | priority-queue.from-list
+        | priority-queue.to-list
+        | echo                 # [(1, "wake"), (2, "work"), (3, "sleep")]
+
+Each value has a priority, of any type with `Ord`. Adding a value and taking
+the one with the smallest priority need about log n comparisons for n values. A
+sorted `set` moves up to n others.
+
+- For the largest priority first, use negative numbers.
+- Values with equal priorities come out in a fixed order that is not specified.
+  For the order of adding, use pairs of a priority and a number that grows.
+- Changing a queue that something else still uses copies it first, as with
+  every other value.
+  That includes a use in the `None` branch after `pop`: write
+  `priority-queue.empty` there instead of the old queue.
+- Queues have no `==` and cannot be shown or hashed, because queues with the
+  same values may be stored differently; `to-list` can.
+
+```fwp
+import priority-queue
+
+# A binary heap. Value `i` has priority `i`, which is not larger than priorities
+# `2i + 1` and `2i + 2`, so priority 0 is the smallest.
+PriorityQueue[P, T] = {
+    priorities: Array[P],
+    values: Array[T],
+    # Always `None`. A type with a function has no `==`, `show` or `hash`, which
+    # would all depend on the order of adding.
+    sealed: Option[() -> ()],
+}
+priority-queue.empty : PriorityQueue[p, a]
+priority-queue.size : PriorityQueue[p, a] -> I64
+
+# Larger priorities above the new place move down, until it is right.
+priority-queue.push : p -> a -> PriorityQueue[p, a] -> PriorityQueue[p, a] where Ord[p]
+
+# The smallest priority and its value.
+priority-queue.peek : PriorityQueue[p, a] -> Option[(p, a)]
+
+# The smallest priority with its value, and a queue with the others.
+priority-queue.pop : PriorityQueue[p, a] -> Option[((p, a), PriorityQueue[p, a])] where Ord[p]
+priority-queue.from-list : List[(p, a)] -> PriorityQueue[p, a] where Ord[p]
+
+# Priorities and values, the smallest priority first.
+priority-queue.to-list : PriorityQueue[p, a] -> List[(p, a)] where Ord[p]
 ```

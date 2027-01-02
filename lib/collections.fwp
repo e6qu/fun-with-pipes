@@ -16,6 +16,10 @@ foreign "fwp" array.length : Array[a] -> I64
 foreign "fwp" array.get : I64 -> Array[a] -> Option[a]
 foreign "fwp" array.set : I64 -> a -> Array[a] -> Option[Array[a]]
 foreign "fwp" array.push : a -> Array[a] -> Array[a]
+# `xs | array.truncate n` keeps the first `n` elements. An array nobody else holds
+# is shortened in place and keeps its memory for later `array.push`; a shared one
+# is copied. `array.slice` does not copy large arrays of numbers.
+foreign "fwp" array.truncate : I64 -> Array[a] -> Array[a]
 foreign "fwp" array.make : I64 -> a -> Array[a]
 foreign "fwp" array.generate : I64 -> (I64 -> a ! e) -> Array[a] ! e
 foreign "fwp" array.map : (a -> b ! e) -> Array[a] -> Array[b] ! e

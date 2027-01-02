@@ -23,13 +23,6 @@ struct Part {
     width: Option<u32>,
 }
 
-/// Whether releasing a value of type `t` can be observed.
-pub(crate) fn observable(prog: &Program, t: &MT) -> bool {
-    crate::resource::observable_type(&prog.funcs, &prog.shapes, t)
-        || crate::resource::may_hold_resource(&prog.shapes, t)
-        || crate::resource::contains_channel(&prog.shapes, t)
-}
-
 /// A loop, its step and the width of each result field that is a record.
 type LoopKey = (FuncId, FuncId, Vec<Option<u32>>);
 
@@ -40,6 +33,7 @@ struct Loops {
     shapes: Vec<(MT, TypeShape)>,
     /// The new loop and step for each one already split.
     known: HashMap<LoopKey, (FuncId, FuncId)>,
+    observed: crate::resource::Observed,
 }
 
 struct Split<'a> {
@@ -439,11 +433,9 @@ impl Split<'_> {
         // Releasing a resource is observable, so its owner keeps its layout.
         if !split
             || types.len() > MAX_FLAT
-            // A loop returns only values without owners as separate fields.
-            || (from_loop && types.iter().any(|t| crate::rc::needs_rc(shapes, t)))
             || !only_fields(b, l)
             || crate::resource::anchored(b, l)
-            || observable(self.prog, ty)
+            || self.loops.observed.release(self.prog, ty)
         {
             return None;
         }
@@ -547,7 +539,12 @@ fn round(prog: &mut Program, first: usize) {
         }
     }
     // The new bodies call the new loops, so add those before simplifying.
-    let Loops { made, shapes, .. } = loops;
+    let Loops {
+        made,
+        shapes,
+        observed,
+        ..
+    } = loops;
     prog.funcs.extend(made);
     for (ty, shape) in shapes {
         prog.shapes.entry(ty).or_insert(shape);
@@ -572,7 +569,7 @@ fn round(prog: &mut Program, first: usize) {
             }
         }
         if step {
-            let plain = |t: &MT| !observable(program, t);
+            let plain = |t: &MT| !observed.release(program, t);
             body = read_state(body, &program.shapes, &plain, &o.locals);
         }
         done.push((id, body, o.locals));

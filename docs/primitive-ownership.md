@@ -51,6 +51,7 @@ outside the checked contract.
 | array.exchange | borrow positions/count, consume array | reuse unique owning storage; shared arrays/views copy; elements only change places | none |
 | array.update-from | borrow callback/positions/count, consume array | reuse unique owning storage; shared arrays/views copy; replaced elements are released | argument0 borrows typed elements |
 | array.push | borrow value, consume array | owned container retaining inserted and copied elements | none |
+| array.truncate | borrow count, consume array | shorten unique owning storage in place and release removed elements; shared arrays/views copy | none |
 | array.make | borrow count/value | counted container retaining each repeated typed alias | none |
 | array.generate | borrow count/callback | counted container adopting owned callback results | argument1 borrowed |
 | array.map | borrow callback/array | counted container adopting owned callback results | argument0 borrows typed elements |

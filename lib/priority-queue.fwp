@@ -1,0 +1,166 @@
+# Queues that give the smallest priority first: `import priority-queue`.
+#
+#     import priority-queue
+#     main =
+#         [(3, "sleep"), (1, "wake"), (2, "work")]
+#         | priority-queue.from-list
+#         | priority-queue.to-list
+#         | echo                 # [(1, "wake"), (2, "work"), (3, "sleep")]
+#
+# Each value has a priority, of any type with `Ord`. Adding a value and taking
+# the one with the smallest priority need about log n comparisons for n values. A
+# sorted `set` moves up to n others.
+#
+# - For the largest priority first, use negative numbers.
+# - Values with equal priorities come out in a fixed order that is not specified.
+#   For the order of adding, use pairs of a priority and a number that grows.
+# - Changing a queue that something else still uses copies it first, as with
+#   every other value.
+#   That includes a use in the `None` branch after `pop`: write
+#   `priority-queue.empty` there instead of the old queue.
+# - Queues have no `==` and cannot be shown or hashed, because queues with the
+#   same values may be stored differently; `to-list` can.
+
+import real
+
+# A binary heap. Value `i` has priority `i`, which is not larger than priorities
+# `2i + 1` and `2i + 2`, so priority 0 is the smallest.
+PriorityQueue[P, T] = {
+    priorities: Array[P],
+    values: Array[T],
+    # Always `None`. A type with a function has no `==`, `show` or `hash`, which
+    # would all depend on the order of adding.
+    sealed: Option[() -> ()],
+}
+
+_queue : Array[p] -> Array[a] -> PriorityQueue[p, a]
+_queue = fn priorities -> fn values ->
+    { priorities = priorities, values = values, sealed = None }
+
+empty : PriorityQueue[p, a]
+empty = _queue ([] | array.from-list) ([] | array.from-list)
+
+size : PriorityQueue[p, a] -> I64
+size = fn { priorities } -> array.length priorities
+
+# Larger priorities above the new place move down, until it is right.
+push : p -> a -> PriorityQueue[p, a] -> PriorityQueue[p, a] where Ord[p]
+push = fn priority -> fn value -> fn { priorities, values } ->
+    (
+        array.length priorities,
+        priorities | array.push priority,
+        values | array.push value,
+    )
+    | loop (fn (i, priorities, values) ->
+        let parent = (i - 1) / 2
+        in i == 0 | or (real._at parent priorities <= priority) | match
+            True -> Stop (_queue
+                (priorities | real._put i priority)
+                (values | real._put i value))
+            False ->
+                let p = real._at parent priorities
+                in let v = real._at parent values
+                in Again (
+                    parent,
+                    priorities | real._put i p,
+                    values | real._put i v,
+                ))
+
+# The queue with its first value replaced: smaller priorities below move up.
+_settled : p -> a -> Array[p] -> Array[a] -> PriorityQueue[p, a] where Ord[p]
+_settled = fn priority -> fn value -> fn priorities -> fn values ->
+    let count = array.length priorities
+    in
+        (0, priorities, values)
+        | loop (fn (i, priorities, values) ->
+            let left = 2 * i + 1
+            in let child = left + 1 < count | match
+                False -> left
+                True ->
+                    real._at (left + 1) priorities < real._at left priorities
+                    | match
+                        True -> left + 1
+                        False -> left
+            # Without a child, the place is compared with itself.
+            in let next = child < count | match
+                True -> child
+                False -> i
+            in let p = real._at next priorities
+            in next == i | or (p >= priority) | match
+                True ->
+                    Stop
+                        (_queue
+                            (priorities | real._put i priority)
+                            (values | real._put i value))
+                False ->
+                    let v = real._at next values
+                    in Again (
+                        next,
+                        priorities | real._put i p,
+                        values | real._put i v,
+                    ))
+
+# The smallest priority and its value.
+peek : PriorityQueue[p, a] -> Option[(p, a)]
+peek = fn { priorities, values } ->
+    array.length priorities == 0 | match
+        True -> None
+        False -> Some (real._at 0 priorities, real._at 0 values)
+
+# The smallest priority with its value, and a queue with the others.
+pop : PriorityQueue[p, a] -> Option[((p, a), PriorityQueue[p, a])] where Ord[p]
+pop = fn { priorities, values } ->
+    let last = array.length priorities - 1
+    in last < 0 | match
+        True -> None
+        False ->
+            let first = (real._at 0 priorities, real._at 0 values)
+            in let priority = real._at last priorities
+            in let value = real._at last values
+            in let priorities = priorities | array.truncate last
+            in let values = values | array.truncate last
+            in last == 0 | match
+                True -> Some (first, _queue priorities values)
+                False -> Some (first, _settled priority value priorities values)
+
+from-list : List[(p, a)] -> PriorityQueue[p, a] where Ord[p]
+from-list = fold (fn q -> fn (priority, value) -> q | push priority value) empty
+
+# Priorities and values, the smallest priority first.
+to-list : PriorityQueue[p, a] -> List[(p, a)] where Ord[p]
+to-list = fn q ->
+    (q, [])
+    | loop (fn (q, taken) ->
+        q | pop | match
+            None -> Stop (reverse taken)
+            Some (first, rest) -> Again (rest, Cons first taken))
+
+_five : PriorityQueue[I64, String]
+_five = [(4, "d"), (2, "b"), (5, "e"), (1, "a"), (3, "c")] | from-list
+
+test "priority-queue.to-list" =
+    _five | to-list | eq [(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")]
+test "priority-queue.peek" =
+    [_five | peek, _five | push 0 "z" | peek]
+    | eq [Some (1, "a"), Some (0, "z")]
+test "priority-queue.peek of an empty queue" =
+    [] | from-list | push 1 "a" | pop | option.and-then (.1 | peek) | eq None
+test "priority-queue.pop" =
+    _five
+    | pop
+    | option.map (fn (first, rest) -> (first, rest | to-list | map .1))
+    | eq (Some ((1, "a"), ["b", "c", "d", "e"]))
+test "priority-queue.size" =
+    [_five | size, _five | push 9 "i" | size] | eq [5, 6]
+test "priority-queue with equal priorities" =
+    [(1, 10), (0, 20), (1, 30), (0, 40)]
+    | from-list
+    | to-list
+    | (fn taken -> (taken | map .0, taken | map .1 | sort))
+    | eq ([0, 0, 1, 1], [10, 20, 30, 40])
+test "priority-queue in the order of adding" = [
+    ((1, 0), "a"),
+    ((0, 1), "b"),
+    ((1, 2), "c"),
+    ((0, 3), "d"),
+] | from-list | to-list | map .1 | eq ["b", "d", "a", "c"]

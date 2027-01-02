@@ -1,0 +1,17 @@
+none
+first
+third
+second
+4 5 4
+stay
+go 4 8 aaaa
+jump 5 5 -5 Point {name = "5", x = -5}
+["stay", "go 4 8 aaaa", "jump 5 5 -5 Point {name = \"5\", x = -5}"]
+none
+(Point {name = "old", x = 9}, "7", 16)
+[Point {name = "555", x = 25}, Point {name = "555", x = 30}, Point {name = "555", x = 25}]
+[]
+Some (6, Point {name = "666", x = 36})
+none
+(6, 6, 8, "6")
+Some (2, Wide {a = 2, b = 2, c = 3, d = 4, e = 5, f = 6, g = 7, h = 8, text = "2"})

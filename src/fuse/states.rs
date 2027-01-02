@@ -11,7 +11,7 @@
 //! nested one to a function that is not inlined, keeps its state.
 
 use super::*;
-use crate::opt::nested::{any, map, observable, readable, results};
+use crate::opt::nested::{any, map, readable, results};
 
 type LoopKey = (FuncId, FuncId);
 
@@ -30,6 +30,7 @@ struct Loops {
     shapes: Vec<(MT, TypeShape)>,
     /// The new loop and step, or `None` when the original must stay.
     known: HashMap<LoopKey, Option<FlatLoop>>,
+    observed: crate::resource::Observed,
 }
 
 struct States<'a> {
@@ -334,7 +335,7 @@ impl States<'_> {
         let layout = Layout::new(shapes, &state, spread)?;
         if f.arity != 1
             || crate::opt::size(body) > crate::opt::MAX_BODY
-            || observable(self.prog, &state)
+            || self.loops.observed.release(self.prog, &state)
         {
             return None;
         }

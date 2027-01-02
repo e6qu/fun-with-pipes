@@ -669,6 +669,12 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             Some(Callback::Borrowed(0)),
             &[0, 4],
         ),
+        "array.truncate" => (
+            &[B, C],
+            ResultOwnership::ArrayOperation { consumed: Some(1) },
+            None,
+            &[1],
+        ),
         "array.push" => (
             &[B, C],
             ResultOwnership::ArrayOperation { consumed: Some(1) },
