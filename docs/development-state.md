@@ -1,8 +1,27 @@
 # Current work
 
-Updated 2027-01-02. **Active project: a deque and a priority queue (milestone 13, second
-part)**, on branch `queues` from main `5489b18a`, under the
-[frozen contract](measurements/queues.md).
+Updated 2027-01-02. **Active project: list operations on every collection (milestone 13,
+third part)**, on branch `collection-operations` from main `2a71ba61`, under the
+[frozen contract](measurements/collection-operations.md).
+
+`array.to-list | any …` builds the whole list today: 32 bytes for each element. The loop
+fusion in `src/fuse.rs` already reads arrays of numbers directly after a `map` or `filter`.
+**Next:** let `fuse_chain` start from `array.to-list` without such a stage, then from maps,
+sets and bytes, then end in `array.from-list`.
+
+GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
+
+The local guard works: the computer has more than 64 GiB free. `cargo test` exceeds its
+1 GiB memory limit, but one test file at a time, compiled with `rustc --test` against the
+built library, does not. Test exactly the committed files: run the formatter before.
+
+## Delivered: deque and priority queue (#305)
+
+[PR #305](https://github.com/e6qu/fun-with-pipes/pull/305) squash-merged on 2027-01-02 as
+`2a71ba61`; tested head `a5a27e4c` has the same tree. All nine production jobs (run
+53239469057), the documentation audit (53239469017) and WebAssembly (53239468556) passed,
+and the complete logs were searched. The checks on main (53251237369, 53251237299) are
+running. The [contract](measurements/queues.md) has the design and the limits.
 
 The modules [`deque`](stdlib.md#deques) and [`priority-queue`](stdlib.md#priority-queues)
 are written in fwp, with their tests, on the new primitive `array.truncate`.
@@ -38,15 +57,6 @@ generated C of the HTTP server and the queue programs stayed the same.
 
 Main and the branch share one local build folder. Cargo can then take the library of the
 other one as up to date: after building main, touch the sources before a build.
-
-**Next:** open the pull request, pass the nine production jobs and the audit, search the
-complete logs, then squash-merge.
-
-GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
-
-The local guard works: the computer has more than 64 GiB free. `cargo test` exceeds its
-1 GiB memory limit, but one test file at a time, compiled with `rustc --test` against the
-built library, does not. Test exactly the committed files: run the formatter before.
 
 ## Delivered: hash maps and sets (#304)
 

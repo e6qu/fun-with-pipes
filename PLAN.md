@@ -105,9 +105,11 @@ one limit is missed in one session, 0.69 against 0.60. Delivered in #304.
 Second part: a deque and a priority queue, under their own
 [frozen contract](docs/measurements/queues.md). Steps request no memory, and take
 [0.003–0.01 times as long](docs/measurements/queues-2027-01-02/README.md) as with a list
-or a sorted `set` of 1,000 numbers. The pull request is open.
+or a sorted `set` of 1,000 numbers. Delivered in #305.
 
-Next: the collection operations that arrays, maps, sets, bytes and iterators lack.
+Third part, in progress: list operations on arrays, maps, sets and bytes without building a
+list, and the missing iterator operations, under their
+[frozen contract](docs/measurements/collection-operations.md).
 
 **Delivered in #303: runtime ownership cost (milestone 12).** Reference counts at a fixed
 place and a smaller temporary tree for JSON, under their own
