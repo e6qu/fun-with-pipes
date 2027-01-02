@@ -22,14 +22,25 @@ repairs in the compiler did this, and they help other programs too:
 Record fields are calculated in the order of their names, not as written. This was so
 before; nothing documents it yet, and whether to keep it is undecided.
 
-First times on Apple ARM64, one run: a queue step takes 16 ns (a list with 1,000 elements
-7,700 ns; C and Rust 1 ns), a priority queue step 48 ns with 1,000 held and 150 ns with
-1,000,000 (C 17 and 76 ns).
+All limits for the modules are met: [results](measurements/queues-2027-01-02/README.md).
 
-Local checks pass: golden examples with checked counts (15 need OpenSSL or the soft-float
-library, which GitHub has), reference scripts, and 27 Rust test files. **Next:** run the
-suites on GitHub (`queue-peers`, `runtime-comparison`, `loop-storage-compile-cost`,
-`science-foundations`, `wasm`), record the results, then open the pull request.
+| Check | Run | Result |
+|---|---|---|
+| Against lists, sorted sets, C, Rust, Swift and Go, at `33e30feb` | 53232396067 | all limits met; 0 bytes for each step |
+| Before and after, at `33e30feb` | 53232407026 | unchanged; the HTTP server 1.025 in one AMD64 session, with the same C code |
+| Compile cost, at `33e30feb` | 53232410032 | **failed: the HTTP server took 10–12% longer** |
+| Compile cost, at `5573e5c1` | 53238486067 | the HTTP server 0–2.0% longer, limit 2%; 58 of 64 comparisons pass, 6 on AMD64 are too noisy |
+| WebAssembly; accuracy, library, ownership and golden files, at `33e30feb` | 53232404038, 53232400834 | all jobs pass |
+
+The compile cost came from the new pass: for each type it searched the whole program for
+functions that capture sockets. Each pass now finds that once (`resource::Observed`). The
+generated C of the HTTP server and the queue programs stayed the same.
+
+Main and the branch share one local build folder. Cargo can then take the library of the
+other one as up to date: after building main, touch the sources before a build.
+
+**Next:** open the pull request, pass the nine production jobs and the audit, search the
+complete logs, then squash-merge.
 
 GitHub removes its Intel Macs during 2027. Two of the nine required jobs run on them.
 
