@@ -3239,6 +3239,75 @@ static V fwp_p_map_map_values_typed(V f, V m, const fwp_map_ops *ops) {
 
     return fwp_value_finish(&owner, &cleanup);
 }
+/* The entries for which the callback gives True. It runs for every entry
+ * before the result is allocated, so the result has exactly its size. */
+static V fwp_p_map_filter_typed(V f, V m, const fwp_map_ops *ops) {
+    size_t n = MAP(m)->len, kept = 0;
+    if (!n) return FWP_EMPTY_MAP;
+    unsigned char *keep = (unsigned char *)fwp_mem_alloc(n);
+    fwp_cleanup keep_cleanup;
+    fwp_scratch_protect(&keep, &keep_cleanup);
+    for (size_t i = 0; i < n; i++) {
+        keep[i] = fwp_apply_borrowed(f, 2, &MAP(m)->d[2 * i]) == FWP_TRUE;
+        kept += keep[i];
+    }
+    V result = fwp_map_typed_new(kept, 2);
+    for (size_t i = 0, at = 0; at < kept; i++) {
+        if (!keep[i]) continue;
+        V key = MAP(m)->d[2 * i], value = MAP(m)->d[2 * i + 1];
+        if (ops->dup_key) ops->dup_key(key);
+        if (ops->dup_value) ops->dup_value(value);
+        MAP(result)->d[2 * at] = key;
+        MAP(result)->d[2 * at + 1] = value;
+        at++;
+    }
+    fwp_scratch_finish(&keep, &keep_cleanup);
+    return result;
+}
+/* All entries of two maps, in one pass over both. A key in both keeps the
+ * subject's key; the callback combines the argument's value and the subject's.
+ * Every comparison comes first, so the result has exactly its size. */
+static V fwp_p_map_merge_with_typed(V f, V other, V this_, const fwp_map_ops *ops, const fwp_desc *kd) {
+    size_t a = MAP(this_)->len, b = MAP(other)->len, i = 0, j = 0, n = 0;
+    if (!a && !b) return FWP_EMPTY_MAP;
+    if (b >= SIZE_MAX - a) fwp_trap("map too large");
+    /* For each result entry: 0 from the subject, 1 from the argument, 2 both. */
+    unsigned char *from = (unsigned char *)fwp_mem_alloc(a + b);
+    fwp_cleanup from_cleanup;
+    fwp_scratch_protect(&from, &from_cleanup);
+    while (i < a || j < b) {
+        int c = i == a ? 1 : j == b ? -1 : fwp_cmp(MAP(this_)->d[2 * i], MAP(other)->d[2 * j], kd);
+        from[n++] = c < 0 ? 0 : c > 0 ? 1 : 2;
+        i += c <= 0;
+        j += c >= 0;
+    }
+    V result = fwp_map_typed_new(n, 2);
+    MAP(result)->len = 0;
+    fwp_value_owner owner = {result, ops->drop_map};
+    fwp_cleanup cleanup;
+    fwp_value_protect(&owner, &cleanup);
+    i = j = 0;
+    for (size_t k = 0; k < n; k++) {
+        V *entry = from[k] == 1 ? &MAP(other)->d[2 * j] : &MAP(this_)->d[2 * i];
+        if (ops->dup_key) ops->dup_key(entry[0]);
+        MAP(result)->d[2 * k] = entry[0];
+        /* The zeroed value slot owns nothing until its callback succeeds. */
+        MAP(result)->d[2 * k + 1] = 0;
+        MAP(result)->len = k + 1;
+        if (from[k] == 2) {
+            V values[2] = {MAP(other)->d[2 * j + 1], entry[1]};
+            MAP(result)->d[2 * k + 1] = fwp_apply_borrowed(f, 2, values);
+        } else {
+            if (ops->dup_value) ops->dup_value(entry[1]);
+            MAP(result)->d[2 * k + 1] = entry[1];
+        }
+        i += from[k] != 1;
+        j += from[k] != 0;
+    }
+    fwp_value_finish(&owner, &cleanup);
+    fwp_scratch_finish(&from, &from_cleanup);
+    return result;
+}
 static V fwp_set_op_typed(V other, V this_, int op, const fwp_map_ops *ops, const fwp_desc *kd) {
     size_t a = MAP(this_)->len, b = MAP(other)->len, i = 0, j = 0, n = 0;
     if (b >= SIZE_MAX / sizeof(V) || a >= SIZE_MAX / sizeof(V) - b) fwp_trap("set too large");

@@ -77,6 +77,98 @@ rec iter.iterate = curry (fork
     .1
     (both .0 (uncurry id) | iter.later (uncurry iter.iterate)))
 
+# `iter.drop n` skips the first n elements, which are computed at once.
+iter.drop : I64 -> Iterator[a] -> Iterator[a] where Dup[a]
+iter.drop = fn n -> fn items ->
+    (n, items)
+    | loop (fn (n, items) ->
+        n < 1 | match
+            True -> Stop items
+            False -> items | match
+                Done -> Stop Done
+                Yield x more -> Again (n - 1, more ()))
+
+# The elements before the first one that `f` rejects.
+iter.take-while : (a -> Bool) -> Iterator[a] -> Iterator[a] where Dup[a]
+rec iter.take-while = fn f ->
+    match
+        Done -> Done
+        Yield x more -> f x | match
+            True -> Yield x (fn () -> more () | iter.take-while f)
+            False -> Done
+
+# The first element that `f` rejects, and everything after it.
+iter.drop-while : (a -> Bool) -> Iterator[a] -> Iterator[a] where Dup[a]
+iter.drop-while = fn f ->
+    loop (fn items ->
+        items | match
+            Done -> Stop Done
+            Yield x more -> f x | match
+                True -> Again (more ())
+                False -> Stop (Yield x more))
+
+# `xs | iter.zip ys` pairs elements at the same position as `(x, y)`. It ends
+# with the shorter iterator.
+iter.zip : Iterator[b] -> Iterator[a] -> Iterator[(a, b)] where Dup[a], Dup[b]
+rec iter.zip = fn ys -> fn xs ->
+    (xs, ys) | match
+        (Yield x more-xs, Yield y more-ys) ->
+            Yield (x, y) (fn () -> more-xs () | iter.zip (more-ys ()))
+        ended -> Done
+
+# Each element with its position, counted from 0.
+iter.enumerate : Iterator[a] -> Iterator[(I64, a)] where Dup[a]
+iter.enumerate = iter._enumerate-from 0
+iter._enumerate-from : I64 -> Iterator[a] -> Iterator[(I64, a)] where Dup[a]
+rec iter._enumerate-from = fn n ->
+    match
+        Done -> Done
+        Yield x more ->
+            Yield (n, x) (fn () -> more () | iter._enumerate-from (n + 1))
+
+# Every state of a fold, the first one included:
+# `1 | iter.count-from | iter.scan add 0` is 0, 1, 3, 6, ...
+iter.scan : (s -> a -> s) -> s -> Iterator[a] -> Iterator[s] where Dup[s], Dup[a]
+iter.scan =
+    fn f -> fn start -> fn items -> iter._scan-rest f start (fn () -> items)
+iter._scan-rest : (s -> a -> s) -> s -> (() -> Iterator[a]) -> Iterator[s] where Dup[s], Dup[a]
+rec iter._scan-rest = fn f -> fn state -> fn more ->
+    Yield state (fn () ->
+        more () | match
+            Done -> Done
+            Yield x more -> iter._scan-rest f (f state x) more)
+
+# The values in the `Some` results of `f`.
+iter.filter-map : (a -> Option[b]) -> Iterator[a] -> Iterator[b] where Dup[a], Dup[b]
+rec iter.filter-map = fn f ->
+    loop (fn items ->
+        items | match
+            Done -> Stop Done
+            Yield x more -> f x | match
+                None -> Again (more ())
+                Some y -> Stop (Yield y (fn () -> more () | iter.filter-map f)))
+
+# The elements of each iterator in turn. Empty ones are skipped in a loop.
+iter.flatten : Iterator[Iterator[a]] -> Iterator[a] where Dup[a]
+iter.flatten = fn groups -> iter._flatten-from Done (fn () -> groups)
+iter._flatten-from : Iterator[a] -> (() -> Iterator[Iterator[a]]) -> Iterator[a] where Dup[a]
+rec iter._flatten-from = fn group -> fn groups ->
+    (group, groups)
+    | loop (fn (group, groups) ->
+        group | match
+            Yield x more ->
+                Stop (Yield x (fn () -> iter._flatten-from (more ()) groups))
+            Done -> groups () | match
+                Done -> Stop Done
+                Yield group groups -> Again (group, groups))
+
+# `xs | iter.append ys` is every element of `xs`, then those of `ys`.
+iter.append : Iterator[a] -> Iterator[a] -> Iterator[a] where Dup[a]
+rec iter.append = fn ys ->
+    match
+        Done -> ys
+        Yield x more -> Yield x (fn () -> more () | iter.append ys)
+
 # Keep tail forcing pure; consumer callback effects belong to the loop step.
 iter._force-tail : (() -> Iterator[a]) -> Iterator[a]
 iter._force-tail = apply ()
@@ -176,3 +268,78 @@ test "iter.find forces no extra tail" =
     Yield 1 (fork Yield (const 1 | div 0) (const (const Done)))
     | iter.find (eq 1)
     | eq (Some 1)
+
+# forcing the second element would divide by zero
+iter._first-only : Iterator[I64]
+iter._first-only = Yield 1 (fn () -> Yield (1 | div 0) (fn () -> Done))
+
+test "iter.drop" =
+    0 | iter.count-from | iter.drop 3 | iter.take 2 | iter.to-list | eq [3, 4]
+test "iter.drop past the end" =
+    [1, 2] | iter.from-list | iter.drop 5 | iter.to-list | eq []
+test "iter.drop zero forces nothing" =
+    iter._first-only | iter.drop 0 | iter.take 1 | iter.to-list | eq [1]
+test "iter.take-while" =
+    1 | iter.count-from | iter.take-while (lt 4) | iter.to-list | eq [1, 2, 3]
+test "iter.drop-while" =
+    [1, 2, 5, 1]
+    | iter.from-list
+    | iter.drop-while (lt 3)
+    | iter.to-list
+    | eq [5, 1]
+test "iter.zip" =
+    0
+    | iter.count-from
+    | iter.zip (["a", "b"] | iter.from-list)
+    | iter.to-list
+    | eq [(0, "a"), (1, "b")]
+test "iter.enumerate" =
+    ["a", "b"]
+    | iter.from-list
+    | iter.enumerate
+    | iter.to-list
+    | eq [(0, "a"), (1, "b")]
+test "iter.scan" =
+    1
+    | iter.count-from
+    | iter.scan add 0
+    | iter.take 4
+    | iter.to-list
+    | eq [0, 1, 3, 6]
+test "iter.scan empty" =
+    []
+    | list._test-ints
+    | iter.from-list
+    | iter.scan add 7
+    | iter.to-list
+    | eq [7]
+test "iter.filter-map" =
+    ["1", "x", "3"]
+    | iter.from-list
+    | iter.filter-map parse-int
+    | iter.to-list
+    | eq [1, 3]
+test "iter.flatten" =
+    [[1, 2], [], [], [3]]
+    | map iter.from-list
+    | iter.from-list
+    | iter.flatten
+    | iter.to-list
+    | eq [1, 2, 3]
+test "iter.append" =
+    [1, 2]
+    | iter.from-list
+    | iter.append (7 | iter.count-from)
+    | iter.take 4
+    | iter.to-list
+    | eq [1, 2, 7, 8]
+test "iter stages force no extra element" =
+    iter._first-only
+    | iter.enumerate
+    | iter.map .1
+    | iter.take-while (gt 0)
+    | iter.append iter._first-only
+    | iter.scan add 0
+    | iter.take 2
+    | iter.to-list
+    | eq [0, 1]

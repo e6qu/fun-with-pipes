@@ -7995,6 +7995,30 @@ impl<'p> Gen<'p> {
         if sym == "array.length" {
             return Ok("return (V)(int64_t)fwp_array_len(l0);".into());
         }
+        if let Some(word) = match sym {
+            "array._at" => {
+                let MT::Con(_, elements) = p(1) else {
+                    return Err("an array read has no element type".into());
+                };
+                let element = self.desc(&elements[0]);
+                let value = format!("fwp_array_load(l1, (size_t)l0, {element})");
+                Some(format!("fwp_array_retain({value}, NULL, {element})"))
+            }
+            "bytes._at" => Some("(V)(unsigned char)STR(l1)->d[(size_t)l0]".into()),
+            "set._at" => Some("MAP(l1)->d[(size_t)l0]".into()),
+            "map._key-at" => Some("MAP(l1)->d[2 * (size_t)l0]".into()),
+            "map._value-at" => Some("MAP(l1)->d[2 * (size_t)l0 + 1]".to_string()),
+            _ => None,
+        } {
+            // A stored quad is copied into a new box, which needs no second owner.
+            let boxed = sym == "array._at" && result == MT::con("std::F128");
+            let keep = if !boxed && crate::rc::needs_rc(&self.prog.shapes, &result) {
+                format!(" {}(value);", self.value_dup(&result))
+            } else {
+                String::new()
+            };
+            return Ok(format!("V value = {word};{keep} return value;"));
+        }
         if sym == "array._checked-count" {
             return Ok("return (V)fwp_array_checked_count(fwp_count_arg(l0));".into());
         }
@@ -8915,6 +8939,9 @@ impl<'p> Gen<'p> {
                     ("map.values", "fwp_p_map_column(l0, 1, 2)"),
                     ("map.to-list", "fwp_p_map_to_list(l0)"),
                     ("map.map-values", "fwp_p_map_map_values(l0, l1)"),
+                    // Only the typed forms exist; see `MapOperation`.
+                    ("map.filter", "0"),
+                    ("map.merge-with", "0"),
                     ("bytes.from-list", "fwp_p_bytes_from_list(l0)"),
                     ("bytes.to-list", "fwp_p_bytes_to_list(l0)"),
                     ("bytes.length", "(V)(int64_t)STR(l0)->len"),
@@ -10159,6 +10186,7 @@ static inline __attribute__((always_inline)) int fs{}(fwp_loop_state{step} *st, 
                                         | "map.remove"
                                         | "map.update"
                                         | "map.from-list"
+                                        | "map.merge-with"
                                         | "set.insert"
                                         | "set.remove"
                                         | "set.from-list"

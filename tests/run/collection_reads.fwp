@@ -1,0 +1,197 @@
+# List operations directly after a collection: each loop reads the collection,
+# and gives what the same operation on the written list gives.
+
+numbers : List[I64]
+numbers = [5, 3, 8, 3, 9, 1]
+
+texts : List[String]
+texts = ["pear", "fig", "apple", "fig", "plum"]
+
+wide : List[I128]
+wide = [1, 3, 2]
+
+quads : List[F128]
+quads = [1.5, 0.5]
+
+# Every search and fold, over a list made by `list`.
+searches : List[I64] -> () ! {IO}
+searches = fn xs ->
+    [
+        xs | array.from-list | array.to-list | sum | show,
+        xs | array.from-list | array.to-list | count (fn x -> x > 3) | show,
+        xs | array.from-list | array.to-list | any (fn x -> x == 9) | show,
+        xs | array.from-list | array.to-list | all (fn x -> x < 9) | show,
+        xs | array.from-list | array.to-list | find (fn x -> x > 5) | show,
+        xs | array.from-list | array.to-list | index-of 3 | show,
+        xs | array.from-list | array.to-list | contains 7 | show,
+        xs | array.from-list | array.to-list | maximum | show,
+        xs | array.from-list | array.to-list | minimum | show,
+        xs | array.from-list | array.to-list | length | show,
+        xs | array.from-list | array.to-list | map (fn x -> x * 2) | show,
+        xs | array.from-list | array.to-list | filter (fn x -> x != 3) | show,
+        xs
+        | set.from-list
+        | set.to-list
+        | fold (fn s -> fn x -> s * 10 + x) 0
+        | show,
+        xs | set.from-list | set.to-list | maximum | show,
+        xs | set.from-list | set.to-list | index-of 5 | show,
+        xs
+        | set.from-list
+        | set.to-list
+        | map (fn x -> x + 1)
+        | array.from-list
+        | array.to-list
+        | show,
+    ] | each print
+
+words-in : List[String] -> () ! {IO}
+words-in = fn xs ->
+    [
+        xs | array.from-list | array.to-list | count (fn x -> x == "fig") | show,
+        xs
+        | array.from-list
+        | array.to-list
+        | find (fn x -> string.length x > 4)
+        | show,
+        xs | array.from-list | array.to-list | index-of "plum" | show,
+        xs | array.from-list | array.to-list | maximum | show,
+        xs
+        | array.from-list
+        | array.to-list
+        | minimum
+        | option.unwrap-or "none"
+        | show,
+        xs
+        | array.from-list
+        | array.to-list
+        | fold (fn s -> fn x -> concat x s) ""
+        | show,
+        xs
+        | array.from-list
+        | array.to-list
+        | map (concat "!")
+        | array.from-list
+        | array.to-list
+        | show,
+        xs
+        | array.from-list
+        | array.to-list
+        | filter (fn x -> x != "fig")
+        | array.from-list
+        | array.to-list
+        | show,
+        xs | set.from-list | set.to-list | map string.length | sum | show,
+        xs | set.from-list | set.to-list | any (fn x -> x == "kiwi") | show,
+    ] | each print
+
+entries : Map[String, I64] -> () ! {IO}
+entries = fn m ->
+    [
+        m | map.keys | contains "fig" | show,
+        m | map.keys | fold (fn s -> fn k -> concat k s) "" | show,
+        m | map.values | sum | show,
+        m | map.values | maximum | show,
+        m | map.to-list | count (fn (k, v) -> string.length k == v) | show,
+        m | map.to-list | find (fn (_, v) -> v > 3) | show,
+        m
+        | map.to-list
+        | map (fn (k, v) -> concat (show v) k)
+        | array.from-list
+        | array.to-list
+        | show,
+        m | map.to-list | fold (fn s -> fn (_, v) -> s + v) 0 | show,
+    ] | each print
+
+# A match on the list reads the first element and then the others.
+first-and-rest : List[I64] -> () ! {IO}
+first-and-rest = fn xs ->
+    [
+        xs | array.from-list | array.to-list | match
+            Cons first rest ->
+                format
+                    "{} then {}"
+                    (first, fold (fn s -> fn x -> s * 10 + x) 0 rest)
+            Nil -> "nothing",
+        xs | set.from-list | set.to-list | head | show,
+        xs | array.from-list | array.to-list | is-empty | show,
+        xs
+        | array.from-list
+        | array.to-list
+        | (match
+            Cons first rest -> (first, rest)
+            Nil -> (0, []))
+        | show,
+    ] | each print
+
+# Elements with two words, and elements that own text. `pairs` stays in use.
+owned-elements : Array[(String, I64)] -> () ! {IO}
+owned-elements = fn pairs ->
+    [
+        pairs
+        | array.to-list
+        | count (fn (name, n) -> string.length name > n)
+        | show,
+        pairs | array.to-list | find (fn (_, n) -> n == 2) | show,
+        pairs | array.to-list | map .0 | array.from-list | show,
+        pairs
+        | array.to-list
+        | filter (fn (_, n) -> n < 3)
+        | map .0
+        | array.from-list
+        | show,
+        pairs | array.to-list | map .1 | map (mul 2) | array.from-list | show,
+        pairs | array.to-list | maximum | show,
+        pairs | show,
+        wide | array.from-list | array.to-list | maximum | show,
+        wide | array.from-list | array.to-list | index-of 3 | show,
+        quads | array.from-list | array.to-list | sum | show,
+        quads
+        | array.from-list
+        | array.to-list
+        | filter (gt 1.0)
+        | array.from-list
+        | show,
+        [[2, 1] | array.from-list, [3] | array.from-list]
+        | array.from-list
+        | array.to-list
+        | map array.length
+        | sum
+        | show,
+    ] | each print
+
+noisy : I64 -> Bool ! {IO}
+noisy = fn x -> let _ = x | format "test {}" | print in x == 3
+
+# Effects keep their order, one element at a time or stage by stage.
+effects : Array[I64] -> () ! {IO}
+effects = fn xs ->
+    let _ = xs | array.to-list | each echo
+    in let _ = xs | array.to-list | any noisy | echo
+    in xs | array.to-list | map noisy | filter id | length | echo
+
+all-checks : () -> () ! {IO}
+all-checks = fn () ->
+    let _ = searches numbers
+    in let _ = searches []
+    in let _ = searches [4]
+    in let _ = words-in texts
+    in let _ = words-in []
+    in let _ =
+        texts | map (fn t -> (t, string.length t)) | map.from-list | entries
+    in let _ = map.empty | entries
+    in let _ =
+        [("ab", 1), ("c", 2), ("def", 3)] | array.from-list | owned-elements
+    in let _ = first-and-rest numbers
+    in let _ = first-and-rest []
+    in let _ = numbers | array.from-list | effects
+    in let _ =
+        "hello"
+        | string.to-bytes
+        | bytes.to-list
+        | count (fn b -> b == 108)
+        | echo
+    in let _ = "hello" | string.to-bytes | bytes.to-list | maximum | echo
+    in "" | string.to-bytes | bytes.to-list | maximum | echo
+
+main = () | all-checks

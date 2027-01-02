@@ -673,6 +673,15 @@ array.fold-pairs : (b -> a -> a -> b ! e) -> b -> I64 -> Array[a] -> I64 -> I64 
 array.slice : I64 -> I64 -> Array[a] -> Array[a]
 array.append : Array[a] -> Array[a] -> Array[a]
 array.sort : Array[a] -> Array[a] where Ord[a]
+
+# The elements in the opposite order. An array nobody else holds is reversed in
+# place; a shared one is copied once.
+array.reverse : Array[a] -> Array[a]
+
+# `xs | array.filter f` keeps the elements for which `f` gives True, in order.
+# An array nobody else holds is changed in place and keeps its memory; a shared
+# one is copied once, when the first element after a rejected one moves.
+array.filter : (a -> Bool ! e) -> Array[a] -> Array[a] ! e where Dup[a]
 map.empty : Map[k, v]
 map.insert : k -> v -> Map[k, v] -> Map[k, v] where Ord[k]
 map.get : k -> Map[k, v] -> Option[v] where Ord[k]
@@ -687,6 +696,15 @@ map.from-list : List[(k, v)] -> Map[k, v] where Ord[k]
 # `m | map.update k f d` applies f to the value at k (or to d if absent).
 map.update : k -> (v -> v ! e) -> v -> Map[k, v] -> Map[k, v] ! e where Ord[k]
 map.map-values : (v -> w ! e) -> Map[k, v] -> Map[k, w] ! e
+
+# `m | map.filter (fn k -> fn v -> v > 0)` keeps the entries for which the
+# callback gives True. It runs once for each entry, in key order.
+map.filter : (k -> v -> Bool ! e) -> Map[k, v] -> Map[k, v] ! e
+
+# `m | map.merge-with f other` has the keys of both maps, in one pass over them.
+# For a key in both, the value is `f y x`, where `y` is from `other` and `x` from
+# `m`: the argument order of `zip-with`. `map.merge-with add` adds counts.
+map.merge-with : (v -> v -> v ! e) -> Map[k, v] -> Map[k, v] -> Map[k, v] ! e where Ord[k]
 set.empty : Set[a]
 set.insert : a -> Set[a] -> Set[a] where Ord[a]
 set.remove : a -> Set[a] -> Set[a] where Ord[a]
@@ -755,6 +773,35 @@ iter.take : I64 -> Iterator[a] -> Iterator[a] where Dup[a]
 
 # `iter.iterate f x` is x, f x, f (f x), ...
 iter.iterate : (a -> a) -> a -> Iterator[a] where Dup[a]
+
+# `iter.drop n` skips the first n elements, which are computed at once.
+iter.drop : I64 -> Iterator[a] -> Iterator[a] where Dup[a]
+
+# The elements before the first one that `f` rejects.
+iter.take-while : (a -> Bool) -> Iterator[a] -> Iterator[a] where Dup[a]
+
+# The first element that `f` rejects, and everything after it.
+iter.drop-while : (a -> Bool) -> Iterator[a] -> Iterator[a] where Dup[a]
+
+# `xs | iter.zip ys` pairs elements at the same position as `(x, y)`. It ends
+# with the shorter iterator.
+iter.zip : Iterator[b] -> Iterator[a] -> Iterator[(a, b)] where Dup[a], Dup[b]
+
+# Each element with its position, counted from 0.
+iter.enumerate : Iterator[a] -> Iterator[(I64, a)] where Dup[a]
+
+# Every state of a fold, the first one included:
+# `1 | iter.count-from | iter.scan add 0` is 0, 1, 3, 6, ...
+iter.scan : (s -> a -> s) -> s -> Iterator[a] -> Iterator[s] where Dup[s], Dup[a]
+
+# The values in the `Some` results of `f`.
+iter.filter-map : (a -> Option[b]) -> Iterator[a] -> Iterator[b] where Dup[a], Dup[b]
+
+# The elements of each iterator in turn. Empty ones are skipped in a loop.
+iter.flatten : Iterator[Iterator[a]] -> Iterator[a] where Dup[a]
+
+# `xs | iter.append ys` is every element of `xs`, then those of `ys`.
+iter.append : Iterator[a] -> Iterator[a] -> Iterator[a] where Dup[a]
 
 # Fold left in constant stack space without building a list. The callback
 # takes state then element, and finishes before the next tail is forced.

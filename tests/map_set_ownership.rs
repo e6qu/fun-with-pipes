@@ -161,6 +161,8 @@ main = (10000, 0) | loop step | echo
             .arg(&src)
             .args(["--emit-c", "-o"])
             .arg(&emitted)
+            // Keep the lists this test counts; loops would read the collections.
+            .env("FWP_ARRAY_FUSION", "0")
             .env("FWP_STACK", "0"),
     );
     let owned = std::fs::read_to_string(&emitted).unwrap();

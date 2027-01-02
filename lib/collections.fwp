@@ -45,6 +45,35 @@ foreign "fwp" array.slice : I64 -> I64 -> Array[a] -> Array[a]
 foreign "fwp" array.append : Array[a] -> Array[a] -> Array[a]
 foreign "fwp" array.sort : Array[a] -> Array[a] where Ord[a]
 
+# The elements in the opposite order. An array nobody else holds is reversed in
+# place; a shared one is copied once.
+array.reverse : Array[a] -> Array[a]
+array.reverse = fn xs ->
+    (0, array.length xs - 1, xs)
+    | loop (fn (i, j, xs) ->
+        i < j | match
+            True -> Again (i + 1, j - 1, xs | array.exchange i j 1)
+            False -> Stop xs)
+
+# `xs | array.filter f` keeps the elements for which `f` gives True, in order.
+# An array nobody else holds is changed in place and keeps its memory; a shared
+# one is copied once, when the first element after a rejected one moves.
+array.filter : (a -> Bool ! e) -> Array[a] -> Array[a] ! e where Dup[a]
+array.filter = fn f -> fn xs -> (0, 0, xs) | loop (array._filter-step f)
+
+# `kept` elements are accepted so far; `i` is the next one to test.
+array._filter-step : (a -> Bool ! e) -> (I64, I64, Array[a]) -> Step[(I64, I64, Array[a]), Array[a]] ! e where Dup[a]
+array._filter-step = fn f -> fn (i, kept, xs) ->
+    xs | array.get i | match
+        None -> kept == i | match
+            True -> Stop xs
+            False -> Stop (xs | array.truncate kept)
+        Some x -> f x | match
+            False -> Again (i + 1, kept, xs)
+            True -> kept == i | match
+                True -> Again (i + 1, kept + 1, xs)
+                False -> Again (i + 1, kept + 1, xs | array.exchange kept i 1)
+
 foreign "fwp" map.empty : Map[k, v]
 foreign "fwp" map.insert : k -> v -> Map[k, v] -> Map[k, v] where Ord[k]
 foreign "fwp" map.get : k -> Map[k, v] -> Option[v] where Ord[k]
@@ -58,6 +87,13 @@ foreign "fwp" map.from-list : List[(k, v)] -> Map[k, v] where Ord[k]
 # `m | map.update k f d` applies f to the value at k (or to d if absent).
 foreign "fwp" map.update : k -> (v -> v ! e) -> v -> Map[k, v] -> Map[k, v] ! e where Ord[k]
 foreign "fwp" map.map-values : (v -> w ! e) -> Map[k, v] -> Map[k, w] ! e
+# `m | map.filter (fn k -> fn v -> v > 0)` keeps the entries for which the
+# callback gives True. It runs once for each entry, in key order.
+foreign "fwp" map.filter : (k -> v -> Bool ! e) -> Map[k, v] -> Map[k, v] ! e
+# `m | map.merge-with f other` has the keys of both maps, in one pass over them.
+# For a key in both, the value is `f y x`, where `y` is from `other` and `x` from
+# `m`: the argument order of `zip-with`. `map.merge-with add` adds counts.
+foreign "fwp" map.merge-with : (v -> v -> v ! e) -> Map[k, v] -> Map[k, v] -> Map[k, v] ! e where Ord[k]
 
 foreign "fwp" set.empty : Set[a]
 foreign "fwp" set.insert : a -> Set[a] -> Set[a] where Ord[a]
@@ -123,6 +159,26 @@ test "array.append" =
     | eq [1, 2]
 test "array.sort" =
     [3, 1, 2] | array.from-list | array.sort | array.to-list | eq [1, 2, 3]
+test "array.reverse" =
+    [1, 2, 3] | array.from-list | array.reverse | array.to-list | eq [3, 2, 1]
+test "array.filter" =
+    [1, 2, 3, 4]
+    | array.from-list
+    | array.filter (rem 2 | eq 0)
+    | array.to-list
+    | eq [2, 4]
+test "map.filter" =
+    [(1, 5), (2, 0), (3, 7)]
+    | map.from-list
+    | map.filter (fn k -> fn v -> v > k)
+    | map.to-list
+    | eq [(1, 5), (3, 7)]
+test "map.merge-with" =
+    [("a", 10), ("b", 20)]
+    | map.from-list
+    | map.merge-with sub ([("b", 3), ("c", 4)] | map.from-list)
+    | map.to-list
+    | eq [("a", 10), ("b", 17), ("c", 4)]
 test "map.insert and get" =
     map.empty | map.insert "a" 1 | map.get "a" | eq (Some 1)
 test "map.remove" =

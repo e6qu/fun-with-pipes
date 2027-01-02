@@ -31,6 +31,7 @@
     "hash_ownership",
     "hash_map",
     "queues",
+    "collection_reads",
     "integer_output",
     "numeric_array_fusion",
     "state_sequence_ownership",

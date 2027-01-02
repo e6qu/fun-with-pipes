@@ -1,9 +1,10 @@
 //! Interpreter implementations of the standard library primitives (lists,
 //! strings, collections, bytes and console IO).
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::OnceLock;
 
 use crate::interp::{arith, checked_int, wrapping, Ctl, Interp, Op, R};
@@ -744,6 +745,12 @@ impl<'p> Interp<'p> {
                         .ok()
                         .and_then(|index| v.get(index).cloned()))
                 }
+                // The loop has checked the position.
+                "array._at" => arr(&a[1])[int(&a[0]) as usize].clone(),
+                "bytes._at" => Value::U8(bytes(&a[1])[int(&a[0]) as usize]),
+                "map._key-at" => map_entry(&a[1], int(&a[0]) as usize).0,
+                "map._value-at" => map_entry(&a[1], int(&a[0]) as usize).1,
+                "set._at" => set_element(&a[1], int(&a[0]) as usize),
                 "array.set" => {
                     let i = int(&a[0]);
                     let v = arr(&a[2]);
@@ -941,6 +948,28 @@ impl<'p> Interp<'p> {
                     }
                     Value::Map(Rc::new(out))
                 }
+                "map.filter" => {
+                    let mut out = BTreeMap::new();
+                    for (k, v) in map_ref(&a[1]).iter() {
+                        let entry = vec![k.clone(), v.clone()];
+                        if self.apply(a[0].clone(), entry)?.as_bool() {
+                            out.insert(k.clone(), v.clone());
+                        }
+                    }
+                    Value::Map(Rc::new(out))
+                }
+                "map.merge-with" => {
+                    let (other, this) = (map_ref(&a[1]), map_ref(&a[2]));
+                    let mut out = (*this).clone();
+                    for (k, y) in other.iter() {
+                        let value = match this.get(k) {
+                            Some(x) => self.apply(a[0].clone(), vec![y.clone(), x.clone()])?,
+                            None => y.clone(),
+                        };
+                        out.insert(k.clone(), value);
+                    }
+                    Value::Map(Rc::new(out))
+                }
                 "set.insert" => {
                     let mut values = set(&a[1]).clone();
                     values.insert(a[0].clone());
@@ -1130,6 +1159,62 @@ fn map(v: &Value) -> BTreeMap<Value, Value> {
         Value::Map(m) => (**m).clone(),
         _ => BTreeMap::new(),
     }
+}
+
+thread_local! {
+    /// Where the last positional reads of a map and a set were. A loop goes to
+    /// the position beside it, so it does not count from the start each time.
+    /// The weak references keep another collection from getting the address.
+    static LAST_ENTRY: RefCell<Option<(Weak<BTreeMap<Value, Value>>, usize, Value)>> =
+        const { RefCell::new(None) };
+    static LAST_ELEMENT: RefCell<Option<(Weak<BTreeSet<Value>>, usize, Value)>> =
+        const { RefCell::new(None) };
+}
+
+/// The entry at a position in key order, which is inside the map.
+fn map_entry(v: &Value, position: usize) -> (Value, Value) {
+    let Value::Map(map) = v else {
+        panic!("expected map")
+    };
+    LAST_ENTRY.with(|last| {
+        let mut last = last.borrow_mut();
+        let near = last.as_ref().and_then(|(owner, at, key)| {
+            let same = std::ptr::eq(owner.as_ptr(), Rc::as_ptr(map));
+            match position as i64 - *at as i64 {
+                skip @ 0..=1 if same => map.range(key..).nth(skip as usize),
+                -1 if same => map.range(..key).next_back(),
+                _ => None,
+            }
+        });
+        let (key, value) = near
+            .or_else(|| map.iter().nth(position))
+            .expect("a position inside the map");
+        *last = Some((Rc::downgrade(map), position, key.clone()));
+        (key.clone(), value.clone())
+    })
+}
+
+/// The element at a position in order, which is inside the set.
+fn set_element(v: &Value, position: usize) -> Value {
+    let Value::Set(set) = v else {
+        panic!("expected set")
+    };
+    LAST_ELEMENT.with(|last| {
+        let mut last = last.borrow_mut();
+        let near = last.as_ref().and_then(|(owner, at, element)| {
+            let same = std::ptr::eq(owner.as_ptr(), Rc::as_ptr(set));
+            match position as i64 - *at as i64 {
+                skip @ 0..=1 if same => set.range(element..).nth(skip as usize),
+                -1 if same => set.range(..element).next_back(),
+                _ => None,
+            }
+        });
+        let element = near
+            .or_else(|| set.iter().nth(position))
+            .expect("a position inside the set");
+        *last = Some((Rc::downgrade(set), position, element.clone()));
+        element.clone()
+    })
 }
 
 fn map_ref(v: &Value) -> Rc<BTreeMap<Value, Value>> {

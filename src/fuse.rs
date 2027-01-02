@@ -24,6 +24,7 @@
 //! or `None` when it may do anything else (effects, divergence, calls of
 //! unknown functions, primitives not listed here).
 
+mod reads;
 pub(crate) mod states;
 
 use std::collections::{BTreeSet, HashMap};
@@ -37,6 +38,8 @@ mod array_zip;
 /// The trap messages an expression can raise when it is evaluated; `None`
 /// when it may do anything else.
 type Traps = Option<BTreeSet<String>>;
+
+use reads::{Reading, Reads};
 
 fn union(a: Traps, b: Traps) -> Traps {
     let (mut a, b) = (a?, b?);
@@ -273,12 +276,20 @@ fn prim(sym: &str, ty: &MT, args: &[Expr]) -> Traps {
         | "trim-end" | "length" | "reverse" | "last" | "not" | "and" | "or" | "range" => none(),
         // ordered maps and sets: structural comparisons of keys
         s if (s.starts_with("map.") || s.starts_with("set."))
-            && !matches!(s, "map.update" | "map.map-values") =>
+            && !matches!(
+                s,
+                "map.update" | "map.map-values" | "map.filter" | "map.merge-with"
+            ) =>
         {
             none()
         }
         _ => None,
     }
+}
+
+/// What comparing two values of a type for equality can do.
+fn equality(ty: &MT) -> Traps {
+    (num(ty).is_some() || *ty == MT::con("std::String")).then(BTreeSet::new)
 }
 
 fn f64_lanes(ty: &MT) -> Option<u64> {
@@ -653,6 +664,8 @@ enum Producer {
         left: (Expr, MT),
         right: (Expr, MT),
     },
+    /// A list made from a collection, whose elements are read in place.
+    Read(Reading),
 }
 
 /// A function value `f` applied to `n` more arguments: a known function,
@@ -744,10 +757,19 @@ impl Fuser<'_> {
             if matches!(
                 (prim_sym(self.funcs, *id), args.len()),
                 (Some("array.generate" | "range"), 2) | (Some("array.zip-with"), 3)
-            )) && crate::opt::uses(body, *local) == 1
+            ) || args.len() == 1
+                && prim_sym(self.funcs, *id).and_then(Reads::of).is_some())
+                && crate::opt::uses(body, *local) == 1
             {
                 let mut joined = (**body).clone();
-                if self.join_collection_input(first_evaluated(&mut joined), *local, value) {
+                let first = first_evaluated(&mut joined);
+                if let Expr::Match(list, _) = first {
+                    if matches!(&**list, Expr::Local(l) if l == local) {
+                        **list = (**value).clone();
+                        return self.expr(joined);
+                    }
+                }
+                if self.join_collection_input(first, *local, value) {
                     return self.expr(joined);
                 }
             }
@@ -794,6 +816,20 @@ impl Fuser<'_> {
             }
         }
         match &e {
+            Expr::Match(value, arms) => self
+                .first_and_rest(value, arms)
+                .or_else(|| self.tested_search(value, arms))
+                .unwrap_or(e),
+            Expr::Let(l, v, b)
+                if matches!(&**b, Expr::Match(s, _) if matches!(&**s, Expr::Local(x) if x == l))
+                    && crate::opt::uses(b, *l) == 1
+                    && matches!(last_value(v), Expr::Call(id, _) if *id >= self.funcs.len()) =>
+            {
+                let Expr::Match(_, arms) = &**b else {
+                    unreachable!()
+                };
+                self.tested_search(v, arms).unwrap_or(e)
+            }
             Expr::Call(id, args) if self.consumer(*id, args).is_some() => {
                 self.consume(*id, args).unwrap_or(e)
             }
@@ -858,6 +894,7 @@ impl Fuser<'_> {
                     | "fold"
                     | "length"
                     | "find"
+                    | "index-of"
             )
         ) || args.is_empty()
             || args[..args.len() - 1]
@@ -1639,6 +1676,7 @@ impl Fuser<'_> {
             }
             ("length", 1) => Some("length"),
             ("find", 2) => Some("find"),
+            ("index-of", 2) => Some("index-of"),
             ("last", 1) => Some("last"),
             _ => None,
         }
@@ -1803,6 +1841,9 @@ impl Fuser<'_> {
         }
         if kind == "array-map-list" {
             let result = self.funcs[cons_id].ty.params(1).1.clone();
+            if let Some(direct) = self.array_from(cons_id, &args[0], &result) {
+                return Some(direct);
+            }
             let MT::Con(name, elements) = &result else {
                 return None;
             };
@@ -1859,7 +1900,7 @@ impl Fuser<'_> {
     }
 
     /// Materialize map/filter stages in one traversal. Two list stages, or
-    /// one stage over array.to-list, avoid an intermediate list. Build the
+    /// one stage over a collection, avoid an intermediate list. Build the
     /// result in reverse and reverse it once, retaining the original order.
     fn materialize(&mut self, chain: &Expr) -> Option<Expr> {
         let mut n = 0;
@@ -1873,10 +1914,7 @@ impl Fuser<'_> {
                 _ => break,
             }
         }
-        let array_input = matches!(cur, Expr::Call(id, args)
-            if prim_sym(self.funcs, *id) == Some("array.to-list") && args.len() == 1)
-            && std::env::var("FWP_ARRAY_FUSION").map_or(true, |v| v != "0");
-        if n < 2 && !(n == 1 && array_input) {
+        if n < 2 && !(n == 1 && self.reading(cur).is_some()) {
             return None;
         }
         let Expr::Call(top, _) = chain else {
@@ -2144,13 +2182,18 @@ impl Fuser<'_> {
                 Producer::Array(e.clone())
             }
             _ if array => return None,
-            Expr::Call(id, a)
-                if (!stages.is_empty() || kind != "list")
-                    && a.len() == 1
-                    && prim_sym(funcs, *id) == Some("array.to-list")
-                    && std::env::var("FWP_ARRAY_FUSION").map_or(true, |v| v != "0") =>
-            {
-                Producer::Array(a[0].clone())
+            e if (!stages.is_empty() || kind != "list") && self.reading(e).is_some() => {
+                let reading = self.reading(e)?;
+                // `array.get` can keep the address of an array of numbers.
+                if reading.from == Reads::Array
+                    && reading.start == 0
+                    && unboxed_numeric(&reading.element)
+                    && (kind != "fold" || numeric_state(self.shapes, &cparams[1]))
+                {
+                    Producer::Array(reading.collection)
+                } else {
+                    Producer::Read(reading)
+                }
             }
             Expr::Call(id, a) if a.len() == 2 && prim_sym(funcs, *id) == Some("range") => {
                 let t = funcs[*id].ty.params(2).0[0].clone();
@@ -2170,14 +2213,20 @@ impl Fuser<'_> {
         // accumulator, then captured values.
         let accumulator: u32 = match &producer {
             Producer::Zip { .. } => 3,
-            Producer::Array(_) => 2,
+            Producer::Array(_) | Producer::Read(_) => 2,
             _ => 1,
         };
         let capture_start = accumulator as usize + 1;
         // the consumer's and stages' functions, and what they can do together
-        let cv = match kind {
+        let mut cv = match kind {
             "fold" => Some(fn_value(funcs, &args[0], 2)?),
             "find" => Some(fn_value(funcs, &args[0], 1)?),
+            // Filled in below: `eq` with the value to look for.
+            "index-of" => {
+                let element = &cparams[0];
+                let eq = self.prim("eq", fun2(element, element, &MT::con("std::Bool")), 2);
+                Some((eq, vec![args[0].clone()]))
+            }
             _ => None,
         };
         // Only the State-consumer rewrite may admit effects here. It supplies
@@ -2192,16 +2241,26 @@ impl Fuser<'_> {
         {
             return None;
         }
+        // One function alone is called in the same order either way, whatever
+        // it does. Only joined functions can change the order.
+        let joined = stages.len() + usize::from(cv.is_some());
+        let alone = matches!(&producer, Producer::Read(_)) && joined <= 1;
+        let mut known = true;
+        let mut can = |traps: Traps| {
+            known &= traps.is_some();
+            traps.or(alone.then(BTreeSet::new))
+        };
         let mut traps = match &cv {
             Some(_) if effectful_range => BTreeSet::new(),
-            Some((id, _)) => self.beh.call(*id, &dummy_args(funcs, *id))?,
+            Some(_) if kind == "index-of" => can(equality(&cparams[0]))?,
+            Some((id, _)) => can(self.beh.call(*id, &dummy_args(funcs, *id)))?,
             None => BTreeSet::new(),
         };
         let mut fns = Vec::new();
         for s in &stages {
             let (Stage::Map(f) | Stage::Filter(f)) = s;
             let fv = fn_value(funcs, f, 1)?;
-            traps.extend(self.beh.call(fv.0, &dummy_args(funcs, fv.0))?);
+            traps.extend(can(self.beh.call(fv.0, &dummy_args(funcs, fv.0)))?);
             fns.push(fv);
         }
         let mut zip = match &producer {
@@ -2215,7 +2274,8 @@ impl Fuser<'_> {
         // Only joined stages can reorder two traps. A fold of an existing array
         // calls its one function in the same order either way.
         let single = stages.is_empty() && matches!(&producer, Producer::Array(_));
-        if !single && traps.len() > usize::from(kind != "find") {
+        let stops_early = matches!(kind, "find" | "index-of");
+        if !single && !alone && traps.len() > usize::from(!stops_early) {
             return None;
         }
         if matches!(&producer, Producer::Generated(_) | Producer::Zip { .. }) {
@@ -2237,6 +2297,7 @@ impl Fuser<'_> {
             Producer::Range(_, _, t) => t.clone(),
             Producer::Generated(_) => MT::Con("std::Array".into(), vec![MT::con("std::I64")]),
             Producer::Zip { right, .. } => right.1.clone(),
+            Producer::Read(reading) => reading.input.clone(),
             Producer::List(e) | Producer::Array(e) => match self.ty_in(&self.locals, e) {
                 Some(t) => t,
                 None if single => cparams[2].clone(),
@@ -2285,8 +2346,13 @@ impl Fuser<'_> {
         // while consing the final list in source order. This avoids building
         // and then copying a reversed result. Effects, traps, possible
         // nontermination and owned captures keep forward traversal instead.
+        let reading = match &producer {
+            Producer::Read(reading) => Some(reading.clone()),
+            _ => None,
+        };
         let backward_list = kind == "list"
-            && array_source
+            && (array_source || reading.as_ref().is_some_and(|r| r.start == 0))
+            && known
             && traps.is_empty()
             && fns.iter().all(|(id, captures)| {
                 let (params, _) = funcs[*id].ty.params(captures.len() + 1);
@@ -2298,7 +2364,8 @@ impl Fuser<'_> {
         // or nothing (`find`)
         let (z, acc_ty) = match kind {
             "fold" => (args[1].clone(), cparams[1].clone()),
-            "length" => (Expr::Const(Value::I64(0)), MT::con("std::I64")),
+            "build" => (args[0].clone(), cparams[0].clone()),
+            "length" | "index-of" => (Expr::Const(Value::I64(0)), MT::con("std::I64")),
             "list" => (Expr::Construct(0, vec![]), result_ty.clone()),
             _ => (Expr::Const(Value::unit()), MT::unit()),
         };
@@ -2316,6 +2383,9 @@ impl Fuser<'_> {
                 }
             }
         };
+        if let (Some((_, captures)), "index-of") = (&mut cv, kind) {
+            captures[0] = bind(self, &captures[0], &cparams[0]);
+        }
         let z = bind(self, &z, &acc_ty);
         // A nested state is one flat record in the loop, which then keeps each
         // number in a variable. Only the consumer and the result see it whole.
@@ -2354,6 +2424,18 @@ impl Fuser<'_> {
                 let ys = bind(self, &left.0, &left.1);
                 let xs = bind(self, &right.0, &right.1);
                 (Expr::Record(vec![Expr::Const(Value::I64(0)), xs, ys]), None)
+            }
+            Producer::Read(reading) => {
+                let input = bind(self, &reading.collection, &prod_ty);
+                let position = if backward_list {
+                    let index = MT::con("std::I64");
+                    let length = self.size_of(reading, input.clone());
+                    let add = self.prim("wrapping.add", fun2(&index, &index, &index), 2);
+                    Expr::Call(add, vec![Expr::Const(Value::I64(-1)), length])
+                } else {
+                    Expr::Const(Value::I64(reading.start))
+                };
+                (Expr::Record(vec![position, input]), None)
             }
             Producer::Array(e) => {
                 let input = bind(self, e, &prod_ty);
@@ -2437,7 +2519,7 @@ impl Fuser<'_> {
                     None,
                 )
             }
-            Producer::List(_) | Producer::Array(_) | Producer::Zip { .. } => {
+            Producer::List(_) | Producer::Array(_) | Producer::Read(_) | Producer::Zip { .. } => {
                 let (h, t) = (next(&mut nl), next(&mut nl));
                 (Expr::Local(h), Expr::Local(t), Some((h, t)))
             }
@@ -2489,6 +2571,11 @@ impl Fuser<'_> {
                 })
             }
             "list" => Ok(Expr::Construct(1, vec![x.clone(), st(accumulator)])),
+            "build" => {
+                let element = elem(&acc_ty)?;
+                let push = self.prim("array.push", fun2(&element, &acc_ty, &acc_ty), 2);
+                Ok(Expr::Call(push, vec![x.clone(), st(accumulator)]))
+            }
             "length" => {
                 let i64 = MT::con("std::I64");
                 let add = self.prim("prim.add", fun2(&i64, &i64, &i64), 2);
@@ -2501,14 +2588,23 @@ impl Fuser<'_> {
         };
         let n = outer.len();
         let skip = again(&next_pos, st(accumulator), n);
+        // `index-of` counts the elements that did not match.
+        let (found, missed) = if kind == "index-of" {
+            let index = MT::con("std::I64");
+            let add = self.prim("wrapping.add", fun2(&index, &index, &index), 2);
+            let next = Expr::Call(add, vec![Expr::Const(Value::I64(1)), st(accumulator)]);
+            (st(accumulator), again(&next_pos, next, n))
+        } else {
+            (x.clone(), skip.clone())
+        };
         let mut body = match last {
             Ok(acc) => again(&next_pos, acc, n),
             // `find`: stop with the element it matches
             Err(cond) => Expr::Match(
                 Box::new(cond),
                 vec![
-                    (Pat::Construct(1, vec![]), some(x)),
-                    (Pat::Wild, skip.clone()),
+                    (Pat::Construct(1, vec![]), some(found)),
+                    (Pat::Wild, missed),
                 ],
             ),
         };
@@ -2532,7 +2628,7 @@ impl Fuser<'_> {
         }
         let stop = Expr::Construct(
             1,
-            vec![if kind == "find" {
+            vec![if stops_early {
                 Expr::Construct(0, vec![])
             } else {
                 whole
@@ -2551,6 +2647,27 @@ impl Fuser<'_> {
                 let lt = self.prim("lt", fun2(&index, &index, &MT::con("std::Bool")), 2);
                 Expr::Match(
                     Box::new(Expr::Call(lt, vec![end.clone()?, st(0)])),
+                    vec![(Pat::Construct(1, vec![]), body), (Pat::Wild, stop)],
+                )
+            }
+            Producer::Read(reading) => {
+                let (h, t) = cell?;
+                let index = MT::con("std::I64");
+                // As for arrays below, neither step can overflow.
+                let add = self.prim("wrapping.add", fun2(&index, &index, &index), 2);
+                let step = Expr::Const(Value::I64(if backward_list { -1 } else { 1 }));
+                let next = Expr::Call(add, vec![step, st(0)]);
+                let inside = if backward_list {
+                    let ge = self.prim("ge", fun2(&index, &index, &MT::con("std::Bool")), 2);
+                    Expr::Call(ge, vec![Expr::Const(Value::I64(0)), st(0)])
+                } else {
+                    self.inside(reading, st(0), st(1))
+                };
+                let element = self.element_at(reading, st(0), st(1))?;
+                let body = Expr::Let(t, Box::new(next), Box::new(body));
+                let body = Expr::Let(h, Box::new(element), Box::new(body));
+                Expr::Match(
+                    Box::new(inside),
                     vec![(Pat::Construct(1, vec![]), body), (Pat::Wild, stop)],
                 )
             }
@@ -2609,12 +2726,13 @@ impl Fuser<'_> {
         let pos_ty = match &producer {
             Producer::Range(_, _, t) => t.clone(),
             Producer::List(_) => prod_ty.clone(),
-            Producer::Array(_) | Producer::Zip { .. } | Producer::Generated(_) => {
-                MT::con("std::I64")
-            }
+            Producer::Array(_)
+            | Producer::Read(_)
+            | Producer::Zip { .. }
+            | Producer::Generated(_) => MT::con("std::I64"),
         };
         let mut state = vec![pos_ty.clone()];
-        if array_source {
+        if array_source || reading.is_some() {
             state.push(prod_ty.clone());
         }
         if let Producer::Zip { left, .. } = &producer {
@@ -2638,7 +2756,11 @@ impl Fuser<'_> {
         // results (calls of known functions)
         let mut step_locals = vec![state_ty.clone()];
         if cell.is_some() {
-            step_locals.extend([elem(&prod_ty)?, pos_ty]);
+            let element = match &reading {
+                Some(reading) => reading.element.clone(),
+                None => elem(&prod_ty)?,
+            };
+            step_locals.extend([element, pos_ty]);
         }
         if let Producer::Zip { left, .. } = &producer {
             step_locals.push(elem(&left.1)?);
@@ -2648,19 +2770,7 @@ impl Fuser<'_> {
             step_locals.push(self.ty_in(&[], v)?);
         }
         debug_assert_eq!(step_locals.len(), nl as usize);
-        let step_result = MT::Con(
-            "std::Step".into(),
-            vec![state_ty.clone(), result_ty.clone()],
-        );
-        // Ownership lowering needs the fields of compiler-generated variants
-        // just as it needs the fields registered during monomorphization.
-        self.shapes.entry(step_result.clone()).or_insert_with(|| {
-            TypeShape::Adt(vec![
-                ("Again".into(), vec![state_ty.clone()]),
-                ("Stop".into(), vec![result_ty.clone()]),
-            ])
-        });
-        let step_ty = MT::Fun(Box::new(state_ty.clone()), Box::new(step_result));
+        let step_ty = self.step_type(&state_ty, &result_ty);
         let all: Vec<Func> = self.funcs.iter().chain(&self.made).cloned().collect();
         // A large consumer would return the nested state as a new record.
         let consumer = leaves.as_ref().and(cv.as_ref()).map(|(id, _)| *id);
@@ -2689,7 +2799,7 @@ impl Fuser<'_> {
             ),
             2,
         );
-        let mut init = if array_source {
+        let mut init = if array_source || reading.is_some() {
             let Expr::Record(mut positions) = start else {
                 return None;
             };
@@ -2745,6 +2855,14 @@ fn map_locals(e: &Expr, f: &mut dyn FnMut(&Expr) -> Expr) -> Expr {
         Expr::Record(a) => Expr::Record(a.iter().map(|x| map_locals(x, f)).collect()),
         Expr::Construct(t, a) => Expr::Construct(*t, a.iter().map(|x| map_locals(x, f)).collect()),
         _ => e.clone(),
+    }
+}
+
+/// What an expression gives after its bindings.
+fn last_value(e: &Expr) -> &Expr {
+    match e {
+        Expr::Let(_, _, b) => last_value(b),
+        e => e,
     }
 }
 

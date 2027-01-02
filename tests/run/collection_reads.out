@@ -1,0 +1,123 @@
+29
+3
+True
+False
+Some 8
+Some 1
+False
+Some 9
+Some 1
+6
+[10, 6, 16, 6, 18, 2]
+[5, 8, 9, 1]
+13589
+Some 9
+Some 2
+[2, 4, 6, 9, 10]
+0
+0
+False
+True
+None
+None
+False
+None
+None
+0
+[]
+[]
+0
+None
+None
+[]
+4
+1
+False
+True
+None
+None
+False
+Some 4
+Some 4
+1
+[8]
+[4]
+4
+Some 4
+None
+[5]
+2
+Some "apple"
+Some 4
+Some "plum"
+apple
+pearfigapplefigplum
+["pear!", "fig!", "apple!", "fig!", "plum!"]
+["pear", "apple", "plum"]
+16
+False
+0
+None
+None
+None
+none
+
+[]
+[]
+0
+False
+True
+applefigpearplum
+16
+Some 5
+4
+Some ("apple", 5)
+["apple5", "fig3", "pear4", "plum4"]
+16
+False
+
+0
+None
+0
+None
+[]
+0
+1
+Some ("c", 2)
+array["ab", "c", "def"]
+array["ab", "c"]
+array[2, 4, 6]
+Some ("def", 3)
+array[("ab", 1), ("c", 2), ("def", 3)]
+Some 3
+Some 1
+2.0
+array[1.5]
+3
+5 then 38391
+Some 1
+False
+(5, [3, 8, 3, 9, 1])
+nothing
+None
+True
+(0, [])
+5
+3
+8
+3
+9
+1
+test 5
+test 3
+True
+test 5
+test 3
+test 8
+test 3
+test 9
+test 1
+2
+2
+Some 111
+None

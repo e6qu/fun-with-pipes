@@ -161,7 +161,10 @@ pub fn borrows_without_escape(symbol: &str, index: usize) -> bool {
         symbol,
         "length" | "hash" | "array._show-list" | "array.length"
     ) && index == 0)
-        || (symbol == "array.get" && index == 1)
+        || (matches!(
+            symbol,
+            "array.get" | "array._at" | "bytes._at" | "map._key-at" | "map._value-at" | "set._at"
+        ) && index == 1)
     {
         return true;
     }
@@ -749,6 +752,11 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             &[0, 1],
         ),
         "array._checked-count" | "array.length" | "map.size" | "set.size" => (&[B], R, None, &[]),
+        // Compiler-only reads of an element at a position the loop has checked.
+        // The wrapper takes a reference of its own to the element.
+        "array._at" | "bytes._at" | "map._key-at" | "map._value-at" | "set._at" => {
+            (&[B, B], ResultOwnership::OwnedTree, None, &[1])
+        }
         "map.empty" | "set.empty" => (&[], ResultOwnership::Static, None, &[]),
         "map.contains" | "set.contains" => (&[B, B], R, None, &[]),
         "map.from-list" | "set.from-list" | "map.keys" | "map.values" | "map.to-list"
@@ -788,7 +796,13 @@ pub fn primitive(symbol: &str) -> Option<Contract> {
             Some(Callback::Borrowed(1)),
             &[0, 1, 2, 3],
         ),
-        "map.map-values" => (
+        "map.merge-with" => (
+            &[B, B, B],
+            ResultOwnership::MapOperation { consumed: None },
+            Some(Callback::Borrowed(0)),
+            &[0, 1, 2],
+        ),
+        "map.map-values" | "map.filter" => (
             &[B, B],
             ResultOwnership::MapOperation { consumed: None },
             Some(Callback::Borrowed(0)),
