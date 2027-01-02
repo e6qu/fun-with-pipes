@@ -3328,10 +3328,11 @@ fn hof_def(
     complete_fold_arguments: bool,
 ) -> String {
     if sym == "array.fold" {
-        // The selected callback has exactly two plain numeric parameters and
-        // a plain numeric result. Neither argument needs ownership preparation.
+        // The selected callback has two plain numeric parameters, a plain numeric
+        // result and captures only numbers. No argument needs ownership preparation.
         let element = result_ops.expect("known scalar array fold element");
-        return format!("{} {{\n    /* direct known scalar array fold; input stays borrowed */\n    for (size_t index = 0; index < fwp_array_len(xs); index++) {{\n        V args[] = {{z, fwp_array_load(xs, index, {element})}};\n        z = fwp_owned_entry{g}(args);\n    }}\n    return z;\n}}\n", hof_sig(i, sym, *k));
+        let captured: String = (0..*k).map(|j| format!("c{j}, ")).collect();
+        return format!("{} {{\n    /* direct known scalar array fold; input stays borrowed */\n    size_t count = fwp_array_len(xs);\n    const unsigned char *array_data_0 = fwp_array_data(xs);\n    for (size_t index = 0; index < count; index++) {{\n        V args[] = {{{captured}z, fwp_array_load_from(array_data_0, index, {element})}};\n        z = fwp_owned_entry{g}(args);\n    }}\n    return z;\n}}\n", hof_sig(i, sym, *k));
     }
     if sym == "array.generate" {
         let element = result_ops.expect("typed generated array element");
@@ -6408,17 +6409,36 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                     .all(|ty| scalar(ty).is_some()))
     }
 
-    /// Whether the loop for `array.map` can call this function directly: its
-    /// element, its result and everything it captures are plain numbers.
-    fn scalar_map_callback(&self, id: FuncId, captures: usize) -> bool {
+    /// Whether the loop for `array.map` (one argument) or `array.fold` (two)
+    /// can call this function directly: its arguments, its result and everything
+    /// it captures are plain numbers.
+    fn scalar_callback(&self, id: FuncId, captures: usize, arguments: usize) -> bool {
         let function = &self.g.prog.funcs[id];
-        let (parameters, result) = function.ty.params(captures + 1);
-        function.arity as usize == captures + 1
-            && parameters.len() == captures + 1
+        let (parameters, result) = function.ty.params(captures + arguments);
+        function.arity as usize == captures + arguments
+            && parameters.len() == captures + arguments
             && parameters
                 .into_iter()
                 .chain([result])
                 .all(|ty| scalar(ty).is_some())
+    }
+
+    /// What a known function captures, each bound once and followed by a comma.
+    fn scalar_captures(&mut self, function: &Expr, captures: usize) -> String {
+        let values = match function {
+            Expr::Local(l) => match self.callback_captures.get(l) {
+                Some(values) => values.clone(),
+                None => (0..captures)
+                    .map(|j| format!("CLO(l{l})->a[{j}]"))
+                    .collect(),
+            },
+            Expr::Apply(_, values) => self.args(values),
+            _ => Vec::new(),
+        };
+        values
+            .into_iter()
+            .map(|value| self.bind(value) + ", ")
+            .collect()
     }
 
     /// Every value read must be a known callback argument of a generator, map or fold.
@@ -6445,13 +6465,19 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                 }
                 if let [Expr::Local(callback), input] = args.as_slice() {
                     if *callback == local
-                        && self.scalar_map_callback(function, captures)
+                        && self.scalar_callback(function, captures, 1)
                         && matches!(&self.g.prog.funcs[*id].body, Body::Prim(s) if s == "array.map")
                     {
                         return allowed(input);
                     }
                 }
                 if let [Expr::Local(callback), initial, input] = args.as_slice() {
+                    if *callback == local
+                        && self.scalar_callback(function, captures, 2)
+                        && matches!(&self.g.prog.funcs[*id].body, Body::Prim(s) if s == "array.fold")
+                    {
+                        return allowed(initial) && allowed(input);
+                    }
                     if *callback == local
                         && self.g.prog.funcs[function].arity as usize == captures + 2
                         && matches!(&self.g.prog.funcs[*id].body, Body::Prim(s) if matches!(s.as_str(), "fold" | "fold-right"))
@@ -6823,7 +6849,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                 return None;
             }
             let (callback, captures) = self.callback_origin(function)?;
-            if !self.scalar_map_callback(callback, captures) {
+            if !self.scalar_callback(callback, captures, 1) {
                 return None;
             }
             let (parameters, result) = self.g.prog.funcs[callback].ty.params(captures + 1);
@@ -6833,21 +6859,7 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             let result_descriptor = self.g.desc(&result_type);
             // Bind the captures, then the input, once and before allocating:
             // that is the order in which the arguments are evaluated.
-            let captured = match function {
-                Expr::Func(_) => Vec::new(),
-                Expr::Local(l) => match self.callback_captures.get(l) {
-                    Some(values) => values.clone(),
-                    None => (0..captures)
-                        .map(|j| format!("CLO(l{l})->a[{j}]"))
-                        .collect(),
-                },
-                Expr::Apply(_, values) => self.args(values),
-                _ => unreachable!(),
-            };
-            let captured: String = captured
-                .into_iter()
-                .map(|value| self.bind(value) + ", ")
-                .collect();
+            let captured = self.scalar_captures(function, captures);
             let input = self.expr(input);
             let input = self.bind(input);
             self.tail_tokens(tail);
@@ -6932,18 +6944,18 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             return self.array_fold_pairs(args, tail, call_key);
         }
         if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.fold") {
-            let [Expr::Func(callback), initial, input] = args else {
+            let [function, initial, input] = args else {
                 return None;
             };
-            let function = &self.g.prog.funcs[*callback];
-            if function.arity != 2 {
+            if !matches!(function, Expr::Func(_) | Expr::Local(_) | Expr::Apply(_, _)) {
                 return None;
             }
-            let (parameters, result) = function.ty.params(2);
-            if parameters.iter().any(|ty| scalar(ty).is_none()) || scalar(result).is_none() {
+            let (callback, captures) = self.callback_origin(function)?;
+            if !self.scalar_callback(callback, captures, 2) {
                 return None;
             }
-            let key = ("array.fold".to_string(), *callback, 0);
+            let captured = self.scalar_captures(function, captures);
+            let key = ("array.fold".to_string(), callback, captures);
             let index = match self.g.hofs.iter().position(|hof| *hof == key) {
                 Some(index) => index,
                 None => {
@@ -6958,7 +6970,10 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
             let input = self.expr(input);
             let input = self.bind(input);
             self.tail_tokens(tail);
-            return Some(self.bind_call(call_key, format!("fwp_hof{index}({initial}, {input})")));
+            return Some(self.bind_call(
+                call_key,
+                format!("fwp_hof{index}({captured}{initial}, {input})"),
+            ));
         }
         if matches!(&self.g.prog.funcs[id].body, Body::Prim(s) if s == "array.generate") {
             let [count, callback] = args else { return None };
@@ -7565,16 +7580,22 @@ impl<'g, 'p> FnGen<'g, 'p, '_> {
                 (&f.body, f.arity),
                 (Body::Prim(sym), 2) if matches!(sym.as_str(), "wrapping.add" | "wrapping.sub" | "wrapping.mul" | "bit.and" | "bit.or" | "bit.xor")
             );
+            // Comparing two plain numbers only gives a Bool.
+            let scalar_comparison = matches!(
+                (&f.body, f.arity),
+                (Body::Prim(sym), 2) if matches!(sym.as_str(), "eq" | "ne" | "lt" | "le" | "gt" | "ge")
+            ) && params.iter().all(|ty| scalar(ty).is_some());
             // Wide integers can allocate their boxed result; checked integer
             // arithmetic can trap. Neither qualifies for this exemption.
-            let cannot_unwind = ((scalar_arithmetic
-                && matches!(scalar(result_type), Some(Scalar::F32 | Scalar::F64)))
-                || (scalar_wrapping
-                    && matches!(
-                        scalar(result_type),
-                        Some(Scalar::Signed(_) | Scalar::Unsigned(_))
-                    )))
-                && params.iter().all(|ty| *ty == result_type);
+            let cannot_unwind = scalar_comparison
+                || (((scalar_arithmetic
+                    && matches!(scalar(result_type), Some(Scalar::F32 | Scalar::F64)))
+                    || (scalar_wrapping
+                        && matches!(
+                            scalar(result_type),
+                            Some(Scalar::Signed(_) | Scalar::Unsigned(_))
+                        )))
+                    && params.iter().all(|ty| *ty == result_type));
             let call = format!("f{}({})", id, xs.join(", "));
             if cannot_unwind {
                 self.bind(call)
@@ -12081,7 +12102,7 @@ fn generate_mode(prog: &Program, mut mode: Mode) -> Result<String, String> {
             let ty = prog.funcs[hof.1].ty.params(hof.2 + 1).1.clone();
             Some(g.desc(&ty))
         } else if hof.0 == "array.fold" {
-            let element = prog.funcs[hof.1].ty.params(2).0[1].clone();
+            let element = prog.funcs[hof.1].ty.params(hof.2 + 2).0[hof.2 + 1].clone();
             Some(g.desc(&element))
         } else if matches!(hof.0.as_str(), "map" | "filter" | "take-while" | "zip-with") {
             let (params, result) = prog.funcs[hof.1]

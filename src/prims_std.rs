@@ -1154,13 +1154,16 @@ fn map(v: &Value) -> BTreeMap<Value, Value> {
     }
 }
 
+/// A collection, a position in it, and the key or element there.
+type Cursor<T> = RefCell<Option<(Weak<T>, usize, Value)>>;
+
 thread_local! {
     /// Where the last positional reads of a map and a set were. A loop goes to
     /// the position beside it, so it does not count from the start each time.
     /// The weak references keep another collection from getting the address.
-    static LAST_ENTRY: RefCell<Option<(Weak<BTreeMap<Value, Value>>, usize, Value)>> =
+    static LAST_ENTRY: Cursor<BTreeMap<Value, Value>> =
         const { RefCell::new(None) };
-    static LAST_ELEMENT: RefCell<Option<(Weak<BTreeSet<Value>>, usize, Value)>> =
+    static LAST_ELEMENT: Cursor<BTreeSet<Value>> =
         const { RefCell::new(None) };
 }
 

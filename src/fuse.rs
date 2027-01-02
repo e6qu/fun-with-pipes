@@ -2173,13 +2173,10 @@ impl Fuser<'_> {
             }
             // A fold with a record as its state would allocate that record for
             // every element; as a loop it keeps the fields in variables.
-            // So does a fold whose function captures something: the runtime's
-            // loop would apply it as a closure to every element.
             e if array
                 && (!stages.is_empty()
                     || kind == "fold"
-                        && (!unboxed_numeric(&cparams[1])
-                            || matches!(&args[0], Expr::Apply(..)))
+                        && !unboxed_numeric(&cparams[1])
                         && numeric_state(self.shapes, &cparams[1])) =>
             {
                 Producer::Array(e.clone())
@@ -2372,6 +2369,18 @@ impl Fuser<'_> {
             "list" => (Expr::Construct(0, vec![]), result_ty.clone()),
             _ => (Expr::Const(Value::unit()), MT::unit()),
         };
+
+        if let (Producer::Array(source), "fold" | "length") = (&producer, kind) {
+            let calls: Vec<_> = stages
+                .iter()
+                .zip(&fns)
+                .map(|(stage, f)| (matches!(stage, Stage::Filter(_)), f.clone()))
+                .collect();
+            let folded = self.one_fold(cv.as_ref(), &calls, &z, &acc_ty, (source, &prod_ty));
+            if folded.is_some() {
+                return folded;
+            }
+        }
 
         // Outer values, evaluated in the order the unfused program evaluates
         // them: g, z, the stages outermost first, then the producer.

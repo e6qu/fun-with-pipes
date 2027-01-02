@@ -1073,10 +1073,16 @@ For example, a running sum with its rounding error needs no allocation per
 element. A state with an owner, a callback with effects and a callback that may
 not end keep the ordinary fold.
 
-A callback that captures a value, such as `array.fold (fn n -> fn x -> n + x * k) 0`, also
-gets such a loop. The runtime's own loop would apply it as a closure to each element.
-`array.map` with captured numbers calls its function directly in the generated C, and
-still writes into the input array when nothing else holds it.
+When the state is one number, all stages become one function and `array.fold` calls it:
+
+```text
+xs | array.to-list | filter (lt k) | length
+becomes: xs | array.fold (fn n -> fn x -> if x < k then n + 1 else n) 0
+```
+
+Its loop in the generated C looks up the array's length and address once. The function may
+capture numbers, as `k` here. `array.map` with captured numbers is called directly in the
+same way, and still writes into the input array when nothing else holds it.
 
 ### Loops that read a collection
 

@@ -9,14 +9,20 @@ between them is not built. Done as well: the missing iterator functions, `array.
 `array.filter`, `map.filter` and `map.merge-with` in fwp, the peer programs
 (`tests/fixtures/collection_peer.*`), the tutorial and the design notes.
 
-Two older weak spots in the compiler are repaired with it: `array.fold` and `array.map`
-applied a closure to each element when the function captured a number. A first repair of
-`array.map` as a fused loop failed `mapped_array_construction` and `array_text`: it no
-longer wrote into an array with one owner, and it blocked the join with a following fold.
-The direct loop in `src/cgen.rs` now accepts captured numbers instead.
+Two older weak spots are repaired with it: `array.fold` and `array.map` applied a closure
+to each element when the function captured a number. Both now call it directly.
 
-**Next:** read the GitHub suites for the head of the branch (collection peers, before and
-after, compile cost, library, WebAssembly), write the results, and open the PR.
+The first measured head, `720178d0`, showed two problems:
+
+| Run | Problem | Repair |
+|---|---|---|
+| Collection peers, 53270592834 | time against `array.fold` or a loop, limit 1.10: `sum` 1.44 and 1.17, `count` 1.15 on ARM64; `any` 1.34 in one AMD64 session | stages over an array with one number as state become one `array.fold`, whose loop looks up the array once |
+| Library suite, 53270595621 | clippy: two types too complex | a named type |
+
+Running time (53270602146), compile cost (53270605094) and WebAssembly (53270598597)
+passed their jobs for that head.
+
+**Next:** read the suites for the new head, write the results, and open the PR.
 
 Still through a list, outside the limits: `enumerate`, `reverse`, `scan` and `take-while`
 after `array.to-list`, and elements that are arrays, maps or sets themselves.

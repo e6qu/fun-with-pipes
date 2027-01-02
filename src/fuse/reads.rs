@@ -420,6 +420,119 @@ impl Fuser<'_> {
         self.filled(reading, &stages, made)
     }
 
+    /// `array.fold` with one function that does the work of all stages and of
+    /// the consumer, when they and the state are plain numbers. Its loop holds
+    /// the array once for all elements; a state with the array does it for each.
+    /// The stages and their functions are given outermost first. Without a
+    /// consumer, the elements are counted.
+    pub(super) fn one_fold(
+        &mut self,
+        consumer: Option<&(FuncId, Vec<Expr>)>,
+        stages: &[(bool, (FuncId, Vec<Expr>))],
+        start: &Expr,
+        state: &MT,
+        array: (&Expr, &MT),
+    ) -> Option<Expr> {
+        let funcs = self.funcs;
+        let element = elem(array.1)?;
+        if !unboxed_numeric(state) || !unboxed_numeric(&element) {
+            return None;
+        }
+        let ty = MT::Fun(
+            Box::new(fun2(state, &element, state)),
+            Box::new(fun2(state, array.1, state)),
+        );
+        let fold = |step| vec![step, start.clone(), array.0.clone()];
+        if let (Some((id, captures)), []) = (consumer, stages) {
+            let (types, _) = funcs[*id].ty.params(captures.len());
+            if !types.into_iter().all(unboxed_numeric) {
+                return None;
+            }
+            let step = match captures.is_empty() {
+                true => Expr::Func(*id),
+                false => Expr::Apply(Box::new(Expr::Func(*id)), captures.clone()),
+            };
+            return Some(Expr::Call(self.prim("array.fold", ty, 3), fold(step)));
+        }
+        let mut params: Vec<MT> = Vec::new();
+        let mut given: Vec<Expr> = Vec::new();
+        let mut captured = |(id, captures): &(FuncId, Vec<Expr>)| {
+            let (types, result) = funcs[*id].ty.params(funcs[*id].arity as usize);
+            let mut args = Vec::new();
+            for (capture, ty) in captures.iter().zip(types) {
+                args.push(Expr::Local(params.len() as Local));
+                params.push((*ty).clone());
+                given.push(capture.clone());
+            }
+            (*id, args, result.clone())
+        };
+        let consumer = consumer.map(&mut captured);
+        let calls: Vec<_> = stages
+            .iter()
+            .map(|(filter, function)| (*filter, captured(function)))
+            .collect();
+        if !params.iter().all(unboxed_numeric) {
+            return None;
+        }
+        let whole = Expr::Local(params.len() as Local);
+        let mut x = Expr::Local(params.len() as Local + 1);
+        params.extend([state.clone(), element.clone()]);
+        let mut locals = params.clone();
+        let mut steps = Vec::new();
+        for (filter, (id, mut args, result)) in calls.into_iter().rev() {
+            args.push(x.clone());
+            let call = Expr::Call(id, args);
+            if filter {
+                steps.push((None, call));
+            } else {
+                let local = locals.len() as Local;
+                locals.push(result);
+                steps.push((Some(local), call));
+                x = Expr::Local(local);
+            }
+        }
+        let last = match consumer {
+            Some((id, mut args, _)) => {
+                args.extend([whole.clone(), x]);
+                Expr::Call(id, args)
+            }
+            None => {
+                let add = self.prim("prim.add", fun2(state, state, state), 2);
+                Expr::Call(add, vec![Expr::Const(Value::I64(1)), whole.clone()])
+            }
+        };
+        let body = steps
+            .into_iter()
+            .rev()
+            .fold(last, |body, (local, call)| match local {
+                Some(local) => Expr::Let(local, Box::new(call), Box::new(body)),
+                None => Expr::Match(
+                    Box::new(call),
+                    vec![
+                        (Pat::Construct(1, vec![]), body),
+                        (Pat::Wild, whole.clone()),
+                    ],
+                ),
+            });
+        let all: Vec<Func> = self.funcs.iter().chain(&self.made).cloned().collect();
+        let (body, locals) = crate::opt::simplify(&all, self.shapes, body, locals, None);
+        let step_ty = params.iter().rev().fold(state.clone(), |ty, p| {
+            MT::Fun(Box::new(p.clone()), Box::new(ty))
+        });
+        let step = Expr::Func(self.new_func(Func {
+            name: "fused".into(),
+            arity: params.len() as u32,
+            locals,
+            ty: step_ty,
+            body: Body::Expr(body),
+        }));
+        let step = match given.is_empty() {
+            true => step,
+            false => Expr::Apply(Box::new(step), given),
+        };
+        Some(Expr::Call(self.prim("array.fold", ty, 3), fold(step)))
+    }
+
     /// An array with the elements of a reading after each of the stages, which
     /// are given outermost first.
     fn filled(&mut self, reading: Reading, stages: &[&Expr], made: &MT) -> Option<Expr> {
