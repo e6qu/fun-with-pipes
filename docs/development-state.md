@@ -12,15 +12,16 @@ between them is not built. Done as well: the missing iterator functions, `array.
 Two older weak spots are repaired with it: `array.fold` and `array.map` applied a closure
 to each element when the function captured a number. Both now call it directly.
 
-The first measured head, `720178d0`, showed two problems:
+The first measured head, `720178d0`, showed three problems:
 
 | Run | Problem | Repair |
 |---|---|---|
 | Collection peers, 53270592834 | time against `array.fold` or a loop, limit 1.10: `sum` 1.44 and 1.17, `count` 1.15 on ARM64; `any` 1.34 in one AMD64 session | stages over an array with one number as state become one `array.fold`, whose loop looks up the array once |
 | Library suite, 53270595621 | clippy: two types too complex | a named type |
+| Compile cost, 53270605094 | 1–4% more time in most of the 64 comparisons, limit 2%; up to 5% more memory: every compile checked the larger library | tests of the library are checked only by `fwp test --std`; 9% less processor time for a one-line program on Apple ARM64, with the same C |
 
-Running time (53270602146), compile cost (53270605094) and WebAssembly (53270598597)
-passed their jobs for that head.
+Running time (53270602146) was unchanged and WebAssembly (53270598597) passed for that
+head.
 
 **Next:** read the suites for the new head, write the results, and open the PR.
 

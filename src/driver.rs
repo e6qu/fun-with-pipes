@@ -168,6 +168,9 @@ struct Loader {
     /// Imported modules and the file each was loaded from.
     loaded: HashMap<String, Option<PathBuf>>,
     errors: Vec<Diagnostic>,
+    /// Keep the tests of library modules. Only a run of those tests needs
+    /// them; for every other program, checking them would be wasted time.
+    library_tests: bool,
 }
 
 impl Loader {
@@ -181,7 +184,10 @@ impl Loader {
         });
         phase.count("source_bytes", text.len());
         let file = self.sm.add(name.to_string(), text.to_string());
-        let (m, errors) = parse_module_recover(text, file, &mut self.next_id);
+        let (mut m, errors) = parse_module_recover(text, file, &mut self.next_id);
+        if library && !self.library_tests {
+            m.decls.retain(|decl| !matches!(decl, Decl::Test { .. }));
+        }
         let ok = errors.is_empty();
         self.errors.extend(errors);
         ok.then_some(m)
@@ -294,7 +300,7 @@ pub fn check_source_with(
     dir: Option<&Path>,
     extra: Option<(&str, &str)>,
 ) -> Result<Compilation, Failure> {
-    check_source_options(name, text, dir, extra, None)
+    check_source_options(name, text, dir, extra, None, false)
 }
 
 pub(crate) fn check_repl_source(
@@ -303,7 +309,7 @@ pub(crate) fn check_repl_source(
     dir: &Path,
     entry: &str,
 ) -> Result<Compilation, Failure> {
-    check_source_options(name, text, Some(dir), None, Some(entry.to_string()))
+    check_source_options(name, text, Some(dir), None, Some(entry.to_string()), false)
 }
 
 fn check_source_options(
@@ -312,6 +318,7 @@ fn check_source_options(
     dir: Option<&Path>,
     extra: Option<(&str, &str)>,
     interactive_root: Option<String>,
+    library_tests: bool,
 ) -> Result<Compilation, Failure> {
     let _phase = crate::compile_profile::phase("front-end");
     let mut ld = Loader {
@@ -320,6 +327,7 @@ fn check_source_options(
         modules: Vec::new(),
         loaded: HashMap::new(),
         errors: Vec::new(),
+        library_tests,
     };
     let mut std_decls = Vec::new();
     for (n, src) in STD_SOURCES {
@@ -384,6 +392,10 @@ fn check_source_options(
 }
 
 pub fn check_file(path: &Path) -> Result<Compilation, Failure> {
+    check_file_options(path, false)
+}
+
+fn check_file_options(path: &Path, library_tests: bool) -> Result<Compilation, Failure> {
     let load = crate::compile_profile::phase("load-root");
     let text = std::fs::read_to_string(path).map_err(|e| {
         let d = Diagnostic::error(
@@ -393,7 +405,8 @@ pub fn check_file(path: &Path) -> Result<Compilation, Failure> {
         Failure::new(vec![d], &SourceMap::default(), u32::MAX)
     })?;
     drop(load);
-    check_source(&path.to_string_lossy(), &text, path.parent())
+    let name = path.to_string_lossy();
+    check_source_options(&name, &text, path.parent(), None, None, library_tests)
 }
 
 /// Render `name : type` lines for the bindings of the main module.
@@ -471,7 +484,7 @@ pub fn compile_file(
     path: &Path,
     roots: crate::mono::Roots,
 ) -> Result<(Compilation, crate::ir::Program), Failure> {
-    let c = check_file(path)?;
+    let c = check_file_options(path, roots.std_tests)?;
     lower(c, roots)
 }
 
@@ -491,7 +504,7 @@ pub fn compile_source_in(
     dir: Option<&Path>,
     roots: crate::mono::Roots,
 ) -> Result<(Compilation, crate::ir::Program), Failure> {
-    let c = check_source(name, text, dir)?;
+    let c = check_source_options(name, text, dir, None, None, roots.std_tests)?;
     lower(c, roots)
 }
 
@@ -508,14 +521,19 @@ pub fn read_stdin() -> std::io::Result<String> {
 /// Type-check the program at `path`, or standard input when `path` is
 /// `-` (its imports are then found in the current directory).
 pub fn check_input(path: &str) -> Result<Compilation, Failure> {
+    check_input_options(path, false)
+}
+
+fn check_input_options(path: &str, library_tests: bool) -> Result<Compilation, Failure> {
     if path != "-" {
-        return check_file(Path::new(path));
+        return check_file_options(Path::new(path), library_tests);
     }
     let text = read_stdin().map_err(|e| {
         let d = Diagnostic::error(Span::DUMMY, format!("cannot read standard input: {}", e));
         Failure::new(vec![d], &SourceMap::default(), u32::MAX)
     })?;
-    check_source(STDIN_NAME, &text, Some(Path::new(".")))
+    let dir = Some(Path::new("."));
+    check_source_options(STDIN_NAME, &text, dir, None, None, library_tests)
 }
 
 /// Check and lower the program at `path` (`-`: standard input) to IR.
@@ -523,7 +541,7 @@ pub fn compile_input(
     path: &str,
     roots: crate::mono::Roots,
 ) -> Result<(Compilation, crate::ir::Program), Failure> {
-    let c = check_input(path)?;
+    let c = check_input_options(path, roots.std_tests)?;
     lower(c, roots)
 }
 
